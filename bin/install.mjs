@@ -32,7 +32,7 @@ if (cmd === 'uninstall') {
   if (add.status !== 0) die(`marketplace add failed:\n${add.stderr || add.stdout}`);
   const inst = run(['plugin', 'install', 'pipeline@pipeline']);
   if (inst.status !== 0) die(`plugin install failed:\n${inst.stderr || inst.stdout}`);
-  say('installed. Start a new Claude Code session; every project is now recorded.');
+  say(cmd === 'update' ? 'updated. Start a new Claude Code session to use it.' : 'installed. Start a new Claude Code session; every project is now recorded.');
   say('Run /process-view in a project to open its process graph.');
   if (!has('bun')) say('Note: the viewer needs bun. Install it from https://bun.sh');
 } else {
