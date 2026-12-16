@@ -14,10 +14,10 @@ const view = atom({ plugin: 'pipeline', key: 'view' } as const, { line: '', ask:
 // per session, so one terminal never picks up another's project
 const chosen = atom({ plugin: 'pipeline', key: 'folder' } as const, '', { shape: 'folder-1' })
 
-type Live = { log: FlowLog | null; folder: string; saved: string; tick: number; columns: number }
+type Live = { log: FlowLog | null; folder: string; cwd: string; saved: string; tick: number; columns: number }
 
 // this session's copy; the record that survives it is the JSON file
-const live: Live = { log: null, folder: '', saved: '', tick: 0, columns: 62 }
+const live: Live = { log: null, folder: '', cwd: '', saved: '', tick: 0, columns: 62 }
 const recorder = new HookRecorder()
 
 function hostOf($: EngineInterface): RecorderHost {
@@ -105,6 +105,10 @@ async function refresh($: EngineInterface): Promise<void> {
   await show($)
 }
 
+/** The folder this session's work is filed under: recording and both viewer builds must use the same one. */
+const projectFolder = (): string => live.folder || live.cwd
+const nameOf = (folder: string): string => folder.replace(/\/+$/, '').split('/').pop() ?? ''
+
 async function open($: EngineInterface, path: string): Promise<boolean> {
   const folder = path.replace(/\/+$/, '')
   const text = await readText($, `${folder}/PROJECT_MANIFEST.md`)
@@ -166,32 +170,34 @@ async function setUpStages($: EngineInterface, cwd: string): Promise<void> {
 }
 
 /** Keeps the viewer file current without being asked (viewer.autoBuild). The build runs in the background at session start. */
-async function autoBuild($: EngineInterface, cwd: string, opening: boolean): Promise<void> {
+async function autoBuild($: EngineInterface, opening: boolean): Promise<void> {
   const home = (await $.env.get('HOME')) ?? ''
   let config = ConfigLoader.merge(null)
   try { config = ConfigLoader.merge(JSON.parse(String(await $.fs.read(`${home}/.claude/pipeline/process-config.json`)))) } catch { /* defaults */ }
   if (!config.viewer.autoBuild) return
-  const name = cwd.replace(/\/+$/, '').split('/').pop() ?? ''
+  const name = nameOf(projectFolder())
   if (!name) return
   const built = await buildViewer($, name)
   if (built.path && opening && config.viewer.openOnStart) await openFile($, built.path)
 }
 
 export const register: Register = on => {
-  Object.assign(live, { log: null, folder: '', saved: '', tick: 0, columns: 62 })
+  Object.assign(live, { log: null, folder: '', cwd: '', saved: '', tick: 0, columns: 62 })
 
   on('session.start', async ($, e, next) => {
-    await quietly(() => recorder.start(hostOf($), () => live.folder || e.cwd))
+    live.cwd = e.cwd
+    await quietly(() => recorder.start(hostOf($), projectFolder))
     if (e.isInteractive) {
       await quietly(() => welcome($))
       void quietly(() => setUpStages($, e.cwd))
     }
-    void quietly(() => autoBuild($, e.cwd, true))
-    await $.command.register({ name: 'pipeline', description: 'Show the pipeline flowchart (optionally: a project folder)' })
-    await $.command.register({ name: 'process-view', description: 'Build the process viewer for this project (or a given case) and open it' })
     // this session's own choice (kept across reloads), else the folder it runs in
     const mine = await read($, chosen)
     if (!(mine && (await open($, mine))) && !(await open($, e.cwd))) await update($, view, () => ({ line: '', ask: '', mood: '' }))
+    // after the project is chosen, so the build names the same folder as the log
+    void quietly(() => autoBuild($, true))
+    await $.command.register({ name: 'pipeline', description: 'Show the pipeline flowchart (optionally: a project folder)' })
+    await $.command.register({ name: 'process-view', description: 'Build the process viewer for this project (or a given case) and open it' })
     $.clock.every(TICK_MS, async () => {
       if (!live.log) return
       live.tick++
@@ -218,7 +224,7 @@ export const register: Register = on => {
 
   on('command.run', { command: 'process-view' }, async ($, e) => {
     const asked = (e.args ?? '').trim()
-    const name = asked || ((await $.session.cwd()).replace(/\/+$/, '').split('/').pop() ?? '')
+    const name = asked || nameOf(projectFolder() || (await $.session.cwd()))
     const built = await buildViewer($, name)
     if (!built.path) return shown(built.missing ? 'The viewer needs bun. Install it from https://bun.sh, then run /process-view again.' : `Viewer failed: ${built.error}`)
     const path = built.path
@@ -237,7 +243,11 @@ export const register: Register = on => {
     const ran = await next(e)
     await quietly(async () => recorder.onToolCall(await $.clock.now(), e, ran))
     const path = 'file_path' in e && typeof e.file_path === 'string' ? e.file_path : ''
-    if (path.endsWith('/PROJECT_MANIFEST.md')) await open($, path.slice(0, -'/PROJECT_MANIFEST.md'.length))
+    if (path.endsWith('/PROJECT_MANIFEST.md')) {
+      const dir = path.slice(0, -'/PROJECT_MANIFEST.md'.length)
+      // the home folder is not a project
+      if (dir !== (await $.env.get('HOME'))) await open($, dir)
+    }
     if (live.log && (e.tool === 'Write') && /\/docs\/tickets\/[^/]+\.md$/.test(path) && path.startsWith(`${live.folder}/`)) {
       live.log.ticket(path, await $.clock.now())
       await save($)
@@ -274,7 +284,7 @@ export const register: Register = on => {
   on('session.end', async ($, e, next) => {
     const out = await next(e)
     await quietly(() => recorder.sync(true))
-    await quietly(async () => autoBuild($, await $.session.cwd(), false))
+    await quietly(() => autoBuild($, false))
     return out
   })
 

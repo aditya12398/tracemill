@@ -43,6 +43,8 @@ A key with the wrong type falls back to its default.
 | `/process-view <project>` | Same, for another project. |
 | `/pipeline [folder]` | Animated flowchart of the current stage, for projects with a SoftDev `PROJECT_MANIFEST.md`. |
 
+A session is filed under the name of the folder it started in, or of the project `/pipeline` or a `PROJECT_MANIFEST.md` edit moved it to. The viewer and `/process-view` use the same name.
+
 ## CLI
 
 Run from the plugin folder (`~/.claude/pipeline-plugin` after `npx tracemill`).
