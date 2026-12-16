@@ -18,24 +18,40 @@ npx tracemill
 Then start a new Claude Code session. Needs Node 18+ and Claude Code. Building the viewer needs [bun](https://bun.sh); recording does not.
 
 <details>
-<summary>Other ways to install, update and remove</summary>
-
-From inside Claude Code:
+<summary>Install from inside Claude Code instead</summary>
 
 ```
 /plugin install pipeline --marketplace ytann/tracemill
 ```
 
-Update or remove:
+</details>
+
+## Update
+
+Tracemill does not check for updates on its own. It makes no network calls.
 
 ```
 npx tracemill@latest update
+```
+
+Start a new session afterwards. Your logs and config are kept.
+
+If you installed from the marketplace:
+
+```
+claude plugin marketplace update pipeline
+claude plugin update pipeline@pipeline
+```
+
+To get these automatically, run `/plugin`, open Marketplaces, select `pipeline` and choose Enable auto-update.
+
+## Uninstall
+
+```
 npx tracemill uninstall
 ```
 
-Uninstall keeps your logs.
-
-</details>
+Logs in `~/.claude/pipeline` stay until you delete them.
 
 ## Use
 
