@@ -106,6 +106,7 @@ function viewerEnv(args: string[]): CliEnv {
     files: new NodeFileStore(),
     now: () => Date.now(),
     sessionNames: (ids) => new SessionNames(`${home}/.claude/projects`).read(ids),
+    sessionBranches: (ids) => new SessionNames(`${home}/.claude/projects`).branches(ids),
     readLine: readStdinLine,
   }
 }

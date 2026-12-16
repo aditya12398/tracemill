@@ -16,6 +16,7 @@ export interface ViewerInput {
   apply?: ApplyTarget
   /** session id to the session's title */
   sessionNames?: Record<string, string>
+  sessionBranches?: Record<string, string>
   other?: { caseName: string; events: ProcessEvent[] }
 }
 
@@ -27,6 +28,7 @@ interface EmbeddedData {
   generatedAt: number
   apply?: ApplyTarget
   sessionNames?: Record<string, string>
+  sessionBranches?: Record<string, string>
   truncated: { shown: number; total: number } | null
   other?: { caseName: string; events: Packed }
 }
@@ -41,6 +43,7 @@ export class ViewerBuilder {
       dismissed: i.dismissed,
       apply: i.apply,
       sessionNames: i.sessionNames,
+      sessionBranches: i.sessionBranches,
       generatedAt: i.generatedAt,
       truncated,
       other: i.other && { caseName: i.other.caseName, events: EventCodec.encode(i.other.events) },

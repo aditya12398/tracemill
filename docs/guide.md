@@ -2,6 +2,10 @@
 
 Each tab answers one question. Examples use the demo data: three sessions of a made-up app.
 
+## Sessions
+
+A project's sessions are on one page. With two or more, the **Sessions** control lists them by git branch or day. Tick the ones that made up a piece of work and choose **Show as one process**: every tab except Compare then shows only those. **Save as group** keeps the selection under a name, in your browser only, and Compare can set a group or a branch against another.
+
 ## Stages
 
 On first use Tracemill asks once whether it may read your instruction files to learn how you work. Stages then come from, in order:

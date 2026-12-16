@@ -7,13 +7,22 @@ import { createInterface } from 'node:readline'
 export class SessionNames {
   constructor(private readonly projectsDir: string) {}
 
-  async read(sessionIds: string[]): Promise<Record<string, string>> {
+  read(sessionIds: string[]): Promise<Record<string, string>> {
+    return this.each(sessionIds, SessionNames.title)
+  }
+
+  /** The git branch each session was last on; a detached head is not one. */
+  branches(sessionIds: string[]): Promise<Record<string, string>> {
+    return this.each(sessionIds, SessionNames.branch)
+  }
+
+  private async each(sessionIds: string[], of: (file: string) => Promise<string>): Promise<Record<string, string>> {
     const names: Record<string, string> = {}
     const wanted = new Set(sessionIds.map((id) => `${id}.jsonl`))
     for (const folder of await SessionNames.list(this.projectsDir)) {
       for (const file of await SessionNames.list(join(this.projectsDir, folder))) {
         if (!wanted.has(file)) continue
-        const name = await SessionNames.title(join(this.projectsDir, folder, file))
+        const name = await of(join(this.projectsDir, folder, file))
         if (name !== '') names[file.slice(0, -'.jsonl'.length)] = name
       }
     }
@@ -26,6 +35,20 @@ export class SessionNames {
     } catch {
       return []
     }
+  }
+
+  private static async branch(file: string): Promise<string> {
+    let last = ''
+    for await (const line of createInterface({ input: createReadStream(file, 'utf8'), crlfDelay: Infinity })) {
+      if (!line.includes('"gitBranch"')) continue
+      try {
+        const { gitBranch } = JSON.parse(line) as { gitBranch?: unknown }
+        if (typeof gitBranch === 'string' && gitBranch && gitBranch !== 'HEAD') last = gitBranch
+      } catch {
+        // a half-written line carries no branch
+      }
+    }
+    return last
   }
 
   private static async title(file: string): Promise<string> {

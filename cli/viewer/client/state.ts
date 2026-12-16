@@ -23,6 +23,7 @@ export interface StatePatch {
   compareA?: string | null
   compareB?: string | null
   compareMeasure?: CompareMeasure
+  sessions?: string[]
   layout?: 'folded' | 'flat'
   unfolded?: Set<string>
 }
@@ -47,6 +48,8 @@ export class ViewState {
   compareA: string | null = null
   compareB: string | null = null
   compareMeasure: CompareMeasure = 'time'
+  /** the sessions every tab but Compare shows; empty means all */
+  sessions: string[] = []
   /** folded: chains of single-path steps show as one group node; flat: every step is a node, as before */
   layout: 'folded' | 'flat' = 'folded'
   /** fold ids of the chains the user opened */

@@ -23,3 +23,15 @@ describe('session names', () => {
     expect(await new SessionNames('/no/such/folder').read(['s1'])).toEqual({})
   })
 })
+
+describe('session branches', () => {
+  test('is the last named branch of each session; a detached head is not a branch', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'branches-'))
+    mkdirSync(join(root, 'proj'))
+    const on = (gitBranch: string): object => ({ type: 'user', gitBranch })
+    writeFileSync(join(root, 'proj', 's1.jsonl'), lines(on('main'), on('feature/x'), on('HEAD')))
+    writeFileSync(join(root, 'proj', 's2.jsonl'), lines(on('HEAD'), { type: 'user', message: 'says "gitBranch"' }))
+    expect(await new SessionNames(root).branches(['s1', 's2'])).toEqual({ s1: 'feature/x' })
+    rmSync(root, { recursive: true, force: true })
+  })
+})

@@ -15,7 +15,7 @@ import type { ProcessEvent } from '../../../hooks/process/event'
 import { FlagsView } from './flags-view'
 
 export interface ApplyTarget { cli: string; caseName: string; root: string }
-export interface ViewerData { events: ProcessEvent[]; config: ProcessConfig; dismissed?: string[]; apply?: ApplyTarget; sessionNames?: Record<string, string> }
+export interface ViewerData { events: ProcessEvent[]; config: ProcessConfig; dismissed?: string[]; apply?: ApplyTarget; sessionNames?: Record<string, string>; sessionBranches?: Record<string, string>; caseName?: string }
 export interface ViewModel {
   graph: Graph
   variants: number

@@ -22,9 +22,9 @@ One event per step, appended to `~/.claude/pipeline/events/<project>/<session>.j
 
 File contents and command output. The viewer renders prompt text as text, never as HTML.
 
-## Session titles
+## Session titles and branches
 
-When it builds the viewer, Tracemill reads each session's title from your Claude Code transcripts and puts it in the HTML file. Titles can describe your work, so check them before sharing the file. The event log does not store them.
+When it builds the viewer, Tracemill reads each session's title and git branch from your Claude Code transcripts and puts them in the HTML file. Both can describe your work, so check them before sharing the file. The event log does not store them.
 
 ## Where it lives
 

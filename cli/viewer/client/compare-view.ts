@@ -1,6 +1,7 @@
 import { StageInferrer } from '../../../hooks/process/stages/stage-inferrer'
 import { Dom } from './dom'
 import { Format } from './format'
+import { SavedGroups } from './saved-groups'
 import type { ViewerData } from './graph-view'
 import type { CompareMeasure, StatePatch, ViewState } from './state'
 import { ActivityMapper } from '../../../hooks/process/activity-map'
@@ -18,6 +19,9 @@ const MEASURES: [CompareMeasure, string][] = [['time', 'Active time'], ['output'
 const LEGEND = 'Green is lower than run A, red is higher. Stages that exist in only one run show a dash.'
 
 type Tone = 'good' | 'bad' | 'warn' | 'same' | ''
+/** something Run A or B can be: a run, or sessions taken together */
+interface Choice { id: string; label: string; sessions?: Set<string>; heading?: string }
+type Option = [value: string, text: string, heading?: string]
 interface Change { text: string; tone: Tone }
 interface Side { summary: RunSummary; extras: RunExtras }
 interface Cell { ms: number; output: number; loops: number }
@@ -27,7 +31,7 @@ export class CompareView {
 
   render(into: HTMLElement): void {
     Dom.clear(into)
-    const runs = CompareView.runs(this.data.events)
+    const runs = this.choices()
     if (runs.length === 0) {
       into.appendChild(Dom.el('p', { class: 'empty' }, 'No runs in this log.'))
       return
@@ -42,7 +46,7 @@ export class CompareView {
     const b = CompareView.pick(runs, this.state.compareB, 1)
     const measure = this.state.compareMeasure
     const choice = (name: string, value: string, patch: 'compareA' | 'compareB'): HTMLSelectElement => {
-      const el = CompareView.select(name, runs.map((r): [string, string] => [r.id, r.label]), value)
+      const el = CompareView.select(name, runs.map((r): Option => [r.id, r.label, r.heading]), value)
       el.addEventListener('change', () => this.update(into, { [patch]: el.value }))
       return el
     }
@@ -55,8 +59,9 @@ export class CompareView {
       Dom.el('span', { class: 'compare-measure' }, muted('Measure'), measureEl)))
 
     const input: FlagInputBase = { mapper: ActivityMapper.shared(this.data.config.mapping), config: this.data.config }
-    const sa = this.side(a, input)
-    const sb = this.side(b, input)
+    const of = (id: string): Choice => runs.find((r) => r.id === id) as Choice
+    const sa = this.side(of(a), input)
+    const sb = this.side(of(b), input)
     root.appendChild(CompareView.stats(sa, sb))
     root.appendChild(CompareView.table(sa, sb, measure, StageInferrer.order(this.data.config)))
     root.appendChild(Dom.el('p', { class: 'compare-legend' },
@@ -82,13 +87,22 @@ export class CompareView {
     })
   }
 
-  private static pick(runs: RunChoice[], id: string | null, fallback: number): string {
+  private static pick(runs: Choice[], id: string | null, fallback: number): string {
     return runs.some((r) => r.id === id) ? (id as string) : runs[fallback].id
   }
 
-  private static select(name: string, options: [string, string][], value: string): HTMLSelectElement {
+  private static select(name: string, options: Option[], value: string): HTMLSelectElement {
     const el = Dom.el('select', { 'data-control': name }) as HTMLSelectElement
-    for (const [v, text] of options) el.appendChild(Dom.el('option', { value: v }, text))
+    const groups = new Map<string, HTMLElement>()
+    for (const [v, text, heading] of options) {
+      let into: HTMLElement = el
+      if (heading) {
+        const have = groups.get(heading)
+        into = have ?? Dom.el('optgroup', { label: heading })
+        if (!have) el.appendChild(groups.set(heading, into).get(heading) as HTMLElement)
+      }
+      into.appendChild(Dom.el('option', { value: v }, text))
+    }
     el.value = value
     return el
   }
@@ -99,8 +113,30 @@ export class CompareView {
     this.render(into)
   }
 
-  private side(id: string, input: FlagInputBase): Side {
-    return { summary: RunComparison.summarize(this.data.events, id, input), extras: RunComparison.extras(this.data.events, id, input) }
+  private side({ id, sessions }: Choice, input: FlagInputBase): Side {
+    // sessions taken together are summed as one run of their own
+    const events = sessions ? this.data.events.filter((e) => sessions.has(e.session_id)).map((e) => ({ ...e, run_id: id })) : this.data.events
+    return { summary: RunComparison.summarize(events, id, input), extras: RunComparison.extras(events, id, input) }
+  }
+
+  /** saved groups, then branches, then runs */
+  private choices(): Choice[] {
+    const present = new Set(this.data.events.map((e) => e.session_id))
+    const group = (kind: string, name: string, ids: string[]): Choice[] => {
+      const sessions = new Set(ids.filter((id) => present.has(id)))
+      const label = `${name} (${sessions.size === 1 ? '1 session' : `${sessions.size} sessions`})`
+      const heading = kind === 'group' ? 'Saved groups' : 'Branches'
+      return sessions.size ? [{ id: `${kind}:${name}`, label, sessions, heading }] : []
+    }
+    const branches = new Map<string, string[]>()
+    for (const [id, branch] of Object.entries(this.data.sessionBranches ?? {})) branches.set(branch, [...(branches.get(branch) ?? []), id])
+    const picked = [
+      ...Object.entries(new SavedGroups(this.data.caseName ?? '').all()).flatMap(([name, ids]) => group('group', name, ids)),
+      ...[...branches].sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([name, ids]) => group('branch', name, ids)),
+    ]
+    // runs need a heading only beside something else
+    const runs = CompareView.runs(this.data.events)
+    return [...picked, ...(picked.length ? runs.map((r): Choice => ({ ...r, heading: 'Runs' })) : runs)]
   }
 
   private static stats(a: Side, b: Side): HTMLElement {

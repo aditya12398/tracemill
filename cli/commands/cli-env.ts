@@ -9,6 +9,8 @@ export interface CliEnv {
   now: () => number
   /** session titles by id; absent means ids are shown */
   sessionNames?: (ids: string[]) => Promise<Record<string, string>>
+  /** session id to its git branch */
+  sessionBranches?: (ids: string[]) => Promise<Record<string, string>>
   /** One line of input; null at EOF. Absent means no interactive input. */
   readLine?: () => Promise<string | null>
 }

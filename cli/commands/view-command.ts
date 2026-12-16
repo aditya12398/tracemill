@@ -21,7 +21,9 @@ export class ViewCommand {
     const dismissed = await CaseData.dismissed(env)
     const compare = a.flag('--compare')
     const other = compare === undefined ? undefined : { caseName: compare, events: await CaseData.events(env, compare, config) }
-    const sessionNames = await env.sessionNames?.([...new Set(events.map((e) => e.session_id))])
+    const ids = [...new Set(events.map((e) => e.session_id))]
+    const sessionNames = await env.sessionNames?.(ids)
+    const sessionBranches = await env.sessionBranches?.(ids)
     const html = await new ViewerBuilder().build({
       caseName: name,
       events,
@@ -31,6 +33,7 @@ export class ViewCommand {
       maxEvents: config.scale.maxEvents,
       other,
       sessionNames,
+      sessionBranches,
       apply: { cli: join(import.meta.dir, '..', 'main.ts'), caseName: name, root: env.eventsRoot },
     })
     const path = a.flag('--out') ?? `${env.pipelineDir}/viewer/${ViewCommand.fileName(name)}.html`
