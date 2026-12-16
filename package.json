@@ -1,9 +1,9 @@
 {
-  "name": "claude-process-view",
+  "name": "tracemill",
   "version": "0.1.8",
   "description": "Process log, folding process-graph viewer and retrospect for Claude Code sessions. One-command installer for the pipeline plugin.",
   "license": "MIT",
-  "bin": { "claude-process-view": "bin/install.mjs" },
+  "bin": { "tracemill": "bin/install.mjs" },
   "files": ["bin", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "hooks", "cli", "types", "tsconfig.json", "LICENSE", "README.md"],
   "engines": { "node": ">=18" },
   "keywords": ["claude-code", "plugin", "process-mining", "retrospect"]

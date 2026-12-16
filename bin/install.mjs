@@ -12,8 +12,8 @@ const parts = ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 
 
 const run = (args) => spawnSync('claude', args, { encoding: 'utf8' });
 const has = (cmd) => spawnSync(cmd, ['--version'], { encoding: 'utf8' }).status === 0;
-const say = (m) => console.log(`claude-process-view: ${m}`);
-const die = (m) => { console.error(`claude-process-view: ${m}`); process.exit(1); };
+const say = (m) => console.log(`tracemill: ${m}`);
+const die = (m) => { console.error(`tracemill: ${m}`); process.exit(1); };
 
 const cmd = process.argv[2] || 'install';
 
@@ -36,6 +36,6 @@ if (cmd === 'uninstall') {
   say('Run /process-view in a project to open its process graph.');
   if (!has('bun')) say('Note: the viewer needs bun. Install it from https://bun.sh');
 } else {
-  console.log('usage: npx claude-process-view [install|update|uninstall]');
+  console.log('usage: npx tracemill [install|update|uninstall]');
   process.exit(cmd === 'help' || cmd === '--help' ? 0 : 1);
 }

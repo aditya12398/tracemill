@@ -1,4 +1,4 @@
-# pipeline
+# Tracemill
 
 A Claude Code mod that records how your sessions actually run and shows it back as a process graph.
 
@@ -11,21 +11,21 @@ A Claude Code mod that records how your sessions actually run and shows it back 
 One command (needs Node 18+ and Claude Code):
 
 ```
-npx claude-process-view
+npx tracemill
 ```
 
-Update with `npx claude-process-view@latest update`. Remove with `npx claude-process-view uninstall` (your logs stay).
+Update with `npx tracemill@latest update`. Remove with `npx tracemill uninstall` (your logs stay).
 
 Or from the GitHub marketplace, inside Claude Code (2.1.275 or later):
 
 ```
-/plugin install pipeline --marketplace ytann/pipeline
+/plugin install pipeline --marketplace ytann/tracemill
 ```
 
 From a shell:
 
 ```
-claude plugin install pipeline --marketplace ytann/pipeline
+claude plugin install pipeline --marketplace ytann/tracemill
 ```
 
 The viewer needs [bun](https://bun.sh). Recording and the pane do not.
