@@ -1,0 +1,112 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { mkdtempSync, rmSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { NodeFileStore } from './node-file-store'
+import { DEFAULT_CONFIG } from '../hooks/process/config'
+import { EventStore } from '../hooks/process/event-store'
+import { SCHEMA_VERSION } from '../hooks/process/event'
+import type { ProcessEvent } from '../hooks/process/event'
+
+let root = ''
+
+beforeAll(() => {
+  root = mkdtempSync(join(tmpdir(), 'node-file-store-'))
+})
+
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true })
+})
+
+test('node file store: missing files read as null, 0 and []', async () => {
+  const store = new NodeFileStore()
+  const missing = join(root, 'nothing', 'x.jsonl')
+  expect(await store.read(missing)).toBeNull()
+  expect(await store.readFrom(missing, 0)).toBeNull()
+  expect(await store.readGz(missing)).toBeNull()
+  expect(await store.size(missing)).toBe(0)
+  expect(await store.list(join(root, 'nothing'))).toEqual([])
+})
+
+test('node file store: append creates folders and reads back', async () => {
+  const store = new NodeFileStore()
+  const path = join(root, 'a', 'b', 's1.jsonl')
+  await store.append(path, 'one\n')
+  await store.append(path, 'two\n')
+  expect(await store.read(path)).toBe('one\ntwo\n')
+  expect(await store.size(path)).toBe(8)
+  expect(await store.readFrom(path, 4)).toBe('two\n')
+  expect(await store.list(join(root, 'a', 'b'))).toEqual(['s1.jsonl'])
+})
+
+test('node file store: write, rename, remove', async () => {
+  const store = new NodeFileStore()
+  const from = join(root, 'ops', 'from.txt')
+  const to = join(root, 'ops', 'to.txt')
+  await store.write(from, 'hello')
+  await store.rename(from, to)
+  expect(await store.read(from)).toBeNull()
+  expect(await store.read(to)).toBe('hello')
+  await store.remove(to)
+  expect(await store.read(to)).toBeNull()
+  await store.remove(to)
+})
+
+test('node file store: gzip writes the target, removes the source, readGz reads it back', async () => {
+  const store = new NodeFileStore()
+  const from = join(root, 'gz', 's2.1.jsonl')
+  await store.write(from, 'packed text\n')
+  await store.gzip(from, `${from}.gz`)
+  expect(existsSync(from)).toBe(false)
+  expect(existsSync(`${from}.gz`)).toBe(true)
+  expect(await store.readGz(`${from}.gz`)).toBe('packed text\n')
+  expect(await store.readGz(join(root, 'gz', 'none.gz'))).toBeNull()
+})
+
+test('node file store: rotation through EventStore keeps every event readable', async () => {
+  const warnings: string[] = []
+  const store = new EventStore({
+    files: new NodeFileStore(),
+    root: join(root, 'events'),
+    config: { ...DEFAULT_CONFIG, rotation: { maxBytes: 200, keep: 5 } },
+    warn: (m) => warnings.push(m),
+  })
+  const all: ProcessEvent[] = []
+  for (let i = 0; i < 6; i++) {
+    const batch = [event(i)]
+    all.push(...batch)
+    await store.append('case1', 's3', batch)
+  }
+  const names = await new NodeFileStore().list(join(root, 'events', 'case1'))
+  expect(names.some((n) => n.endsWith('.jsonl.gz'))).toBe(true)
+  const read = await store.readCase('case1')
+  expect(read.map((e) => e.id).sort()).toEqual(all.map((e) => e.id).sort())
+  expect(warnings).toEqual([])
+})
+
+function event(i: number): ProcessEvent {
+  return {
+    v: SCHEMA_VERSION,
+    id: `s3:e${i}`,
+    ts: 1000 + i,
+    run_id: 'case1:run-1',
+    session_id: 's3',
+    task_id: 'T-1',
+    case: 'case1',
+    stage: 'Requirements',
+    event_type: 'tool_call',
+    raw_tool: 'Read',
+    command_head: '',
+    command_sub: '',
+    file_paths: ['/x/y.ts'],
+    actor: { kind: 'main' },
+    intent: 'read a file',
+    outcome: { status: 'ok' },
+    tokens: { input: 1, output: 2, cache_read: 0, cache_write: 0 },
+    duration_ms: 5,
+    commit_sha: '',
+    source: 'live',
+    approximate: false,
+  }
+}

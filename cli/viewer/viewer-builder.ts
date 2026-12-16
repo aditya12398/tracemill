@@ -1,0 +1,76 @@
+import { join } from 'node:path'
+
+import { EventCodec, type Packed } from './client/event-codec'
+import { STYLE } from './client/style'
+import type { ProcessConfig } from '../../hooks/process/config'
+import type { ProcessEvent } from '../../hooks/process/event'
+
+export interface ViewerInput {
+  caseName: string
+  events: ProcessEvent[]
+  config: ProcessConfig
+  dismissed: string[]
+  generatedAt: number
+  maxEvents: number
+  other?: { caseName: string; events: ProcessEvent[] }
+}
+
+interface EmbeddedData {
+  caseName: string
+  events: Packed
+  config: ProcessConfig
+  dismissed: string[]
+  generatedAt: number
+  truncated: { shown: number; total: number } | null
+  other?: { caseName: string; events: Packed }
+}
+
+export class ViewerBuilder {
+  async build(i: ViewerInput): Promise<string> {
+    const { events, truncated } = ViewerBuilder.window(i.events, i.maxEvents)
+    const data: EmbeddedData = {
+      caseName: i.caseName,
+      events: EventCodec.encode(events),
+      config: i.config,
+      dismissed: i.dismissed,
+      generatedAt: i.generatedAt,
+      truncated,
+      other: i.other && { caseName: i.other.caseName, events: EventCodec.encode(i.other.events) },
+    }
+    const json = JSON.stringify(data).replace(/</g, '\\u003c')
+    const client = await ViewerBuilder.bundle()
+    return [
+      '<!doctype html>',
+      '<html lang="en">',
+      '<head>',
+      '<meta charset="utf-8">',
+      '<meta name="viewport" content="width=device-width, initial-scale=1">',
+      '<title>Process viewer</title>',
+      `<style>${STYLE}</style>`,
+      '</head>',
+      '<body>',
+      '<div id="app"></div>',
+      `<script id="data" type="application/json">${json}</script>`,
+      `<script>${client}</script>`,
+      '</body>',
+      '</html>',
+      '',
+    ].join('\n')
+  }
+
+  private static window(events: ProcessEvent[], max: number): { events: ProcessEvent[]; truncated: EmbeddedData['truncated'] } {
+    if (events.length <= max) return { events, truncated: null }
+    const kept = events.slice().sort((a, b) => a.ts - b.ts).slice(-max)
+    return { events: kept, truncated: { shown: kept.length, total: events.length } }
+  }
+
+  private static async bundle(): Promise<string> {
+    const result = await Bun.build({
+      entrypoints: [join(import.meta.dir, 'client', 'main.ts')],
+      target: 'browser',
+      minify: true,
+    })
+    if (!result.success) throw new Error(result.logs.map(String).join('\n'))
+    return await result.outputs[0].text()
+  }
+}

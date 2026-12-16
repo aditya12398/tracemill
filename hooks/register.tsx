@@ -1,0 +1,258 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import { Chart, HEIGHT } from './chart'
+import { FlowLog, NAMES, type AgentStatus } from './flow'
+import { HookRecorder, type RecorderHost } from './process-recorder'
+
+const PANE = 'pipeline'
+const TICK_MS = 120
+const view = atom({ plugin: 'pipeline', key: 'view' } as const, { line: '', ask: '', mood: '' }, { shape: 'view-2' })
+// per session, so one terminal never picks up another's project
+const chosen = atom({ plugin: 'pipeline', key: 'folder' } as const, '', { shape: 'folder-1' })
+
+type Live = { log: FlowLog | null; folder: string; saved: string; tick: number; columns: number }
+
+// this session's copy; the record that survives it is the JSON file
+const live: Live = { log: null, folder: '', saved: '', tick: 0, columns: 62 }
+const recorder = new HookRecorder()
+
+function hostOf($: EngineInterface): RecorderHost {
+  return {
+    now: () => $.clock.now(),
+    home: async () => (await $.env.get('HOME')) ?? '',
+    transcriptPath: async () => (await $.session.info()).transcriptPath,
+    fs: {
+      read: (path, options) => $.fs.read(path, options),
+      write: (path, data) => $.fs.write(path, data),
+      stat: (path) => $.fs.stat(path),
+      list: (path) => $.fs.list(path),
+    },
+    every: (ms, work) => {
+      $.clock.every(ms, work)
+    },
+    toast: (text) => $.ui.toast(text),
+  }
+}
+
+/** A recorder fault must never change what a hook answers. */
+async function quietly(work: () => unknown): Promise<void> {
+  try {
+    await work()
+  } catch {
+    /* the recorder warns for itself */
+  }
+}
+
+async function readText($: EngineInterface, path: string): Promise<string | null> {
+  try {
+    return String(await $.fs.read(path))
+  } catch {
+    return null
+  }
+}
+
+async function recordPath($: EngineInterface, name: string): Promise<string> {
+  return `${await $.env.get('HOME')}/.claude/pipeline/${name}.json`
+}
+
+async function save($: EngineInterface): Promise<void> {
+  if (!live.log) return
+  const text = JSON.stringify(live.log.data)
+  if (text === live.saved) return
+  live.saved = text
+  await $.fs.write(await recordPath($, live.log.data.project), text)
+}
+
+async function show($: EngineInterface): Promise<void> {
+  const log = live.log
+  if (!log) return
+  const mood = log.mood(await $.clock.now())
+  const count = log.running().length
+  const agents = count ? ` · ${count} agent${count > 1 ? 's' : ''}` : ''
+  const { project, stage } = log.data
+  const isYours = mood === 'waiting' || mood === 'asleep'
+  const ask = isYours && log.data.next ? `→ ${log.data.next}` : ''
+  const label = log.data.label ? ` · ${log.data.label}` : ''
+  const line = `${project}  ${Chart.dots(stage)}  ${stage + 1}/11 ${NAMES[stage]}${label}${agents}`
+  const current = await read($, view)
+  if (current.line !== line || current.ask !== ask || current.mood !== mood) await update($, view, () => ({ line, ask, mood }))
+}
+
+/** Re-read the manifest, keep the record on disk, refresh the strip. */
+async function refresh($: EngineInterface): Promise<void> {
+  if (!live.log) return
+  const text = await readText($, `${live.folder}/PROJECT_MANIFEST.md`)
+  const stage = text === null ? null : FlowLog.stageOf(text)
+  if (stage !== null) {
+    const now = await $.clock.now()
+    const moved = live.log.setStage(stage, now)
+    recorder.onStage(NAMES[live.log.data.stage] ?? '', now, moved)
+  }
+  if (text !== null) {
+    live.log.data.next = FlowLog.nextOf(text)
+    live.log.data.label = FlowLog.labelOf(text)
+  }
+  await save($)
+  await show($)
+}
+
+async function open($: EngineInterface, path: string): Promise<boolean> {
+  const folder = path.replace(/\/+$/, '')
+  const text = await readText($, `${folder}/PROJECT_MANIFEST.md`)
+  if (text === null) return false
+  if (folder !== live.folder) {
+    const name = folder.split('/').pop() ?? 'project'
+    const record = await readText($, await recordPath($, name))
+    live.folder = folder
+    live.log = FlowLog.restore(record, name, await $.clock.now())
+    live.saved = ''
+    const stage = FlowLog.stageOf(text)
+    // the first look at a project is not a move: no walk
+    if (stage !== null && record === null) live.log.data.stage = live.log.data.from = stage
+    await update($, chosen, () => folder)
+  }
+  await refresh($)
+  return true
+}
+
+export const register: Register = on => {
+  Object.assign(live, { log: null, folder: '', saved: '', tick: 0, columns: 62 })
+
+  on('session.start', async ($, e, next) => {
+    await quietly(() => recorder.start(hostOf($), () => live.folder || e.cwd))
+    await $.command.register({ name: 'pipeline', description: 'Show the pipeline flowchart (optionally: a project folder)' })
+    await $.command.register({ name: 'process-view', description: 'Build the process viewer for this project (or a given case) and open it' })
+    // this session's own choice (kept across reloads), else the folder it runs in
+    const mine = await read($, chosen)
+    if (!(mine && (await open($, mine))) && !(await open($, e.cwd))) await update($, view, () => ({ line: '', ask: '', mood: '' }))
+    $.clock.every(TICK_MS, async () => {
+      if (!live.log) return
+      live.tick++
+      const canvas = new Chart(live.log).draw(await $.clock.now(), live.tick, live.columns)
+      await $.ui.blit({ requestId: PANE, key: 'chart', cells: canvas.encode() })
+      if (live.tick % 8 === 0) await refresh($)
+    })
+    return next(e)
+  })
+
+  on('command.run', { command: 'pipeline' }, async ($, e) => {
+    const asked = (e.args ?? '').trim()
+    const home = (await $.env.get('HOME')) ?? ''
+    const path = asked.replace(/^~/, home)
+    const full = !asked || path.startsWith('/') ? path : `${await $.session.cwd()}/${path}`
+    if (asked && !(await open($, full))) return { text: `No PROJECT_MANIFEST.md in ${asked}.` }
+    const opened = await $.ui.open({ id: PANE, title: 'Pipeline' })
+    if (!live.log) return { text: 'Pipeline: no project yet. /pipeline <folder>' }
+    const mood = Chart.words(live.log.mood(await $.clock.now()))
+    // A pane opened on a narrow terminal is not drawn; say so instead of showing nothing.
+    const why = opened.isPlaced ? '' : ` (${mood}). The chart is not shown: ${opened.reason}`
+    return { text: `Pipeline: ${live.log.data.project}${why}` }
+  })
+
+  on('command.run', { command: 'process-view' }, async ($, e) => {
+    const asked = (e.args ?? '').trim()
+    const name = asked || ((await $.session.cwd()).replace(/\/+$/, '').split('/').pop() ?? '')
+    const built = await $.process.run(['bun', `${$.plugin.root}/cli/main.ts`, 'view', name])
+    if (built.exitCode !== 0) {
+      const missing = built.exitCode === 127 || /not found|ENOENT/i.test(built.stderr)
+      return { text: missing ? 'The viewer needs bun. Install it from https://bun.sh, then run /process-view again.' : `Viewer failed: ${built.stderr.trim() || built.stdout.trim()}` }
+    }
+    const path = /^wrote (.+)$/m.exec(built.stdout)?.[1] ?? ''
+    const count = /^(\d+) events$/m.exec(built.stdout)?.[1] ?? '0'
+    const platform = (await $.session.machine()).system
+    await quietly(() => $.process.run([platform === 'Darwin' ? 'open' : 'xdg-open', path]))
+    return { text: `Viewer for ${name}: ${path} (${count} events). Opened in your browser.` }
+  })
+
+  on('tool.check', async ($, e, next) => {
+    const verdict = await next(e)
+    await quietly(async () => recorder.onToolCheck(await $.clock.now(), e, verdict))
+    return verdict
+  })
+
+  on('tool.call', async ($, e, next) => {
+    const ran = await next(e)
+    await quietly(async () => recorder.onToolCall(await $.clock.now(), e, ran))
+    const path = 'file_path' in e && typeof e.file_path === 'string' ? e.file_path : ''
+    if (path.endsWith('/PROJECT_MANIFEST.md')) await open($, path.slice(0, -'/PROJECT_MANIFEST.md'.length))
+    if (live.log && (e.tool === 'Write') && /\/docs\/tickets\/[^/]+\.md$/.test(path) && path.startsWith(`${live.folder}/`)) {
+      live.log.ticket(path, await $.clock.now())
+      await save($)
+    }
+    return ran
+  })
+
+  on('agent.spawn', async ($, e, next) => {
+    const started = await next(e)
+    await quietly(async () => recorder.onSpawn(await $.clock.now(), e, started.agentId ?? ''))
+    if (live.log && started.agentId) {
+      live.log.spawn({ id: started.agentId, type: e.subagentType, description: e.description }, await $.clock.now())
+      await save($)
+      await show($)
+    }
+    return started
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (live.log) {
+      if (e.agentId) live.log.agentResume(e.agentId)
+      else live.log.turnStart(await $.clock.now())
+      await show($)
+    }
+    return next(e)
+  })
+
+  on('agent.report', async ($, e, next) => {
+    const out = await next(e)
+    await quietly(async () => recorder.onReport(await $.clock.now(), e))
+    return out
+  })
+
+  on('session.end', async ($, e, next) => {
+    const out = await next(e)
+    await quietly(() => recorder.sync(true))
+    return out
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    if (live.log) {
+      const now = await $.clock.now()
+      const status: AgentStatus = e.reason === 'answer' ? 'completed' : e.reason === 'aborted' ? 'stopped' : 'failed'
+      if (e.agentId) live.log.agentEnd(e.agentId, status, now)
+      else live.log.turnEnd(now)
+      await refresh($)
+    }
+    const out = await next(e)
+    if (!e.agentId) await quietly(() => recorder.sync())
+    return out
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Text, Raster } = $.ui.resolve(e) as any
+    await read($, view) // redraw when the project or stage changes
+    if (!live.log) return <Text dimColor>No project yet. Type /pipeline followed by the project folder.</Text>
+    if (e.surface !== 'terminal') return <Text>{(await read($, view)).line}</Text>
+    // a resize redraws the pane, and the timer then paints at the new width
+    live.columns = e.props.bodyColumns
+    const canvas = new Chart(live.log).draw(await $.clock.now(), live.tick, live.columns)
+    return <Raster key="chart" columns={canvas.width} rows={HEIGHT} cells={canvas.encode()} />
+  })
+
+  // the right end of the model and ctx row under the prompt
+  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    const { line, ask, mood } = await read($, view)
+    if (!line) return next(e)
+    const { Box, Text } = $.ui.resolve(e) as any
+    const color = mood === 'stuck' ? 'error' : mood === 'waiting' ? 'warning' : mood === 'delegating' ? 'suggestion' : 'claude'
+    return (
+      <Box flexDirection="row" justifyContent="space-between" width={e.props.columns}>
+        <Box flexShrink={1}>{await next(e)}</Box>
+        <Box flexDirection="column" alignItems="flex-end" flexShrink={1} marginLeft={2}>
+          <Text color={color} wrap="truncate">{line}</Text>
+          {ask ? <Text color={color} wrap="truncate">{ask}</Text> : null}
+        </Box>
+      </Box>
+    )
+  })
+}

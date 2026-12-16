@@ -1,0 +1,128 @@
+import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { createInterface } from 'node:readline'
+
+import { Backfill } from './backfill'
+import { ApplyCommand } from './commands/apply-command'
+import { CliArgs } from './commands/cli-args'
+import type { CliEnv } from './commands/cli-env'
+import { CompareCommand } from './commands/compare-command'
+import { FlagsCommand } from './commands/flags-command'
+import { ProposalsCommand } from './commands/proposals-command'
+import { ViewCommand } from './commands/view-command'
+import { NodeFileStore } from './node-file-store'
+import { Totals } from './totals'
+import { ConfigLoader } from '../hooks/process/config'
+import { EventStore } from '../hooks/process/event-store'
+
+const USAGE = [
+  'usage:',
+  '  bun cli/main.ts backfill <projectFolder> [--out <eventsRoot>] [--until <ISO time>]',
+  '  bun cli/main.ts totals --root <eventsRoot> --case <name> [--until <ISO time>]',
+  '  bun cli/main.ts view <case> [--root <eventsRoot>] [--out <file>] [--compare <case2>]',
+  '  bun cli/main.ts flags <case> [--root <eventsRoot>]',
+  '  bun cli/main.ts proposals <case> [--root <eventsRoot>]',
+  '  bun cli/main.ts compare <caseA> <caseB> [--root <eventsRoot>]',
+  '  bun cli/main.ts apply <proposal id> --text "<text>" [--case <case>] [--root <eventsRoot>]',
+].join('\n')
+
+const home = homedir()
+const pipelineDir = `${home}/.claude/pipeline`
+
+function parse(args: string[]): { positional: string[]; flags: Map<string, string> } {
+  const positional: string[] = []
+  const flags = new Map<string, string>()
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a.startsWith('--') && i + 1 < args.length) {
+      flags.set(a, args[i + 1])
+      i++
+    } else positional.push(a)
+  }
+  return { positional, flags }
+}
+
+async function config(): Promise<ReturnType<typeof ConfigLoader.merge>> {
+  try {
+    return ConfigLoader.merge(JSON.parse(await readFile(`${pipelineDir}/process-config.json`, 'utf8')))
+  } catch {
+    return ConfigLoader.merge(null)
+  }
+}
+
+function until(flags: Map<string, string>): number | undefined | null {
+  const raw = flags.get('--until')
+  if (raw === undefined) return undefined
+  const ms = Date.parse(raw)
+  return Number.isNaN(ms) ? null : ms
+}
+
+async function backfill(args: string[]): Promise<number> {
+  const { positional, flags } = parse(args)
+  const end = until(flags)
+  if (positional.length !== 1 || end === null) return fail('backfill needs <projectFolder> and a valid --until')
+  const report = await new Backfill().run({
+    projectFolder: positional[0],
+    projectsDir: `${home}/.claude/projects`,
+    pipelineDir,
+    eventsRoot: flags.get('--out') ?? `${pipelineDir}/events`,
+    config: await config(),
+    until: end,
+  })
+  console.log(JSON.stringify(report, null, 2))
+  return 0
+}
+
+async function totals(args: string[]): Promise<number> {
+  const { flags } = parse(args)
+  const root = flags.get('--root')
+  const name = flags.get('--case')
+  const end = until(flags)
+  if (root === undefined || name === undefined || end === null) return fail('totals needs --root, --case and a valid --until')
+  const store = new EventStore({ files: new NodeFileStore(), root, config: await config(), warn: (m) => console.error(m) })
+  const events = (await store.readCase(name)).filter((e) => end === undefined || e.ts <= end)
+  console.log(JSON.stringify(Totals.summarize(events)))
+  return 0
+}
+
+function readStdinLine(): Promise<string | null> {
+  return new Promise((resolve) => {
+    const rl = createInterface({ input: process.stdin })
+    rl.once('line', (line) => {
+      rl.close()
+      resolve(line)
+    })
+    rl.once('close', () => resolve(null))
+  })
+}
+
+function viewerEnv(args: string[]): CliEnv {
+  return {
+    pipelineDir,
+    eventsRoot: new CliArgs(args).flag('--root') ?? `${pipelineDir}/events`,
+    out: (s) => console.log(s),
+    err: (s) => console.error(s),
+    files: new NodeFileStore(),
+    now: () => Date.now(),
+    readLine: readStdinLine,
+  }
+}
+
+function fail(message: string): number {
+  console.error(`${message}\n${USAGE}`)
+  return 2
+}
+
+async function main(argv: string[]): Promise<number> {
+  const [command, ...rest] = argv
+  if (command === 'backfill') return backfill(rest)
+  if (command === 'totals') return totals(rest)
+  if (command === 'view') return ViewCommand.run(rest, viewerEnv(rest))
+  if (command === 'flags') return FlagsCommand.run(rest, viewerEnv(rest))
+  if (command === 'proposals') return ProposalsCommand.run(rest, viewerEnv(rest))
+  if (command === 'compare') return CompareCommand.run(rest, viewerEnv(rest))
+  if (command === 'apply') return ApplyCommand.run(rest, viewerEnv(rest))
+  return fail('unknown command')
+}
+
+process.exitCode = await main(process.argv.slice(2))

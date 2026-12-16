@@ -1,0 +1,45 @@
+import { ViewerBuilder } from '../viewer/viewer-builder'
+import { CaseData } from './case-data'
+import { CliArgs } from './cli-args'
+import type { CliEnv } from './cli-env'
+
+const USAGE = 'usage: view <case> [--out <file>] [--compare <case2>] [--root <eventsRoot>]'
+
+export class ViewCommand {
+  static async run(args: string[], env: CliEnv): Promise<number> {
+    const a = new CliArgs(args)
+    const [name] = a.positional
+    if (name === undefined || a.positional.length !== 1) {
+      env.err(USAGE)
+      return 2
+    }
+    const { config, warning } = await CaseData.config(env)
+    if (warning !== null) env.err(warning)
+    const events = await CaseData.events(env, name, config)
+    const dismissed = await CaseData.dismissed(env)
+    const compare = a.flag('--compare')
+    const other = compare === undefined ? undefined : { caseName: compare, events: await CaseData.events(env, compare, config) }
+    const html = await new ViewerBuilder().build({
+      caseName: name,
+      events,
+      config,
+      dismissed,
+      generatedAt: env.now(),
+      maxEvents: config.scale.maxEvents,
+      other,
+    })
+    const path = a.flag('--out') ?? `${env.pipelineDir}/viewer/${ViewCommand.fileName(name)}.html`
+    await env.files.write(path, html)
+    env.out(`wrote ${path}`)
+    env.out(`${events.length} events`)
+    if (events.length === 0) env.out(`no events found for ${name}`)
+    if (events.length > config.scale.maxEvents) {
+      env.out(`warning: viewer shows a subset, the last ${config.scale.maxEvents} of ${events.length} events`)
+    }
+    return 0
+  }
+
+  private static fileName(caseName: string): string {
+    return caseName.replace(/[^A-Za-z0-9._-]/g, '_')
+  }
+}

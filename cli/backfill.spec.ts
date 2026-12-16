@@ -1,0 +1,236 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { Backfill } from './backfill'
+import type { BackfillOptions, BackfillReport } from './backfill'
+import { NodeFileStore } from './node-file-store'
+import { Totals } from './totals'
+import { ConfigLoader } from '../hooks/process/config'
+import { EventStore } from '../hooks/process/event-store'
+import type { ProcessEvent } from '../hooks/process/event'
+import { TranscriptFixture } from '../hooks/process/fixtures/transcript-fixture'
+
+const CASE = 'expense-app'
+const SESSION_ID = 'sess-1'
+
+interface Setup { root: string; project: string; projects: string; pipeline: string; events: string; sha1: string; sha2: string }
+
+const at = (hms: string): string => `2026-12-15T${hms}Z`
+const ms = (hms: string): number => Date.parse(at(hms))
+const usage = (input: number, output: number, cacheRead: number) => ({
+  input_tokens: input,
+  output_tokens: output,
+  cache_read_input_tokens: cacheRead,
+  cache_creation_input_tokens: 0,
+})
+
+let base: Setup
+let report: BackfillReport
+let events: ProcessEvent[]
+
+beforeAll(async () => {
+  base = setup(false)
+  report = await run(base)
+  events = await readCase(base)
+})
+
+afterAll(() => {
+  rmSync(base.root, { recursive: true, force: true })
+})
+
+test('backfill: one event of each type from the transcript, pipeline and git', () => {
+  const counts: Record<string, number> = {}
+  for (const e of events) counts[e.event_type] = (counts[e.event_type] ?? 0) + 1
+  expect(counts).toEqual({
+    session_start: 1,
+    user_prompt: 1,
+    tool_call: 3,
+    commit: 2,
+    agent_spawn: 1,
+    agent_return: 1,
+    model_turn: 1,
+    decision: 1,
+    context_loss: 1,
+    stage_move: 2,
+  })
+  expect(events.length).toBe(14)
+})
+
+test('backfill: the commit that appears in the transcript is not repeated, the git-only one is approximate', () => {
+  const commits = events.filter((e) => e.event_type === 'commit')
+  const fromGit = commits.find((e) => e.commit_sha === base.sha2)
+  expect(fromGit?.approximate).toBe(true)
+  expect(fromGit?.intent).toBe('second')
+  expect(commits.filter((e) => e.commit_sha.slice(0, 7) === base.sha1.slice(0, 7))).toHaveLength(1)
+})
+
+test('backfill: stage moves are approximate and carry the pipeline stage', () => {
+  const moves = events.filter((e) => e.event_type === 'stage_move')
+  expect(moves.map((e) => e.intent)).toEqual(['moved on to Visual scope', 'moved on to Backend'])
+  expect(moves.every((e) => e.approximate)).toBe(true)
+  expect(moves.map((e) => e.stage)).toEqual(['Visual scope', 'Backend'])
+})
+
+test('backfill: events are from the backfill source with the case name', () => {
+  for (const e of events) {
+    expect(e.source).toBe('backfill')
+    expect(e.case).toBe(CASE)
+    expect(e.session_id).toBe(SESSION_ID)
+  }
+  expect(events.find((e) => e.event_type === 'user_prompt')?.approximate).toBe(false)
+})
+
+test('backfill: gaps are the meta-only agent', () => {
+  expect(report.sessions).toBe(1)
+  expect(report.agentRuns).toBe(1)
+  expect(report.events).toBe(14)
+  expect(report.gaps).toEqual([{ agentId: 'ag2', reason: 'transcript missing' }])
+})
+
+test('backfill: the report is also written next to the events', () => {
+  const written = JSON.parse(readFileSync(join(base.events, CASE, 'backfill-report.json'), 'utf8'))
+  expect(written).toEqual(report)
+})
+
+test('backfill: totals equal hand-computed values', () => {
+  // tokens: msg-1 100 out, msg-2 50 out, msg-3 20 out, msg-4 30 out; agent a-1 30 out;
+  // the agent_return event carries no tokens (they are on the agent's inner events)
+  expect(Totals.summarize(events)).toEqual({
+    events: 14,
+    model_calls: 5,
+    output_tokens: 230,
+    agent_output_tokens: 30,
+    agent_runs: 1,
+    decisions: 1,
+    compactions: 1,
+    commits: 2,
+    friction: 0,
+  })
+})
+
+test('backfill: a second run gives identical events and report', async () => {
+  const again = await run(base)
+  expect(again).toEqual(report)
+  expect(JSON.stringify(await readCase(base))).toBe(JSON.stringify(events))
+})
+
+test('backfill: until drops events after the time', async () => {
+  const cut = setup(false, 'cut')
+  const partial = await run(cut, ms('10:00:47'))
+  const kept = await readCase(cut)
+  expect(kept.every((e) => e.ts <= ms('10:00:47'))).toBe(true)
+  expect(kept.filter((e) => e.event_type === 'stage_move')).toHaveLength(1)
+  expect(partial.agentRuns).toBe(1)
+  rmSync(cut.root, { recursive: true, force: true })
+})
+
+test('backfill: agent meta that is not JSON is a bad meta gap', async () => {
+  const bad = setup(true)
+  const result = await run(bad)
+  expect(result.gaps).toEqual([
+    { agentId: 'ag2', reason: 'transcript missing' },
+    { agentId: 'ag3', reason: 'bad meta' },
+  ])
+  rmSync(bad.root, { recursive: true, force: true })
+})
+
+test('backfill: no sessions gives a zero report', async () => {
+  const empty = setup(false, 'empty')
+  rmSync(empty.projects, { recursive: true, force: true })
+  mkdirSync(empty.projects)
+  const result = await run(empty)
+  expect(result).toEqual({ sessions: 0, events: 0, agentRuns: 0, gaps: [] })
+  rmSync(empty.root, { recursive: true, force: true })
+})
+
+function setup(badMeta: boolean, tag = 'main'): Setup {
+  const root = mkdtempSync(join(tmpdir(), `backfill-${tag}-`))
+  const project = join(root, 'work', CASE)
+  mkdirSync(project, { recursive: true })
+  git(project, ['init', '-q'])
+  writeFileSync(join(project, 'a.txt'), 'a')
+  git(project, ['add', '-A'])
+  git(project, ['commit', '-q', '-m', 'first'])
+  const sha1 = git(project, ['rev-parse', 'HEAD']).trim()
+  writeFileSync(join(project, 'b.txt'), 'b')
+  git(project, ['add', '-A'])
+  git(project, ['commit', '-q', '-m', 'second'])
+  const sha2 = git(project, ['rev-parse', 'HEAD']).trim()
+
+  const projects = join(root, 'projects')
+  const slug = join(projects, '-work-expense-app')
+  const agents = join(slug, SESSION_ID, 'subagents')
+  mkdirSync(agents, { recursive: true })
+  writeFileSync(join(slug, `${SESSION_ID}.jsonl`), session(project, sha1))
+  writeFileSync(join(agents, 'agent-ag1.jsonl'), agent())
+  writeFileSync(join(agents, 'agent-ag1.meta.json'), JSON.stringify({ agentType: 'Explore', description: 'look', model: 'claude-x' }))
+  writeFileSync(join(agents, 'agent-ag2.meta.json'), JSON.stringify({ agentType: 'Plan', description: 'plan', model: 'claude-x' }))
+  if (badMeta) {
+    writeFileSync(join(agents, 'agent-ag3.jsonl'), agent())
+    writeFileSync(join(agents, 'agent-ag3.meta.json'), 'not json')
+  }
+
+  const pipeline = join(root, 'pipeline')
+  mkdirSync(pipeline, { recursive: true })
+  writeFileSync(join(pipeline, `${CASE}.json`), JSON.stringify({
+    project: CASE,
+    events: [
+      { at: ms('10:00:25'), what: 'moved on to Visual scope' },
+      { at: ms('10:00:52'), what: 'moved on to Backend' },
+    ],
+  }))
+  return { root, project, projects, pipeline, events: join(root, 'events'), sha1, sha2 }
+}
+
+function session(project: string, sha1: string): string {
+  return new TranscriptFixture()
+    .raw({ type: 'user', uuid: 'p1', timestamp: at('10:00:00'), cwd: project, message: { role: 'user', content: 'build it' } })
+    .assistant({ msgId: 'msg-1', ts: at('10:00:10'), tools: [{ id: 'b1', name: 'Bash', input: { command: 'git commit -m first' } }], usage: usage(10, 100, 1000) })
+    .toolResult({ id: 'b1', ts: at('10:00:20'), content: `[main ${sha1.slice(0, 7)}] first\n 1 file changed` })
+    .assistant({ msgId: 'msg-2', ts: at('10:00:30'), tools: [{ id: 'spawn-1', name: 'Agent', input: { subagent_type: 'Explore', description: 'look' } }], usage: usage(0, 50, 0) })
+    .toolResult({ id: 'spawn-1', ts: at('10:00:40'), content: 'done\nagentId: ag1' })
+    .assistant({ msgId: 'msg-3', ts: at('10:00:45'), text: 'thinking', usage: usage(0, 20, 0) })
+    .assistant({
+      msgId: 'msg-4',
+      ts: at('10:00:50'),
+      tools: [{ id: 'q1', name: 'AskUserQuestion', input: { questions: [{ question: 'Which?', header: 'Pick', options: [{ label: 'A', description: 'a' }, { label: 'B', description: 'b' }], multiSelect: false }] } }],
+      usage: usage(0, 30, 0),
+    })
+    .toolResult({ id: 'q1', ts: at('10:00:55'), content: 'A' })
+    .compact(at('10:01:00'), 'auto')
+    .toString()
+}
+
+function agent(): string {
+  return new TranscriptFixture()
+    .assistant({ msgId: 'a-1', ts: at('10:00:41'), tools: [{ id: 'r1', name: 'Read', input: { file_path: '/x/a.ts' } }], usage: usage(5, 30, 0) })
+    .toolResult({ id: 'r1', ts: at('10:00:42'), content: 'ok' })
+    .toString()
+}
+
+function git(cwd: string, args: string[]): string {
+  return execFileSync('git', ['-C', cwd, '-c', 'user.name=test', '-c', 'user.email=test@example.com', ...args], { encoding: 'utf8' })
+}
+
+function options(s: Setup, until?: number): BackfillOptions {
+  return {
+    projectFolder: s.project,
+    projectsDir: s.projects,
+    pipelineDir: s.pipeline,
+    eventsRoot: s.events,
+    config: ConfigLoader.merge(null),
+    until,
+  }
+}
+
+function run(s: Setup, until?: number): Promise<BackfillReport> {
+  return new Backfill().run(options(s, until))
+}
+
+async function readCase(s: Setup): Promise<ProcessEvent[]> {
+  const store = new EventStore({ files: new NodeFileStore(), root: s.events, config: ConfigLoader.merge(null), warn: (m) => { throw new Error(m) } })
+  return store.readCase(CASE)
+}

@@ -1,0 +1,205 @@
+import { basename, join } from 'node:path'
+
+import { GitLog } from './git-log'
+import { NodeFileStore } from './node-file-store'
+import { TranscriptFolder } from './transcript-folder'
+import type { SessionEntry } from './transcript-folder'
+import { AgentRunReader } from '../hooks/process/agent-run-reader'
+import { AgentLinker } from '../hooks/process/agent-linker'
+import type { ProcessConfig } from '../hooks/process/config'
+import { EventEnricher } from '../hooks/process/event-enricher'
+import type { ReadEvent } from '../hooks/process/event'
+import { EventStore } from '../hooks/process/event-store'
+import { PromptTagger } from '../hooks/process/prompt-tagger'
+import { StageTimeline } from '../hooks/process/stage-timeline'
+import { TranscriptReader } from '../hooks/process/transcript-reader'
+
+export interface BackfillOptions {
+  projectFolder: string
+  projectsDir: string
+  pipelineDir: string
+  eventsRoot: string
+  config: ProcessConfig
+  /** epoch ms; events after it are dropped */
+  until?: number
+}
+
+export interface BackfillReport {
+  sessions: number
+  events: number
+  agentRuns: number
+  gaps: { agentId: string; reason: string }[]
+}
+
+interface Gap { agentId: string; reason: string }
+interface Range { id: string; start: number; end: number }
+
+const BACKFILL_SUFFIX = '.backfill.jsonl'
+const REPORT = 'backfill-report.json'
+
+export class Backfill {
+  async run(o: BackfillOptions): Promise<BackfillReport> {
+    const files = new NodeFileStore()
+    const name = basename(o.projectFolder)
+    const dir = join(o.eventsRoot, name.replace(/[^A-Za-z0-9._-]/g, '_'))
+    const until = o.until ?? Infinity
+    const keep = (e: ReadEvent): boolean => e.ts <= until
+
+    const sessions = await new TranscriptFolder(o.projectsDir).sessionsFor(o.projectFolder)
+    const gaps: Gap[] = []
+    const seenGaps = new Set<string>()
+    const bySession = new Map<string, ReadEvent[]>()
+    let agentRuns = 0
+    for (const s of sessions) {
+      const read = await this.readSession(s, o.config)
+      for (const g of read.gaps) {
+        if (seenGaps.has(`${g.agentId}\n${g.reason}`)) continue
+        seenGaps.add(`${g.agentId}\n${g.reason}`)
+        gaps.push(g)
+      }
+      agentRuns += read.runs
+      bySession.set(s.sessionId, read.events.filter(keep))
+    }
+
+    const ranges = this.ranges(bySession)
+    const timeline = StageTimeline.fromPipelineRecord(await this.pipelineRecord(files, `${o.pipelineDir}/${name}.json`))
+    const gitIds = new Set<string>()
+    const known = new Set<string>()
+    for (const events of bySession.values()) {
+      for (const e of events) if (e.event_type === 'commit') known.add(e.commit_sha.slice(0, 7))
+    }
+    for (const c of GitLog.commits(o.projectFolder)) {
+      if (c.ts > until || known.has(c.sha.slice(0, 7))) continue
+      const sid = this.attach(c.ts, ranges)
+      if (sid === null) continue
+      const e = commitEvent(sid, c.ts, c.sha, c.subject)
+      gitIds.add(e.id)
+      this.add(bySession, sid, e)
+    }
+    for (const m of timeline.moves) {
+      if (m.ts > until) continue
+      const sid = this.attach(m.ts, ranges)
+      if (sid === null) continue
+      this.add(bySession, sid, StageTimeline.moveEvent(m, sid))
+    }
+
+    const manifest = await files.read(`${o.projectFolder}/PROJECT_MANIFEST.md`)
+    const enricher = new EventEnricher({ caseName: name, manifest, stages: timeline, source: 'backfill', approximate: false })
+    const store = new EventStore({ files, root: o.eventsRoot, config: o.config, warn: (m) => console.error(m) })
+    for (const old of await files.list(dir)) {
+      if (old.endsWith(BACKFILL_SUFFIX)) await files.remove(join(dir, old))
+    }
+    let events = 0
+    for (const r of ranges) {
+      const batch = bySession.get(r.id) ?? []
+      const done = enricher.completeAll(batch).map((e) => (gitIds.has(e.id) || e.event_type === 'stage_move' ? { ...e, approximate: true } : e))
+      await store.append(name, r.id, done, true)
+      events += done.length
+    }
+
+    const report: BackfillReport = { sessions: sessions.length, events, agentRuns, gaps }
+    await files.write(join(dir, REPORT), JSON.stringify(report, null, 2) + '\n')
+    return report
+  }
+
+  private async readSession(s: SessionEntry, config: ProcessConfig): Promise<{ events: ReadEvent[]; gaps: Gap[]; runs: number }> {
+    const files = new NodeFileStore()
+    const tagger = new PromptTagger(config.tagger)
+    const reader = new TranscriptReader({ sessionId: s.sessionId, tagger, actor: { kind: 'main' }, intentMax: config.intentMax })
+    const main = [...reader.feed(await files.read(s.file) ?? ''), ...reader.flush()]
+    const spawns = main.filter((e) => e.event_type === 'agent_spawn')
+    const ids = s.agents.map((a) => a.id)
+    const linked = AgentLinker.link(spawns, ids)
+    const gaps: Gap[] = linked.missing.map((agentId) => ({ agentId, reason: 'transcript missing' }))
+    const events = main
+    let runs = 0
+    for (const agent of s.agents) {
+      if (agent.file === null) {
+        gaps.push({ agentId: agent.id, reason: 'transcript missing' })
+        continue
+      }
+      if (agent.meta === null) {
+        gaps.push({ agentId: agent.id, reason: 'meta missing' })
+        continue
+      }
+      const meta = AgentRunReader.parseMeta(agent.meta)
+      if (meta === null) {
+        gaps.push({ agentId: agent.id, reason: 'bad meta' })
+        continue
+      }
+      const run = new AgentRunReader({
+        sessionId: s.sessionId,
+        agentId: agent.id,
+        meta,
+        spawnEventId: linked.linked.get(agent.id) ?? '',
+        tagger,
+        intentMax: config.intentMax,
+      })
+      events.push(...run.feed(await files.read(agent.file) ?? ''), ...run.finish())
+      runs += 1
+    }
+    return { events, gaps, runs }
+  }
+
+  private async pipelineRecord(files: NodeFileStore, path: string): Promise<unknown> {
+    const text = await files.read(path)
+    if (text === null) return null
+    try {
+      return JSON.parse(text)
+    } catch {
+      return null
+    }
+  }
+
+  private ranges(bySession: Map<string, ReadEvent[]>): Range[] {
+    const out: Range[] = []
+    for (const [id, events] of bySession) {
+      if (events.length === 0) continue
+      const times = events.map((e) => e.ts)
+      out.push({ id, start: Math.min(...times), end: Math.max(...times) })
+    }
+    return out.sort((a, b) => a.start - b.start || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  }
+
+  /** The session whose range holds ts, else the nearest one; null when there are no sessions. */
+  private attach(ts: number, ranges: Range[]): string | null {
+    if (ranges.length === 0) return null
+    const inside = ranges.find((r) => r.start <= ts && ts <= r.end)
+    if (inside) return inside.id
+    let best = ranges[0]
+    let gap = Infinity
+    for (const r of ranges) {
+      const d = ts < r.start ? r.start - ts : ts - r.end
+      if (d < gap) {
+        best = r
+        gap = d
+      }
+    }
+    return best.id
+  }
+
+  private add(bySession: Map<string, ReadEvent[]>, sid: string, e: ReadEvent): void {
+    const list = bySession.get(sid) ?? []
+    list.push(e)
+    bySession.set(sid, list)
+  }
+}
+
+function commitEvent(sid: string, ts: number, sha: string, subject: string): ReadEvent {
+  return {
+    id: `${sid}:commit-${sha}`,
+    ts,
+    session_id: sid,
+    event_type: 'commit',
+    raw_tool: '',
+    command_head: '',
+    command_sub: '',
+    file_paths: [],
+    actor: { kind: 'main' },
+    intent: subject,
+    outcome: { status: 'ok' },
+    tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 },
+    duration_ms: 0,
+    commit_sha: sha,
+  }
+}

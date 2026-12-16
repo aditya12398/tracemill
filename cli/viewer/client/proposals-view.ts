@@ -1,0 +1,117 @@
+import { FlagsView } from './flags-view'
+import { Dom } from './dom'
+import type { ViewerData } from './graph-view'
+import type { ViewState } from './state'
+import { ProposalMaker, type Proposal } from '../../../hooks/process/analysis/proposals'
+
+const DISMISSED_KEY = 'process-dismissed'
+const APPLIED = 'Run this in a terminal to apply.'
+const COPY_FAILED = 'Copy failed. Select the command and copy it.'
+const PANE_NOTE = (id: string): string => `Run it in a terminal, then type APPLY ${id} to confirm.`
+
+export class ProposalsView {
+  constructor(private readonly state: ViewState, private readonly data: ViewerData) {}
+
+  render(into: HTMLElement): void {
+    const events = this.state.run === null ? this.data.events : this.data.events.filter((e) => e.run_id === this.state.run)
+    const flags = FlagsView.findings(events, this.data.config)
+    const open = ProposalMaker.make(flags, events, ProposalsView.dismissed()).filter((p) => p.status === 'open')
+    this.list(into, open)
+  }
+
+  list(into: HTMLElement, proposals: Proposal[]): void {
+    Dom.clear(into)
+    if (proposals.length === 0) {
+      into.appendChild(Dom.el('p', { class: 'empty' }, 'No proposals.'))
+      return
+    }
+    for (const p of proposals) into.appendChild(this.card(into, proposals, p))
+  }
+
+  static applyCommand(id: string, text: string): string {
+    return `bun cli/main.ts apply ${id} --text ${ProposalsView.quote(text)}`
+  }
+
+  static quote(text: string): string {
+    return `'${text.replace(/'/g, `'\\''`)}'`
+  }
+
+  private card(into: HTMLElement, all: Proposal[], p: Proposal): HTMLElement {
+    const area = Dom.el('textarea', { class: 'proposal-text', rows: '4' }) as HTMLTextAreaElement
+    area.value = p.text
+    const note = Dom.el('p', { class: 'muted' })
+    const copy = Dom.el('button', { type: 'button', class: 'link' }, 'Copy apply command')
+    const dismiss = Dom.el('button', { type: 'button', class: 'link' }, 'Dismiss')
+    copy.addEventListener('click', () => {
+      const command = ProposalsView.applyCommand(p.id, area.value)
+      try {
+        navigator.clipboard.writeText(command).then(undefined, () => ProposalsView.copyFailed(note, command))
+        note.textContent = APPLIED
+      } catch {
+        ProposalsView.copyFailed(note, command)
+      }
+    })
+    dismiss.addEventListener('click', () => {
+      ProposalsView.dismiss(p.id)
+      this.list(into, all.filter((x) => x.id !== p.id))
+    })
+    const saving = p.saving.basis === '' ? 'No measured saving.' : `Measured: ${p.saving.basis}.`
+    return Dom.el('section', { class: 'section proposal' },
+      Dom.el('p', {}, p.finding),
+      FlagsView.evidence(p.evidence, FlagsView.positions(this.data.events)),
+      Dom.el('p', { class: 'num muted' }, p.target),
+      area,
+      Dom.el('p', { class: 'muted' }, saving),
+      Dom.el('div', { class: 'actions' }, copy, dismiss),
+      note,
+    )
+  }
+
+  /** the Flags board's proposal pane: the same command, edit and dismiss as the Proposals tab */
+  static pane(p: Proposal, onChange: () => void): HTMLElement {
+    const area = Dom.el('textarea', { class: 'proposal-text', rows: '4' }) as HTMLTextAreaElement
+    area.value = p.text
+    const note = Dom.el('p', { class: 'muted' })
+    const approve = Dom.el('button', { type: 'button', class: 'primary' }, 'Approve and write')
+    const edit = Dom.el('button', { type: 'button', class: 'link' }, 'Edit text')
+    const dismiss = Dom.el('button', { type: 'button', class: 'link' }, 'Dismiss')
+    approve.addEventListener('click', () => {
+      const command = ProposalsView.applyCommand(p.id, area.value)
+      try {
+        navigator.clipboard.writeText(command).then(undefined, () => ProposalsView.copyFailed(note, command))
+        note.textContent = PANE_NOTE(p.id)
+      } catch {
+        ProposalsView.copyFailed(note, command)
+      }
+    })
+    edit.addEventListener('click', () => area.focus())
+    dismiss.addEventListener('click', () => {
+      ProposalsView.dismiss(p.id)
+      onChange()
+    })
+    return Dom.el('div', { class: 'proposal-pane' },
+      Dom.el('p', { class: 'muted' }, `Measured in this run: ${p.saving.basis === '' ? 'no measured saving' : p.saving.basis}.`),
+      Dom.el('p', { class: 'num muted' }, p.target),
+      area,
+      Dom.el('div', { class: 'actions' }, edit, dismiss),
+      approve,
+      note,
+    )
+  }
+
+  static copyFailed(note: HTMLElement, command: string): void {
+    note.textContent = COPY_FAILED
+    note.appendChild(Dom.el('br'))
+    note.appendChild(Dom.el('code', { class: 'num' }, command))
+  }
+
+  static dismissed(): string[] {
+    return JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]') as string[]
+  }
+
+  static dismiss(id: string): void {
+    const ids = new Set(ProposalsView.dismissed())
+    ids.add(id)
+    localStorage.setItem(DISMISSED_KEY, JSON.stringify([...ids]))
+  }
+}
