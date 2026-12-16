@@ -16,7 +16,7 @@ export interface ProcessEvent {
   run_id: string; session_id: string; task_id: string; case: string; stage: string
   event_type: EventType
   raw_tool: string             // '' when not a tool event
-  command_head: string         // see EventLine.commandHead; '' when not Bash
+  command_head: string         // see EventLine.commandHead for Bash; the name for a Skill call or a slash command; else ''
   command_sub: string          // see EventLine.commandSub; '' when none
   file_paths: string[]         // paths only, at most 10
   actor: Actor

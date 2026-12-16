@@ -1,4 +1,5 @@
 import { NAMES } from '../flow'
+import { StageSettings, type StageSetting } from './stages/stage-setting'
 
 /** tool/head/sub are exact matches; path is a regex tested on any file path; all given fields must match. */
 export interface MappingRule {
@@ -27,6 +28,8 @@ export interface ProcessConfig {
   scale: { maxEvents: number }
   /** autoBuild: rebuild the viewer file at session start and end. openOnStart: also open it in the browser at session start. */
   viewer: { autoBuild: boolean; openOnStart: boolean }
+  /** absent until the user has been asked how they work */
+  stages?: StageSetting
 }
 
 export const DEFAULT_CONFIG: ProcessConfig = {
@@ -88,6 +91,7 @@ export class ConfigLoader {
     const s = ConfigLoader.record(o.scale) ?? {}
     const w = ConfigLoader.record(o.viewer) ?? {}
     return {
+      ...(o.stages === undefined ? {} : { stages: StageSettings.parse(o.stages) }),
       stageOrder: ConfigLoader.list(o.stageOrder, d.stageOrder),
       allowedSkips: ConfigLoader.list(o.allowedSkips, d.allowedSkips),
       allowedLoops: ConfigLoader.pairs(o.allowedLoops, d.allowedLoops),

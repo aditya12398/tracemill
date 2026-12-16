@@ -1,4 +1,5 @@
 import type { ActivityMapper } from '../activity-map'
+import { StageInferrer } from '../stages/stage-inferrer'
 import type { ProcessConfig } from '../config'
 import type { ProcessEvent } from '../event'
 import type { Flag, FlagInput } from './flags'
@@ -80,9 +81,10 @@ export class RunComparison {
       if (stage !== undefined) acc(stage).flags += 1
     }
 
+    const order = StageInferrer.order(i.config)
     const rank = (stage: string): number => {
-      const k = i.config.stageOrder.indexOf(stage)
-      return k < 0 ? i.config.stageOrder.length : k
+      const k = order.indexOf(stage)
+      return k < 0 ? order.length : k
     }
     const ordered = [...stages.values()].sort((a, b) => rank(a.stage) - rank(b.stage) || (a.stage < b.stage ? -1 : a.stage > b.stage ? 1 : 0))
     return {

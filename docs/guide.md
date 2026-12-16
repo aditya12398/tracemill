@@ -2,6 +2,16 @@
 
 Each tab answers one question. Examples use the demo data: three sessions of a made-up app.
 
+## Stages
+
+On first use Tracemill asks once whether it may read your instruction files to learn how you work. Stages then come from, in order:
+
+1. `stages` in your config: your own stage file, or commands that start a stage.
+2. A SoftDev `PROJECT_MANIFEST.md`.
+3. Otherwise they are inferred from what happened: **Explore** (reading and searching before any change), **Plan** (questions, plan mode, plan files), **Build** (edits), **Test** (test runs and browser checks), **Fix** (edits while tests fail) and **Ship** (commits and pushes).
+
+Inferred stages are a guess. They work on logs you already have, and they never raise rework or stage deviation flags.
+
 ## Graph: where does the work go?
 
 Boxes are steps such as Read code, Edit code and Run tests. Lines show what followed what. Width is how often, colour is how long the hop took, and a red box mostly fails. The layout adjusts to the window.

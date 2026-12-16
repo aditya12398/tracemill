@@ -92,6 +92,7 @@ test('a second turn adds only what is new', async ($, on) => {
 
 test('a hook block and an agent spawn are logged, and the tool answer is unchanged', async ($, on) => {
   const files: Record<string, string> = { [MANIFEST]: 'Stage: Specs', [TRANSCRIPT]: '' }
+  files['/home/u/.claude/pipeline/process-config.json'] = '{"stages":{"detect":"infer"}}' // already asked: the setup question is not under test
   world(on, files, { toasts: [], denied: true })
   await $.session.start(start)
   const out = await $.tool.call({ tool: 'Bash', command: 'rm -rf x' } as any)

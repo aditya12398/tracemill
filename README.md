@@ -7,9 +7,9 @@ Process mining for Claude Code. See which steps your sessions take, where they l
 
 ![Tracemill process graph](https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png)
 
-Tracemill logs every Claude Code session as a list of events. It draws them as a graph of steps, flags loops, waits and costly agent runs, and drafts guardrails you can approve. Everything stays on your machine.
+Tracemill logs every Claude Code session as a list of events. It draws them as a graph of steps, flags loops, waits and costly agent runs, and drafts guardrails you can approve. Your logs stay on your machine.
 
-**No extra tokens.** Recording your sessions and building the graph run on your machine and never call a model. `/process-view` and `/pipeline` print to your screen only (Claude Code 2.1.326 or later). If you add a proposed guardrail to `CLAUDE.md`, Claude reads that line like any other.
+**No extra tokens.** Recording your sessions and building the graph run on your machine and never call a model. The one exception is optional: on first use Tracemill asks whether Claude Haiku may read your instruction files once, to learn what your stages are called. `/process-view` and `/pipeline` print to your screen only (Claude Code 2.1.326 or later). If you add a proposed guardrail to `CLAUDE.md`, Claude reads that line like any other.
 
 ## Install
 

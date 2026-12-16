@@ -7,7 +7,12 @@ Optional. Create `~/.claude/pipeline/process-config.json` with only the keys you
   "viewer": { "autoBuild": true, "openOnStart": false },
   "thresholds": { "idleMs": 600000, "loopCount": 3, "loopFailures": 2, "costTokens": 50000, "costMs": 900000 },
   "allowedSkips": ["Beta", "Release"],
-  "allowedLoops": [["Test loop", "Approvals"]]
+  "allowedLoops": [["Test loop", "Approvals"]],
+  "stages": {
+    "detect": "done",
+    "tracker": { "file": "PLAN.md", "prefix": "Phase:", "names": ["Design", "Code"] },
+    "commands": { "code-review": "Review" }
+  }
 }
 ```
 
@@ -23,6 +28,9 @@ Optional. Create `~/.claude/pipeline/process-config.json` with only the keys you
 | `stageOrder` | SoftDev stages | Expected order of stages. |
 | `allowedSkips` | Beta, Release | Stages that may be skipped without a flag. |
 | `allowedLoops` | Test loop → Approvals | Moves back that are not deviations. |
+| `stages` | asked once | How stages are named. Delete the key to be asked again. |
+| `stages.tracker` | none | A file in your project; the last line starting with `prefix` names the current stage. |
+| `stages.commands` | none | Command or skill name to the stage it starts, used when stages are inferred. |
 | `mapping` | built in | Rules that turn tool calls into named steps such as "Run tests". |
 
 A key with the wrong type falls back to its default.

@@ -1,6 +1,10 @@
 # Privacy
 
-Nothing leaves your machine. Tracemill makes no network calls.
+Your logs stay on your machine. Tracemill makes at most one network call, and only if you agree to it.
+
+## The one setup call
+
+On first use Tracemill asks whether Claude Haiku may read your instruction files to learn how you name the stages of your work. If you say yes, these are sent once to the Anthropic API through your Claude Code session: the project's `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md` and `PROJECT_MANIFEST.md`, your `~/.claude/CLAUDE.md`, and your `~/.claude/skills/*/SKILL.md` (at most 8 KB per file and 60 KB in all). No logs, prompts or code are sent. If you say no, nothing is sent.
 
 ## What is recorded
 
@@ -11,6 +15,7 @@ One event per step, appended to `~/.claude/pipeline/events/<project>/<session>.j
 - outcome, token counts, duration and timestamp
 - agent type, model and task name
 - stage moves, commits, decisions and context losses
+- names of the slash commands and skills used
 - prompt text, cut to 200 characters
 
 ## What is not recorded

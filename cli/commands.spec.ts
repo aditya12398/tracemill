@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test'
 import { homedir } from 'node:os'
 
 import { ApplyCommand } from './commands/apply-command'
+import { CaseAnalysis } from './commands/case-analysis'
+import { CaseData } from './commands/case-data'
 import type { CliEnv } from './commands/cli-env'
 import { CompareCommand } from './commands/compare-command'
 import { FlagsCommand } from './commands/flags-command'
@@ -227,3 +229,14 @@ async function proposalId(files: MemoryFileStore): Promise<string> {
   await ProposalsCommand.run(['demo'], env)
   return lineWith(out, WAIT_TEXT).split(' | ')[0]
 }
+
+test('a session with no manifest gets inferred stages, compared in working order', async () => {
+  const files = new MemoryFileStore()
+  const at = { run_id: 'demo:2026-12-17', stage: 'Requirements', command_head: '' }
+  await seed(files, 'demo', [ev(1, { ...at, raw_tool: 'Read' }), ev(2, { ...at, raw_tool: 'Edit', file_paths: ['/a.ts'] })])
+  const { env } = harness(files)
+  const { config } = await CaseData.config(env)
+  const events = await CaseData.events(env, 'demo', config)
+  expect(events.map((e) => e.stage)).toEqual(['Explore', 'Build'])
+  expect(CaseAnalysis.summary(events, config).stages.map((s) => s.stage)).toEqual(['Explore', 'Build'])
+})

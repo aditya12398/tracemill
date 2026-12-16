@@ -6,6 +6,7 @@ import { EventLine, type ReadEvent } from './process/event'
 import { EventStore } from './process/event-store'
 import { PromptTagger } from './process/prompt-tagger'
 import { StageTimeline } from './process/stage-timeline'
+import { TrackerFile } from './process/stages/tracker-file'
 import { TranscriptReader } from './process/transcript-reader'
 
 const SYNC_MS = 5000
@@ -34,6 +35,8 @@ export class HookRecorder {
   private pending: ReadEvent[] = []
   private moves: { ts: number; stage: string }[] = []
   private initial = ''
+  /** the stage last read from the user's own stage file; '' while the project has none */
+  private tracked = ''
   private offset = 0
   private busy = false
   private warned = false
@@ -61,6 +64,7 @@ export class HookRecorder {
         actor: { kind: 'main' },
         intentMax: this.config.intentMax,
       })
+      await this.readTracker()
       host.every(SYNC_MS, async () => {
         if (this.files?.dirty()) await this.flush()
       })
@@ -112,10 +116,34 @@ export class HookRecorder {
 
   /** The manifest's stage, seen after every refresh; `moved` when it changed. */
   onStage(name: string, ts: number, moved: boolean): void {
+    if (this.tracked) return // the user's own stage file wins over the manifest
     if (!this.initial) this.initial = name
-    if (!moved) return
-    this.moves.push({ ts, stage: name })
-    this.pending.push(StageTimeline.moveEvent({ ts, stage: name }, this.session))
+    if (moved) this.move(ts, name)
+  }
+
+  private move(ts: number, stage: string): void {
+    this.moves.push({ ts, stage })
+    this.pending.push(StageTimeline.moveEvent({ ts, stage }, this.session))
+  }
+
+  /** Records a change in the stage file the config names; the first read counts, so the session is not taken for unstaged. */
+  private async readTracker(): Promise<void> {
+    const tracker = this.config.stages?.tracker
+    if (!tracker) return
+    let stage = ''
+    try {
+      stage = TrackerFile.stageIn(String(await this.host.fs.read(`${this.caseFolder()}/${tracker.file}`)), tracker.prefix)
+    } catch {
+      return // this project has no such file
+    }
+    if (!stage || stage === this.tracked) return
+    if (!this.tracked) {
+      // whatever the manifest said before gives way
+      this.moves = []
+      this.initial = stage
+    }
+    this.tracked = stage
+    this.move(await this.host.now(), stage)
   }
 
   async sync(final = false): Promise<void> {
@@ -125,6 +153,7 @@ export class HookRecorder {
       const fresh: ReadEvent[] = []
       await this.readMain(fresh, final)
       await this.readAgents(fresh, final)
+      await this.readTracker()
       const all = [...this.pending, ...fresh]
       this.pending = []
       if (all.length) {

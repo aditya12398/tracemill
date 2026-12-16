@@ -5,6 +5,7 @@ import { Chart, HEIGHT } from './chart'
 import { FlowLog, NAMES, type AgentStatus } from './flow'
 import { HookRecorder, type RecorderHost } from './process-recorder'
 import { ConfigLoader } from './process/config'
+import { REPLY_SCHEMA, StageSetup } from './stage-setup'
 import { WelcomeNote } from './welcome-note'
 
 const PANE = 'pipeline'
@@ -147,6 +148,23 @@ async function welcome($: EngineInterface): Promise<void> {
   await new WelcomeNote(host, await recordPath($, 'welcomed')).showOnce()
 }
 
+/** Asks once how to name the stages of the user's work (see StageSetup). Runs in the background: the question waits for them. */
+async function setUpStages($: EngineInterface, cwd: string): Promise<void> {
+  const host = {
+    read: (path: string) => $.fs.read(path),
+    write: (path: string, data: string) => $.fs.write(path, data),
+    list: async (dir: string) => (await $.fs.list(dir)).map((e) => e.name),
+    ask: (question: string, options: string[]) => $.ui.ask(question, { options, header: 'Stages' }),
+    complete: async (prompt: string) => {
+      const reply = await $.model.complete({ model: 'haiku', prompt, schema: REPLY_SCHEMA, maxTokens: 2000, timeoutMs: 60000 })
+      if (!reply.isAnswered) throw new Error(reply.reason)
+      return reply.text
+    },
+    toast: (text: string) => $.ui.toast(text),
+  }
+  await new StageSetup(host, (await $.env.get('HOME')) ?? '', cwd).run()
+}
+
 /** Keeps the viewer file current without being asked (viewer.autoBuild). The build runs in the background at session start. */
 async function autoBuild($: EngineInterface, cwd: string, opening: boolean): Promise<void> {
   const home = (await $.env.get('HOME')) ?? ''
@@ -164,7 +182,10 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     await quietly(() => recorder.start(hostOf($), () => live.folder || e.cwd))
-    if (e.isInteractive) await quietly(() => welcome($))
+    if (e.isInteractive) {
+      await quietly(() => welcome($))
+      void quietly(() => setUpStages($, e.cwd))
+    }
     void quietly(() => autoBuild($, e.cwd, true))
     await $.command.register({ name: 'pipeline', description: 'Show the pipeline flowchart (optionally: a project folder)' })
     await $.command.register({ name: 'process-view', description: 'Build the process viewer for this project (or a given case) and open it' })

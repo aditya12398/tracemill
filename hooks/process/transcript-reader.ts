@@ -27,6 +27,7 @@ const AGENTS = new Set(['Agent', 'Task'])
 const HANDOFF = /^HANDOFF(-AUTO)?\.md$/
 const AGENT_ID = /agentId:\s*([a-z0-9]+)/
 const SKIPPED_PROMPT = /^(<system-reminder|<local-command|<command-|\[Request interrupted)/
+const COMMAND_PROMPT = /^<command-[\s\S]*?<command-name>\/?([^<\s]+)<\/command-name>/
 const PATH_KEYS = ['file_path', 'path', 'notebook_path']
 // path-like words in a shell command (a heredoc or redirect writes files without a file tool); the words only, never what is written
 const COMMAND_PATH = /(?:^|[\s=<>'"])((?:~|\.{0,2})?\/?[\w.@+-]+(?:\/[\w.@+-]+)*\.(?:tsx?|jsx?|mjs|cjs|py|md|json|ya?ml|toml|sh|css|html|sql|rs|go|java|kt))(?=$|[\s'"<>;|&)])/g
@@ -169,6 +170,11 @@ export class TranscriptReader {
     }
     if (o.isMeta === true || this.opts.sidechain) return
     const text = textOf(content)
+    const slash = COMMAND_PROMPT.exec(text.trimStart())?.[1]
+    if (slash) {
+      out.push({ ...this.event('user_prompt', o.uuid as string, ts, this.opts.actor, `/${slash}`), raw_tool: 'Command', command_head: slash })
+      return
+    }
     if (SKIPPED_PROMPT.test(text.trimStart())) return
     out.push({
       ...this.event('user_prompt', o.uuid as string, ts, this.opts.actor, EventLine.cut(text, this.opts.intentMax)),
@@ -212,7 +218,8 @@ export class TranscriptReader {
     const status: Outcome['status'] = result === null ? 'unknown' : failed ? 'fail' : 'ok'
     const outcome: Outcome = counts ? { status, tests_passed: counts.passed, tests_failed: counts.failed } : { status }
     const command = p.name === 'Bash' && typeof input.command === 'string' ? input.command : ''
-    const head = command ? EventLine.commandHead(command) : ''
+    const skill = p.name === 'Skill' && typeof input.skill === 'string' ? input.skill : ''
+    const head = command ? EventLine.commandHead(command) : skill
     const sub = command ? EventLine.commandSub(command) : ''
     const description = typeof input.description === 'string' ? input.description : ''
     const intent = EventLine.cut(p.textIntent ?? (p.name === 'Bash' || isAgent ? description : ''), this.opts.intentMax)

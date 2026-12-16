@@ -1,3 +1,4 @@
+import { StageInferrer } from '../../../hooks/process/stages/stage-inferrer'
 import { Dom } from './dom'
 import { Format } from './format'
 import type { ViewerData } from './graph-view'
@@ -57,7 +58,7 @@ export class CompareView {
     const sa = this.side(a, input)
     const sb = this.side(b, input)
     root.appendChild(CompareView.stats(sa, sb))
-    root.appendChild(CompareView.table(sa, sb, measure, this.data.config.stageOrder))
+    root.appendChild(CompareView.table(sa, sb, measure, StageInferrer.order(this.data.config)))
     root.appendChild(Dom.el('p', { class: 'compare-legend' },
       Dom.el('span', { class: 'compare-dot a' }), 'Run A ',
       Dom.el('span', { class: 'compare-dot b' }), 'Run B. ', LEGEND))

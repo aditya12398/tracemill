@@ -1,6 +1,7 @@
 import type { ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
 import { EventStore } from '../../hooks/process/event-store'
+import { StageInferrer } from '../../hooks/process/stages/stage-inferrer'
 import { ConfigFile } from '../config-file'
 import type { CliEnv } from './cli-env'
 
@@ -11,8 +12,10 @@ export class CaseData {
     return ConfigFile.load(env.files, `${env.pipelineDir}/process-config.json`)
   }
 
-  static events(env: CliEnv, caseName: string, config: ProcessConfig): Promise<ProcessEvent[]> {
-    return new EventStore({ files: env.files, root: env.eventsRoot, config, warn: env.err }).readCase(caseName)
+  /** The case's events, with stages inferred for sessions that recorded none. */
+  static async events(env: CliEnv, caseName: string, config: ProcessConfig): Promise<ProcessEvent[]> {
+    const events = await new EventStore({ files: env.files, root: env.eventsRoot, config, warn: env.err }).readCase(caseName)
+    return StageInferrer.apply(events, config)
   }
 
   static async dismissed(env: CliEnv): Promise<string[]> {
