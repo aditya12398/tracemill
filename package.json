@@ -1,6 +1,6 @@
 {
   "name": "tracemill",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Process log, graph viewer and retrospect for Claude Code sessions. One-command installer for the pipeline plugin.",
   "license": "MIT",
   "bin": {
