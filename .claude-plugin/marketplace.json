@@ -1,5 +1,5 @@
 {
   "name": "pipeline",
   "owner": { "name": "pipeline maintainers" },
-  "plugins": [{ "name": "pipeline", "source": "./", "description": "Process event log, folding process-graph viewer and retrospect for Claude Code sessions" }]
+  "plugins": [{ "name": "pipeline", "source": "./", "description": "Process event log, graph viewer and retrospect for Claude Code sessions" }]
 }
