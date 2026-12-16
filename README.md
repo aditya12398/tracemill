@@ -8,7 +8,15 @@ A Claude Code mod that records how your sessions actually run and shows it back 
 
 ## Install
 
-At the prompt of a Claude Code terminal session (2.1.275 or later):
+One command (needs Node 18+ and Claude Code):
+
+```
+npx claude-process-view
+```
+
+Update with `npx claude-process-view@latest update`. Remove with `npx claude-process-view uninstall` (your logs stay).
+
+Or from the GitHub marketplace, inside Claude Code (2.1.275 or later):
 
 ```
 /plugin install pipeline --marketplace ytann/pipeline

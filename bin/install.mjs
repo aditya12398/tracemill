@@ -1,0 +1,41 @@
+#!/usr/bin/env node
+// Installs the pipeline plugin into Claude Code. No dependencies.
+import { spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const pkg = join(dirname(fileURLToPath(import.meta.url)), '..');
+const home = process.env.CLAUDE_PROCESS_VIEW_HOME || join(homedir(), '.claude', 'pipeline-plugin');
+const parts = ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'hooks', 'cli', 'types', 'tsconfig.json', 'LICENSE', 'README.md'];
+
+const run = (args) => spawnSync('claude', args, { encoding: 'utf8' });
+const has = (cmd) => spawnSync(cmd, ['--version'], { encoding: 'utf8' }).status === 0;
+const say = (m) => console.log(`claude-process-view: ${m}`);
+const die = (m) => { console.error(`claude-process-view: ${m}`); process.exit(1); };
+
+const cmd = process.argv[2] || 'install';
+
+if (cmd === 'uninstall') {
+  run(['plugin', 'uninstall', 'pipeline@pipeline']);
+  run(['plugin', 'marketplace', 'remove', 'pipeline']);
+  rmSync(home, { recursive: true, force: true });
+  say('removed. Your event logs in ~/.claude/pipeline are untouched.');
+} else if (cmd === 'install' || cmd === 'update') {
+  if (!has('claude')) die('Claude Code not found on PATH. Install it from https://claude.com/claude-code first.');
+  rmSync(home, { recursive: true, force: true });
+  mkdirSync(home, { recursive: true });
+  for (const p of parts) if (existsSync(join(pkg, p))) cpSync(join(pkg, p), join(home, p), { recursive: true });
+  run(['plugin', 'marketplace', 'remove', 'pipeline']);
+  const add = run(['plugin', 'marketplace', 'add', home]);
+  if (add.status !== 0) die(`marketplace add failed:\n${add.stderr || add.stdout}`);
+  const inst = run(['plugin', 'install', 'pipeline@pipeline']);
+  if (inst.status !== 0) die(`plugin install failed:\n${inst.stderr || inst.stdout}`);
+  say('installed. Start a new Claude Code session; every project is now recorded.');
+  say('Run /process-view in a project to open its process graph.');
+  if (!has('bun')) say('Note: the viewer needs bun. Install it from https://bun.sh');
+} else {
+  console.log('usage: npx claude-process-view [install|update|uninstall]');
+  process.exit(cmd === 'help' || cmd === '--help' ? 0 : 1);
+}
