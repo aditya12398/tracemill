@@ -1,0 +1,47 @@
+# Configuration
+
+Optional. Create `~/.claude/pipeline/process-config.json` with only the keys you want to change.
+
+```json
+{
+  "viewer": { "autoBuild": true, "openOnStart": false },
+  "thresholds": { "idleMs": 600000, "loopCount": 3, "costTokens": 50000, "costMs": 900000 },
+  "allowedSkips": ["Beta", "Release"],
+  "allowedLoops": [["Test loop", "Approvals"]]
+}
+```
+
+| Key | Default | Effect |
+|---|---|---|
+| `viewer.autoBuild` | `true` | Rebuild the viewer at session start and end. `false` builds only with `/process-view`. |
+| `viewer.openOnStart` | `false` | Also open the viewer in the browser at session start. |
+| `thresholds.idleMs` | 10 min | Gap that counts as an idle or user wait. |
+| `thresholds.loopCount` | 3 | Repeats before a loop is flagged. |
+| `thresholds.costTokens` | 50,000 | Token limit for a high-cost flag. |
+| `thresholds.costMs` | 15 min | Time limit for a high-cost flag. |
+| `stageOrder` | SoftDev stages | Expected order of stages. |
+| `allowedSkips` | Beta, Release | Stages that may be skipped without a flag. |
+| `allowedLoops` | Test loop → Approvals | Moves back that are not deviations. |
+| `mapping` | built in | Rules that turn tool calls into named steps such as "Run tests". |
+
+A key with the wrong type falls back to its default.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/process-view` | Build the viewer for the current project and open it. |
+| `/process-view <project>` | Same, for another project. |
+| `/pipeline [folder]` | Animated flowchart of the current stage, for projects with a SoftDev `PROJECT_MANIFEST.md`. |
+
+## CLI
+
+Run from the plugin folder (`~/.claude/pipeline-plugin` after `npx tracemill`).
+
+```
+bun cli/main.ts view <case> [--compare <case2>]   # write the viewer
+bun cli/main.ts flags <case>                      # list findings
+bun cli/main.ts proposals <case>                  # list proposals
+bun cli/main.ts compare <caseA> <caseB>           # compare two cases
+bun cli/main.ts backfill <projectFolder>          # import past transcripts
+```
