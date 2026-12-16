@@ -1,6 +1,6 @@
 import { FlagsView } from './flags-view'
 import { Dom } from './dom'
-import type { ViewerData } from './graph-view'
+import type { ApplyTarget, ViewerData } from './graph-view'
 import type { ViewState } from './state'
 import { ProposalMaker, type Proposal } from '../../../hooks/process/analysis/proposals'
 
@@ -15,7 +15,7 @@ export class ProposalsView {
   render(into: HTMLElement): void {
     const events = this.state.run === null ? this.data.events : this.data.events.filter((e) => e.run_id === this.state.run)
     const flags = FlagsView.findings(events, this.data.config)
-    const open = ProposalMaker.make(flags, events, ProposalsView.dismissed()).filter((p) => p.status === 'open')
+    const open = ProposalMaker.make(flags, events, ProposalsView.dismissed(this.data.dismissed), this.data.config).filter((p) => p.status === 'open')
     this.list(into, open)
   }
 
@@ -28,8 +28,11 @@ export class ProposalsView {
     for (const p of proposals) into.appendChild(this.card(into, proposals, p))
   }
 
-  static applyCommand(id: string, text: string): string {
-    return `bun cli/main.ts apply ${id} --text ${ProposalsView.quote(text)}`
+  /** with a target the command runs from any folder and reads the case this viewer was built from */
+  static applyCommand(id: string, text: string, target?: ApplyTarget): string {
+    const q = ProposalsView.quote
+    const command = `bun ${target ? q(target.cli) : 'cli/main.ts'} apply ${id} --text ${q(text)}`
+    return target ? `${command} --case ${q(target.caseName)} --root ${q(target.root)}` : command
   }
 
   static quote(text: string): string {
@@ -43,7 +46,7 @@ export class ProposalsView {
     const copy = Dom.el('button', { type: 'button', class: 'link' }, 'Copy apply command')
     const dismiss = Dom.el('button', { type: 'button', class: 'link' }, 'Dismiss')
     copy.addEventListener('click', () => {
-      const command = ProposalsView.applyCommand(p.id, area.value)
+      const command = ProposalsView.applyCommand(p.id, area.value, this.data.apply)
       try {
         navigator.clipboard.writeText(command).then(undefined, () => ProposalsView.copyFailed(note, command))
         note.textContent = APPLIED
@@ -68,15 +71,15 @@ export class ProposalsView {
   }
 
   /** the Flags board's proposal pane: the same command, edit and dismiss as the Proposals tab */
-  static pane(p: Proposal, onChange: () => void): HTMLElement {
+  static pane(p: Proposal, onChange: () => void, target?: ApplyTarget): HTMLElement {
     const area = Dom.el('textarea', { class: 'proposal-text', rows: '4' }) as HTMLTextAreaElement
     area.value = p.text
     const note = Dom.el('p', { class: 'muted' })
-    const approve = Dom.el('button', { type: 'button', class: 'primary' }, 'Approve and write')
+    const approve = Dom.el('button', { type: 'button', class: 'primary' }, 'Copy apply command')
     const edit = Dom.el('button', { type: 'button', class: 'link' }, 'Edit text')
     const dismiss = Dom.el('button', { type: 'button', class: 'link' }, 'Dismiss')
     approve.addEventListener('click', () => {
-      const command = ProposalsView.applyCommand(p.id, area.value)
+      const command = ProposalsView.applyCommand(p.id, area.value, target)
       try {
         navigator.clipboard.writeText(command).then(undefined, () => ProposalsView.copyFailed(note, command))
         note.textContent = PANE_NOTE(p.id)
@@ -105,8 +108,10 @@ export class ProposalsView {
     note.appendChild(Dom.el('code', { class: 'num' }, command))
   }
 
-  static dismissed(): string[] {
-    return JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]') as string[]
+  /** ids dismissed in this browser, plus the saved list the viewer was built with */
+  static dismissed(saved: string[] = []): string[] {
+    const local = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]') as string[]
+    return [...new Set([...saved, ...local])]
   }
 
   static dismiss(id: string): void {

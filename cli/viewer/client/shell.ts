@@ -8,6 +8,7 @@ import { FlagsView } from './flags-view'
 import { GraphView, type ViewerData } from './graph-view'
 import { ProposalsView } from './proposals-view'
 import { Router } from './router'
+import { ScrollAnchor } from './scroll-anchor'
 import { SidePanel, type PanelExtra } from './side-panel'
 import { ViewState } from './state'
 import { VariantsView } from './variants-view'
@@ -31,12 +32,13 @@ export class Shell {
   }
 
   static render(root: HTMLElement, data: ShellData): void {
+    const route = Router.parse(typeof location === 'undefined' ? '' : location.hash)
+    const anchor = route.tab === 'event' ? ScrollAnchor.capture(root, route.event ?? '') : null
     Dom.clear(root)
     root.setAttribute('class', 'app')
     const state = Shell.states.get(root) ?? new ViewState()
     Shell.states.set(root, state)
     state.clearListeners()
-    const route = Router.parse(typeof location === 'undefined' ? '' : location.hash)
     // the graph re-lays out when the window size changes, but only while the Graph tab is shown
     if (typeof window !== 'undefined') window.onresize = null
     // the events route belongs to the graph: its node's events are opened from the graph
@@ -67,7 +69,11 @@ export class Shell {
     if (route.tab === 'flags') return new FlagsView(state, data).render(graph)
     if (route.tab === 'compare') return new CompareView(state, { ...data, events: Shell.compareEvents(data) }).render(graph)
     if (route.tab === 'proposals') return new ProposalsView(state, data).render(graph)
-    if (route.tab === 'event') return new EventDetailView(state, data).render(graph, route.event ?? '')
+    if (route.tab === 'event') {
+      new EventDetailView(state, data).render(graph, route.event ?? '')
+      anchor?.restore(root)
+      return
+    }
     if (route.tab === 'events') return new EventDetailView(state, data).renderNode(graph, route.node ?? '', GraphView.nodeEvents(state, data, route.node ?? ''))
     main.appendChild(side)
     const view = new GraphView(state, data)

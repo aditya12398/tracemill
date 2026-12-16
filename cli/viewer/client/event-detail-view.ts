@@ -35,11 +35,12 @@ export class EventDetailView {
     }
     const activity = new ActivityMapper(this.data.config.mapping).map(e)
     const trace = TraceBuilder.build(this.data.events, 'task').find((t) => t.events.some((x) => x.id === e.id))
-    into.appendChild(EventDetailView.crumbs(e, activity))
+    const session = this.data.sessionNames?.[e.session_id]
+    into.appendChild(EventDetailView.crumbs(e, activity, session))
     into.appendChild(this.subheader(e, trace))
     into.appendChild(Dom.el('div', { class: 'event-body' },
       EventDetailView.timeline(this.data, e, trace),
-      Dom.el('div', { class: 'detail' }, ...EventDetailView.groups(e))))
+      Dom.el('div', { class: 'detail' }, ...EventDetailView.groups(e, session))))
   }
 
   /** The events drawn in one graph node: "Graph › <node>", then one row per event linking to its detail. */
@@ -90,9 +91,11 @@ export class EventDetailView {
     const rows = EventDetailView.window(selected, trace).map((x) => {
       const a = mapper.map(x)
       const current = x.id === selected.id
+      const tool = x.raw_tool || a.step
+      const short = tool.startsWith('mcp__') ? tool.split('__').at(-1) ?? tool : tool
       return Dom.el('a', { class: current ? 'tl-row selected' : 'tl-row', href: Router.link('event', x.id) },
         Dom.el('span', { class: 'tl-time' }, new Date(x.ts).toISOString().slice(11, 19)),
-        Dom.el('span', { class: 'tl-type', style: `color: ${EventDetailView.typeColour(x)}` }, `${TYPE_LABEL[x.event_type]} · ${x.raw_tool || a.step}`),
+        Dom.el('span', { class: 'tl-type', style: `color: ${EventDetailView.typeColour(x)}`, title: `${TYPE_LABEL[x.event_type]} · ${tool}` }, `${TYPE_LABEL[x.event_type]} · ${short}`),
         Dom.el('span', { class: 'tl-content' }, x.intent === '' ? a.step : x.intent),
         Dom.el('span', { class: `tl-outcome ${x.outcome.status}` }, x.outcome.status))
     })
@@ -107,9 +110,9 @@ export class EventDetailView {
     return '#2d2926'
   }
 
-  private static groups(e: ProcessEvent): HTMLElement[] {
+  private static groups(e: ProcessEvent, session: string | undefined): HTMLElement[] {
     return [
-      EventDetailView.section('When and where', EventDetailView.whenRows(e)),
+      EventDetailView.section('When and where', EventDetailView.whenRows(e, session)),
       EventDetailView.section('Who', EventDetailView.whoRows(e)),
       EventDetailView.section('What', EventDetailView.whatRows(e)),
     ]
@@ -119,11 +122,12 @@ export class EventDetailView {
     return Dom.el('section', { class: 'section' }, Dom.el('h2', {}, title), ...rows.filter((r): r is HTMLElement => r !== null))
   }
 
-  private static whenRows(e: ProcessEvent): (HTMLElement | null)[] {
+  private static whenRows(e: ProcessEvent, session: string | undefined): (HTMLElement | null)[] {
     return [
       EventDetailView.row('Time', new Date(e.ts).toISOString(), true),
       EventDetailView.row('Run', e.run_id),
-      EventDetailView.row('Session', e.session_id, true),
+      EventDetailView.row('Session', session ?? e.session_id, session === undefined),
+      EventDetailView.row('Session id', session === undefined ? '' : e.session_id, true),
       EventDetailView.row('Task', e.task_id),
       EventDetailView.row('Case', e.case),
       EventDetailView.row('Stage', e.stage),
@@ -174,8 +178,8 @@ export class EventDetailView {
     ]
   }
 
-  private static crumbs(e: ProcessEvent, a: Activity): HTMLElement {
-    const names = [e.run_id, e.session_id, e.task_id, a.group, a.step].filter((name) => name !== '')
+  private static crumbs(e: ProcessEvent, a: Activity, session: string | undefined): HTMLElement {
+    const names = [e.run_id, session ?? e.session_id, e.task_id, a.group, a.step].filter((name) => name !== '')
     const parts: (Node | string)[] = []
     names.forEach((name, i) => {
       if (i > 0) parts.push(Dom.el('span', { class: 'muted' }, SEP))

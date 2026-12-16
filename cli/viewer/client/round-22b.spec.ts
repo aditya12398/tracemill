@@ -160,7 +160,7 @@ describe('summary and stat formats', () => {
     const into = mount()
     new FlagsView(new ViewState(), data(waits(3))).render(into as unknown as HTMLElement)
     const summary = all(into, (n) => cls(n) === 'summary')[0].textContent
-    expect(summary).toMatch(/^\d+ findings · about (\d+h \d+m|\d+m \d+s|\d+s) and [\d.,]+(k|M)? tokens of avoidable time$/)
+    expect(summary).toMatch(/^\d+ findings · about (\d+h \d+m|\d+m \d+s|\d+s) of flagged time and [\d.,]+(k|M)? tokens$/)
   })
 
   test('the table keeps every digit of a count, with separators', () => {

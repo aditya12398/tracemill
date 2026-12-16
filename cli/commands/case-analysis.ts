@@ -15,7 +15,7 @@ export class CaseAnalysis {
   }
 
   static proposals(events: ProcessEvent[], config: ProcessConfig, dismissed: string[]): Proposal[] {
-    return ProposalMaker.make(CaseAnalysis.flags(events, config), events, dismissed)
+    return ProposalMaker.make(CaseAnalysis.flags(events, config), events, dismissed, config)
   }
 
   /** Summary of the run that holds the case's latest event. */

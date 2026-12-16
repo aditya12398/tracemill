@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+
 import { ViewerBuilder } from '../viewer/viewer-builder'
 import { CaseData } from './case-data'
 import { CliArgs } from './cli-args'
@@ -19,6 +21,7 @@ export class ViewCommand {
     const dismissed = await CaseData.dismissed(env)
     const compare = a.flag('--compare')
     const other = compare === undefined ? undefined : { caseName: compare, events: await CaseData.events(env, compare, config) }
+    const sessionNames = await env.sessionNames?.([...new Set(events.map((e) => e.session_id))])
     const html = await new ViewerBuilder().build({
       caseName: name,
       events,
@@ -27,6 +30,8 @@ export class ViewCommand {
       generatedAt: env.now(),
       maxEvents: config.scale.maxEvents,
       other,
+      sessionNames,
+      apply: { cli: join(import.meta.dir, '..', 'main.ts'), caseName: name, root: env.eventsRoot },
     })
     const path = a.flag('--out') ?? `${env.pipelineDir}/viewer/${ViewCommand.fileName(name)}.html`
     await env.files.write(path, html)

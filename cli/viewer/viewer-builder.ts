@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 
 import { EventCodec, type Packed } from './client/event-codec'
+import type { ApplyTarget } from './client/graph-view'
 import { STYLE } from './client/style'
 import type { ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
@@ -12,6 +13,9 @@ export interface ViewerInput {
   dismissed: string[]
   generatedAt: number
   maxEvents: number
+  apply?: ApplyTarget
+  /** session id to the session's title */
+  sessionNames?: Record<string, string>
   other?: { caseName: string; events: ProcessEvent[] }
 }
 
@@ -21,6 +25,8 @@ interface EmbeddedData {
   config: ProcessConfig
   dismissed: string[]
   generatedAt: number
+  apply?: ApplyTarget
+  sessionNames?: Record<string, string>
   truncated: { shown: number; total: number } | null
   other?: { caseName: string; events: Packed }
 }
@@ -33,6 +39,8 @@ export class ViewerBuilder {
       events: EventCodec.encode(events),
       config: i.config,
       dismissed: i.dismissed,
+      apply: i.apply,
+      sessionNames: i.sessionNames,
       generatedAt: i.generatedAt,
       truncated,
       other: i.other && { caseName: i.other.caseName, events: EventCodec.encode(i.other.events) },

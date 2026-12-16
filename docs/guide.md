@@ -28,7 +28,7 @@ Each task is a path through the steps. Variants groups identical paths with a co
 | Stage deviation | A stage skipped, or a move back that is not on your allowed list. |
 | Context break | A compaction, handoff or restart. |
 
-Each flag links to the events behind it. In the demo, the largest flags are gaps of an hour or more before a stage change. User waits count as avoidable time, so read the headline total with that in mind.
+Each flag links to the events behind it. In the demo, the largest flags are gaps of an hour or more before a stage change. The headline total is flagged time: it includes user waits and counts overlapping time once.
 
 ## Agent runs: what do agents cost?
 

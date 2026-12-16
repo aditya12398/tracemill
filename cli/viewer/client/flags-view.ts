@@ -89,11 +89,24 @@ export class FlagsView {
     return `${f.measure} ${f.measure === 1 ? 'run' : 'runs'}`
   }
 
-  /** "<n> findings · about <time> and <tokens> of avoidable time", then the list beside the selected finding's proposal */
+  /** time covered by the timed flags; each ran for `measure` ms up to `at`, and overlaps count once */
+  static flaggedMs(flags: Flag[]): number {
+    const spans = flags.filter((f) => f.unit === 'ms').map((f) => [f.at - f.measure, f.at]).sort((a, b) => a[0] - b[0])
+    let total = 0
+    let covered = -Infinity
+    for (const [from, to] of spans) {
+      if (to <= covered) continue
+      total += to - Math.max(from, covered)
+      covered = to
+    }
+    return total
+  }
+
+  /** "<n> findings · about <time> of flagged time and <tokens>", then the list beside the selected finding's proposal */
   private board(events: ProcessEvent[], flags: Flag[]): HTMLElement {
-    const ms = flags.filter((f) => f.unit === 'ms').reduce((sum, f) => sum + f.measure, 0)
+    const ms = FlagsView.flaggedMs(flags)
     const tokens = flags.filter((f) => f.unit === 'tokens').reduce((sum, f) => sum + f.measure, 0)
-    const summary = Dom.el('p', { class: 'summary' }, `${flags.length} findings · about ${Format.duration(ms)} and ${Format.tokens(tokens)} of avoidable time`)
+    const summary = Dom.el('p', { class: 'summary' }, `${flags.length} findings · about ${Format.duration(ms)} of flagged time and ${Format.tokens(tokens)}`)
     const selected = flags.find((f) => f.id === this.state.selectedFinding) ?? flags[0]
     const positions = FlagsView.positions(this.data.events)
     const list = Dom.el('div', { class: 'findings' })
@@ -111,7 +124,7 @@ export class FlagsView {
       }
     }
     draw()
-    const proposals = ProposalMaker.make(flags, events, ProposalsView.dismissed())
+    const proposals = ProposalMaker.make(flags, events, ProposalsView.dismissed(this.data.dismissed), this.data.config)
     return Dom.el('div', { class: 'board' },
       Dom.el('div', { class: 'board-head' }, summary, Dom.el('span', { class: 'sort' }, 'Sort by time ▾')),
       Dom.el('div', { class: 'board-body' }, list, this.detail(selected, proposals, positions)))
@@ -138,7 +151,7 @@ export class FlagsView {
       FlagsView.evidence(f.evidence, positions),
     ]
     if (p === undefined) body.push(Dom.el('p', { class: 'muted' }, 'No proposal for this finding.'))
-    else body.push(ProposalsView.pane(p, () => this.state.set({})))
+    else body.push(ProposalsView.pane(p, () => this.state.set({}), this.data.apply))
     return Dom.el('div', { class: 'finding-detail' }, ...body)
   }
 }

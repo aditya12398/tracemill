@@ -1,4 +1,4 @@
-import { DEFAULT_CONFIG } from '../config'
+import { DEFAULT_CONFIG, type ProcessConfig } from '../config'
 import type { ProcessEvent } from '../event'
 import type { Flag } from './flags'
 
@@ -20,13 +20,13 @@ const MINUTE = 60000
 const LONG_WAIT_KINDS = new Set<Flag['kind']>(['idle_wait', 'user_wait'])
 
 export class ProposalMaker {
-  static make(flags: Flag[], events: ProcessEvent[], dismissed: string[]): Proposal[] {
+  static make(flags: Flag[], events: ProcessEvent[], dismissed: string[], config: ProcessConfig = DEFAULT_CONFIG): Proposal[] {
     const byId = new Map(events.map((e): [string, ProcessEvent] => [e.id, e]))
     const drafts = [
-      ProposalMaker.loop(flags),
-      ProposalMaker.wait(flags),
-      ProposalMaker.deviation(flags, byId),
-      ProposalMaker.cost(flags),
+      ProposalMaker.loop(flags, config),
+      ProposalMaker.wait(flags, config),
+      ProposalMaker.deviation(flags, byId, config),
+      ProposalMaker.cost(flags, config),
     ]
     const merged = new Map<string, Proposal>()
     for (const d of drafts) {
@@ -37,8 +37,8 @@ export class ProposalMaker {
     return [...merged.values()]
   }
 
-  private static loop(flags: Flag[]): Draft | null {
-    const activities = ProposalMaker.literalActivities()
+  private static loop(flags: Flag[], config: ProcessConfig): Draft | null {
+    const activities = ProposalMaker.literalActivities(config)
     const groups = new Map<string, Flag[]>()
     for (const f of flags) {
       if (f.kind !== 'loop' || !activities.has(f.label)) continue
@@ -57,8 +57,8 @@ export class ProposalMaker {
     }
   }
 
-  private static wait(flags: Flag[]): Draft | null {
-    const { idleMs } = DEFAULT_CONFIG.thresholds
+  private static wait(flags: Flag[], config: ProcessConfig): Draft | null {
+    const { idleMs } = config.thresholds
     const list = flags.filter((f) => LONG_WAIT_KINDS.has(f.kind) && f.measure > 2 * idleMs)
     if (list.length < 3) return null
     return {
@@ -70,14 +70,14 @@ export class ProposalMaker {
     }
   }
 
-  private static deviation(flags: Flag[], byId: Map<string, ProcessEvent>): Draft | null {
+  private static deviation(flags: Flag[], byId: Map<string, ProcessEvent>, config: ProcessConfig): Draft | null {
     const list = flags.filter((f) => f.kind === 'deviation')
     const first = list[0]
     if (!first) return null
     const [fromId, toId] = first.evidence
     const from = byId.get(fromId)
     const to = byId.get(toId)
-    const order = DEFAULT_CONFIG.stageOrder
+    const order = config.stageOrder
     if (!from || !to || order.indexOf(from.stage) < 0 || order.indexOf(to.stage) < 0) return null
     const i = order.indexOf(to.stage)
     const missed = i > 0 ? order[i - 1] : from.stage
@@ -90,14 +90,15 @@ export class ProposalMaker {
     }
   }
 
-  private static cost(flags: Flag[]): Draft | null {
+  private static cost(flags: Flag[], config: ProcessConfig): Draft | null {
     const list = flags.filter((f) => f.kind === 'high_cost')
     const tasks = new Set(list.map((f) => f.trace_id)).size
     if (tasks < 2) return null
-    const { costTokens } = DEFAULT_CONFIG.thresholds
+    const { costTokens } = config.thresholds
+    const limit = costTokens % 1000 === 0 ? `${costTokens / 1000}k` : `${costTokens}`
     return {
       target: CLAUDE,
-      text: 'Check scope and cost after 50k tokens without a commit, test gain or stage move.',
+      text: `Check scope and cost after ${limit} tokens without a commit, test gain or stage move.`,
       finding: `${tasks} tasks used over ${costTokens} tokens with no commit, test gain or stage move.`,
       desc: ProposalMaker.count(tasks, 'costly task'),
       flags: list,
@@ -120,9 +121,9 @@ export class ProposalMaker {
     }
   }
 
-  private static literalActivities(): Set<string> {
+  private static literalActivities(config: ProcessConfig): Set<string> {
     return new Set(
-      DEFAULT_CONFIG.mapping.filter((r) => !r.step.includes('$')).map((r) => `${r.group}/${r.step}`),
+      config.mapping.filter((r) => !r.step.includes('$')).map((r) => `${r.group}/${r.step}`),
     )
   }
 

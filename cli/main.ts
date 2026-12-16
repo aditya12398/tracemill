@@ -11,6 +11,7 @@ import { FlagsCommand } from './commands/flags-command'
 import { ProposalsCommand } from './commands/proposals-command'
 import { ViewCommand } from './commands/view-command'
 import { NodeFileStore } from './node-file-store'
+import { SessionNames } from './session-names'
 import { Totals } from './totals'
 import { ConfigLoader } from '../hooks/process/config'
 import { EventStore } from '../hooks/process/event-store'
@@ -104,6 +105,7 @@ function viewerEnv(args: string[]): CliEnv {
     err: (s) => console.error(s),
     files: new NodeFileStore(),
     now: () => Date.now(),
+    sessionNames: (ids) => new SessionNames(`${home}/.claude/projects`).read(ids),
     readLine: readStdinLine,
   }
 }
