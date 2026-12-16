@@ -4,6 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import { Chart, HEIGHT } from './chart'
 import { FlowLog, NAMES, type AgentStatus } from './flow'
 import { HookRecorder, type RecorderHost } from './process-recorder'
+import { ConfigLoader } from './process/config'
 
 const PANE = 'pipeline'
 const TICK_MS = 120
@@ -116,11 +117,39 @@ async function open($: EngineInterface, path: string): Promise<boolean> {
   return true
 }
 
+/** Builds the viewer file for a case. Returns its path, or '' when bun is missing or the build fails. Never throws. */
+async function buildViewer($: EngineInterface, name: string): Promise<{ path: string; count: string; missing: boolean; error: string }> {
+  const built = await $.process.run(['bun', `${$.plugin.root}/cli/main.ts`, 'view', name])
+  if (built.exitCode !== 0) {
+    const missing = built.exitCode === 127 || /not found|ENOENT/i.test(built.stderr)
+    return { path: '', count: '0', missing, error: built.stderr.trim() || built.stdout.trim() }
+  }
+  return { path: /^wrote (.+)$/m.exec(built.stdout)?.[1] ?? '', count: /^(\d+) events$/m.exec(built.stdout)?.[1] ?? '0', missing: false, error: '' }
+}
+
+async function openFile($: EngineInterface, path: string): Promise<void> {
+  const platform = (await $.session.machine()).system
+  await quietly(() => $.process.run([platform === 'Darwin' ? 'open' : 'xdg-open', path]))
+}
+
+/** Keeps the viewer file current without being asked (viewer.autoBuild). The build runs in the background at session start. */
+async function autoBuild($: EngineInterface, cwd: string, opening: boolean): Promise<void> {
+  const home = (await $.env.get('HOME')) ?? ''
+  let config = ConfigLoader.merge(null)
+  try { config = ConfigLoader.merge(JSON.parse(String(await $.fs.read(`${home}/.claude/pipeline/process-config.json`)))) } catch { /* defaults */ }
+  if (!config.viewer.autoBuild) return
+  const name = cwd.replace(/\/+$/, '').split('/').pop() ?? ''
+  if (!name) return
+  const built = await buildViewer($, name)
+  if (built.path && opening && config.viewer.openOnStart) await openFile($, built.path)
+}
+
 export const register: Register = on => {
   Object.assign(live, { log: null, folder: '', saved: '', tick: 0, columns: 62 })
 
   on('session.start', async ($, e, next) => {
     await quietly(() => recorder.start(hostOf($), () => live.folder || e.cwd))
+    void quietly(() => autoBuild($, e.cwd, true))
     await $.command.register({ name: 'pipeline', description: 'Show the pipeline flowchart (optionally: a project folder)' })
     await $.command.register({ name: 'process-view', description: 'Build the process viewer for this project (or a given case) and open it' })
     // this session's own choice (kept across reloads), else the folder it runs in
@@ -153,15 +182,11 @@ export const register: Register = on => {
   on('command.run', { command: 'process-view' }, async ($, e) => {
     const asked = (e.args ?? '').trim()
     const name = asked || ((await $.session.cwd()).replace(/\/+$/, '').split('/').pop() ?? '')
-    const built = await $.process.run(['bun', `${$.plugin.root}/cli/main.ts`, 'view', name])
-    if (built.exitCode !== 0) {
-      const missing = built.exitCode === 127 || /not found|ENOENT/i.test(built.stderr)
-      return { text: missing ? 'The viewer needs bun. Install it from https://bun.sh, then run /process-view again.' : `Viewer failed: ${built.stderr.trim() || built.stdout.trim()}` }
-    }
-    const path = /^wrote (.+)$/m.exec(built.stdout)?.[1] ?? ''
-    const count = /^(\d+) events$/m.exec(built.stdout)?.[1] ?? '0'
-    const platform = (await $.session.machine()).system
-    await quietly(() => $.process.run([platform === 'Darwin' ? 'open' : 'xdg-open', path]))
+    const built = await buildViewer($, name)
+    if (!built.path) return { text: built.missing ? 'The viewer needs bun. Install it from https://bun.sh, then run /process-view again.' : `Viewer failed: ${built.error}` }
+    const path = built.path
+    const count = built.count
+    await openFile($, path)
     return { text: `Viewer for ${name}: ${path} (${count} events). Opened in your browser.` }
   })
 
@@ -212,6 +237,7 @@ export const register: Register = on => {
   on('session.end', async ($, e, next) => {
     const out = await next(e)
     await quietly(() => recorder.sync(true))
+    await quietly(async () => autoBuild($, await $.session.cwd(), false))
     return out
   })
 

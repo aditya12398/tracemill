@@ -25,6 +25,8 @@ export interface ProcessConfig {
   mapping: MappingRule[]
   tagger: TaggerRules
   scale: { maxEvents: number }
+  /** autoBuild: rebuild the viewer file at session start and end. openOnStart: also open it in the browser at session start. */
+  viewer: { autoBuild: boolean; openOnStart: boolean }
 }
 
 export const DEFAULT_CONFIG: ProcessConfig = {
@@ -72,6 +74,7 @@ export const DEFAULT_CONFIG: ProcessConfig = {
     correction: String.raw`\b(why (are|is|do|does|dos|did)|that'?s not|not what i|wrong|instead|don'?t|do not|stop|i said|should(n'?t| not| have)|isn'?t|aren'?t|no[,.! ]|undo|revert|hate|fix this)\b`,
   },
   scale: { maxEvents: 200000 },
+  viewer: { autoBuild: true, openOnStart: false },
 }
 
 export class ConfigLoader {
@@ -83,6 +86,7 @@ export class ConfigLoader {
     const r = ConfigLoader.record(o.rotation) ?? {}
     const g = ConfigLoader.record(o.tagger) ?? {}
     const s = ConfigLoader.record(o.scale) ?? {}
+    const w = ConfigLoader.record(o.viewer) ?? {}
     return {
       stageOrder: ConfigLoader.list(o.stageOrder, d.stageOrder),
       allowedSkips: ConfigLoader.list(o.allowedSkips, d.allowedSkips),
@@ -104,6 +108,10 @@ export class ConfigLoader {
         correction: ConfigLoader.regex(g.correction, d.tagger.correction),
       },
       scale: { maxEvents: ConfigLoader.num(s.maxEvents, d.scale.maxEvents) },
+      viewer: {
+        autoBuild: typeof w.autoBuild === 'boolean' ? w.autoBuild : d.viewer.autoBuild,
+        openOnStart: typeof w.openOnStart === 'boolean' ? w.openOnStart : d.viewer.openOnStart,
+      },
     }
   }
 

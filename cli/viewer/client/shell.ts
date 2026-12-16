@@ -1,3 +1,4 @@
+import type { ProcessEvent } from '../../../hooks/process/event'
 import { AgentRunsView } from './agent-runs-view'
 import { CompareView } from './compare-view'
 import { Controls } from './controls'
@@ -14,6 +15,8 @@ import { VariantsView } from './variants-view'
 export interface ShellData extends ViewerData {
   caseName: string
   truncated: { shown: number; total: number } | null
+  /** the second case of `view --compare`; only the Compare tab reads it */
+  other?: { caseName: string; events: ProcessEvent[] }
 }
 
 const TABS: [string, string | null][] = [['Graph', 'graph'], ['Variants', 'variants'], ['Flags', 'flags'], ['Agent runs', 'agents'], ['Compare', 'compare'], ['Proposals', 'proposals']]
@@ -21,6 +24,11 @@ const TABS: [string, string | null][] = [['Graph', 'graph'], ['Variants', 'varia
 export class Shell {
   // one state per page, so filters, level and a picked variant survive a change of tab
   private static readonly states = new WeakMap<object, ViewState>()
+
+  /** the events the Compare tab chooses runs from: this case, plus the one given with --compare */
+  static compareEvents(data: ShellData): ProcessEvent[] {
+    return data.other ? [...data.events, ...data.other.events] : data.events
+  }
 
   static render(root: HTMLElement, data: ShellData): void {
     Dom.clear(root)
@@ -57,7 +65,7 @@ export class Shell {
     if (route.tab === 'variants') return new VariantsView(state, data).render(graph)
     if (route.tab === 'agents') return route.agent ? new AgentRunsView(state, data).renderAgent(graph, route.agent) : new AgentRunsView(state, data).render(graph)
     if (route.tab === 'flags') return new FlagsView(state, data).render(graph)
-    if (route.tab === 'compare') return new CompareView(state, data).render(graph)
+    if (route.tab === 'compare') return new CompareView(state, { ...data, events: Shell.compareEvents(data) }).render(graph)
     if (route.tab === 'proposals') return new ProposalsView(state, data).render(graph)
     if (route.tab === 'event') return new EventDetailView(state, data).render(graph, route.event ?? '')
     if (route.tab === 'events') return new EventDetailView(state, data).renderNode(graph, route.node ?? '', GraphView.nodeEvents(state, data, route.node ?? ''))

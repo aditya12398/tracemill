@@ -39,7 +39,7 @@ test('/process-view <case> uses the given case', async ($, on) => {
   world(on, runs)
   await $.session.start(start)
   await $.command.run({ command: 'process-view', args: 'other', origin: { kind: 'user' } } as any)
-  expect(runs.find((a) => a[0] === 'bun')!.slice(2)).toEqual(['view', 'other'])
+  expect(runs.filter((a) => a[0] === 'bun').at(-1)!.slice(2)).toEqual(['view', 'other'])
 })
 
 test('/process-view says what is missing when bun is not installed', async ($, on) => {
