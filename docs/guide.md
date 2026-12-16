@@ -4,7 +4,7 @@ Each tab answers one question. Examples use the demo data: three sessions of a m
 
 ## Graph: where does the work go?
 
-Boxes are steps such as Read code, Edit code and Run tests. Lines show what followed what. Width is how often, colour is how long the hop took, and a red box mostly fails. Long chains fold into one box, and the layout adjusts to the window.
+Boxes are steps such as Read code, Edit code and Run tests. Lines show what followed what. Width is how often, colour is how long the hop took, and a red box mostly fails. The layout adjusts to the window.
 
 Look for:
 

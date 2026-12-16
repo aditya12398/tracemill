@@ -47,14 +47,14 @@ To open it now, run `/process-view` in a session. `/process-view <project>` open
 
 <table>
 <tr>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png" alt="Flags"></a><br><b>Flags</b><br>Idle waits, loops, rework, high cost.</td>
+<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png" alt="Graph"></a><br><b>Graph</b><br>Steps, hops, failures, timing.</td>
 <td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/variants.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/variants.png" alt="Variants"></a><br><b>Variants</b><br>Every distinct path a task took.</td>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agents.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agents.png" alt="Agent runs"></a><br><b>Agent runs</b><br>Cost and span of each subagent.</td>
+<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png" alt="Flags"></a><br><b>Flags</b><br>Idle waits, loops, rework, high cost.</td>
 </tr>
 <tr>
+<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agents.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agents.png" alt="Agent runs"></a><br><b>Agent runs</b><br>Cost and span of each subagent.</td>
 <td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/compare.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/compare.png" alt="Compare"></a><br><b>Compare</b><br>Two runs, stage by stage.</td>
 <td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/proposals.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/proposals.png" alt="Proposals"></a><br><b>Proposals</b><br>Guardrails to approve or dismiss.</td>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png" alt="Graph"></a><br><b>Graph</b><br>Steps, hops, failures, timing.</td>
 </tr>
 </table>
 
