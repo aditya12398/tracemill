@@ -54,3 +54,7 @@ claude --plugin-dir .         # run the mod from this folder
 ```
 
 Status: a working draft. Windows is untested.
+
+## Licence
+
+MIT, see `LICENSE`.
