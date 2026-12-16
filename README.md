@@ -11,13 +11,13 @@ A Claude Code mod that records how your sessions actually run and shows it back 
 At the prompt of a Claude Code terminal session (2.1.275 or later):
 
 ```
-/plugin install pipeline --marketplace <owner>/<repo>
+/plugin install pipeline --marketplace ytann/pipeline
 ```
 
 From a shell:
 
 ```
-claude plugin install pipeline --marketplace <owner>/<repo>
+claude plugin install pipeline --marketplace ytann/pipeline
 ```
 
 The viewer needs [bun](https://bun.sh). Recording and the pane do not.
