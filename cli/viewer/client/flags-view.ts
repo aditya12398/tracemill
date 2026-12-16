@@ -102,6 +102,11 @@ export class FlagsView {
     return total
   }
 
+  /** the open proposal built from this flag; sharing an event is not enough */
+  static proposalFor(f: Flag, proposals: Proposal[]): Proposal | undefined {
+    return proposals.find((p) => p.status === 'open' && p.flagIds.includes(f.id))
+  }
+
   /** "<n> findings · about <time> of flagged time and <tokens>", then the list beside the selected finding's proposal */
   private board(events: ProcessEvent[], flags: Flag[]): HTMLElement {
     const ms = FlagsView.flaggedMs(flags)
@@ -142,7 +147,7 @@ export class FlagsView {
   }
 
   private detail(f: Flag, proposals: Proposal[], positions: Map<string, number>): HTMLElement {
-    const p = proposals.find((x) => x.status === 'open' && f.evidence.some((id) => x.evidence.includes(id)))
+    const p = FlagsView.proposalFor(f, proposals)
     const body: (Node | string)[] = [
       Dom.el('p', { class: 'proposal-head' }, 'Proposed guardrail'),
       Dom.el('h3', { class: 'detail-title' }, Format.flagLabel(f.label)),

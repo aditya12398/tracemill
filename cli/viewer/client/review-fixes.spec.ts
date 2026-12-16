@@ -33,6 +33,18 @@ describe('proposals use the given config', () => {
   })
 })
 
+describe('the proposal beside a flag', () => {
+  test('is one built from that flag, not one that only shares an event', () => {
+    const loop = (id: string): Flag => ({ ...wait(id, 0, 3), kind: 'loop', label: 'Edit code/source file', unit: 'count', evidence: ['shared'] })
+    const long = ['a', 'b', 'c'].map((id) => ({ ...wait(id, 0, 30 * MIN), evidence: [id === 'a' ? 'shared' : id] }))
+    const proposals = ProposalMaker.make([loop('L1'), loop('L2'), ...long], [], [])
+    expect(proposals.length).toBe(2)
+    expect(FlagsView.proposalFor(long[0], proposals)?.text).toContain('When waiting on the user')
+    expect(FlagsView.proposalFor(loop('L1'), proposals)?.text).toContain('After two failed runs')
+    expect(FlagsView.proposalFor({ ...wait('short', 0, MIN), evidence: ['shared'] }, proposals)).toBeUndefined()
+  })
+})
+
 describe('flagged time', () => {
   test('overlapping time is counted once', () => {
     const flags = [wait('a', 10 * MIN, 10 * MIN), wait('b', 15 * MIN, 10 * MIN), wait('c', 30 * MIN, 5 * MIN)]

@@ -6,6 +6,8 @@ export interface Proposal {
   id: string
   finding: string
   evidence: string[]
+  /** the flags this proposal was built from */
+  flagIds: string[]
   target: string
   text: string
   saving: { ms: number; tokens: number; basis: string }
@@ -114,6 +116,7 @@ export class ProposalMaker {
       id,
       finding: d.finding,
       evidence: [...new Set(d.flags.flatMap((f) => f.evidence))],
+      flagIds: d.flags.map((f) => f.id),
       target: d.target,
       text: d.text,
       saving: { ms, tokens, basis: parts.filter((p) => p !== '').join(', ') },
