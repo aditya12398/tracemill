@@ -31,6 +31,8 @@ test('/process-view builds the viewer for the project folder name and opens it',
   expect(build.slice(2)).toEqual(['view', 'app'])
   expect(build[1]).toMatch(/cli\/main\.ts$/)
   expect(out.text).toContain('/home/u/.claude/pipeline/viewer/app.html')
+  // Claude must not read the reply: the tool costs no tokens
+  expect((out as any).isTextDisplayOnly).toBe(true)
   expect(runs.some((a) => ['xdg-open', 'open'].includes(a[0]))).toBe(true)
 })
 

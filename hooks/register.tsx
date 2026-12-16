@@ -5,6 +5,7 @@ import { Chart, HEIGHT } from './chart'
 import { FlowLog, NAMES, type AgentStatus } from './flow'
 import { HookRecorder, type RecorderHost } from './process-recorder'
 import { ConfigLoader } from './process/config'
+import { WelcomeNote } from './welcome-note'
 
 const PANE = 'pipeline'
 const TICK_MS = 120
@@ -34,6 +35,11 @@ function hostOf($: EngineInterface): RecorderHost {
     },
     toast: (text) => $.ui.toast(text),
   }
+}
+
+/** A command reply for the screen only; Claude never reads it, so it costs no tokens. */
+function shown(text: string): { text: string; isTextDisplayOnly: true } {
+  return { text, isTextDisplayOnly: true }
 }
 
 /** A recorder fault must never change what a hook answers. */
@@ -132,6 +138,15 @@ async function openFile($: EngineInterface, path: string): Promise<void> {
   await quietly(() => $.process.run([platform === 'Darwin' ? 'open' : 'xdg-open', path]))
 }
 
+async function welcome($: EngineInterface): Promise<void> {
+  const host = {
+    read: (path: string) => $.fs.read(path),
+    write: (path: string, data: string) => $.fs.write(path, data),
+    toast: (text: string) => $.ui.toast(text),
+  }
+  await new WelcomeNote(host, await recordPath($, 'welcomed')).showOnce()
+}
+
 /** Keeps the viewer file current without being asked (viewer.autoBuild). The build runs in the background at session start. */
 async function autoBuild($: EngineInterface, cwd: string, opening: boolean): Promise<void> {
   const home = (await $.env.get('HOME')) ?? ''
@@ -149,6 +164,7 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     await quietly(() => recorder.start(hostOf($), () => live.folder || e.cwd))
+    if (e.isInteractive) await quietly(() => welcome($))
     void quietly(() => autoBuild($, e.cwd, true))
     await $.command.register({ name: 'pipeline', description: 'Show the pipeline flowchart (optionally: a project folder)' })
     await $.command.register({ name: 'process-view', description: 'Build the process viewer for this project (or a given case) and open it' })
@@ -170,24 +186,24 @@ export const register: Register = on => {
     const home = (await $.env.get('HOME')) ?? ''
     const path = asked.replace(/^~/, home)
     const full = !asked || path.startsWith('/') ? path : `${await $.session.cwd()}/${path}`
-    if (asked && !(await open($, full))) return { text: `No PROJECT_MANIFEST.md in ${asked}.` }
+    if (asked && !(await open($, full))) return shown(`No PROJECT_MANIFEST.md in ${asked}.`)
     const opened = await $.ui.open({ id: PANE, title: 'Pipeline' })
-    if (!live.log) return { text: 'Pipeline: no project yet. /pipeline <folder>' }
+    if (!live.log) return shown('Pipeline: no project yet. /pipeline <folder>')
     const mood = Chart.words(live.log.mood(await $.clock.now()))
     // A pane opened on a narrow terminal is not drawn; say so instead of showing nothing.
     const why = opened.isPlaced ? '' : ` (${mood}). The chart is not shown: ${opened.reason}`
-    return { text: `Pipeline: ${live.log.data.project}${why}` }
+    return shown(`Pipeline: ${live.log.data.project}${why}`)
   })
 
   on('command.run', { command: 'process-view' }, async ($, e) => {
     const asked = (e.args ?? '').trim()
     const name = asked || ((await $.session.cwd()).replace(/\/+$/, '').split('/').pop() ?? '')
     const built = await buildViewer($, name)
-    if (!built.path) return { text: built.missing ? 'The viewer needs bun. Install it from https://bun.sh, then run /process-view again.' : `Viewer failed: ${built.error}` }
+    if (!built.path) return shown(built.missing ? 'The viewer needs bun. Install it from https://bun.sh, then run /process-view again.' : `Viewer failed: ${built.error}`)
     const path = built.path
     const count = built.count
     await openFile($, path)
-    return { text: `Viewer for ${name}: ${path} (${count} events). Opened in your browser.` }
+    return shown(`Viewer for ${name}: ${path} (${count} events). Opened in your browser.`)
   })
 
   on('tool.check', async ($, e, next) => {

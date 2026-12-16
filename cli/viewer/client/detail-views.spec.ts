@@ -11,6 +11,9 @@ import { FakeDocument, type FakeNode } from '../fixtures/fake-dom'
 import { DEFAULT_CONFIG } from '../../../hooks/process/config'
 import type { ProcessEvent } from '../../../hooks/process/event'
 
+// these tests are about counting and drawing loops, so any repeat counts; loop-rule.spec.ts covers what qualifies
+const ANY_REPEAT = { ...DEFAULT_CONFIG, thresholds: { ...DEFAULT_CONFIG.thresholds, loopFailures: 0 } }
+
 const DASH = '–'
 
 const LABELS = [
@@ -140,7 +143,7 @@ function link(root: FakeNode, text: string): FakeNode | undefined {
 }
 
 function data(events: ProcessEvent[]): ViewerData {
-  return { events, config: DEFAULT_CONFIG }
+  return { events, config: ANY_REPEAT }
 }
 
 const g = globalThis as { document?: unknown; location?: unknown }
@@ -338,7 +341,7 @@ describe('shell routing', () => {
     const doc = new FakeDocument(['app'])
     g.document = doc
     const root = doc.getElementById('app')!
-    Shell.render(root as unknown as HTMLElement, { caseName: 'demo', events: letters('T1', ['A', 'B']), config: DEFAULT_CONFIG, truncated: null })
+    Shell.render(root as unknown as HTMLElement, { caseName: 'demo', events: letters('T1', ['A', 'B']), config: ANY_REPEAT, truncated: null })
     expect(all(root, (n) => n.attributes.class === 'variant').length).toBe(1)
   })
 })

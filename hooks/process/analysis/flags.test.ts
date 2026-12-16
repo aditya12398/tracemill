@@ -13,6 +13,9 @@ import { LoopFlag } from './loop-flag'
 import { ReworkFlag } from './rework-flag'
 import type { Trace } from './trace-builder'
 
+// these tests are about counting and drawing loops, so any repeat counts; loop-rule.spec.ts covers what qualifies
+const ANY_REPEAT = { ...DEFAULT_CONFIG, thresholds: { ...DEFAULT_CONFIG.thresholds, loopFailures: 0 } }
+
 const ev = (over: Partial<ProcessEvent> = {}): ProcessEvent => ({
   v: 1,
   id: 'e',
@@ -40,7 +43,7 @@ const ev = (over: Partial<ProcessEvent> = {}): ProcessEvent => ({
 
 const mapper = new ActivityMapper(DEFAULT_CONFIG.mapping)
 
-const input = (traces: Trace[], allEvents: ProcessEvent[] = [], config = DEFAULT_CONFIG): FlagInput => ({ traces, allEvents, mapper, config })
+const input = (traces: Trace[], allEvents: ProcessEvent[] = [], config = ANY_REPEAT): FlagInput => ({ traces, allEvents, mapper, config })
 
 const task = (id: string, events: ProcessEvent[]): Trace => ({ id, level: 'task', events })
 const run = (id: string, events: ProcessEvent[]): Trace => ({ id, level: 'run', events })

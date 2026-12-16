@@ -22,7 +22,7 @@ Each task is a path through the steps. Variants groups identical paths with a co
 |---|---|
 | Idle wait | A long gap between two steps with nothing running. |
 | User wait | A long gap before you answered a question. |
-| Loop | The same step repeated past a threshold. |
+| Loop | The same step run three or more times in one task, with at least two failures. |
 | Rework | A stage entered more than once in a run, such as back to Plan+build from Test loop. |
 | High cost | A step or agent run over the token or time limit. |
 | Stage deviation | A stage skipped, or a move back that is not on your allowed list. |
@@ -36,7 +36,7 @@ Each subagent run with its task, type, model, span, calls and tokens, on one tim
 
 ## Compare: did the change help?
 
-Pick two runs, from one project or two, and compare time, output tokens, loops, agent runs and rework by stage. In the demo, the second run cut Plan+build from 6m 21s to 3m 50s and loops from 16 to 9.
+Pick two runs, from one project or two, and compare time, output tokens, loops, agent runs and rework by stage. In the demo, the second run cut Plan+build from 6m 21s to 3m 50s and loops from 5 to 0.
 
 To compare two projects, build with `--compare`:
 

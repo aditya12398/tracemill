@@ -108,6 +108,7 @@ test('a hook block and an agent spawn are logged, and the tool answer is unchang
 
 test('a failing log write warns once and never changes a hook answer', async ($, on) => {
   const files: Record<string, string> = { [MANIFEST]: 'Stage: Specs', [TRANSCRIPT]: new TranscriptFixture().prompt(at(0), 'x').toString() }
+  files['/home/u/.claude/pipeline/welcomed.json'] = '{}' // not a first session: the only message is the warning
   const seen: Seen = { toasts: [], denied: false }
   world(on, files, seen, true)
   await $.session.start(start)

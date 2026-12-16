@@ -11,6 +11,9 @@ import { DEFAULT_CONFIG } from '../../../hooks/process/config'
 import type { ProcessEvent } from '../../../hooks/process/event'
 import type { Proposal } from '../../../hooks/process/analysis/proposals'
 
+// these tests are about counting and drawing loops, so any repeat counts; loop-rule.spec.ts covers what qualifies
+const ANY_REPEAT = { ...DEFAULT_CONFIG, thresholds: { ...DEFAULT_CONFIG.thresholds, loopFailures: 0 } }
+
 function ev(task: string, ts: number, over: Partial<ProcessEvent> = {}): ProcessEvent {
   return {
     v: 1,
@@ -62,7 +65,7 @@ const NON_SOFTDEV: ProcessEvent[] = [
   ev('T-2', 41 * MIN, { id: 'n4', stage: 'Build', raw_tool: 'Read' }),
 ]
 
-const data = (events: ProcessEvent[]): ViewerData => ({ events, config: DEFAULT_CONFIG })
+const data = (events: ProcessEvent[]): ViewerData => ({ events, config: ANY_REPEAT })
 
 function walk(node: FakeNode, pred: (n: FakeNode) => boolean): FakeNode[] {
   const out: FakeNode[] = []
@@ -130,7 +133,7 @@ describe('FlagsView', () => {
   test('the board summary counts the findings', () => {
     const root = new FakeNode('div')
     new FlagsView(new ViewState(), data(SOFTDEV)).render(root as unknown as HTMLElement)
-    const count = FlagsView.findings(SOFTDEV, DEFAULT_CONFIG).length
+    const count = FlagsView.findings(SOFTDEV, ANY_REPEAT).length
     expect(walk(root, (n) => n.attributes.class === 'summary')[0].textContent).toContain(`${count} findings`)
   })
 

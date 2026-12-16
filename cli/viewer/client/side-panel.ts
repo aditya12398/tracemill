@@ -192,7 +192,7 @@ export class SidePanel {
       lines.push(Dom.el('div', { class: 'finding' }, `${node.failed} failed`, Dom.el('span', { class: 'evidence' }, `${share}% of ${node.count} events`)))
     }
     if (node.loops > 0) {
-      lines.push(Dom.el('div', { class: 'finding' }, `${node.loops} repeated`, Dom.el('span', { class: 'evidence' }, 'same step repeated in one trace')))
+      lines.push(Dom.el('div', { class: 'finding' }, `${node.loops} repeated`, Dom.el('span', { class: 'evidence' }, 'same step repeated with failures')))
     }
     return Dom.el('div', {}, ...lines)
   }

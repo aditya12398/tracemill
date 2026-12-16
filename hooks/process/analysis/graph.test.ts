@@ -11,6 +11,9 @@ import { TraceBuilder } from './trace-builder'
 import type { Trace } from './trace-builder'
 import { Variants } from './variants'
 
+// these tests are about counting and drawing loops, so any repeat counts; loop-rule.spec.ts covers what qualifies
+const ANY_REPEAT = { ...DEFAULT_CONFIG, thresholds: { ...DEFAULT_CONFIG.thresholds, loopFailures: 0 } }
+
 const ev = (over: Partial<ProcessEvent> = {}): ProcessEvent => ({
   v: 1,
   id: 'e',
@@ -43,7 +46,7 @@ const letterTrace = (id: string, steps: [string, number][]): Trace => ({
 })
 
 const mapper = new ActivityMapper([])
-const graph = new FlowGraph(mapper, DEFAULT_CONFIG)
+const graph = new FlowGraph(mapper, ANY_REPEAT)
 const edge = (g: Graph, from: string, to: string): GraphEdge | undefined => g.edges.find((e) => e.from === from && e.to === to)
 const node = (g: Graph, id: string): GraphNode | undefined => g.nodes.find((n) => n.id === id)
 
@@ -107,7 +110,7 @@ test('an expanded group is shown at step detail, others stay grouped', () => {
     { tool: 'Bash', head: 'vitest', group: 'Run tests', step: 'vitest' },
     { tool: 'Edit', group: 'Edit code', step: 'source file' },
   ]
-  const g0 = new FlowGraph(new ActivityMapper(rules), DEFAULT_CONFIG)
+  const g0 = new FlowGraph(new ActivityMapper(rules), ANY_REPEAT)
   const tr: Trace = {
     id: 'x',
     level: 'run',
@@ -126,7 +129,7 @@ test('an expanded group is shown at step detail, others stay grouped', () => {
 
 test('step detail shows every group at step level', () => {
   const rules: MappingRule[] = [{ tool: 'Bash', head: 'pytest', group: 'Run tests', step: 'pytest' }]
-  const g = new FlowGraph(new ActivityMapper(rules), DEFAULT_CONFIG).build(
+  const g = new FlowGraph(new ActivityMapper(rules), ANY_REPEAT).build(
     [{ id: 'x', level: 'run', events: [ev({ id: 'a', raw_tool: 'Bash', command_head: 'pytest' })] }],
     'step',
   )

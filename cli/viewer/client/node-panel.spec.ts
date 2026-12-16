@@ -7,6 +7,9 @@ import { FakeDocument, type FakeNode } from '../fixtures/fake-dom'
 import { DEFAULT_CONFIG } from '../../../hooks/process/config'
 import type { ProcessEvent } from '../../../hooks/process/event'
 
+// these tests are about counting and drawing loops, so any repeat counts; loop-rule.spec.ts covers what qualifies
+const ANY_REPEAT = { ...DEFAULT_CONFIG, thresholds: { ...DEFAULT_CONFIG.thresholds, loopFailures: 0 } }
+
 function ev(task: string, ts: number, over: Partial<ProcessEvent> = {}): ProcessEvent {
   return {
     v: 1,
@@ -57,7 +60,7 @@ afterEach(() => {
 })
 
 function data(events: ProcessEvent[]): ViewerData {
-  return { events, config: DEFAULT_CONFIG }
+  return { events, config: ANY_REPEAT }
 }
 
 /** two tests of the Run tests group (pytest and jest), one failing */

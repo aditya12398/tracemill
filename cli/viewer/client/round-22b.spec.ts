@@ -8,6 +8,9 @@ import { FakeDocument, type FakeNode } from '../fixtures/fake-dom'
 import { DEFAULT_CONFIG } from '../../../hooks/process/config'
 import type { ProcessEvent } from '../../../hooks/process/event'
 
+// these tests are about counting and drawing loops, so any repeat counts; loop-rule.spec.ts covers what qualifies
+const ANY_REPEAT = { ...DEFAULT_CONFIG, thresholds: { ...DEFAULT_CONFIG.thresholds, loopFailures: 0 } }
+
 const MIN = 60000
 
 function ev(task: string, ts: number, over: Partial<ProcessEvent> = {}): ProcessEvent {
@@ -37,7 +40,7 @@ function ev(task: string, ts: number, over: Partial<ProcessEvent> = {}): Process
   }
 }
 
-const data = (events: ProcessEvent[]): ViewerData => ({ events, config: DEFAULT_CONFIG })
+const data = (events: ProcessEvent[]): ViewerData => ({ events, config: ANY_REPEAT })
 
 function all(root: FakeNode, pred: (n: FakeNode) => boolean): FakeNode[] {
   const out: FakeNode[] = []
@@ -141,7 +144,7 @@ describe('flags list', () => {
     const into = mount()
     new FlagsView(new ViewState(), data(waits(60))).render(into as unknown as HTMLElement)
     const blocks = () => all(into, (n) => cls(n).startsWith('finding-block')).length
-    expect(FlagsView.findings(waits(60), DEFAULT_CONFIG).length).toBeGreaterThan(25)
+    expect(FlagsView.findings(waits(60), ANY_REPEAT).length).toBeGreaterThan(25)
     expect(blocks()).toBe(25)
     all(into, (n) => n.textContent === 'Show more')[0].dispatch('click')
     expect(blocks()).toBe(50)

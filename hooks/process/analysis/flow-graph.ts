@@ -1,3 +1,4 @@
+import { LoopFlag } from './loop-flag'
 import type { Activity, ActivityMapper } from '../activity-map'
 import type { ProcessConfig } from '../config'
 import type { ProcessEvent } from '../event'
@@ -78,7 +79,7 @@ export class FlowGraph {
           const a = this.mapper.map(e)
           return { e, group: a.group, id: this.nodeId(a, e.stage, detail, expanded, splitByStage) }
         })
-      const perTrace = new Map<string, number>()
+      const perTrace = new Map<string, ProcessEvent[]>()
       seq.forEach(({ e, group, id }, i) => {
         owner.set(e.id, id)
         const acc = FlowGraph.acc(nodes, id, group)
@@ -94,7 +95,7 @@ export class FlowGraph {
         acc.tokensOut += e.tokens.output
         if (e.outcome.status === 'fail') acc.failed += 1
         if (e.intent !== '') acc.intents.push({ ts: e.ts, text: e.intent, id: e.id })
-        perTrace.set(id, (perTrace.get(id) ?? 0) + 1)
+        perTrace.set(id, [...(perTrace.get(id) ?? []), e])
         if (i === 0) return
         const prev = seq[i - 1]
         const gap = e.ts - prev.e.ts
@@ -103,8 +104,8 @@ export class FlowGraph {
         pair.count += 1
         pair.total += gap
       })
-      for (const [id, n] of perTrace) {
-        if (n >= this.config.thresholds.loopCount) FlowGraph.acc(nodes, id, '').loops += 1
+      for (const [id, runs] of perTrace) {
+        if (LoopFlag.isLoop(runs, this.config.thresholds)) FlowGraph.acc(nodes, id, '').loops += 1
       }
     })
     for (const flag of flags) {

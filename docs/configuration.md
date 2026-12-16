@@ -5,7 +5,7 @@ Optional. Create `~/.claude/pipeline/process-config.json` with only the keys you
 ```json
 {
   "viewer": { "autoBuild": true, "openOnStart": false },
-  "thresholds": { "idleMs": 600000, "loopCount": 3, "costTokens": 50000, "costMs": 900000 },
+  "thresholds": { "idleMs": 600000, "loopCount": 3, "loopFailures": 2, "costTokens": 50000, "costMs": 900000 },
   "allowedSkips": ["Beta", "Release"],
   "allowedLoops": [["Test loop", "Approvals"]]
 }
@@ -16,7 +16,8 @@ Optional. Create `~/.claude/pipeline/process-config.json` with only the keys you
 | `viewer.autoBuild` | `true` | Rebuild the viewer at session start and end. `false` builds only with `/process-view`. |
 | `viewer.openOnStart` | `false` | Also open the viewer in the browser at session start. |
 | `thresholds.idleMs` | 10 min | Gap that counts as an idle or user wait. |
-| `thresholds.loopCount` | 3 | Repeats before a loop is flagged. |
+| `thresholds.loopCount` | 3 | Runs of the same step in one task before it can be a loop. |
+| `thresholds.loopFailures` | 2 | How many of those runs must fail. `0` counts every repeat. |
 | `thresholds.costTokens` | 50,000 | Token limit for a high-cost flag. |
 | `thresholds.costMs` | 15 min | Time limit for a high-cost flag. |
 | `stageOrder` | SoftDev stages | Expected order of stages. |

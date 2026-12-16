@@ -9,13 +9,15 @@ Process mining for Claude Code. See which steps your sessions take, where they l
 
 Tracemill logs every Claude Code session as a list of events. It draws them as a graph of steps, flags loops, waits and costly agent runs, and drafts guardrails you can approve. Everything stays on your machine.
 
+**No extra tokens.** Recording your sessions and building the graph run on your machine and never call a model. `/process-view` and `/pipeline` print to your screen only (Claude Code 2.1.326 or later). If you add a proposed guardrail to `CLAUDE.md`, Claude reads that line like any other.
+
 ## Install
 
 ```
 npx tracemill
 ```
 
-Then start a new Claude Code session. Needs Node 18+ and Claude Code. Building the viewer needs [bun](https://bun.sh); recording does not.
+Then start a new Claude Code session. The first one says that recording is on and how to open the graph. Needs Node 18+ and Claude Code. Building the viewer needs [bun](https://bun.sh); recording does not.
 
 <details>
 <summary>Install from inside Claude Code instead</summary>
