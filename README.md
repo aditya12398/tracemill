@@ -1,5 +1,7 @@
 # Tracemill
 
+![Tracemill process graph: a folded directly-follows graph with failure hotspots, edge width by frequency and colour by average duration](docs/graph.png)
+
 A Claude Code mod that records how your sessions actually run and shows it back as a process graph.
 
 - **Event log.** Every session appends facts (tool, command head, file paths, outcome, tokens, timing, agent) to `~/.claude/pipeline/events/<project>/<session>.jsonl`. No file contents and no command output are stored. Intents are cut to 200 characters. A write failure warns once and never blocks a tool call.
