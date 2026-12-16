@@ -1,6 +1,6 @@
 # Tracemill
 
-![Tracemill process graph: a folded directly-follows graph with failure hotspots, edge width by frequency and colour by average duration](docs/graph.png)
+![Tracemill process graph: a folded directly-follows graph with failure hotspots, edge width by frequency and colour by average duration](https://raw.githubusercontent.com/ytann/tracemill/main/docs/graph.png)
 
 A Claude Code mod that records how your sessions actually run and shows it back as a process graph.
 
