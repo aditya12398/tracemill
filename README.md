@@ -18,7 +18,7 @@ Where the same trouble keeps coming back, it drafts a line for your <code>CLAUDE
 npx tracemill
 ```
 
-Live recording works with Claude Code. Logs from other tools can be [imported](docs/import-format.md). The logs are files in `~/.claude/pipeline` and are not uploaded anywhere. Recording and viewing them does not call a model, so it costs no tokens.
+Live recording works with Claude Code. Logs from other tools can be [imported](docs/import-format.md). The logs are files in `~/.claude/pipeline` and are not uploaded anywhere. Recording and viewing them do not call a model, so they cost no tokens.
 
 ## An example
 
