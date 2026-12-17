@@ -35,6 +35,9 @@ export class ProposalMaker {
       ProposalMaker.loop(flags, config),
       ProposalMaker.deviation(flags, byId, config),
       ProposalMaker.cost(flags, config),
+      ProposalMaker.stall(flags, config),
+      ProposalMaker.testFirst(flags),
+      ProposalMaker.handoffGap(flags),
     ]
     const merged = new Map<string, Proposal>()
     for (const d of drafts) {
@@ -98,6 +101,40 @@ export class ProposalMaker {
       desc: ProposalMaker.count(tasks, 'costly task'),
       flags: list,
     }
+  }
+
+  private static stall(flags: Flag[], config: ProcessConfig): Draft | null {
+    const list = flags.filter((f) => f.kind === 'drift' && f.label === 'stall')
+    return ProposalMaker.guardrail(list, {
+      text: `After ${config.thresholds.stallCalls} tool calls with no edit, commit or passing test, stop and say what you are looking for and what you will do next.`,
+      finding: 'tasks went that long with no progress.',
+      desc: `${list.length} stalled stretches`,
+    })
+  }
+
+  private static testFirst(flags: Flag[]): Draft | null {
+    const list = flags.filter((f) => f.kind === 'drift' && f.label === 'test_first')
+    return ProposalMaker.guardrail(list, {
+      text: 'When a test fails, fix the code first; change the test only after saying why the test is wrong.',
+      finding: 'tasks changed a test right after it failed.',
+      desc: `${list.length} test changes after a failure`,
+    })
+  }
+
+  private static handoffGap(flags: Flag[]): Draft | null {
+    const list = flags.filter((f) => f.kind === 'handoff_gap')
+    return ProposalMaker.guardrail(list, {
+      text: 'After a handoff or compaction, check the changed files, the branch and the last test result before changing anything.',
+      finding: 'tasks had trouble just after a handoff.',
+      desc: `${list.length} handoff troubles`,
+    })
+  }
+
+  /** a guardrail is offered only when its findings cover 2 or more tasks */
+  private static guardrail(list: Flag[], rule: { text: string; finding: string; desc: string }): Draft | null {
+    const tasks = new Set(list.map((f) => f.trace_id)).size
+    if (tasks < 2) return null
+    return { target: CLAUDE, text: rule.text, finding: `${tasks} ${rule.finding}`, desc: rule.desc, flags: list }
   }
 
   private static build(d: Draft, dismissed: string[]): Proposal {

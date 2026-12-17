@@ -1,14 +1,16 @@
 import { ActivityMapper } from '../activity-map'
 import type { ProcessConfig } from '../config'
 import type { ProcessEvent } from '../event'
+import { Harness } from '../harness'
 import { TaskEndings } from './task-endings'
+import { TaskProfiler } from './task-profiler'
 import { TaskTags } from './task-tags'
 
-interface Row { case: string; activity: string; timestamp: string; actor: string; stage: string; outcome: string; task_ending: string; text: string }
+interface Row { case: string; activity: string; timestamp: string; actor: string; stage: string; outcome: string; task_ending: string; harness: string; model: string; problem_class: string; finished: string; text: string }
 
-const COLUMNS: (keyof Row)[] = ['case', 'activity', 'timestamp', 'actor', 'stage', 'outcome', 'task_ending']
+const COLUMNS: (keyof Row)[] = ['case', 'activity', 'timestamp', 'actor', 'stage', 'outcome', 'task_ending', 'harness', 'model', 'problem_class', 'finished']
 /** the XES name of each column that is an attribute of an event */
-const XES_KEYS: [keyof Row, string][] = [['activity', 'concept:name'], ['actor', 'org:resource'], ['stage', 'stage'], ['outcome', 'outcome'], ['text', 'text']]
+const XES_KEYS: [keyof Row, string][] = [['activity', 'concept:name'], ['actor', 'org:resource'], ['stage', 'stage'], ['outcome', 'outcome'], ['harness', 'harness'], ['model', 'model'], ['text', 'text']]
 
 /** The log as process-mining tools read it. A case is a task; what was typed and run is left out unless asked for. */
 export class EventExport {
@@ -31,6 +33,7 @@ export class EventExport {
       '<trace>',
       attribute('string', 'concept:name', name),
       attribute('string', 'task_ending', rows[0].task_ending),
+      ...(['harness', 'problem_class', 'finished'] as const).filter((k) => rows[0][k] !== '').map((k) => attribute('string', k, rows[0][k])),
       ...rows.map((r) => [
         '<event>',
         attribute('date', 'time:timestamp', r.timestamp),
@@ -52,9 +55,11 @@ export class EventExport {
   private static rows(events: ProcessEvent[], config: ProcessConfig, withText: boolean): Row[] {
     const mapper = ActivityMapper.shared(config.mapping)
     const endings = TaskEndings.of(events, mapper)
+    const profiles = new Map(TaskProfiler.of(events, config).map((p) => [p.key, p]))
     return [...events].sort((a, b) => a.ts - b.ts).map((e) => {
       const { group, step } = mapper.map(e)
       const key = TaskTags.key(e)
+      const task = profiles.get(key)
       return {
         case: key,
         activity: `${group}/${step}`,
@@ -63,13 +68,17 @@ export class EventExport {
         stage: e.stage,
         outcome: e.outcome.status,
         task_ending: endings.get(key) ?? 'none',
+        harness: Harness.of(e),
+        model: e.actor.model === '<synthetic>' ? '' : e.actor.model ?? '',
+        problem_class: task?.problem_class ?? '',
+        finished: task ? String(task.finished) : '',
         text: withText ? e.intent : '',
       }
     })
   }
 
   /** a leading =, +, - or @ makes a spreadsheet treat the cell as a formula */
-  private static cell(value: string): string {
+  static cell(value: string): string {
     const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
     return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
   }

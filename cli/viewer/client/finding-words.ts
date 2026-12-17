@@ -7,6 +7,7 @@ const EVENT_WORDS: Record<string, string> = {
   decision: 'a question', context_loss: 'context loss', stage_move: 'a stage change', model_turn: 'a reply', commit: 'a commit',
   friction: 'a blocked step', session_start: 'the session’s start', session_end: 'the session’s end',
 }
+const PARTS: Record<string, string> = { failed: 'a step failed', corrected: 'you corrected it', reread: 'files were read again' }
 const BREAKS: Record<string, string> = { compaction: 'Context was compacted', handoff: 'Work was handed off', restart: 'The session restarted', context_loss: 'Context was lost' }
 
 /** A finding as a sentence a person would say. */
@@ -27,6 +28,10 @@ export class FindingWords {
         return `Skipped ahead from ${from} to ${to}`
       case 'context_break':
         return BREAKS[f.label] ?? f.label
+      case 'drift':
+        return f.label === 'stall' ? `${f.measure} steps with no edit, commit or passing test` : 'Changed a test after it failed, before the code'
+      case 'handoff_gap':
+        return `After a handoff: ${f.label.split('+').map((part) => PARTS[part] ?? part).join(' and ')}`
     }
   }
 

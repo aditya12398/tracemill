@@ -1,7 +1,7 @@
 import type { ProcessEvent } from '../../../hooks/process/event'
 import { AgentRunsView } from './agent-runs-view'
 import { ChecksView } from './checks-view'
-import { CompareView } from './compare-view'
+import { CompareTab } from './compare-tab'
 import { Controls } from './controls'
 import { Dom } from './dom'
 import { ThemeSwitch } from './theme-switch'
@@ -41,7 +41,7 @@ const ABOUT: Record<string, string> = {
   checks: 'How often your rules of working held',
   agents: 'What each subagent did and cost',
   totals: 'Calls, tokens and time, by activity, stage, agent or model',
-  compare: 'Two runs side by side',
+  compare: 'Setups and runs side by side',
   proposals: 'Suggested rules, to approve or dismiss',
 }
 
@@ -146,7 +146,7 @@ export class Shell {
     if (route.tab === 'checks') return new ChecksView(state, data).render(graph)
     if (route.tab === 'flags') return new FlagsView(state, data).render(graph)
     // Compare chooses its own sessions, so it gets them all
-    if (route.tab === 'compare') return new CompareView(state, { ...full, events: Shell.compareEvents(full) }).render(graph)
+    if (route.tab === 'compare') return new CompareTab(state, { ...full, events: Shell.compareEvents(full) }).render(graph)
     if (route.tab === 'proposals') return new ProposalsView(state, data).render(graph)
     if (route.tab === 'event') {
       new EventDetailView(state, data).render(graph, route.event ?? '')

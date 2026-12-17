@@ -6,6 +6,8 @@ Each tab answers one question. To follow along, build the demo (four sessions of
 
 The page opens here: one sentence, the numbers behind it, time by stage, what needs attention, what to do next, and the path each session took. Underlined numbers and each item lead to the detail.
 
+**Are mistakes going down?** At the bottom, the older half of your tasks is set against the newer half: corrections, loops and rework per task. It says up or down only when the counts differ by 3 or more, and needs 5 tasks in each half. Open **By problem type** for each kind of work. It is a hint from a small sample, not proof.
+
 **Copy for an LLM** and **Download .md** give the report as text. Paste it into a model and ask where work was done twice, what you had to correct, or what rule would have prevented it. It includes your prompt text and file names.
 
 ## Filters
@@ -59,6 +61,8 @@ Each finding names the session, time and prompt of the task it happened in, and 
 | Loop | The same step run three or more times in one task, with at least two failures. |
 | Rework | A stage entered more than once in a run, such as back to Plan+build from Test loop. |
 | High cost | A step or agent run over the token or time limit. |
+| Off track | A test changed right after it failed, with no code change first; or 25 tool calls with no edit, commit or passing test. |
+| Rough handoff | A failed step, a correction, or files read again within 5 tool calls of a compaction or an agent's answer. |
 | Stage deviation | A stage skipped, or a move back that is not on your allowed list. |
 | Context break | A compaction, handoff or restart. |
 
@@ -78,11 +82,21 @@ Each subagent run with its task, type, model, span, calls and tokens, on one tim
 
 One breakdown at a time, by activity, stage, agent type or model, longest first.
 
-## Compare: did the change help?
+## Compare: which setup did better, and did the change help?
 
-Compare opens with a sentence on how B did against A, shows each total as a pair of bars, and sets the stages back to back with the difference written out. A shorter bar is better.
+**By problem type** opens first. Choose what to compare (harness, model, branch, saved group or run) and, if you like, narrow it with **Only**. Each type of work (bugfix, feature, refactor, test, docs, ops, general) gets a row per side: tasks, how many finished, loops, rework and detours per task, and steps to finish. A detour is a loop or a return to a stage, counted once when a task has both. A side with fewer than 5 tasks in a type shows "too few". Click a side to see its tasks and why each got its type.
 
-Pick two runs, from one project or two, and compare time, output tokens, loops, agent runs and rework by stage.
+- A task counts as finished when it ended with a commit or a passing test run after its last failure, and you did not correct it.
+- The type comes from fixed word and file rules, not a model, so read the reasons before trusting a row. Much lands in **general**.
+- Imported logs carry no git branch.
+
+**By stage** picks two runs, from one project or two, and compares time, output tokens, loops, agent runs and rework.
+
+The same figures on the command line, as Markdown, CSV or JSON:
+
+```
+bun cli/main.ts compare <case> --by model [--sides a,b] [--only branch=main] [--format md|csv|json]
+```
 
 To compare two projects, build with `--compare`:
 
@@ -100,6 +114,7 @@ Each repeated pattern gets a drafted guardrail line and the measurement behind i
 | You told Claude it got something wrong, with a lasting wish ("never", "don't", "instead") | Your own words, to edit into a rule. It guesses which messages are rules, so read each one |
 | A file is read 5 times or more across 2 sessions, and never edited | Names the file |
 | A step keeps failing, a task costs much with nothing to show, or a stage is skipped | Says when to stop and check |
+| Off track or Rough handoff in 2 tasks or more | Says to stop and re-plan, to fix the code before the test, or to check the state after a handoff |
 
 Waiting is shown as a finding but drafts no rule.
 
@@ -117,4 +132,10 @@ To see history from before you installed, import old transcripts:
 
 ```
 bun cli/main.ts backfill <projectFolder>
+```
+
+Logs from another harness come in through one format, described in [import-format.md](import-format.md):
+
+```
+bun cli/main.ts import <file> --case <name>
 ```

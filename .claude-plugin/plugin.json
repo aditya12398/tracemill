@@ -1,1 +1,1 @@
-{ "name": "pipeline", "version": "0.6.0", "description": "Process mining for Claude Code: what your sessions did, where they looped, and where the time went", "types": "./types/index.d.ts" }
+{ "name": "pipeline", "version": "0.6.1", "description": "Process mining for Claude Code: what your sessions did, where they looped, and where the time went", "types": "./types/index.d.ts" }

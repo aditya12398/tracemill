@@ -8,6 +8,7 @@ import { ProposalsView } from './proposals-view'
 import { ReportDigest } from './report-digest'
 import { ReportSummary, type Finding } from './report-summary'
 import { Router } from './router'
+import { TrendView } from './trend-view'
 import type { ViewState } from './state'
 import type { Tag } from '../../../hooks/process/analysis/task-tags'
 
@@ -32,6 +33,7 @@ export class OverviewView {
       return link
     }
     const share = s.toolCalls === 0 ? 0 : Math.round((100 * s.failed) / s.toolCalls)
+    const trend = TrendView.section(this.data)
     into.appendChild(Dom.el('section', { class: 'overview' },
       Dom.el('div', { class: 'overview-head' }, Dom.el('p', { class: 'headline' }, headline), this.handOver()),
       Dom.el('div', { class: 'figures' },
@@ -45,7 +47,8 @@ export class OverviewView {
         this.stages(s),
         this.attention(s),
         this.next(s),
-        this.journeys(s))))
+        this.journeys(s)),
+      ...(trend ? [trend] : [])))
   }
 
   private handOver(): HTMLElement {

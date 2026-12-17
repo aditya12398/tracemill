@@ -1,3 +1,4 @@
+import { Harness } from './harness'
 import { Redactor } from './redactor'
 
 export const SCHEMA_VERSION = 1
@@ -27,6 +28,7 @@ export interface ProcessEvent {
   tokens: Tokens               // zeros when unknown
   duration_ms: number          // 0 when unknown
   commit_sha: string           // '' unless event_type is commit
+  harness?: string             // absent means claude-code; read it with Harness.of
   source: 'live' | 'backfill'
   approximate: boolean
   agent_id?: string            // on agent_spawn and agent_return: the child agent. Events inside a run carry it in actor.agent_id
@@ -77,8 +79,11 @@ export class EventLine {
     const tokens = (typeof o.tokens === 'object' && o.tokens !== null ? o.tokens : {}) as Partial<Tokens>
     const outcome = (typeof o.outcome === 'object' && o.outcome !== null ? o.outcome : { status: 'unknown' }) as Outcome
     const actor = (typeof o.actor === 'object' && o.actor !== null ? o.actor : { kind: 'main' }) as Actor
+    // spread first, then drop a harness that is not a plain name
+    const { harness, ...rest } = o
     return {
-      ...o,
+      ...rest,
+      ...(Harness.valid(harness) ? { harness } : {}),
       v: typeof o.v === 'number' ? o.v : 0,
       id: o.id,
       ts: o.ts,

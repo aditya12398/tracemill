@@ -5,7 +5,7 @@ import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
 
 const USAGE = 'usage: flags <case> [--root <eventsRoot>]'
-const KINDS: FlagKind[] = ['idle_wait', 'user_wait', 'loop', 'rework', 'high_cost', 'deviation', 'context_break']
+const KINDS: FlagKind[] = ['idle_wait', 'user_wait', 'loop', 'rework', 'high_cost', 'deviation', 'context_break', 'drift', 'handoff_gap']
 
 export class FlagsCommand {
   static async run(args: string[], env: CliEnv): Promise<number> {

@@ -29,10 +29,12 @@ const MEANS: Record<FlagKind, string> = {
   context_break: 'the conversation lost or handed over its context',
   user_wait: 'the work stood still until you answered',
   idle_wait: 'nothing happened for a long while',
+  drift: 'the work wandered: a test was changed after it failed, or many steps went by with no edit, commit or passing test',
+  handoff_gap: 'the work after a handoff or agent return failed, was corrected, or read the same files again',
 }
 const WAITS: FlagKind[] = ['idle_wait', 'user_wait']
 /** problems first, worst sort first; time away is not one and goes last */
-const ORDER: FlagKind[] = ['rework', 'loop', 'high_cost', 'deviation', 'context_break', 'user_wait', 'idle_wait']
+const ORDER: FlagKind[] = ['rework', 'loop', 'handoff_gap', 'drift', 'high_cost', 'deviation', 'context_break', 'user_wait', 'idle_wait']
 const STAGES_ONLY: FlagKind[] = ['rework', 'deviation', 'context_break']
 const COLOURS: Record<FlagKind, string> = {
   rework: '#c8432b',
@@ -42,6 +44,8 @@ const COLOURS: Record<FlagKind, string> = {
   high_cost: '#b3841f',
   context_break: '#7a6f63',
   deviation: '#6f8240',
+  drift: '#4f6d8f',
+  handoff_gap: '#8a5a7a',
 }
 const LABELS: Record<FlagKind, string> = {
   rework: 'Rework',
@@ -51,6 +55,8 @@ const LABELS: Record<FlagKind, string> = {
   high_cost: 'High cost',
   context_break: 'Context break',
   deviation: 'Deviation',
+  drift: 'Off track',
+  handoff_gap: 'Rough handoff',
 }
 
 export class FlagsView {
@@ -148,6 +154,8 @@ export class FlagsView {
   static measure(f: Flag): string {
     // a break in context is a thing that happened, not an amount
     if (f.kind === 'context_break') return 'once'
+    if (f.kind === 'drift') return `${f.measure} ${f.label === 'stall' ? 'steps' : 'step'}`
+    if (f.kind === 'handoff_gap') return `${f.measure} ${f.measure === 1 ? 'event' : 'events'}`
     if (f.unit === 'ms') return Format.duration(f.measure)
     if (f.unit === 'tokens') return Format.tokens(f.measure)
     return `${f.measure} ${f.measure === 1 ? 'run' : 'runs'}`

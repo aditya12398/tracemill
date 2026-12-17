@@ -6,6 +6,7 @@ import type { ApplyTarget } from './client/graph-view'
 import { Theme } from './client/theme'
 import { STYLE } from './client/style'
 import type { AppliedRule } from '../../hooks/process/analysis/rule-effect'
+import { TaskProfiler, type TaskProfile } from '../../hooks/process/analysis/task-profiler'
 import type { ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
 
@@ -27,6 +28,8 @@ export interface ViewerInput {
 interface EmbeddedData {
   caseName: string
   events: Packed
+  /** one per task, worked out before the page's events are cut to size */
+  profiles: TaskProfile[]
   config: ProcessConfig
   dismissed: string[]
   applied?: AppliedRule[]
@@ -44,6 +47,7 @@ export class ViewerBuilder {
     const data: EmbeddedData = {
       caseName: i.caseName,
       events: EventCodec.encode(events),
+      profiles: TaskProfiler.of(i.events, i.config),
       config: i.config,
       dismissed: i.dismissed,
       applied: i.applied,

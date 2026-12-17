@@ -93,6 +93,18 @@ describe('board 03 retrospect: finding colours', () => {
     expect(FlagsView.colour('context_break')).toBe('#7a6f63')
     expect(FlagsView.colour('deviation')).toBe('#6f8240')
   })
+
+  test('off track and rough handoff have their names, a colour of their own, and read as a measure', () => {
+    expect(FlagsView.kindLabel('drift')).toBe('Off track')
+    expect(FlagsView.kindLabel('handoff_gap')).toBe('Rough handoff')
+    const taken = ['rework', 'loop', 'idle_wait', 'user_wait', 'high_cost', 'context_break', 'deviation'].map((k) => FlagsView.colour(k as never))
+    expect(taken).not.toContain(FlagsView.colour('drift'))
+    expect(taken).not.toContain(FlagsView.colour('handoff_gap'))
+    expect(FlagsView.colour('drift')).not.toBe(FlagsView.colour('handoff_gap'))
+    const flag = { id: 'x', trace_id: 't', evidence: [], at: 0, label: 'stall', measure: 30, unit: 'count' as const }
+    expect(FlagsView.measure({ ...flag, kind: 'drift' })).toBe('30 steps')
+    expect(FlagsView.measure({ ...flag, kind: 'handoff_gap', label: 'failed', measure: 1 })).toBe('1 event')
+  })
 })
 
 describe('board 03 retrospect: master detail', () => {

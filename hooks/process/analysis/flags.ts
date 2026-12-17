@@ -3,7 +3,7 @@ import type { ProcessConfig } from '../config'
 import type { ProcessEvent } from '../event'
 import type { Trace } from './trace-builder'
 
-export type FlagKind = 'idle_wait' | 'user_wait' | 'loop' | 'rework' | 'high_cost' | 'deviation' | 'context_break'
+export type FlagKind = 'idle_wait' | 'user_wait' | 'loop' | 'rework' | 'high_cost' | 'deviation' | 'context_break' | 'drift' | 'handoff_gap'
 
 export interface Flag {
   id: string

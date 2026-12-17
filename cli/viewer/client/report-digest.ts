@@ -1,3 +1,7 @@
+import { GroupComparison } from '../../../hooks/process/analysis/group-comparison'
+import { GroupFormat } from '../../../hooks/process/analysis/group-format'
+import { MistakeTrend } from '../../../hooks/process/analysis/mistake-trend'
+import { TaskProfiler } from '../../../hooks/process/analysis/task-profiler'
 import { AppliedView } from './applied-view'
 import { ChecksView } from './checks-view'
 import { FindingWords } from './finding-words'
@@ -15,6 +19,7 @@ const TEXT = 160
 export class ReportDigest {
   static markdown(data: ViewerData): string {
     const s = ReportSummary.of(data)
+    const trend = ReportDigest.trend(data)
     const positions = FlagsView.positions(data.log ?? data.events)
     const name = (session: string): string => ReportDigest.line(data.sessionNames?.[session] ?? session.slice(0, 8))
     const said = ({ event, number }: Said): string => {
@@ -41,6 +46,8 @@ export class ReportDigest {
         return `- ${FindingWords.of(flag)}${times > 1 ? ` (${times} findings like this)` : ''}: events ${at.join(', ')}`
       }), FINDINGS)],
       ['Rules of working', ChecksView.results(data).map((r) => `- ${r.name}: ${r.applies === 0 ? 'nothing to check' : `held in ${r.held} of ${r.applies} tasks`}${r.broken.length ? `; broken in events ${r.broken.slice(0, 4).map((b) => s.taskLines.find((t) => t.key === b.key)?.number).filter(Boolean).join(', ')}` : ''}`)],
+      ['Setups compared', ReportDigest.setups(data)],
+      ...(trend.length ? [['Are mistakes going down?', trend] as [string, string[]]] : []),
       ['Corrections', ReportDigest.capped(s.corrections.map(said), LISTED)],
       ['Failed steps', ReportDigest.capped(s.failures.map(said), LISTED)],
       ['Most common next steps', s.nextSteps.map((x) => `- ${x.from} → ${x.to}: ${x.count}`)],
@@ -53,6 +60,37 @@ export class ReportDigest {
     ]
     const head = [`# Process report: ${data.caseName ?? 'this case'}`, ...(filtered ? ['', `Filtered: ${data.events.length} of ${data.log!.length} events.`] : [])]
     return `${[...head, ...sections.flatMap(([title, lines]) => ['', `## ${title}`, '', ...(lines.length ? lines : ['None.'])])].join('\n')}\n`
+  }
+
+  /** by model, and by harness when there is more than one; every task of the sessions in view */
+  private static setups(data: ViewerData): string[] {
+    const sessions = new Set(data.events.map((e) => e.session_id))
+    const profiles = (data.profiles ?? TaskProfiler.of(data.log ?? data.events, data.config)).filter((p) => sessions.has(p.session_id))
+    if (profiles.length === 0) return []
+    const tooFew = data.config.thresholds.tooFew
+    const table = (by: 'harness' | 'model'): string => GroupFormat.of(GroupComparison.of(profiles, { by }, tooFew), by, 'md')
+    const harnesses = GroupComparison.choices(profiles, 'harness', {}).length
+    return [
+      `Per task, finished or not. A side with fewer than ${tooFew} tasks of a type reads "too few".`,
+      '', table('model'),
+      ...(harnesses > 1 ? ['', table('harness')] : []),
+    ]
+  }
+
+  /** the same figures as the Overview; omitted when there are no tasks */
+  private static trend(data: ViewerData): string[] {
+    const sessions = new Set(data.events.map((e) => e.session_id))
+    const profiles = (data.profiles ?? TaskProfiler.of(data.log ?? data.events, data.config)).filter((p) => sessions.has(p.session_id))
+    if (profiles.length === 0) return []
+    const tooFew = data.config.thresholds.tooFew
+    const trend = MistakeTrend.of(profiles, tooFew)
+    const note = `Earlier ${trend.earlierTasks} tasks against the ${trend.laterTasks} after them, oldest first. A small sample: read it as a hint, not proof.`
+    if (trend.rows === null) return [note, '', `Too few tasks to say: each half needs ${tooFew}.`]
+    const table = ['| Per task | Earlier | Later | Change |', '| --- | --- | --- | --- |',
+      ...trend.rows.map((r) => `| ${{ corrections: 'Corrections', loops: 'Loops', rework: 'Rework' }[r.measure]} | ${r.earlierPerTask.toFixed(2)} | ${r.laterPerTask.toFixed(2)} | ${MistakeTrend.words(r)} |`)]
+    const classes = MistakeTrend.byClass(profiles, tooFew).flatMap(({ problem_class, trend: t }) =>
+      (t.rows ?? []).filter((r) => r.change !== 'same').map((r) => `- ${problem_class}: ${r.measure} ${MistakeTrend.words(r)}`))
+    return [note, '', ...table, ...(classes.length ? ['', ...classes] : [])]
   }
 
   private static capped(lines: string[], max: number): string[] {

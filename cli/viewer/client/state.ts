@@ -2,6 +2,7 @@ import type { CostDimension } from '../../../hooks/process/analysis/cost'
 import type { FilterSpec } from '../../../hooks/process/analysis/event-filter'
 import type { FlagKind } from '../../../hooks/process/analysis/flags'
 import type { CaseLevel } from '../../../hooks/process/analysis/trace-builder'
+import type { Dimension } from '../../../hooks/process/analysis/group-comparison'
 
 export type Detail = 'simple' | 'expanded' | 'all'
 export type Layout = 'flow' | 'folded' | 'flat'
@@ -10,6 +11,8 @@ export type Panel = 'filters' | 'view' | 'rules' | null
 export type PanelTab = 'node' | 'variants' | 'flags'
 /** the Compare tab's bar measure */
 export type CompareMeasure = 'time' | 'output' | 'loops'
+/** the Compare tab's two views: by problem type, or the run-by-run stage screen */
+export type CompareMode = 'type' | 'stage'
 
 export interface StatePatch {
   level?: CaseLevel
@@ -27,6 +30,12 @@ export interface StatePatch {
   compareA?: string | null
   compareB?: string | null
   compareMeasure?: CompareMeasure
+  compareMode?: CompareMode
+  compareBy?: Dimension
+  compareSides?: string[]
+  compareOnly?: string
+  compareOpen?: string | null
+  compareAllTasks?: boolean
   sessions?: string[]
   layout?: Layout
   unfolded?: Set<string>
@@ -53,6 +62,18 @@ export class ViewState {
   compareA: string | null = null
   compareB: string | null = null
   compareMeasure: CompareMeasure = 'time'
+  /** the Compare tab's view: by problem type (default) or by stage */
+  compareMode: CompareMode = 'type'
+  /** the dimension the problem-type table compares by; its sides are the values of it */
+  compareBy: Dimension = 'model'
+  /** the sides ticked; empty means all */
+  compareSides: string[] = []
+  /** the one filter, as `dim=value`; empty means everything */
+  compareOnly = ''
+  /** the open row, as its side, a newline and its problem class; null when none is open */
+  compareOpen: string | null = null
+  /** whether the open row lists every task, not the first three */
+  compareAllTasks = false
   /** the sessions every tab but Compare shows; empty means all */
   sessions: string[] = []
   /** flow: one step per row, top to bottom; folded: chains show as one group node; flat: the older grid of every step */

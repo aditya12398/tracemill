@@ -1,0 +1,126 @@
+import { ActivityMapper } from '../activity-map'
+import type { ProcessConfig } from '../config'
+import type { ProcessEvent } from '../event'
+import { Harness } from '../harness'
+import type { FlagInput } from './flags'
+import { LoopFlag } from './loop-flag'
+import { ProblemClassifier, type ProblemClass } from './problem-classifier'
+import { ReworkFlag } from './rework-flag'
+import { TaskEndings, type Ending } from './task-endings'
+import { TaskTags } from './task-tags'
+import { TraceBuilder } from './trace-builder'
+
+/** What one task was and how it went. */
+export interface TaskProfile {
+  key: string; session_id: string; task_id: string; run_id: string; case: string
+  started: number
+  harness: string
+  model: string
+  problem_class: ProblemClass
+  reason: string
+  request: string
+  finished: boolean
+  /** tool calls up to the point the task ended clean; null when it did not */
+  steps: number | null
+  loops: number
+  rework: number
+  detours: number
+  /** false when the session recorded no stages, so a return to one could not be seen */
+  stagesRecorded: boolean
+  /** the main agent's corrections in this task */
+  corrections?: number
+}
+
+interface Request { text: string; inherited: boolean }
+
+export class TaskProfiler {
+  static of(events: ProcessEvent[], config: ProcessConfig): TaskProfile[] {
+    const mapper = ActivityMapper.shared(config.mapping)
+    const sorted = [...events].sort((a, b) => a.ts - b.ts)
+    const input: FlagInput = { traces: TraceBuilder.build(sorted, 'task'), allEvents: sorted, mapper, config }
+    const endings = TaskEndings.of(sorted, mapper)
+    const loops = TaskProfiler.tally(LoopFlag.find(input).map((f) => f.trace_id))
+    const returns = TaskProfiler.tally(TraceBuilder.build(sorted, 'run')
+      .flatMap((t) => [...ReworkFlag.visits(t.events).values()].flatMap((list) => list.slice(1).map(TaskTags.key))))
+    const staged = new Set(sorted.filter((e) => e.event_type === 'stage_move').map((e) => e.session_id))
+    const asked = new Map<string, string>()
+
+    const profiles: TaskProfile[] = []
+    for (const trace of input.traces) {
+      const list = trace.events
+      const first = list[0]!
+      const own = list.find((e) => e.event_type === 'user_prompt' && e.prompt_tag === 'new_request')?.intent
+      const request: Request = own !== undefined ? { text: own, inherited: false } : { text: asked.get(first.session_id) ?? '', inherited: true }
+      for (const e of list) if (e.event_type === 'user_prompt' && e.prompt_tag === 'new_request') asked.set(e.session_id, e.intent)
+      if (!list.some((e) => e.event_type === 'tool_call' || e.event_type === 'user_prompt')) continue
+
+      const key = TaskTags.key(first)
+      const steps = TaskProfiler.steps(list, mapper, endings.get(key))
+      const looped = loops.get(key) ?? 0
+      const rework = returns.get(key) ?? 0
+      const kind = TaskProfiler.classify(list, mapper, request)
+      profiles.push({
+        key,
+        session_id: first.session_id,
+        task_id: first.task_id,
+        run_id: first.run_id,
+        case: first.case,
+        started: first.ts,
+        harness: Harness.of(first),
+        model: TaskProfiler.model(list),
+        ...kind,
+        request: request.text,
+        finished: steps !== null,
+        steps,
+        loops: looped,
+        rework,
+        // a loop and a return in one task are the same stretch of work
+        detours: looped + rework - (looped > 0 && rework > 0 ? 1 : 0),
+        stagesRecorded: staged.has(first.session_id),
+        corrections: list.filter((e) => e.event_type === 'user_prompt' && e.prompt_tag === 'correction' && e.actor.kind === 'main').length,
+      })
+    }
+    return profiles
+  }
+
+  private static tally(keys: string[]): Map<string, number> {
+    const counts = new Map<string, number>()
+    for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1)
+    return counts
+  }
+
+  private static model(events: ProcessEvent[]): string {
+    const output = new Map<string, number>()
+    for (const e of events) {
+      const model = e.actor.model
+      if (model && model !== '<synthetic>') output.set(model, (output.get(model) ?? 0) + (e.tokens?.output ?? 0))
+    }
+    let best = ''
+    let most = -1
+    for (const [model, tokens] of output) if (tokens > most) [best, most] = [model, tokens]
+    return best
+  }
+
+  private static steps(events: ProcessEvent[], mapper: ActivityMapper, ending: Ending | undefined): number | null {
+    if (ending === 'corrected' || ending === 'failing') return null
+    let lastFailure = -1
+    events.forEach((e, i) => {
+      if (e.friction_kind === 'tool_error' || (e.event_type === 'tool_call' && e.outcome.status === 'fail')) lastFailure = i
+    })
+    const at = events.findIndex((e, i) => i > lastFailure && (e.event_type === 'commit'
+      || (e.event_type === 'tool_call' && e.outcome.status === 'ok' && mapper.map(e).group === 'Run tests')))
+    return at < 0 ? null : events.slice(0, at + 1).filter((e) => e.event_type === 'tool_call').length
+  }
+
+  private static classify(events: ProcessEvent[], mapper: ActivityMapper, request: Request): { problem_class: ProblemClass; reason: string } {
+    const calls = events.filter((e) => e.event_type === 'tool_call')
+    const groups = calls.map((e) => mapper.map(e).group)
+    return ProblemClassifier.classify({
+      request: request.text,
+      inherited: request.inherited,
+      edited: calls.filter((_, i) => groups[i] === 'Edit code' || groups[i] === 'Edit test').flatMap((e) => e.file_paths),
+      commands: calls.filter((e) => e.raw_tool === 'Bash' && e.command_head !== '').map((e) => `${e.command_head} ${e.command_sub}`.trim()),
+      ranTests: groups.includes('Run tests'),
+    })
+  }
+}

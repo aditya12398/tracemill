@@ -43,6 +43,14 @@ Beside each page, Tracemill writes a Markdown report of the same data (`<project
 
 The CSV and XES downloads hold times, steps, stages, outcomes and who acted, with no prompts or commands. `export --with-text` adds them.
 
+## Imported logs
+
+`import` reads the file you name and nothing it mentions. Text is redacted and cut like recorded text, and stored in the same place with the same permissions. See [import-format.md](import-format.md).
+
+## Saved groups
+
+Groups of sessions you save in the viewer are kept in your browser's local storage, not in a file. Clearing browser data removes them.
+
 ## Where it lives
 
 In your home folder, outside your repositories. Old logs rotate at 50 MB, keeping five. The logs, pages and reports are readable by your user account only (on Linux and macOS).

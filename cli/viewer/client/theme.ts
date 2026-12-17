@@ -27,6 +27,8 @@ export class Theme {
     '#f3dad0': Theme.DARK.badFill,
     '#cdbfa3': Theme.DARK.edge,
     '#ddd2bd': Theme.DARK.hairline,
+    '#4f6d8f': Theme.DARK.accent,
+    '#8a5a7a': '#c49ab8',
   }
 
   static covers(colour: string): boolean {

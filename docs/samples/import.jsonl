@@ -1,0 +1,15 @@
+{"harness":"toolx","session":"a1","ts":1000,"type":"prompt","text":"Fix the parser bug in the tokenizer"}
+{"harness":"toolx","session":"a1","ts":1100,"type":"model_turn","model":"model-x","text":"Looking at the tokenizer first.","tokens":{"input":120,"output":40,"cache_read":0,"cache_write":0}}
+{"harness":"toolx","session":"a1","ts":1200,"type":"tool_call","tool":"read","paths":["src/tokenizer.ts"],"status":"ok"}
+{"harness":"toolx","session":"a1","ts":1300,"type":"tool_call","tool":"bash","command":"npm test","text":"Run the tests","status":"ok","tests_passed":3,"tests_failed":1}
+{"harness":"toolx","session":"a1","ts":1400,"type":"tool_call","tool":"edit","paths":["src/tokenizer.ts"],"status":"ok"}
+{"harness":"toolx","session":"a1","ts":1500,"type":"tool_call","tool":"bash","command":"npm test","status":"ok","tests_passed":4,"tests_failed":0}
+{"harness":"toolx","session":"a1","ts":1600,"type":"commit","tool":"bash","command":"git commit -m \"fix tokenizer\"","commit":"abc1234"}
+{"harness":"toolx","session":"a1","ts":1700,"type":"context_loss"}
+{"harness":"toolx","session":"a1","ts":1800,"type":"agent_spawn","agent":"helper-1","text":"Check the lexer edge cases"}
+{"harness":"toolx","session":"a1","ts":1900,"type":"agent_return","agent":"helper-1","text":"Lexer is fine"}
+{"harness":"toolx","session":"a1","ts":2000,"type":"prompt","text":"Thanks, looks good"}
+{"harness":"toolx","session":"b1","ts":1500,"type":"prompt","text":"Add a CSV export option"}
+{"harness":"toolx","session":"b1","ts":1600,"type":"model_turn","model":"model-x","text":"Adding the export flag.","tokens":{"input":80,"output":30,"cache_read":0,"cache_write":0}}
+{"harness":"toolx","session":"b1","ts":1700,"type":"tool_call","tool":"write","paths":["docs/export.md"],"status":"ok"}
+{"harness":"toolx","session":"b1","ts":1800,"type":"prompt","text":"Please also keep the header row"}

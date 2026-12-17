@@ -4,6 +4,8 @@ import { FindingWords } from './finding-words'
 import { ReportDigest } from './report-digest'
 import { ReportSummary } from './report-summary'
 import { DemoData } from '../../demo/demo-data'
+import type { ProcessEvent } from '../../../hooks/process/event'
+import { TaskProfiler } from '../../../hooks/process/analysis/task-profiler'
 
 const demo = DemoData.build()
 const min = 60_000
@@ -77,5 +79,37 @@ describe('report digest', () => {
   test('stays small for a long log', () => {
     const many = Array.from({ length: 3000 }, (_, i) => ({ ...demo.events[i % demo.events.length], id: `x${i}`, task_id: `t${i}`, ts: demo.events[0].ts + i * 1000 }))
     expect(ReportDigest.markdown({ ...demo, events: many }).length).toBeLessThan(40_000)
+  })
+})
+
+describe('report digest: off track and rough handoff', () => {
+  const base = demo.events[0]
+  const mk = (id: string, i: number, over: Partial<ProcessEvent>): ProcessEvent => ({
+    ...base, id, ts: base.ts + i * 1000, session_id: 'drift-s', task_id: 'drift-t', event_type: 'tool_call', stage: 'Build',
+    raw_tool: '', command_head: '', command_sub: '', file_paths: [], actor: { kind: 'main' }, intent: '', outcome: { status: 'ok' }, ...over,
+  })
+  const events: ProcessEvent[] = [
+    mk('p1', 0, { raw_tool: 'Bash', command_head: 'pytest', outcome: { status: 'fail' } }),
+    mk('e1', 1, { raw_tool: 'Edit', file_paths: ['tests/test_app.py'] }),
+    mk('h1', 2, { event_type: 'context_loss', context_loss_kind: 'compaction' }),
+    mk('f1', 3, { raw_tool: 'Bash', command_head: 'ls', outcome: { status: 'fail' } }),
+  ]
+  const data = { ...demo, events, log: events }
+
+  test('names both findings with the event numbers they point at', () => {
+    const md = ReportDigest.markdown(data)
+    expect(md).toContain('- Changed a test after it failed, before the code: events 1, 2')
+    expect(md).toContain('- After a handoff: a step failed: events 3, 4')
+  })
+
+  test('words both kinds as sentences', () => {
+    const flag = { id: 'x', trace_id: 't', evidence: [], at: 0, measure: 30, unit: 'count' as const }
+    expect(FindingWords.of({ ...flag, kind: 'drift', label: 'stall' })).toBe('30 steps with no edit, commit or passing test')
+    expect(FindingWords.of({ ...flag, kind: 'drift', label: 'test_first', measure: 1 })).toBe('Changed a test after it failed, before the code')
+    expect(FindingWords.of({ ...flag, kind: 'handoff_gap', label: 'failed+corrected+reread', measure: 4 })).toBe('After a handoff: a step failed and you corrected it and files were read again')
+  })
+
+  test('the detours of the task profile stay at 0 without loops or rework', () => {
+    expect(TaskProfiler.of(events, demo.config).every((p) => p.detours === 0)).toBe(true)
   })
 })

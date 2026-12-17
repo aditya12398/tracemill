@@ -12,8 +12,8 @@ const ev = (over: Partial<ProcessEvent>): ProcessEvent => ({
 describe('CSV', () => {
   test('one row per event, in time order, with the task as the case', () => {
     const [head, first, second] = EventExport.csv([ev({ ts: Date.UTC(2026, 11, 3) }), ev({ actor: { kind: 'agent', agent_type: 'verifier' } })], DEFAULT_CONFIG).split('\n')
-    expect(head).toBe('case,activity,timestamp,actor,stage,outcome,task_ending')
-    expect(first).toBe('s/T,Read code/Read,2026-12-02T10:00:00.000Z,verifier,Build,ok,none')
+    expect(head).toBe('case,activity,timestamp,actor,stage,outcome,task_ending,harness,model,problem_class,finished')
+    expect(first).toBe('s/T,Read code/Read,2026-12-02T10:00:00.000Z,verifier,Build,ok,none,claude-code,,general,false')
     expect(second).toContain('2026-12-03')
   })
 
@@ -46,4 +46,21 @@ describe('XES', () => {
     const xes = EventExport.xes([ev({ intent: 'a <b> & "c" \u0001' })], DEFAULT_CONFIG, true)
     expect(xes).toContain('value="a &lt;b&gt; &amp; &quot;c&quot; "')
   })
+})
+
+test('harness, model, problem type and finish are written for each event and trace', () => {
+  const asked = ev({ event_type: 'user_prompt', raw_tool: '', intent: 'fix it', prompt_tag: 'new_request', harness: 'other', actor: { kind: 'main', model: 'm-1' } })
+  const done = ev({ event_type: 'commit', raw_tool: '', harness: 'other' })
+  const [, first, second] = EventExport.csv([asked, done], DEFAULT_CONFIG).split('\n')
+  expect(first!.endsWith(',other,m-1,bugfix,true')).toBe(true)
+  expect(second!.endsWith(',other,,bugfix,true')).toBe(true)
+  const xes = EventExport.xes([asked, done], DEFAULT_CONFIG)
+  const trace = xes.slice(xes.indexOf('<trace>'), xes.indexOf('<event>'))
+  for (const want of ['key="harness" value="other"', 'key="problem_class" value="bugfix"', 'key="finished" value="true"']) expect(trace).toContain(want)
+  expect(xes).toContain('<string key="model" value="m-1"/>')
+})
+
+test('an old event is claude-code, and a synthetic model is left blank', () => {
+  const csv = EventExport.csv([ev({ actor: { kind: 'main', model: '<synthetic>' } })], DEFAULT_CONFIG)
+  expect(csv.split('\n')[1]!.endsWith(',claude-code,,general,false')).toBe(true)
 })

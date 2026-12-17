@@ -9,7 +9,7 @@ import { TaskTags } from '../../../hooks/process/analysis/task-tags'
 import type { ProcessEvent } from '../../../hooks/process/event'
 
 /** worst first: work done twice, then work going round, then the rest */
-const RANK: FlagKind[] = ['rework', 'loop', 'high_cost', 'deviation', 'context_break']
+const RANK: FlagKind[] = ['rework', 'loop', 'handoff_gap', 'drift', 'high_cost', 'deviation', 'context_break']
 const TOP_STEPS = 10
 
 export interface StageTime { stage: string; ms: number; events: number; failed: number }

@@ -5,7 +5,7 @@ Optional. Create `~/.claude/pipeline/process-config.json` with only the keys you
 ```json
 {
   "viewer": { "autoBuild": true, "openOnStart": false },
-  "thresholds": { "idleMs": 600000, "awayMs": 3600000, "loopCount": 3, "loopFailures": 2, "costTokens": 50000, "costMs": 900000 },
+  "thresholds": { "idleMs": 600000, "awayMs": 3600000, "loopCount": 3, "loopFailures": 2, "costTokens": 50000, "costMs": 900000, "tooFew": 5, "stallCalls": 25 },
   "allowedSkips": ["Beta", "Release"],
   "allowedLoops": [["Test loop", "Approvals"]],
   "stages": {
@@ -26,6 +26,8 @@ Optional. Create `~/.claude/pipeline/process-config.json` with only the keys you
 | `thresholds.loopFailures` | 2 | How many of those runs must fail. `0` counts every repeat. |
 | `thresholds.costTokens` | 50,000 | Token limit for a high-cost flag. |
 | `thresholds.costMs` | 15 min | Time limit for a high-cost flag. |
+| `thresholds.too_few` | 5 | Fewer tasks than this shows as "too few" in comparisons. |
+| `thresholds.stallCalls` | 25 | Tool calls with no edit, commit or passing test before an Off track flag. |
 | `stageOrder` | SoftDev stages | Expected order of stages. |
 | `allowedSkips` | Beta, Release | Stages that may be skipped without a flag. |
 | `allowedLoops` | Test loop → Approvals | Moves back that are not deviations. |
@@ -61,5 +63,7 @@ bun cli/main.ts proposals <case>                  # list proposals
 bun cli/main.ts proposals applied <id> --on <date> # record one you applied by hand
 bun cli/main.ts export <case> --format xes|csv    # for process-mining tools; --with-text adds prompts and commands
 bun cli/main.ts compare <caseA> <caseB>           # compare two cases
+bun cli/main.ts compare <case> --by model         # by problem type; also harness, branch, run
+bun cli/main.ts import <file> --case <name>       # a log from another harness
 bun cli/main.ts backfill <projectFolder>          # import past transcripts
 ```

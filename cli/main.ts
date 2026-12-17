@@ -10,6 +10,7 @@ import { DemoCommand } from './demo/demo-command'
 import { CompareCommand } from './commands/compare-command'
 import { ExportCommand } from './commands/export-command'
 import { FlagsCommand } from './commands/flags-command'
+import { ImportCommand } from './commands/import-command'
 import { ProposalsCommand } from './commands/proposals-command'
 import { ViewCommand } from './commands/view-command'
 import { NodeFileStore } from './node-file-store'
@@ -27,8 +28,10 @@ const USAGE = [
   '  bun cli/main.ts flags <case> [--root <eventsRoot>]',
   '  bun cli/main.ts proposals <case> [--root <eventsRoot>]',
   '  bun cli/main.ts proposals applied <id> --on <date> [--case <case>]',
+  '  bun cli/main.ts import <file> --case <name> [--root <eventsRoot>]',
   '  bun cli/main.ts export <case> --format csv|xes [--with-text] [--out <file>]',
   '  bun cli/main.ts compare <caseA> <caseB> [--root <eventsRoot>]',
+  '  bun cli/main.ts compare <case> --by harness|model|branch|run [--sides a,b] [--only dim=value] [--format md|csv|json] [--root <eventsRoot>]',
   '  bun cli/main.ts apply <proposal id> --text "<text>" [--case <case>] [--root <eventsRoot>]',
 ].join('\n')
 
@@ -130,6 +133,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'flags') return FlagsCommand.run(rest, viewerEnv(rest))
   if (command === 'proposals') return ProposalsCommand.run(rest, viewerEnv(rest))
   if (command === 'compare') return CompareCommand.run(rest, viewerEnv(rest))
+  if (command === 'import') return ImportCommand.run(rest, viewerEnv(rest))
   if (command === 'export') return ExportCommand.run(rest, viewerEnv(rest))
   if (command === 'apply') return ApplyCommand.run(rest, viewerEnv(rest))
   return fail('unknown command')

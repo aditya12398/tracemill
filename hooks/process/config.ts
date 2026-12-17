@@ -21,7 +21,7 @@ export interface ProcessConfig {
   stageOrder: string[]
   allowedSkips: string[]
   allowedLoops: [string, string][]
-  thresholds: { idleMs: number; awayMs: number; loopCount: number; loopFailures: number; costTokens: number; costMs: number }
+  thresholds: { idleMs: number; awayMs: number; loopCount: number; loopFailures: number; costTokens: number; costMs: number; tooFew: number; stallCalls: number }
   rotation: { maxBytes: number; keep: number }
   intentMax: number
   mapping: MappingRule[]
@@ -41,7 +41,7 @@ export const DEFAULT_CONFIG: ProcessConfig = {
   stageOrder: [...NAMES],
   allowedSkips: ['Beta', 'Release'],
   allowedLoops: [['Test loop', 'Approvals']],
-  thresholds: { idleMs: 600000, awayMs: 3600000, loopCount: 3, loopFailures: 2, costTokens: 50000, costMs: 900000 },
+  thresholds: { idleMs: 600000, awayMs: 3600000, loopCount: 3, loopFailures: 2, costTokens: 50000, costMs: 900000, tooFew: 5, stallCalls: 25 },
   rotation: { maxBytes: 52428800, keep: 5 },
   intentMax: 200,
   mapping: [
@@ -109,6 +109,8 @@ export class ConfigLoader {
         loopFailures: ConfigLoader.num(t.loopFailures, d.thresholds.loopFailures),
         costTokens: ConfigLoader.num(t.costTokens, d.thresholds.costTokens),
         costMs: ConfigLoader.num(t.costMs, d.thresholds.costMs),
+        tooFew: ConfigLoader.whole(t.too_few, d.thresholds.tooFew),
+        stallCalls: ConfigLoader.whole(t.stallCalls, d.thresholds.stallCalls),
       },
       rotation: {
         maxBytes: ConfigLoader.num(r.maxBytes, d.rotation.maxBytes),
@@ -135,6 +137,11 @@ export class ConfigLoader {
 
   private static num(v: unknown, fallback: number): number {
     return typeof v === 'number' ? v : fallback
+  }
+
+  /** a whole number of at least 1, else the fallback */
+  private static whole(v: unknown, fallback: number): number {
+    return typeof v === 'number' && Number.isInteger(v) && v >= 1 ? v : fallback
   }
 
   private static list(v: unknown, fallback: string[]): string[] {

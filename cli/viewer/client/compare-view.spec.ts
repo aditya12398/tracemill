@@ -285,6 +285,7 @@ describe('shell', () => {
     const root = new FakeDocument(['app']).createElement('div')
     const shellData: ShellData = { ...data([...RUN_A, ...RUN_B]), caseName: 'demo-app', truncated: null }
     Shell.render(root as unknown as HTMLElement, shellData)
+    all(root, (n) => n.attributes['data-control'] === 'mode' && n.attributes.value === 'stage')[0]!.dispatch('click')
     const tabs = all(root, (n) => cls(n).split(' ').includes('tab'))
     const compare = tabs.find((t) => textOf(t) === 'Compare')!
     expect(compare.nodeName).toBe('a')
