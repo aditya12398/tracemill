@@ -14,7 +14,7 @@ import type { Flag, FlagKind } from '../../../hooks/process/analysis/flags'
 import { ProposalMaker, type Proposal } from '../../../hooks/process/analysis/proposals'
 import { TraceBuilder } from '../../../hooks/process/analysis/trace-builder'
 
-const NON_SOFTDEV = 'Non-SoftDev log: only loop, idle and cost flags are shown.'
+const NON_SOFTDEV = 'Non-SoftDev log: rework, stage deviation and context break are not shown.'
 const PAGE = 25
 const CAP = 200
 const EVIDENCE_SHOWN = 4

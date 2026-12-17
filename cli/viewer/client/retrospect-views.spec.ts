@@ -137,7 +137,7 @@ describe('FlagsView', () => {
   test('a non-SoftDev log shows the notice and no deviation finding', () => {
     const root = new FakeNode('div')
     new FlagsView(new ViewState(), data(NON_SOFTDEV)).render(root as unknown as HTMLElement)
-    expect(root.textContent).toContain('Non-SoftDev log: only loop, idle and cost flags are shown.')
+    expect(root.textContent).toContain('Non-SoftDev log: rework, stage deviation and context break are not shown.')
     expect(root.textContent).not.toContain('Deviation')
     expect(root.textContent).toContain('3 runs')
     expect(root.textContent).toContain('41m 0s')
