@@ -58,7 +58,8 @@ export class EventLine {
     e = { ...e, decision: asked, ...(e.agent_task === undefined ? {} : { agent_task: Redactor.text(e.agent_task) }) }
     e = {
       ...e,
-      raw_tool: Redactor.text(e.raw_tool ?? ''),
+      // `_` is a word character, so a key after `mcp__` has no word boundary: each part is redacted alone
+      raw_tool: (e.raw_tool ?? '').split('__').map((part) => Redactor.text(part)).join('__'),
       command_head: Redactor.text(e.command_head ?? ''),
       file_paths: (e.file_paths ?? []).map((path) => Redactor.text(path)),
       actor: EventLine.named(e.actor),

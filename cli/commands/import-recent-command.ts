@@ -110,7 +110,7 @@ export class ImportRecentCommand {
     for (let n = 1; ; n++) {
       const name = n === 1 ? base : `${base}-${n}`
       const dir = join(env.eventsRoot, name)
-      if ((await env.files.list(dir)).length === 0) return { kind: 'use', name }
+      if ((await ImportRecentCommand.list(env, dir)).length === 0) return { kind: 'use', name }
       const source = await ImportRecentCommand.source(env, dir)
       if (source?.folder === folder) return { kind: source.done ? 'there' : 'use', name }
       // a case with no marker is recorded live, or was imported by hand. It is left alone when it is
@@ -122,16 +122,25 @@ export class ImportRecentCommand {
     }
   }
 
-  /** The sessions each case already holds. What this command imported itself is not counted: it may be replaced. */
+  /** The sessions each case already holds. An import that stopped halfway is not counted: it is replaced. */
   private static async stored(env: CliEnv): Promise<Map<string, Set<string>>> {
     const cases = new Map<string, Set<string>>()
     for (const name of await env.files.list(env.eventsRoot)) {
       const dir = join(env.eventsRoot, name)
-      const ours = (await ImportRecentCommand.source(env, dir)) !== null
-      const files = (await env.files.list(dir)).filter((f) => /\.jsonl(\.gz)?$/.test(f) && !(ours && f.endsWith('.backfill.jsonl')))
+      const halfway = (await ImportRecentCommand.source(env, dir))?.done === false
+      const files = (await ImportRecentCommand.list(env, dir)).filter((f) => /\.jsonl(\.gz)?$/.test(f) && !(halfway && f.endsWith('.backfill.jsonl')))
       cases.set(name, new Set(files.map((f) => f.slice(0, f.indexOf('.')))))
     }
     return cases
+  }
+
+  /** the files of a case; none when the entry is not a folder that can be read, such as a stray .DS_Store */
+  private static async list(env: CliEnv, dir: string): Promise<string[]> {
+    try {
+      return await env.files.list(dir)
+    } catch {
+      return []
+    }
   }
 
   /** the case holding most of these sessions */
@@ -142,9 +151,9 @@ export class ImportRecentCommand {
 
   /** What a case's marker says it was imported from, and whether that finished; null when there is no marker. */
   private static async source(env: CliEnv, dir: string): Promise<{ folder: string; done: boolean } | null> {
-    const text = await env.files.read(join(dir, MARKER))
-    if (text === null) return null
     try {
+      const text = await env.files.read(join(dir, MARKER))
+      if (text === null) return null
       const marker = JSON.parse(text) as { folder?: unknown; done?: unknown }
       return typeof marker.folder === 'string' ? { folder: marker.folder, done: marker.done !== false } : null
     } catch {

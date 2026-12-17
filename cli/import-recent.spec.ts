@@ -325,3 +325,33 @@ test('an unreadable transcript of one project stops no other, and damaged ones a
   expect(r.out.some((l) => l.startsWith('good: 1 sessions'))).toBe(true)
   expect(r.out).toContain('skipped 2 transcripts that are damaged or cannot be read')
 })
+
+test('a stray file among the cases does not stop the import', async () => {
+  const w = world()
+  session(w, '-app', 's1', project(w, 'app'), 1)
+  mkdirSync(w.events, { recursive: true })
+  writeFileSync(join(w.events, '.DS_Store'), '')
+  const r = await importRecent(w)
+  expect(r.out.some((l) => l.startsWith('app: 1 sessions'))).toBe(true)
+})
+
+test('a project whose git root changed between runs is not imported twice', async () => {
+  const w = world()
+  const repo = project(w, 'repo')
+  const pkg = project(w, 'repo/pkg')
+  session(w, '-pkg', 'p1', pkg, 1)
+  await importRecent(w)
+  mkdirSync(join(repo, '.git'))
+  await importRecent(w)
+  expect(cases(w)).toEqual(['pkg'])
+})
+
+test.skipIf(process.getuid?.() === 0)('an unreadable transcript folder stops no other project', async () => {
+  const w = world()
+  session(w, '-good', 'g1', project(w, 'good'), 1)
+  session(w, '-locked', 'l1', project(w, 'locked'), 1)
+  chmodSync(join(w.projects, '-locked'), 0o000)
+  const r = await importRecent(w)
+  chmodSync(join(w.projects, '-locked'), 0o700)
+  expect(r.out.some((l) => l.startsWith('good: 1 sessions'))).toBe(true)
+})

@@ -68,7 +68,7 @@ describe('event fields', () => {
     const key = fake('sk', '-ant-', BODY)
     const line = EventLine.serialize({
       v: 1, id: 's:1', ts: 1, run_id: '', session_id: 's', task_id: '', case: 'c', stage: '', event_type: 'tool_call',
-      raw_tool: `mcp__${'x'}__ ${key}`, command_head: key, command_sub: '', file_paths: [`/tmp/${key}`],
+      raw_tool: `mcp__${key}__x`, command_head: key, command_sub: '', file_paths: [`/tmp/${key}`],
       actor: { kind: 'agent', model: key, agent_type: key }, intent: '', outcome: { status: 'ok' },
       tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 }, duration_ms: 0, commit_sha: '', source: 'live', approximate: false,
     })
