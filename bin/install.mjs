@@ -32,6 +32,7 @@ if (cmd === 'uninstall') {
   removeHome();
   say('removed. Your event logs in ~/.claude/pipeline are untouched.');
 } else if (cmd === 'install' || cmd === 'update') {
+  console.log('\nTracemill: local telemetry for coding harnesses\n');
   if (!has('claude')) die('Claude Code not found on PATH. Install it from https://claude.com/claude-code first.');
   removeHome();
   mkdirSync(home, { recursive: true });
