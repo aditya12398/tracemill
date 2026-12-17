@@ -44,7 +44,7 @@ describe('overview', () => {
 
   test('shows time by stage, what needs attention, what to do next and how the work went', () => {
     const root = app()
-    expect(all(root, (n) => n.nodeName === 'h2').map((h) => h.textContent)).toEqual(['Where the time went', 'What needs attention', 'What to do next', 'How the work went'])
+    expect(all(root, (n) => n.nodeName === 'h2').map((h) => h.textContent)).toEqual(['Where the time went', 'What to do next', 'What needs attention', 'How the work went'])
     expect(cls(root, 'stage-row').length).toBeGreaterThan(3)
     expect(cls(root, 'attention').length).toBeGreaterThan(0)
     expect(cls(root, 'attention').length).toBeLessThanOrEqual(5)
@@ -86,5 +86,12 @@ describe('overview', () => {
     expect(copied).toStartWith('# Process report: demo-shop')
     expect(control(root, 'download-report').attributes.download).toBe('demo-shop-report.md')
     expect(root.textContent).toContain('prompt text')
+  })
+})
+
+describe('overview columns', () => {
+  test('each column stacks on its own, so a short chart leaves no gap under it', () => {
+    const titles = cls(app(), 'overview-col').map((col) => all(col, (n) => n.nodeName === 'h2').map((h) => h.textContent))
+    expect(titles).toEqual([['Where the time went', 'What to do next'], ['What needs attention', 'How the work went']])
   })
 })
