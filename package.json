@@ -1,7 +1,7 @@
 {
   "name": "tracemill",
   "version": "0.7.0",
-  "description": "Process log, graph viewer and retrospect for Claude Code sessions. One-command installer for the pipeline plugin.",
+  "description": "Local telemetry for coding harnesses. Records Claude Code sessions and draws them as a process graph.",
   "license": "MIT",
   "bin": {
     "tracemill": "bin/install.mjs"

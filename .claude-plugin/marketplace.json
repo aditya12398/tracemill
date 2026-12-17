@@ -1,5 +1,5 @@
 {
   "name": "pipeline",
   "owner": { "name": "pipeline maintainers" },
-  "plugins": [{ "name": "pipeline", "source": "./", "description": "Process event log, graph viewer and retrospect for Claude Code sessions" }]
+  "plugins": [{ "name": "pipeline", "source": "./", "description": "Local telemetry for coding harnesses. Records Claude Code sessions and draws them as a process graph." }]
 }
