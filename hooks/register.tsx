@@ -1,23 +1,19 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { Chart, HEIGHT } from './chart'
-import { FlowLog, NAMES, type AgentStatus } from './flow'
+import { ManifestStage } from './manifest-stage'
 import { HookRecorder, type RecorderHost } from './process-recorder'
 import { ConfigLoader } from './process/config'
 import { REPLY_SCHEMA, StageSetup } from './stage-setup'
 import { WelcomeNote } from './welcome-note'
 
-const PANE = 'pipeline'
-const TICK_MS = 120
-const view = atom({ plugin: 'pipeline', key: 'view' } as const, { line: '', ask: '', mood: '' }, { shape: 'view-2' })
 // per session, so one terminal never picks up another's project
 const chosen = atom({ plugin: 'pipeline', key: 'folder' } as const, '', { shape: 'folder-1' })
 
-type Live = { log: FlowLog | null; folder: string; cwd: string; saved: string; tick: number; columns: number }
+type Live = { stage: ManifestStage; folder: string; cwd: string }
 
-// this session's copy; the record that survives it is the JSON file
-const live: Live = { log: null, folder: '', cwd: '', saved: '', tick: 0, columns: 62 }
+// this session's copy
+const live: Live = { stage: new ManifestStage(), folder: '', cwd: '' }
 const recorder = new HookRecorder()
 
 function hostOf($: EngineInterface): RecorderHost {
@@ -60,68 +56,27 @@ async function readText($: EngineInterface, path: string): Promise<string | null
   }
 }
 
-async function recordPath($: EngineInterface, name: string): Promise<string> {
-  return `${await $.env.get('HOME')}/.claude/pipeline/${name}.json`
-}
-
-async function save($: EngineInterface): Promise<void> {
-  if (!live.log) return
-  const text = JSON.stringify(live.log.data)
-  if (text === live.saved) return
-  live.saved = text
-  await $.fs.write(await recordPath($, live.log.data.project), text)
-}
-
-async function show($: EngineInterface): Promise<void> {
-  const log = live.log
-  if (!log) return
-  const mood = log.mood(await $.clock.now())
-  const count = log.running().length
-  const agents = count ? ` · ${count} agent${count > 1 ? 's' : ''}` : ''
-  const { project, stage } = log.data
-  const isYours = mood === 'waiting' || mood === 'asleep'
-  const ask = isYours && log.data.next ? `→ ${log.data.next}` : ''
-  const label = log.data.label ? ` · ${log.data.label}` : ''
-  const line = `${project}  ${Chart.dots(stage)}  ${stage + 1}/11 ${NAMES[stage]}${label}${agents}`
-  const current = await read($, view)
-  if (current.line !== line || current.ask !== ask || current.mood !== mood) await update($, view, () => ({ line, ask, mood }))
-}
-
-/** Re-read the manifest, keep the record on disk, refresh the strip. */
+/** Re-read the manifest, so recorded events carry the stage the work is in. */
 async function refresh($: EngineInterface): Promise<void> {
-  if (!live.log) return
+  if (!live.folder) return
   const text = await readText($, `${live.folder}/PROJECT_MANIFEST.md`)
-  const stage = text === null ? null : FlowLog.stageOf(text)
-  if (stage !== null) {
-    const now = await $.clock.now()
-    const moved = live.log.setStage(stage, now)
-    recorder.onStage(NAMES[live.log.data.stage] ?? '', now, moved)
-  }
-  if (text !== null) {
-    live.log.data.next = FlowLog.nextOf(text)
-    live.log.data.label = FlowLog.labelOf(text)
-  }
-  await save($)
-  await show($)
+  const stage = text === null ? null : ManifestStage.stageOf(text)
+  if (stage === null) return
+  const moved = live.stage.see(stage)
+  recorder.onStage(live.stage.name, await $.clock.now(), moved)
 }
 
 /** The folder this session's work is filed under: recording and both viewer builds must use the same one. */
 const projectFolder = (): string => live.folder || live.cwd
 const nameOf = (folder: string): string => folder.replace(/\/+$/, '').split('/').pop() ?? ''
 
+/** Files the session under a folder that has a manifest. */
 async function open($: EngineInterface, path: string): Promise<boolean> {
   const folder = path.replace(/\/+$/, '')
-  const text = await readText($, `${folder}/PROJECT_MANIFEST.md`)
-  if (text === null) return false
+  if ((await readText($, `${folder}/PROJECT_MANIFEST.md`)) === null) return false
   if (folder !== live.folder) {
-    const name = folder.split('/').pop() ?? 'project'
-    const record = await readText($, await recordPath($, name))
     live.folder = folder
-    live.log = FlowLog.restore(record, name, await $.clock.now())
-    live.saved = ''
-    const stage = FlowLog.stageOf(text)
-    // the first look at a project is not a move: no walk
-    if (stage !== null && record === null) live.log.data.stage = live.log.data.from = stage
+    live.stage = new ManifestStage()
     await update($, chosen, () => folder)
   }
   await refresh($)
@@ -150,7 +105,7 @@ async function welcome($: EngineInterface): Promise<void> {
     write: (path: string, data: string) => $.fs.write(path, data),
     toast: (text: string) => $.ui.toast(text),
   }
-  await new WelcomeNote(host, await recordPath($, 'welcomed')).showOnce()
+  await new WelcomeNote(host, `${await $.env.get('HOME')}/.claude/pipeline/welcomed.json`).showOnce()
 }
 
 /** Asks once how to name the stages of the user's work (see StageSetup). Runs in the background: the question waits for them. */
@@ -183,7 +138,7 @@ async function autoBuild($: EngineInterface, opening: boolean): Promise<void> {
 }
 
 export const register: Register = on => {
-  Object.assign(live, { log: null, folder: '', cwd: '', saved: '', tick: 0, columns: 62 })
+  Object.assign(live, { stage: new ManifestStage(), folder: '', cwd: '' })
 
   on('session.start', async ($, e, next) => {
     live.cwd = e.cwd
@@ -196,33 +151,15 @@ export const register: Register = on => {
     }
     // this session's own choice (kept across reloads), else the folder it runs in
     const mine = await read($, chosen)
-    if (!(mine && (await open($, mine))) && !(await open($, e.cwd))) await update($, view, () => ({ line: '', ask: '', mood: '' }))
+    if (!(mine && (await open($, mine)))) await open($, e.cwd)
     // after the project is chosen, so the build names the same folder as the log
     void quietly(() => autoBuild($, true))
-    await $.command.register({ name: 'pipeline', description: 'Show the pipeline flowchart (optionally: a project folder)' })
     await $.command.register({ name: 'process-view', description: 'Build the process viewer for this project (or a given case) and open it' })
-    $.clock.every(TICK_MS, async () => {
-      if (!live.log) return
-      live.tick++
-      const canvas = new Chart(live.log).draw(await $.clock.now(), live.tick, live.columns)
-      await $.ui.blit({ requestId: PANE, key: 'chart', cells: canvas.encode() })
-      if (live.tick % 8 === 0) await refresh($)
+    // a manifest written by a shell command raises no file event
+    $.clock.every(1000, async () => {
+      await quietly(() => refresh($))
     })
     return next(e)
-  })
-
-  on('command.run', { command: 'pipeline' }, async ($, e) => {
-    const asked = (e.args ?? '').trim()
-    const home = (await $.env.get('HOME')) ?? ''
-    const path = asked.replace(/^~/, home)
-    const full = !asked || path.startsWith('/') ? path : `${await $.session.cwd()}/${path}`
-    if (asked && !(await open($, full))) return shown(`No PROJECT_MANIFEST.md in ${asked}.`)
-    const opened = await $.ui.open({ id: PANE, title: 'Pipeline' })
-    if (!live.log) return shown('Pipeline: no project yet. /pipeline <folder>')
-    const mood = Chart.words(live.log.mood(await $.clock.now()))
-    // A pane opened on a narrow terminal is not drawn; say so instead of showing nothing.
-    const why = opened.isPlaced ? '' : ` (${mood}). The chart is not shown: ${opened.reason}`
-    return shown(`Pipeline: ${live.log.data.project}${why}`)
   })
 
   on('command.run', { command: 'process-view' }, async ($, e) => {
@@ -251,31 +188,13 @@ export const register: Register = on => {
       // the home folder is not a project
       if (dir !== (await $.env.get('HOME'))) await open($, dir)
     }
-    if (live.log && (e.tool === 'Write') && /\/docs\/tickets\/[^/]+\.md$/.test(path) && path.startsWith(`${live.folder}/`)) {
-      live.log.ticket(path, await $.clock.now())
-      await save($)
-    }
     return ran
   })
 
   on('agent.spawn', async ($, e, next) => {
     const started = await next(e)
     await quietly(async () => recorder.onSpawn(await $.clock.now(), e, started.agentId ?? ''))
-    if (live.log && started.agentId) {
-      live.log.spawn({ id: started.agentId, type: e.subagentType, description: e.description }, await $.clock.now())
-      await save($)
-      await show($)
-    }
     return started
-  })
-
-  on('turn.start', async ($, e, next) => {
-    if (live.log) {
-      if (e.agentId) live.log.agentResume(e.agentId)
-      else live.log.turnStart(await $.clock.now())
-      await show($)
-    }
-    return next(e)
   })
 
   on('agent.report', async ($, e, next) => {
@@ -292,43 +211,9 @@ export const register: Register = on => {
   })
 
   on('turn.complete', async ($, e, next) => {
-    if (live.log) {
-      const now = await $.clock.now()
-      const status: AgentStatus = e.reason === 'answer' ? 'completed' : e.reason === 'aborted' ? 'stopped' : 'failed'
-      if (e.agentId) live.log.agentEnd(e.agentId, status, now)
-      else live.log.turnEnd(now)
-      await refresh($)
-    }
+    await quietly(() => refresh($))
     const out = await next(e)
     if (!e.agentId) await quietly(() => recorder.sync())
     return out
-  })
-
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text, Raster } = $.ui.resolve(e) as any
-    await read($, view) // redraw when the project or stage changes
-    if (!live.log) return <Text dimColor>No project yet. Type /pipeline followed by the project folder.</Text>
-    if (e.surface !== 'terminal') return <Text>{(await read($, view)).line}</Text>
-    // a resize redraws the pane, and the timer then paints at the new width
-    live.columns = e.props.bodyColumns
-    const canvas = new Chart(live.log).draw(await $.clock.now(), live.tick, live.columns)
-    return <Raster key="chart" columns={canvas.width} rows={HEIGHT} cells={canvas.encode()} />
-  })
-
-  // the right end of the model and ctx row under the prompt
-  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
-    const { line, ask, mood } = await read($, view)
-    if (!line) return next(e)
-    const { Box, Text } = $.ui.resolve(e) as any
-    const color = mood === 'stuck' ? 'error' : mood === 'waiting' ? 'warning' : mood === 'delegating' ? 'suggestion' : 'claude'
-    return (
-      <Box flexDirection="row" justifyContent="space-between" width={e.props.columns}>
-        <Box flexShrink={1}>{await next(e)}</Box>
-        <Box flexDirection="column" alignItems="flex-end" flexShrink={1} marginLeft={2}>
-          <Text color={color} wrap="truncate">{line}</Text>
-          {ask ? <Text color={color} wrap="truncate">{ask}</Text> : null}
-        </Box>
-      </Box>
-    )
   })
 }

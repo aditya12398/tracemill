@@ -87,7 +87,7 @@ The installer offers to read your past Claude Code sessions (projects used in th
 
 ## Tokens and network
 
-Recording your sessions and building the graph run on your machine and never call a model. The one exception is optional: on first use Tracemill asks whether Claude Haiku may read your instruction files once, to learn what your stages are called. `/process-view` and `/pipeline` print to your screen only (Claude Code 2.1.326 or later). If you add a proposed guardrail to `CLAUDE.md`, Claude reads that line like any other.
+Recording your sessions and building the graph run on your machine and never call a model. The one exception is optional: on first use Tracemill asks whether Claude Haiku may read your instruction files once, to learn what your stages are called. `/process-view` prints to your screen only (Claude Code 2.1.326 or later). If you add a proposed guardrail to `CLAUDE.md`, Claude reads that line like any other.
 
 ## Update
 
@@ -121,8 +121,6 @@ Logs in `~/.claude/pipeline` stay until you delete them.
 Every session is recorded. At session start and end, Tracemill rebuilds a single HTML file at `~/.claude/pipeline/viewer/<project>.html`. Bookmark it and refresh.
 
 To open it now, run `/process-view` in a session. `/process-view <project>` opens another project.
-
-`/pipeline` shows the project's stages as a flowchart inside Claude Code, and `/pipeline <folder>` shows another folder's.
 
 The Overview's **Copy for an LLM** button, and the `.md` file written beside the page, give the same report as plain text to paste into a model: totals, stages, what needs attention, corrections, failed steps, every task, and suggested guardrails, with event numbers that match the page. It includes your prompt text, so read it before you share it.
 

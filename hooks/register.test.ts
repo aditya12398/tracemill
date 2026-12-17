@@ -1,132 +1,79 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+import { TranscriptFixture } from './process/fixtures/transcript-fixture'
+
 const MANIFEST = '/work/app/PROJECT_MANIFEST.md'
-const SAVED = '/home/u/.claude/pipeline/app.json'
+const TRANSCRIPT = '/home/u/.claude/projects/p/sess1.jsonl'
+const start = { cwd: '/work/app', surface: 'terminal', isInteractive: true } as const
 
 // the engine beneath the mod: a few files in memory
-function world(on: any, files: Record<string, string>, stored?: string, opened: object = { isPlaced: true }) {
+function world(on: any, manifest: string) {
+  const files: Record<string, string> = {
+    [TRANSCRIPT]: new TranscriptFixture().prompt(new Date(Date.UTC(2026, 11, 15)).toISOString(), 'hello').toString(),
+    [MANIFEST]: manifest,
+  }
+  const commands: string[] = []
   mock.clock(on)
   on('env.get', () => ({ value: '/home/u' }))
-  on('store.get', () => ({ value: stored }))
+  on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
-  on('command.register', () => ({ value: { command: 'pipeline' } }))
-  on('ui.open', () => ({ value: opened }))
-  on('ui.blit', () => ({ value: {} }))
+  on('command.register', (_: unknown, e: { name: string }) => {
+    commands.push(e.name)
+    return { value: { command: e.name } }
+  })
+  on('ui.toast', () => ({ value: undefined }))
+  on('session.info', () => ({ value: { transcriptPath: TRANSCRIPT } }))
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
-  on('fs.read', (_: unknown, e: { path: string }) => {
+  on('fs.read', (_: unknown, e: { path: string; offset?: number }) => {
     const text = files[e.path]
     if (text === undefined) throw new Error('missing')
-    return { value: text }
+    return { value: e.offset ? text.slice(e.offset) : text }
   })
   on('fs.write', (_: unknown, e: { path: string; text: string }) => {
     files[e.path] = e.text
     return { value: undefined }
   })
-  on('tool.call', () => ({ result: {} }))
-  on('ui.render', { component: 'StatusLine' }, ($: any, e: any) => {
-    const { Text } = $.ui.resolve(e)
-    return Text({ children: e.props.text })
+  on('fs.stat', (_: unknown, e: { path: string }) => {
+    if (files[e.path] === undefined) throw new Error('missing')
+    return { value: { kind: 'file', size: files[e.path]!.length, mtimeMs: 0 } }
   })
-  on('agent.spawn', () => ({ model: 'm', agentId: 'a1' }))
-  on('turn.start', (_: unknown, e: { turnId: string }) => ({ turnId: e.turnId }))
+  on('fs.list', () => ({ value: [] }))
+  on('process.run', () => ({ value: { exitCode: 0, stdout: '', stderr: '' } }))
+  on('tool.call', () => ({ result: {} }))
   on('turn.complete', (_: unknown, e: { answer: string }) => ({ text: e.answer }))
+  on('ui.render', { component: 'StatusLine' }, ($: any, e: any) => $.ui.resolve(e).Text({ children: e.props.text }))
+  const moves = () =>
+    Object.entries(files)
+      .filter(([path]) => path.includes('/events/'))
+      .flatMap(([, text]) => text.trim().split('\n').map((line) => JSON.parse(line)))
+      .filter((event) => event.event_type === 'stage_move')
+      .map((event) => event.stage)
+  return { files, commands, moves }
 }
 
-const start = { cwd: '/work/app', surface: 'terminal', isInteractive: true } as const
-
-test('a project is picked up and its flow saved as agents run', async ($, on) => {
-  const files: Record<string, string> = { [MANIFEST]: 'Stage: Plan and build' }
-  world(on, files)
+test('only /process-view is registered', async ($, on) => {
+  const w = world(on, 'Stage: Requirements')
   await $.session.start(start)
-  expect(JSON.parse(files[SAVED]!).stage).toBe(5)
-
-  await $.agent.spawn({
-    tool_use_id: 't', prompt: 'p', description: 'task 1', subagentType: 'implementer', background: false, fork: false,
-    provider: { plugin: 'engine', tier: 'core' }, parentModel: 'm',
-  })
-  expect(JSON.parse(files[SAVED]!).agents[0]).toEqual(
-    expect.objectContaining({ id: 'a1', type: 'implementer', status: 'running' }),
-  )
-
-  await $.turn.complete({ reason: 'answer', answer: 'done', agentId: 'a1', turnId: '1' })
-  expect(JSON.parse(files[SAVED]!).agents[0].status).toBe('completed')
+  expect(w.commands).toEqual(['process-view'])
 })
 
-test('writing the manifest moves the stage', async ($, on) => {
-  const files: Record<string, string> = { [MANIFEST]: 'Stage: Requirements' }
-  world(on, files)
+test('writing the manifest records the stage move', async ($, on) => {
+  const w = world(on, 'Stage: Requirements')
   await $.session.start(start)
-  files[MANIFEST] = 'Stage: Proof list'
+  w.files[MANIFEST] = 'Stage: Proof list'
   await $.tool.call({ tool: 'Edit', file_path: MANIFEST, old_string: 'a', new_string: 'b' })
-  expect(JSON.parse(files[SAVED]!).stage).toBe(4)
+  await $.turn.complete({ reason: 'answer', answer: 'ok', turnId: '1' })
+  expect(w.moves()).toEqual(['Proof list'])
+  expect(w.files['/home/u/.claude/pipeline/app.json']).toBeUndefined()
 })
 
-test('the pane draws the chart, and says so when there is no project', async ($, on) => {
-  world(on, {})
-  await $.session.start(start)
-  const pane = {
-    plugin: 'pipeline', component: 'Pane', requestId: 'pipeline', surface: 'terminal',
-    props: {
-      title: 'Pipeline', isFocused: false, bodyColumns: 80, placement: 'dock',
-      scroll: { offset: 0, bodyRows: 40 }, view: {},
-    },
-  } as const
-  const ui = await $.ui.mount(pane)
-  expect((await ui.find({ type: 'Text', text: /No project/ }))?.text).toContain('/pipeline')
-  await ui.unmount()
-})
-
-test('a narrow pane gets a chart of its own width', async ($, on) => {
-  world(on, { [MANIFEST]: 'Stage: Test loop' })
+test('the status row is left as it was', async ($, on) => {
+  world(on, 'Stage: Requirements\nNext step: say go')
   await $.session.start(start)
   const ui = await $.ui.mount({
-    plugin: 'pipeline', component: 'Pane', requestId: 'pipeline', surface: 'terminal',
-    props: {
-      title: 'Pipeline', isFocused: false, bodyColumns: 44, placement: 'dock',
-      scroll: { offset: 0, bodyRows: 40 }, view: {},
-    },
-  } as const)
-  expect((await ui.find({ type: 'Raster' }))?.props.columns).toBe(44)
+    plugin: 'pipeline', component: 'StatusLine', surface: 'terminal',
+    props: { text: '[M] | ctx 1%', isManaged: false, isWorking: false, maxRows: 3, columns: 120 },
+  } as any)
+  expect(await ui.find({ type: 'Text', text: /Requirements/ })).toBeUndefined()
   await ui.unmount()
-})
-
-const footer = {
-  plugin: 'pipeline', component: 'StatusLine', surface: 'terminal',
-  props: { text: '[M] | ctx 1%', isManaged: false, isWorking: false, maxRows: 3, columns: 120 },
-} as any
-
-test('the status row shows the pipeline on the right, with the next step while waiting', async ($, on) => {
-  world(on, { [MANIFEST]: 'Stage: Requirements\nNext step: type /model opus, then say go' })
-  await $.session.start(start)
-  const ui = await $.ui.mount(footer)
-  expect((await ui.find({ type: 'Text', text: /app/ }))?.text).toContain('1/11 Requirements')
-  expect((await ui.find({ type: 'Text', text: /→/ }))?.text).toBe('→ type /model opus, then say go')
-  await ui.unmount()
-})
-
-test('the status row names the wave and sub-stage', async ($, on) => {
-  world(on, { [MANIFEST]: 'Stage: Plan and build: Platform\nWave: 0' })
-  await $.session.start(start)
-  const ui = await $.ui.mount(footer)
-  expect((await ui.find({ type: 'Text', text: /app/ }))?.text).toContain('6/11 Plan+build · wave 0 · Platform')
-  await ui.unmount()
-})
-
-test('a terminal outside any project does not show another terminal\'s project', async ($, on) => {
-  const files: Record<string, string> = { [MANIFEST]: 'Stage: Plan and build' }
-  world(on, files, '/work/app')
-  await $.session.start({ ...start, cwd: '/work/other' })
-  await $.turn.start({ turnId: '1' } as any)
-  expect(files[SAVED]).toBeUndefined()
-})
-
-test('the command says why when no surface can draw the pane', async ($, on) => {
-  const files: Record<string, string> = { [MANIFEST]: 'Stage: Record: finished\nNext step: none.' }
-  world(on, files, undefined, { isPlaced: false, reason: 'the terminal is 80 columns wide; a pane needs 110' })
-  await $.session.start(start)
-
-  const out = await $.command.run({ command: 'pipeline', args: '/work/app', origin: { kind: 'user' } } as any)
-
-  expect(out.text).toContain('the terminal is 80 columns wide; a pane needs 110')
-  expect(out.text).toContain('finished')
 })

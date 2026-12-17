@@ -1,4 +1,4 @@
-import { NAMES } from '../flow'
+import { NAMES } from '../manifest-stage'
 import type { ReadEvent } from './event'
 
 export interface StageSource { stageAt(ts: number): string }

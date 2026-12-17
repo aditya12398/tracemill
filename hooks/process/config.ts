@@ -1,4 +1,4 @@
-import { NAMES } from '../flow'
+import { NAMES } from '../manifest-stage'
 import { RuleSettings, type RuleSetting } from './conformance/rule-settings'
 import { StageSettings, type StageSetting } from './stages/stage-setting'
 
