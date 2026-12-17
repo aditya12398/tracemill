@@ -44,10 +44,8 @@ export class OverviewView {
         figure(`${share}%`, 'steps failed', `${s.failed} of ${s.toolCalls} tool calls`, 'failed'),
         figure(Format.count(s.outputTokens), 'output tokens', 'Tokens the model wrote', undefined, 'agents')),
       Dom.el('div', { class: 'overview-grid' },
-        this.stages(s),
-        this.attention(s),
-        this.next(s),
-        this.journeys(s)),
+        Dom.el('div', { class: 'overview-col' }, this.stages(s), this.next(s)),
+        Dom.el('div', { class: 'overview-col' }, this.attention(s), this.journeys(s))),
       ...(trend ? [trend] : [])))
   }
 

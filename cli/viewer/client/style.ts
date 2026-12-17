@@ -154,6 +154,7 @@ button.primary { border: 0; cursor: pointer; }
 .figure-value { font-size: 22px; font-weight: 600; }
 .figure-label { font-size: 12px; color: var(--muted); }
 .overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; }
+.overview-col { display: flex; flex-direction: column; gap: 32px; min-width: 0; }
 .overview-part { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .trend { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--hairline); padding-top: 16px; }
 .trend-title { margin: 0; font-size: 14px; font-weight: 700; }
@@ -464,6 +465,10 @@ a.stage-row:hover { background: var(--panel); }
   .controls { gap: 16px; }
   .graph { padding: 16px; }
   .overview-grid { grid-template-columns: minmax(0, 1fr); }
+  /* one column on a phone: what needs attention stays above what to do about it */
+  .overview-col { display: contents; }
+  .overview-col:first-child .overview-part:last-child { order: 1; }
+  .overview-col:last-child .overview-part:last-child { order: 2; }
   .hand-over { align-items: flex-start; }
   .hand-over .muted-note { text-align: left; }
   button.task-head { grid-template-columns: 4em minmax(0, 1fr); }
