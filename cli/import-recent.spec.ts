@@ -271,3 +271,15 @@ test('a project takes only the sessions that started in it, not those of folders
   expect(out.join('\n')).toContain('desk: 1 sessions')
   expect(out.join('\n')).toContain('child: 2 sessions')
 })
+
+test('the page goes to a project whose folder still exists, though a deleted one has more events', async () => {
+  const w = world()
+  const gone = join(w.work, 'gone')
+  const here = project(w, 'here')
+  session(w, '-gone', 'g1', gone, 1)
+  session(w, '-gone', 'g2', gone, 1)
+  session(w, '-here', 'h1', here, 1)
+  const out: string[] = []
+  await ImportRecentCommand.run(['--recent', '30'], env(w, out, []), w.projects)
+  expect(out.find((l) => l.startsWith('page: '))).toContain('here.html')
+})

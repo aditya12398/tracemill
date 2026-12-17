@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 
 import { Backfill } from '../backfill'
@@ -36,6 +37,7 @@ export class ImportRecentCommand {
 
     env.out(`reading ${found.length} projects; this can take a minute`)
     const handled: string[] = []
+    const present = new Set<string>()
     for (const project of found) {
       const base = basename(project.folder).replace(/[^A-Za-z0-9._-]/g, '_')
       if (!CASE.test(base)) {
@@ -43,6 +45,7 @@ export class ImportRecentCommand {
         continue
       }
       const pick = await ImportRecentCommand.pick(env, project.folder, base)
+      if (existsSync(project.folder)) present.add(pick.name)
       if (pick.kind === 'there') {
         env.out(`${pick.name}: already there`)
         handled.push(pick.name)
@@ -74,7 +77,9 @@ export class ImportRecentCommand {
     for (const name of handled) counted.push({ name, events: await CaseData.events(env, name, config) })
     const all = counted.flatMap((c) => c.events)
     if (all.length > 0) env.out(`going back to ${new Date(Math.min(...all.map((e) => e.ts))).toISOString().slice(0, 10)}`)
-    const best = counted.reduce((b, c) => (c.events.length > b.events.length ? c : b))
+    // a deleted folder has no commits to show: its page is built only when nothing else is left
+    const still = counted.filter((c) => present.has(c.name))
+    const best = (still.length > 0 ? still : counted).reduce((b, c) => (c.events.length > b.events.length ? c : b))
     if (best.events.length === 0) return 0
 
     let path = ''
