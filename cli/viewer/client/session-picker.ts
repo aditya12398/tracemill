@@ -29,7 +29,8 @@ export class SessionPicker {
     this.draft = new Set(chosen)
   }
 
-  render(bar: HTMLElement, host: HTMLElement): void {
+  /** returns how to close the list from outside, saying whether it was open */
+  render(bar: HTMLElement, host: HTMLElement): () => boolean {
     const text = this.chosen.length ? `Merged: ${this.chosen.length} of ${this.rows.length}` : `All ${this.rows.length}`
     const button = Dom.el('button', { type: 'button', class: 'sessions-button', 'data-control': 'sessions' },
       Dom.el('span', { class: 'ctl-label' }, 'Sessions'), ` ${text} ▾`)
@@ -43,6 +44,12 @@ export class SessionPicker {
     })
     bar.appendChild(button)
     host.appendChild(panel)
+    return () => {
+      if (!this.open) return false
+      this.open = false
+      panel.setAttribute('hidden', '')
+      return true
+    }
   }
 
   private fill(panel: HTMLElement): void {

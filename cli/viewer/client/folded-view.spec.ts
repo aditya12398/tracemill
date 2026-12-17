@@ -81,7 +81,10 @@ function data(events: ProcessEvent[]): ViewerData {
   return { events, config: DEFAULT_CONFIG }
 }
 
-function render(events: ProcessEvent[], state = new ViewState()): FakeNode {
+/** this file is about the folded layout, which is no longer the default */
+const folded = (): ViewState => Object.assign(new ViewState(), { layout: 'folded' as const })
+
+function render(events: ProcessEvent[], state = folded()): FakeNode {
   const into = new FakeDocument(['app']).createElement('div')
   new GraphView(state, data(events)).render(into as unknown as HTMLElement)
   return into
@@ -116,7 +119,7 @@ describe('folded graph', () => {
   })
 
   test('layout Flat renders today\'s nodes, one per step, and no folded node', () => {
-    const state = new ViewState()
+    const state = folded()
     state.set({ layout: 'flat' })
     const into = render(chainEvents(9), state)
     expect(nodeIds(into).sort()).toEqual(['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9'])
@@ -132,7 +135,7 @@ describe('folded graph', () => {
   })
 
   test('an unfolded chain shows its steps, and a 30-step chain fits the fitted rows x 110 + 130 with no wrap stubs', () => {
-    const state = new ViewState()
+    const state = folded()
     // in All detail a node is group/step, so the first step's fold id is fold:S1/S1
     state.set({ detail: 'all', unfolded: new Set(['fold:S1/S1']) })
     const into = render(chainEvents(30), state)
@@ -150,20 +153,29 @@ describe('folded graph', () => {
 })
 
 describe('folded controls', () => {
-  test('the Layout select sits in the filter row with Folded selected by default', () => {
+  test('the Layout select sits in the filter row and shows the layout in use', () => {
     const root = new FakeDocument(['app']).createElement('div')
-    const state = new ViewState()
+    const state = folded()
     Controls.render(root as unknown as HTMLElement, state, data(chainEvents(3)))
     const select = all(root, (n) => n.attributes['data-control'] === 'layout')[0]
     expect(select).toBeDefined()
-    expect(select.children.map((o) => o.textContent)).toEqual(['Folded', 'Flat'])
+    expect(select.children.map((o) => o.textContent)).toEqual(['Flow', 'Folded', 'Flat'])
     expect((select as unknown as { value: string }).value).toBe('folded')
   })
 })
 
+/** the app with the Layout control set to Folded */
+function mountFolded(hash: string, events: ProcessEvent[]): FakeNode {
+  const root = mount(hash, events)
+  const select = all(root, (n) => n.attributes['data-control'] === 'layout')[0]
+  ;(select as unknown as { value: string }).value = 'folded'
+  select.dispatch('change')
+  return root
+}
+
 describe('folded side panel and app', () => {
   test('selecting the folded node lists its steps and opens it; the step panel can fold the chain again', () => {
-    const root = mount('#graph', chainEvents(9))
+    const root = mountFolded('#graph', chainEvents(9))
     all(root, (n) => n.attributes['data-node'] === 'fold:S1')[0].dispatch('click')
     const side = all(root, (n) => n.attributes.class === 'side')[0]
     expect(text(side, 'Folded group · 9 steps').length).toBe(1)
@@ -179,9 +191,9 @@ describe('folded side panel and app', () => {
   })
 
   test('the whole app at #graph renders without error for folded and flat', () => {
-    const folded = mount('#graph', chainEvents(9))
+    const folded = mountFolded('#graph', chainEvents(9))
     expect(nodeIds(folded)).toEqual(['fold:S1'])
-    const flat = mount('#graph', chainEvents(9))
+    const flat = mountFolded('#graph', chainEvents(9))
     const select = all(flat, (n) => n.attributes['data-control'] === 'layout')[0] as unknown as { value: string }
     select.value = 'flat'
     all(flat, (n) => n.attributes['data-control'] === 'layout')[0].dispatch('change')
@@ -195,7 +207,7 @@ describe('folded labels stay inside the graph', () => {
     // one trace branches off step 10 into X and rejoins at step 11
     for (let s = 1; s <= 11; s++) events.push(ev('B', s * 1000, { raw_tool: s === 11 ? 'S11' : `S${s}` }))
     events.push(ev('B', 12000, { raw_tool: 'X' }))
-    const state = new ViewState()
+    const state = folded()
     state.set({ detail: 'all', unfolded: new Set(['fold:S1/S1']) })
     const into = render(events, state)
     const [, , w, h] = all(into, (n) => n.attributes.class === 'graph-svg')[0].attributes.viewBox.split(' ').map(Number)

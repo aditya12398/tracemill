@@ -1,6 +1,18 @@
 # Guide
 
-Each tab answers one question. Examples use the demo data: three sessions of a made-up app.
+Each tab answers one question. To follow along, build the demo (four sessions of a made-up shop) with `bun cli/main.ts demo`.
+
+## Overview: what happened, and what next?
+
+The page opens here: one sentence, the numbers behind it, time by stage, what needs attention, what to do next, and the path each session took. Underlined numbers and each item lead to the detail.
+
+**Copy for an LLM** and **Download .md** give the report as text. Paste it into a model and ask where work was done twice, what you had to correct, or what rule would have prevented it. It includes your prompt text and file names.
+
+## Filters
+
+**Filters** narrows every tab except Compare: by stage, actor or outcome, or to the tasks that had a correction, a failure, a commit, an agent and so on. Each active filter shows as a chip; click it to remove it. **Reset all** clears them.
+
+The **Dark** / **Light** switch is in the header. Until you use it, the page follows your system.
 
 ## Sessions
 
@@ -18,13 +30,17 @@ Inferred stages are a guess. They work on logs you already have, and they never 
 
 ## Graph: where does the work go?
 
-Boxes are steps such as Read code, Edit code and Run tests. Lines show what followed what. Width is how often, colour is how long the hop took, and a red box mostly fails. The layout adjusts to the window.
+Boxes are steps such as Read code, Edit code and Run tests, read from **Start** down to **End**. Solid lines go on to a later step; dashed lines go back. Width is how often, colour is the time between, `✕` counts failures and a red box mostly fails. Click a step for its numbers and events; click the background to clear. **View** changes the layout (Flow, Folded, Flat), detail and which paths are drawn.
 
 Look for:
 
 - A thick loop between Edit code and Run tests: a fix and retry cycle.
 - A red Run tests box: tests fail more than they pass.
 - A thick line into Friction: permission denials and tool errors are costing hops.
+
+## Timeline: what happened, in order?
+
+One line per task: its prompt, what happened in it, and how many events. Open a line for the events, open an event for its detail. Search covers prompts, commands and files. Times are UTC.
 
 ## Variants: which paths do tasks take?
 
@@ -42,7 +58,7 @@ Each task is a path through the steps. Variants groups identical paths with a co
 | Stage deviation | A stage skipped, or a move back that is not on your allowed list. |
 | Context break | A compaction, handoff or restart. |
 
-Each flag links to the events behind it. In the demo, the largest flags are gaps of an hour or more before a stage change. The headline total is flagged time: it includes user waits and counts overlapping time once.
+Problems come first and time away last; the buttons above the list show one kind at a time. Hover a link to see what the event was. The headline total is flagged time: it includes user waits and counts overlapping time once.
 
 ## Agent runs: what do agents cost?
 
@@ -50,7 +66,7 @@ Each subagent run with its task, type, model, span, calls and tokens, on one tim
 
 ## Compare: did the change help?
 
-Pick two runs, from one project or two, and compare time, output tokens, loops, agent runs and rework by stage. In the demo, the second run cut Plan+build from 6m 21s to 3m 50s and loops from 5 to 0.
+Pick two runs, from one project or two, and compare time, output tokens, loops, agent runs and rework by stage.
 
 To compare two projects, build with `--compare`:
 
@@ -60,12 +76,12 @@ bun cli/main.ts view <case> --compare <case2>
 
 ## Proposals: what should change?
 
-Each repeated pattern gets a drafted guardrail line and the measurement behind it. Edit it, dismiss it, or approve it. Nothing is written to `CLAUDE.md` or skills until you approve.
+Each repeated pattern gets a drafted guardrail line and the measurement behind it. Open one, then edit it, dismiss it, or approve it. Nothing is written to `CLAUDE.md` or skills until you approve.
 
 ## A review routine
 
 1. Work normally for a few days.
-2. Open the viewer. Sort Flags by time and read the top five.
+2. Open the viewer. Read **What needs attention** on the Overview.
 3. Open each flag's events. Decide if it is a real problem or how that task goes.
 4. Approve proposals for the real ones.
 5. A week later, use Compare to check the new run against the old one.

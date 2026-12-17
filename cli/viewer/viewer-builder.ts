@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { EventCodec, type Packed } from './client/event-codec'
 import type { ApplyTarget } from './client/graph-view'
+import { Theme } from './client/theme'
 import { STYLE } from './client/style'
 import type { ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
@@ -58,6 +59,7 @@ export class ViewerBuilder {
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
       '<title>Process viewer</title>',
       `<style>${STYLE}</style>`,
+      `<style>${Theme.css()}</style>`,
       '</head>',
       '<body>',
       '<div id="app"></div>',

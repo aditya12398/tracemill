@@ -26,6 +26,10 @@ File contents and command output. The viewer renders prompt text as text, never 
 
 When it builds the viewer, Tracemill reads each session's title and git branch from your Claude Code transcripts and puts them in the HTML file. Both can describe your work, so check them before sharing the file. The event log does not store them.
 
+## The written report
+
+Beside each page, Tracemill writes a Markdown report of the same data (`<project>.md`), and the page can copy or download it. It holds prompt text, commands, file paths and session names. It stays on your machine unless you share it or paste it into a model.
+
 ## Where it lives
 
 In your home folder, outside your repositories. Old logs rotate at 50 MB, keeping five.

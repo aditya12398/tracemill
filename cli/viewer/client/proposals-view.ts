@@ -21,11 +21,20 @@ export class ProposalsView {
 
   list(into: HTMLElement, proposals: Proposal[]): void {
     Dom.clear(into)
-    if (proposals.length === 0) {
-      into.appendChild(Dom.el('p', { class: 'empty' }, 'No proposals.'))
-      return
-    }
+    if (proposals.length === 0) into.appendChild(Dom.el('p', { class: 'empty' }, 'No proposals.'))
     for (const p of proposals) into.appendChild(this.card(into, proposals, p))
+    if (!ProposalsView.hidden()) return
+    const restore = Dom.el('button', { type: 'button', class: 'link', 'data-control': 'restore' }, 'Restore dismissed proposals')
+    restore.addEventListener('click', () => {
+      localStorage.setItem(DISMISSED_KEY, '[]')
+      this.render(into)
+    })
+    into.appendChild(restore)
+  }
+
+  /** whether this browser has dismissed any */
+  static hidden(): boolean {
+    return ProposalsView.dismissed().length > 0
   }
 
   /** with a target the command runs from any folder and reads the case this viewer was built from */
@@ -59,9 +68,10 @@ export class ProposalsView {
       this.list(into, all.filter((x) => x.id !== p.id))
     })
     const saving = p.saving.basis === '' ? 'No measured saving.' : `Measured: ${p.saving.basis}.`
-    return Dom.el('section', { class: 'section proposal' },
-      Dom.el('p', {}, p.finding),
-      FlagsView.evidence(p.evidence, FlagsView.positions(this.data.events)),
+    const log = this.data.log ?? this.data.events
+    return Dom.el('details', { class: 'section proposal' },
+      Dom.el('summary', {}, Dom.el('span', { class: 'proposal-say' }, p.text), Dom.el('span', { class: 'muted-note' }, p.finding)),
+      FlagsView.evidence(p.evidence, FlagsView.positions(log), FlagsView.says(log)),
       Dom.el('p', { class: 'num muted' }, p.target),
       area,
       Dom.el('p', { class: 'muted' }, saving),
@@ -110,7 +120,7 @@ export class ProposalsView {
 
   /** ids dismissed in this browser, plus the saved list the viewer was built with */
   static dismissed(saved: string[] = []): string[] {
-    const local = JSON.parse(localStorage.getItem(DISMISSED_KEY) ?? '[]') as string[]
+    const local = JSON.parse((typeof localStorage === 'undefined' ? null : localStorage.getItem(DISMISSED_KEY)) ?? '[]') as string[]
     return [...new Set([...saved, ...local])]
   }
 

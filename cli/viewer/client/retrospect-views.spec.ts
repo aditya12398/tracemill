@@ -125,7 +125,7 @@ describe('FlagsView', () => {
     expect(text).toContain('15m 0s')
     expect(text).toContain('1 run')
     expect(text).not.toContain('Rework')
-    const loop = walk(root, (n) => n.attributes.class === 'finding-block' && n.textContent.includes('Loop')) [0] as FakeNode
+    const loop = walk(root, (n) => (n.attributes.class ?? '').startsWith('finding-block') && n.textContent.includes('Loop')) [0] as FakeNode
     const links = walk(loop, (n) => n.nodeName === 'a').map((n) => n.attributes.href)
     expect(links).toEqual(['#event/l1', '#event/l2', '#event/l3'])
   })

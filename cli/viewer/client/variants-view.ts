@@ -13,6 +13,8 @@ import { Variants, type Variant } from '../../../hooks/process/analysis/variants
 
 const PAGE = 25
 const SELECTED = '#2F4B6E'
+/** this many paths taken once are a long tail worth folding away */
+const FOLD_ONCE = 10
 
 export class VariantsView {
   constructor(private readonly state: ViewState, private readonly data: ViewerData) {}
@@ -34,9 +36,13 @@ export class VariantsView {
     const body = Dom.el('div', { class: 'variants-body' })
     const head = Dom.el('div', { class: 'variants-head' }, Dom.el('span', {}, 'Path'), Dom.el('span', {}, 'Tasks'), Dom.el('span', {}, 'Mean time'))
     let shown = PAGE
+    const repeated = variants.filter((v) => v.count > 1)
+    const once = variants.length - repeated.length
+    const folds = repeated.length > 0 && once >= FOLD_ONCE
     const draw = (): void => {
       Dom.clear(body)
-      for (const v of variants.slice(0, shown)) {
+      const listed = folds && !this.state.showOnce ? repeated : variants
+      for (const v of listed.slice(0, shown)) {
         const share = max === 0 ? 0 : (v.count / max) * 100
         const selected = VariantsView.same(this.state.selectedVariant, v.path)
         const label: Record<string, string> = selected ? { class: 'variant-path', style: `color: ${SELECTED}` } : { class: 'variant-path' }
@@ -52,7 +58,15 @@ export class VariantsView {
         body.appendChild(row)
         if (selected) body.appendChild(Dom.el('a', { class: 'link variant-show', href: Router.link('graph') }, 'Show this path on the graph'))
       }
-      if (shown < variants.length) {
+      if (folds) {
+        const tail = Dom.el('button', { type: 'button', class: 'link', 'data-control': 'show-once' }, this.state.showOnce ? 'Hide paths taken once' : `Show ${once} paths taken once`)
+        tail.addEventListener('click', () => {
+          this.state.showOnce = !this.state.showOnce
+          draw()
+        })
+        body.appendChild(tail)
+      }
+      if (shown < listed.length) {
         const more = Dom.el('span', { class: 'link' }, 'Show more')
         more.addEventListener('click', () => {
           shown += PAGE

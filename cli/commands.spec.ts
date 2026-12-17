@@ -130,6 +130,16 @@ test('view with 200,001 events prints the subset warning', async () => {
   expect(out.join('\n')).toContain('subset')
 }, 60000)
 
+test('view writes the report as Markdown beside the page', async () => {
+  const files = new MemoryFileStore()
+  await seed(files, 'demo', [ev(1), ev(2)])
+  const { env } = harness(files)
+  expect(await ViewCommand.run(['demo'], env)).toBe(0)
+  expect(await files.read(`${PIPE}/viewer/demo.md`)).toStartWith('# Process report: demo')
+  expect(await ViewCommand.run(['demo', '--out', '/x/page'], env)).toBe(0)
+  expect(await files.read('/x/page.md')).toStartWith('# Process report: demo')
+})
+
 test('view with an unknown case still writes the empty viewer', async () => {
   const files = new MemoryFileStore()
   const { env, out } = harness(files)

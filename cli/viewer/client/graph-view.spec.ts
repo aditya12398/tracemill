@@ -243,7 +243,7 @@ describe('graph view design', () => {
     const root = mount()
     Controls.render(root as unknown as HTMLElement, new ViewState(), data(letters('T1', ['A'])))
     const labels = all(root, (n) => n.attributes.class === 'ctl-label')
-    expect(labels.map((n) => n.textContent)).toEqual(['Trace', 'Detail', 'Layout', 'Stage', 'Actor', 'Outcome', 'Merge concurrent sessions', 'Split by stage', 'Paths'])
+    expect(labels.map((n) => n.textContent)).toEqual(['Stage', 'Actor', 'Outcome', 'Layout', 'Detail', 'Paths', 'Trace', 'Split by stage', 'Merge concurrent sessions'])
     for (const label of labels) {
       const parent = label.parentNode!
       const next = parent.children[parent.children.indexOf(label) + 1]

@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import { ReportFile } from '../viewer/report-file'
 import { ViewerBuilder } from '../viewer/viewer-builder'
 import { CaseData } from './case-data'
 import { CliArgs } from './cli-args'
@@ -41,6 +42,7 @@ export class ViewCommand {
     env.out(`wrote ${path}`)
     env.out(`${events.length} events`)
     if (events.length === 0) env.out(`no events found for ${name}`)
+    else await ReportFile.write(env, path, { caseName: name, events, config, dismissed, sessionNames, sessionBranches })
     if (events.length > config.scale.maxEvents) {
       env.out(`warning: viewer shows a subset, the last ${config.scale.maxEvents} of ${events.length} events`)
     }

@@ -6,6 +6,7 @@ import { Backfill } from './backfill'
 import { ApplyCommand } from './commands/apply-command'
 import { CliArgs } from './commands/cli-args'
 import type { CliEnv } from './commands/cli-env'
+import { DemoCommand } from './demo/demo-command'
 import { CompareCommand } from './commands/compare-command'
 import { FlagsCommand } from './commands/flags-command'
 import { ProposalsCommand } from './commands/proposals-command'
@@ -21,6 +22,7 @@ const USAGE = [
   '  bun cli/main.ts backfill <projectFolder> [--out <eventsRoot>] [--until <ISO time>]',
   '  bun cli/main.ts totals --root <eventsRoot> --case <name> [--until <ISO time>]',
   '  bun cli/main.ts view <case> [--root <eventsRoot>] [--out <file>] [--compare <case2>]',
+  '  bun cli/main.ts demo [--out <file>]',
   '  bun cli/main.ts flags <case> [--root <eventsRoot>]',
   '  bun cli/main.ts proposals <case> [--root <eventsRoot>]',
   '  bun cli/main.ts compare <caseA> <caseB> [--root <eventsRoot>]',
@@ -121,6 +123,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'backfill') return backfill(rest)
   if (command === 'totals') return totals(rest)
   if (command === 'view') return ViewCommand.run(rest, viewerEnv(rest))
+  if (command === 'demo') return DemoCommand.run(rest, viewerEnv(rest))
   if (command === 'flags') return FlagsCommand.run(rest, viewerEnv(rest))
   if (command === 'proposals') return ProposalsCommand.run(rest, viewerEnv(rest))
   if (command === 'compare') return CompareCommand.run(rest, viewerEnv(rest))

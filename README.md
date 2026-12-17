@@ -5,7 +5,7 @@ Process mining for Claude Code. See which steps your sessions take, where they l
 [![npm](https://img.shields.io/npm/v/tracemill)](https://www.npmjs.com/package/tracemill)
 [![License](https://img.shields.io/github/license/ytann/tracemill)](LICENSE)
 
-![Tracemill process graph](https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png)
+![Tracemill overview](https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png)
 
 Tracemill logs every Claude Code session as a list of events. It draws them as a graph of steps, flags loops, waits and costly agent runs, and drafts guardrails you can approve. Your logs stay on your machine.
 
@@ -61,18 +61,27 @@ Every session is recorded. At session start and end, Tracemill rebuilds a single
 
 To open it now, run `/process-view` in a session. `/process-view <project>` opens another project.
 
+**Hand it to a model.** The Overview's **Copy for an LLM** button, and the `.md` file written beside the page, give the same report as plain text: totals, stages, what needs attention, corrections, failed steps, every task, and suggested guardrails, with event numbers that match the page. It includes your prompt text, so read it before you share it.
+
+To try it with made-up data, from a clone of this repository: `bun cli/main.ts demo`.
+
 ## What you see
 
 <table>
 <tr>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png" alt="Graph"></a><br><b>Graph</b><br>Steps, hops, failures, timing.</td>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/variants.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/variants.png" alt="Variants"></a><br><b>Variants</b><br>Every distinct path a task took.</td>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png" alt="Flags"></a><br><b>Flags</b><br>Idle waits, loops, rework, high cost.</td>
+<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png" alt="Overview"></a><br><b>Overview</b><br>What happened, what to look at, what to do.</td>
+<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png" alt="Graph"></a><br><b>Graph</b><br>Your steps from Start to End, and where they loop.</td>
+<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/timeline.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/timeline.png" alt="Timeline"></a><br><b>Timeline</b><br>Every task in order; open one for its events.</td>
 </tr>
 <tr>
+<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png" alt="Flags"></a><br><b>Flags</b><br>Rework, loops, cost, breaks and waits.</td>
+<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/variants.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/variants.png" alt="Variants"></a><br><b>Variants</b><br>The distinct paths tasks took.</td>
 <td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agents.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agents.png" alt="Agent runs"></a><br><b>Agent runs</b><br>Cost and span of each subagent.</td>
+</tr>
+<tr>
 <td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/compare.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/compare.png" alt="Compare"></a><br><b>Compare</b><br>Two runs, stage by stage.</td>
 <td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/proposals.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/proposals.png" alt="Proposals"></a><br><b>Proposals</b><br>Guardrails to approve or dismiss.</td>
+<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/dark.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/dark.png" alt="Dark theme"></a><br><b>Dark theme</b><br>Follows your system, or switch it.</td>
 </tr>
 </table>
 

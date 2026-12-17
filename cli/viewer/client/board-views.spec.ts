@@ -211,7 +211,7 @@ describe('board graph: scales to its pane', () => {
   test('the svg uses a viewBox that fits its pane and the legend is outside it', () => {
     const into = mount()
     const events = [ev('T1', 0, { raw_tool: 'A' }), ev('T1', 1000, { raw_tool: 'B' })]
-    new GraphView(new ViewState(), data(events)).render(into as unknown as HTMLElement)
+    new GraphView(Object.assign(new ViewState(), { layout: 'folded' as const }), data(events)).render(into as unknown as HTMLElement)
     const svg = all(into, (n) => n.attributes.class === 'graph-svg')[0]
     expect(svg.attributes.width).toBe('100%')
     expect(svg.attributes.height).toBe('100%')

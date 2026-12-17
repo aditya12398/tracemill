@@ -1,7 +1,10 @@
 import type { FilterSpec } from '../../../hooks/process/analysis/event-filter'
+import type { FlagKind } from '../../../hooks/process/analysis/flags'
 import type { CaseLevel } from '../../../hooks/process/analysis/trace-builder'
 
 export type Detail = 'simple' | 'expanded' | 'all'
+export type Layout = 'flow' | 'folded' | 'flat'
+export type Panel = 'filters' | 'view' | 'rules' | null
 /** the side panel's tabs: the selected node, the variants through it, its flags */
 export type PanelTab = 'node' | 'variants' | 'flags'
 /** the Compare tab's bar measure */
@@ -24,8 +27,9 @@ export interface StatePatch {
   compareB?: string | null
   compareMeasure?: CompareMeasure
   sessions?: string[]
-  layout?: 'folded' | 'flat'
+  layout?: Layout
   unfolded?: Set<string>
+  panel?: Panel
 }
 
 export class ViewState {
@@ -50,10 +54,23 @@ export class ViewState {
   compareMeasure: CompareMeasure = 'time'
   /** the sessions every tab but Compare shows; empty means all */
   sessions: string[] = []
-  /** folded: chains of single-path steps show as one group node; flat: every step is a node, as before */
-  layout: 'folded' | 'flat' = 'folded'
+  /** flow: one step per row, top to bottom; folded: chains show as one group node; flat: the older grid of every step */
+  layout: Layout = 'flow'
   /** fold ids of the chains the user opened */
   unfolded: Set<string> = new Set()
+  /** the open drop-down of the filter row; kept here so that it survives a redraw */
+  panel: Panel = null
+  /** the Timeline tab's search and opened tasks, kept so that Back returns to them */
+  search = ''
+  openTasks = new Set<string>()
+  /** a task the Timeline is to bring into view, once */
+  focusTask: string | null = null
+  /** the tab last drawn, so that a drop-down does not follow the reader to another one */
+  tab = ''
+  /** the one kind of finding the Flags board shows; every kind when null */
+  findingKind: FlagKind | null = null
+  /** whether the Variants tab lists the paths taken only once */
+  showOnce = false
   private readonly listeners: (() => void)[] = []
 
   clearListeners(): void {

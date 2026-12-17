@@ -9,6 +9,7 @@ import { TraceBuilder } from '../../../hooks/process/analysis/trace-builder'
 import { TimeAxis } from './time-axis'
 
 const DASH = '–'
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const PAGE = 25
 const CAP = 200
 const SPAWN_RETURN = new Set<ProcessEvent['event_type']>(['agent_spawn', 'agent_return'])
@@ -73,6 +74,7 @@ export class AgentRunsView {
     const canvas = Dom.el('section', { class: 'agent-graph' })
     into.appendChild(canvas)
     graph.render(canvas)
+    state.on(() => graph.render(canvas))
     const steps = model.graph.nodes.map((n) => Dom.el('li', {}, `${n.label} · ${n.count}`))
     into.appendChild(Dom.el('p', { class: 'muted' }, 'Steps'))
     into.appendChild(Dom.el('ul', { class: 'intents' }, ...steps))
@@ -138,14 +140,21 @@ export class AgentRunsView {
       stat(Format.count(top[1]), `most output, from ${top[0]}`))
   }
 
+  /** an end of the time axis: the clock time, with its date when the axis runs over more than one day */
+  private static tick(at: number, from: number, to: number): string {
+    const iso = new Date(at).toISOString()
+    if (new Date(from).toISOString().slice(0, 10) === new Date(to).toISOString().slice(0, 10)) return iso.slice(11, 19)
+    return `${new Date(at).getUTCDate()} ${MONTHS[new Date(at).getUTCMonth()]} ${iso.slice(11, 16)}`
+  }
+
   private static table(runs: Run[]): HTMLElement {
     const axis = new TimeAxis(runs.map((r): [number, number] => [r.start, r.end]))
     const from = Math.min(...runs.map((r) => r.start))
     const to = Math.max(...runs.map((r) => r.end))
     const head = Dom.el('div', { class: 'agent-head' }, ...HEAD.map((h) => Dom.el('span', { class: 'muted' }, h)))
     const track = Dom.el('span', { class: 'axis-track' },
-      Dom.el('span', { class: 'axis-label num', style: 'left: 0' }, new Date(from).toISOString().slice(11, 19)),
-      Dom.el('span', { class: 'axis-label num', style: 'right: 0' }, new Date(to).toISOString().slice(11, 19)),
+      Dom.el('span', { class: 'axis-label num', style: 'left: 0' }, AgentRunsView.tick(from, from, to)),
+      Dom.el('span', { class: 'axis-label num', style: 'right: 0' }, AgentRunsView.tick(to, from, to)),
       ...axis.breaks().map((at) => Dom.el('span', { class: 'axis-break', style: `left: ${at * 100}%` }, '··')))
     const axisRow = Dom.el('div', { class: 'agent-axis' }, ...Array.from({ length: LABEL_COLUMNS }, () => Dom.el('span', {})), track)
     const body = Dom.el('div', { class: 'agent-body' })

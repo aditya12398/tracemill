@@ -3,6 +3,10 @@ import { AgentRunsView } from './agent-runs-view'
 import { CompareView } from './compare-view'
 import { Controls } from './controls'
 import { Dom } from './dom'
+import { ThemeSwitch } from './theme-switch'
+import { OverviewView } from './overview-view'
+import { TimelineView } from './timeline-view'
+import { EventFilter } from '../../../hooks/process/analysis/event-filter'
 import { EventDetailView } from './event-detail-view'
 import { FlagsView } from './flags-view'
 import { GraphView, type ViewerData } from './graph-view'
@@ -23,7 +27,19 @@ export interface ShellData extends ViewerData {
   other?: { caseName: string; events: ProcessEvent[] }
 }
 
-const TABS: [string, string | null][] = [['Graph', 'graph'], ['Variants', 'variants'], ['Flags', 'flags'], ['Agent runs', 'agents'], ['Compare', 'compare'], ['Proposals', 'proposals']]
+const TABS: [string, string | null][] = [['Overview', 'overview'], ['Graph', 'graph'], ['Timeline', 'timeline'], ['Variants', 'variants'], ['Flags', 'flags'], ['Agent runs', 'agents'], ['Compare', 'compare'], ['Proposals', 'proposals']]
+
+/** what each tab answers, said on hover */
+const ABOUT: Record<string, string> = {
+  overview: 'What happened and what to do next',
+  graph: 'The steps the work took, start to end',
+  timeline: 'Every task in order',
+  variants: 'The different paths tasks took through the steps',
+  flags: 'Rework, loops, cost and waits',
+  agents: 'What each subagent did and cost',
+  compare: 'Two runs side by side',
+  proposals: 'Suggested rules, to approve or dismiss',
+}
 
 export class Shell {
   // one state per page, so filters, level and a picked variant survive a change of tab
@@ -42,6 +58,8 @@ export class Shell {
     const state = Shell.states.get(root) ?? new ViewState()
     Shell.states.set(root, state)
     state.clearListeners()
+    if (state.tab !== route.tab) state.panel = null
+    state.tab = route.tab
     const full = data
     const rows = SessionList.rows(full.events, full.sessionNames, full.sessionBranches, full.config.thresholds.idleMs)
     const chosen = state.sessions.filter((id) => rows.some((r) => r.id === id))
@@ -52,9 +70,9 @@ export class Shell {
     const current = (tab: string): boolean => tab === route.tab || (route.tab === 'events' && tab === 'graph')
     const tabs = TABS.map(([name, tab]) => tab === null
       ? Dom.el('span', { class: 'tab' }, name)
-      : Dom.el('a', { class: current(tab) ? 'tab active' : 'tab', href: Router.link(tab) }, name))
+      : Dom.el('a', { class: current(tab) ? 'tab active' : 'tab', href: Router.link(tab), title: ABOUT[tab] }, name))
     const controls = Dom.el('div', { class: 'controls' })
-    root.appendChild(Dom.el('header', { class: 'top' }, Dom.el('h1', {}, 'Process tracking'), Dom.el('span', { class: 'subtitle' }, Shell.subtitle(data, chosen.length ? `${chosen.length} of ${rows.length} sessions` : '')), Dom.el('nav', { class: 'tabs' }, ...tabs)))
+    root.appendChild(Dom.el('header', { class: 'top' }, Dom.el('h1', {}, 'Process tracking'), Dom.el('span', { class: 'subtitle' }, Shell.subtitle(data, chosen.length ? `${chosen.length} of ${rows.length} sessions` : '')), Dom.el('nav', { class: 'tabs' }, ...tabs), ThemeSwitch.button()))
     const filters = Dom.el('div', { class: 'filters' }, controls)
     root.appendChild(filters)
     const content = Dom.el('div', { class: 'content' })
@@ -70,16 +88,50 @@ export class Shell {
       graph.appendChild(Dom.el('p', { class: 'empty' }, `No events for ${data.caseName} yet.`))
       return
     }
+    let closeSessions = (): boolean => false
     if (rows.length > 1) {
-      new SessionPicker(rows, chosen, new SavedGroups(full.caseName), (ids) => {
+      closeSessions = new SessionPicker(rows, chosen, new SavedGroups(full.caseName), (ids) => {
         // a node, run or finding picked before may not be in the new selection
         state.clearListeners()
         state.set({ sessions: ids, selected: null, selectedVariant: null, selectedFinding: null, run: null, unfolded: new Set() })
         Shell.render(root, full)
       }).render(controls, filters)
     }
-    Controls.render(controls, state, data)
+    // closes what is open over the page, saying whether anything was
+    const closeOpen = (): boolean => {
+      const sessions = closeSessions()
+      if (state.panel === null) return sessions
+      state.set({ panel: null })
+      return true
+    }
+    const unselect = (): void => {
+      if (route.tab === 'graph' && (state.selected !== null || state.selectedVariant !== null)) state.set({ selected: null, selectedVariant: null })
+    }
+    // a click on the page behind closes a drop-down and lets go of the chosen step
+    graph.addEventListener('click', () => {
+      closeOpen()
+      unselect()
+    })
+    if (typeof window !== 'undefined') window.onkeydown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !closeOpen()) unselect()
+    }
+    // Compare has its own choices; one event's page shows that event whatever the filters say
+    if (!['compare', 'event', 'events'].includes(route.tab)) Controls.render(controls, state, data, { tab: route.tab, host: filters })
     if (typeof window !== 'undefined') window.onhashchange = () => Shell.render(root, full)
+    // the graph applies the filter itself; the other tabs are given the events it keeps
+    if (!['graph', 'compare', 'event', 'events'].includes(route.tab)) {
+      data = { ...data, log: data.events, events: EventFilter.apply(data.events, state.filter) }
+      const applied = JSON.stringify(state.filter)
+      state.on(() => {
+        if (JSON.stringify(state.filter) !== applied) Shell.render(root, full)
+      })
+      if (data.events.length === 0) {
+        graph.appendChild(Dom.el('p', { class: 'empty' }, 'No events match these filters.'))
+        return
+      }
+    }
+    if (route.tab === 'overview') return new OverviewView(state, data).render(graph)
+    if (route.tab === 'timeline') return new TimelineView(state, data).render(graph)
     if (route.tab === 'variants') return new VariantsView(state, data).render(graph)
     if (route.tab === 'agents') return route.agent ? new AgentRunsView(state, data).renderAgent(graph, route.agent) : new AgentRunsView(state, data).render(graph)
     if (route.tab === 'flags') return new FlagsView(state, data).render(graph)

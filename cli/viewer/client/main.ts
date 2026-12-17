@@ -12,4 +12,6 @@ const data: ShellData = {
   events: EventCodec.decode(packed.events),
   other: packed.other && { caseName: packed.other.caseName, events: EventCodec.decode(packed.other.events) },
 }
+// a reader who opens the page starts at the overview; a link to a tab keeps its tab
+if (typeof location !== 'undefined' && location.hash === '') history.replaceState(null, '', '#overview')
 Shell.render(document.getElementById('app') as HTMLElement, data)

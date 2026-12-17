@@ -1,5 +1,6 @@
 import { ChainFolder } from './chain-folder'
 import { FlowEdges } from './flow-edges'
+import { FlowView } from './flow-view'
 import { GridLayout } from './grid-layout'
 import { Dom } from './dom'
 import { SpineLayout, type Layout, type Marker, type Placed, type PlacedEdge } from './spine-layout'
@@ -15,7 +16,8 @@ import type { ProcessEvent } from '../../../hooks/process/event'
 import { FlagsView } from './flags-view'
 
 export interface ApplyTarget { cli: string; caseName: string; root: string }
-export interface ViewerData { events: ProcessEvent[]; config: ProcessConfig; dismissed?: string[]; apply?: ApplyTarget; sessionNames?: Record<string, string>; sessionBranches?: Record<string, string>; caseName?: string }
+/** `log`: every event of the sessions shown, when `events` is what the filters kept; event numbers count from it */
+export interface ViewerData { log?: ProcessEvent[]; events: ProcessEvent[]; config: ProcessConfig; dismissed?: string[]; apply?: ApplyTarget; sessionNames?: Record<string, string>; sessionBranches?: Record<string, string>; caseName?: string }
 export interface ViewModel {
   graph: Graph
   variants: number
@@ -92,6 +94,11 @@ export class GraphView {
       into.appendChild(Dom.el('p', { class: 'empty' }, this.data.events.length === 0 ? EMPTY : NO_MATCH))
       return model
     }
+    if (this.state.layout === 'flow') {
+      into.appendChild(new FlowView(this.state).draw(model))
+      into.appendChild(GraphView.legendBar(Math.max(0, ...model.graph.edges.map((e) => e.meanMs)), false, FlowView.KEY))
+      return model
+    }
     const simple = this.state.detail === 'simple'
     const folded = this.state.layout === 'folded'
     const grid = folded ? GridLayout.fit(model.graph.nodes.length, GraphView.pane(into)) : { rows: GraphView.rows(into), gap: undefined }
@@ -122,7 +129,7 @@ export class GraphView {
     // the activity members and event numbers are only drawn for a selected node: build them then
     const selected = state.selected !== null
     const base = { variants: a.variantList.length, members: selected ? GraphView.members(a.events, a.mapper) : new Map(), numbers: selected ? GraphView.numbers(data.events, a.flags) : new Map() }
-    if (state.layout === 'flat') return { ...base, graph, variantsOf: a.mapping.variantsOf, flagsOf: a.mapping.flagsOf, costly: a.mapping.costly, folded: new Map(), chainOf: new Map() }
+    if (state.layout !== 'folded') return { ...base, graph, variantsOf: a.mapping.variantsOf, flagsOf: a.mapping.flagsOf, costly: a.mapping.costly, folded: new Map(), chainOf: new Map() }
     return { ...base, ...GraphView.fold(state, graph, a.mapping, state.selected) }
   }
 
@@ -190,7 +197,7 @@ export class GraphView {
 
   /** The analysis of the scope (run, filter, level, merge, split, detail, expanded), kept for the last one seen. */
   private static analysis(state: ViewState, data: ViewerData): Analysis {
-    const key = JSON.stringify([state.run, state.filter, state.level, state.merge, state.split, state.detail, [...state.expanded].sort()])
+    const key = JSON.stringify([state.run, state.filter, state.level, state.merge, state.split, state.detail, state.layout === 'flow', [...state.expanded].sort()])
     const have = GraphView.scoped
     if (have && have.events === data.events && have.config === data.config && have.key === key) return have.value
     const { events, traces, mapper, detail } = GraphView.scope(state, data)
@@ -206,7 +213,9 @@ export class GraphView {
     const mapper = ActivityMapper.shared(data.config.mapping)
     const scoped = state.run === null ? data.events : data.events.filter((e) => e.run_id === state.run)
     const events = EventFilter.apply(scoped, state.filter)
-    const traces = TraceBuilder.build(events, state.level, state.merge)
+    // the flow layout reads as the work itself; a stage marker is a note about it, not a step
+    const work = state.layout === 'flow' ? events.filter((e) => e.event_type !== 'stage_move') : events
+    const traces = TraceBuilder.build(work, state.level, state.merge)
     return { events, traces, mapper, detail: state.detail === 'all' ? 'step' : 'group' }
   }
 
@@ -527,10 +536,10 @@ export class GraphView {
   }
 
   /** the legend sits outside the scaled graph, pinned to the bottom of its pane */
-  private static legendBar(maxEdgeMs: number, folded = false): HTMLElement {
+  private static legendBar(maxEdgeMs: number, folded = false, caption?: string): HTMLElement {
     const svg = Dom.svg('svg', { class: 'legend-svg', width: '100%', height: String(folded ? LEGEND_FOLD_HEIGHT : LEGEND_HEIGHT) })
     if (folded) svg.appendChild(GraphView.foldLegend())
-    svg.appendChild(GraphView.legend(maxEdgeMs, folded ? LEGEND_FOLD_Y : LEGEND_TEXT_Y))
+    svg.appendChild(GraphView.legend(maxEdgeMs, folded ? LEGEND_FOLD_Y : LEGEND_TEXT_Y, caption))
     return Dom.el('div', { class: 'legend-bar' }, svg as unknown as HTMLElement)
   }
 
@@ -548,10 +557,10 @@ export class GraphView {
   }
 
   /** "Edge width = how often · colour = average duration" with a 20-step ramp from instant to the real max. */
-  private static legend(maxEdgeMs: number, y: number): SVGElement {
+  private static legend(maxEdgeMs: number, y: number, text = 'Edge width = how often  ·  colour = average duration'): SVGElement {
     const g = Dom.svg('g', { class: 'legend' })
     const caption = Dom.svg('text', { x: '24', y: String(y), class: 'legend-text' })
-    caption.textContent = 'Edge width = how often  ·  colour = average duration'
+    caption.textContent = text
     g.appendChild(caption)
     const instant = Dom.svg('text', { x: '24', y: String(y + 22), class: 'legend-text' })
     instant.textContent = 'instant'
@@ -602,6 +611,11 @@ export class GraphView {
     return path.some((id, i) => i > 0 && id === to && path[i - 1] === from)
   }
 
+  /** a node's label as it is shown */
+  static name(label: string): string {
+    return GraphView.caps(GraphView.words(label))
+  }
+
   private static caps(text: string): string {
     return text.charAt(0).toUpperCase() + text.slice(1)
   }
@@ -618,7 +632,7 @@ export class GraphView {
     return a < b ? -1 : a > b ? 1 : 0
   }
 
-  private static colour(ratio: number): string {
+  static colour(ratio: number): string {
     const r = Math.min(1, Math.max(0, ratio))
     const seg = r < 0.5 ? 0 : 1
     const t = r < 0.5 ? r * 2 : (r - 0.5) * 2

@@ -50,7 +50,8 @@ A session is filed under the name of the folder it started in, or of the project
 Run from the plugin folder (`~/.claude/pipeline-plugin` after `npx tracemill`).
 
 ```
-bun cli/main.ts view <case> [--compare <case2>]   # write the viewer
+bun cli/main.ts view <case> [--compare <case2>]   # write the viewer and <case>.md
+bun cli/main.ts demo                              # the same from made-up data
 bun cli/main.ts flags <case>                      # list findings
 bun cli/main.ts proposals <case>                  # list proposals
 bun cli/main.ts compare <caseA> <caseB>           # compare two cases

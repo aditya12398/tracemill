@@ -3,6 +3,7 @@ import { GraphView, type ViewerData } from './graph-view'
 import { Router } from './router'
 import type { ViewState } from './state'
 import { ActivityMapper, type Activity } from '../../../hooks/process/activity-map'
+import { TaskTags } from '../../../hooks/process/analysis/task-tags'
 import { TraceBuilder, type Trace } from '../../../hooks/process/analysis/trace-builder'
 import type { ProcessEvent } from '../../../hooks/process/event'
 
@@ -24,7 +25,7 @@ const TYPE_LABEL: Record<ProcessEvent['event_type'], string> = {
 }
 
 export class EventDetailView {
-  constructor(_state: ViewState, private readonly data: ViewerData) {}
+  constructor(private readonly state: ViewState, private readonly data: ViewerData) {}
 
   render(into: HTMLElement, eventId: string): void {
     Dom.clear(into)
@@ -36,7 +37,7 @@ export class EventDetailView {
     const activity = new ActivityMapper(this.data.config.mapping).map(e)
     const trace = TraceBuilder.build(this.data.events, 'task').find((t) => t.events.some((x) => x.id === e.id))
     const session = this.data.sessionNames?.[e.session_id]
-    into.appendChild(EventDetailView.crumbs(e, activity, session))
+    into.appendChild(this.crumbs(e, activity, session))
     into.appendChild(this.subheader(e, trace))
     into.appendChild(Dom.el('div', { class: 'event-body' },
       EventDetailView.timeline(this.data, e, trace),
@@ -56,10 +57,10 @@ export class EventDetailView {
   }
 
   private static eventRow(e: ProcessEvent): HTMLElement {
-    const what = e.command_head === '' ? e.raw_tool : `${e.raw_tool} ${e.command_head}`
+    const tool = e.command_head === '' ? e.raw_tool : `${e.raw_tool} ${e.command_head}`
     return Dom.el('div', { class: 'row' },
-      Dom.el('span', { class: 'num muted' }, new Date(e.ts).toISOString()),
-      Dom.el('a', { class: 'link', href: Router.link('event', e.id) }, what),
+      Dom.el('span', { class: 'num muted' }, new Date(e.ts).toISOString().slice(0, 19).replace('T', ' ')),
+      Dom.el('a', { class: 'link', href: Router.link('event', e.id), title: tool }, e.intent || tool),
       Dom.el('span', { class: 'num' }, e.outcome.status))
   }
 
@@ -178,13 +179,30 @@ export class EventDetailView {
     ]
   }
 
-  private static crumbs(e: ProcessEvent, a: Activity, session: string | undefined): HTMLElement {
-    const names = [e.run_id, session ?? e.session_id, e.task_id, a.group, a.step].filter((name) => name !== '')
+  /** run, session, task, activity and step, each leading to what it names */
+  private crumbs(e: ProcessEvent, a: Activity, session: string | undefined): HTMLElement {
+    const show = (): void => {
+      this.state.selected = a.group
+    }
+    const crumbs: [string, string, () => void][] = [
+      [e.run_id, 'overview', () => {}],
+      [session ?? e.session_id, 'timeline', () => {
+        this.state.sessions = [e.session_id]
+      }],
+      [e.task_id, 'timeline', () => {
+        this.state.openTasks.add(TaskTags.key(e))
+        this.state.focusTask = TaskTags.key(e)
+      }],
+      [a.group, 'graph', show],
+      [a.step, 'graph', show],
+    ]
     const parts: (Node | string)[] = []
-    names.forEach((name, i) => {
-      if (i > 0) parts.push(Dom.el('span', { class: 'muted' }, SEP))
-      parts.push(Dom.el('a', { class: 'link', href: Router.link('graph') }, name))
-    })
+    for (const [name, tab, then] of crumbs.filter(([name]) => name !== '')) {
+      if (parts.length) parts.push(Dom.el('span', { class: 'muted' }, SEP))
+      const link = Dom.el('a', { class: 'link', href: Router.link(tab) }, name)
+      link.addEventListener('click', then)
+      parts.push(link)
+    }
     return Dom.el('nav', { class: 'crumbs' }, ...parts)
   }
 
