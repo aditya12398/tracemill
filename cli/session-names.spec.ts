@@ -24,6 +24,19 @@ describe('session names', () => {
   })
 })
 
+describe('secrets in titles', () => {
+  test('a key in a title or a branch name does not reach the page', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'keys-'))
+    mkdirSync(join(root, 'proj'))
+    const key = ['sk', '-ant-', 'Ab3'.repeat(12)].join('')
+    writeFileSync(join(root, 'proj', 's1.jsonl'), lines(ai(`use ${key}`), { type: 'user', gitBranch: `try/${key}` }))
+    const names = new SessionNames(root)
+    expect(await names.read(['s1'])).toEqual({ s1: 'use [redacted]' })
+    expect(await names.branches(['s1'])).toEqual({ s1: 'try/[redacted]' })
+    rmSync(root, { recursive: true, force: true })
+  })
+})
+
 describe('session branches', () => {
   test('is the last named branch of each session; a detached head is not a branch', async () => {
     const root = mkdtempSync(join(tmpdir(), 'branches-'))

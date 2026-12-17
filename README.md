@@ -17,7 +17,7 @@ Tracemill logs every Claude Code session as a list of events. It draws them as a
 npx tracemill
 ```
 
-Then start a new Claude Code session. The first one says that recording is on and how to open the graph. Needs Node 18+ and Claude Code. Building the viewer needs [bun](https://bun.sh); recording does not. If bun is missing, the installer adds it with `npm install -g bun`.
+Then start a new Claude Code session. The first one says that recording is on and how to open the graph. Needs Node 18+ and Claude Code. Building the viewer needs [bun](https://bun.sh); recording does not. If bun is missing, the installer asks before adding it with `npm install -g bun`.
 
 <details>
 <summary>Install from inside Claude Code instead</summary>

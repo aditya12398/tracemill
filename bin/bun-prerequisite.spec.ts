@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { BunPrerequisite } from './bun-prerequisite.mjs'
 
 /** A machine where `bun --version` works only once bun is there. */
-function machine(opts: { has: boolean; npmWorks?: boolean; onPath?: boolean; platform?: string }) {
+async function machine(opts: { has: boolean; npmWorks?: boolean; onPath?: boolean; platform?: string; agrees?: boolean }) {
   const calls: string[] = []
   const said: string[] = []
   let has = opts.has
@@ -12,37 +12,49 @@ function machine(opts: { has: boolean; npmWorks?: boolean; onPath?: boolean; pla
     if (opts.npmWorks !== false && opts.onPath !== false) has = true
     return { status: opts.npmWorks === false ? 1 : 0 }
   }
-  const ok = new BunPrerequisite(run, (m: string) => said.push(m), opts.platform ?? 'linux').ensure()
-  return { ok, calls, said: said.join('\n') }
+  const asked: string[] = []
+  const confirm = async (question: string) => {
+    asked.push(question)
+    return opts.agrees !== false
+  }
+  const ok = await new BunPrerequisite(run, (m: string) => said.push(m), confirm, opts.platform ?? 'linux').ensure()
+  return { ok, calls, asked, said: said.join('\n') }
 }
 
 describe('BunPrerequisite', () => {
-  test('leaves a machine with bun alone', () => {
-    const m = machine({ has: true })
+  test('leaves a machine with bun alone', async () => {
+    const m = await machine({ has: true })
     expect(m.ok).toBe(true)
     expect(m.calls).toEqual(['bun --version'])
     expect(m.said).toBe('')
   })
 
-  test('installs bun with npm when it is missing, and says so first', () => {
-    const m = machine({ has: false })
+  test('asks, then installs bun with npm when it is missing', async () => {
+    const m = await machine({ has: false })
     expect(m.ok).toBe(true)
     expect(m.calls).toEqual(['bun --version', 'npm install -g bun', 'bun --version'])
+    expect(m.asked).toEqual([expect.stringContaining('npm install -g bun')])
+  })
+
+  test('installs nothing unless the user agrees, and says how to do it', async () => {
+    const m = await machine({ has: false, agrees: false })
+    expect(m.ok).toBe(false)
+    expect(m.calls).toEqual(['bun --version'])
     expect(m.said).toContain('npm install -g bun')
   })
 
-  test('runs npm through a shell on Windows', () => {
-    expect(machine({ has: false, platform: 'win32' }).calls[1]).toBe('npm install -g bun [shell]')
+  test('runs npm through a shell on Windows', async () => {
+    expect((await machine({ has: false, platform: 'win32' })).calls[1]).toBe('npm install -g bun [shell]')
   })
 
-  test('says how to get bun when npm cannot install it', () => {
-    const m = machine({ has: false, npmWorks: false })
+  test('says how to get bun when npm cannot install it', async () => {
+    const m = await machine({ has: false, npmWorks: false })
     expect(m.ok).toBe(false)
     expect(m.said).toContain('https://bun.sh')
   })
 
-  test('does not claim success when bun is still not on PATH', () => {
-    const m = machine({ has: false, onPath: false })
+  test('does not claim success when bun is still not on PATH', async () => {
+    const m = await machine({ has: false, onPath: false })
     expect(m.ok).toBe(false)
     expect(m.said).toContain('https://bun.sh')
   })

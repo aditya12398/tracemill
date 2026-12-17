@@ -17,6 +17,15 @@ One event per step, appended to `~/.claude/pipeline/events/<project>/<session>.j
 - stage moves, commits, decisions and context losses
 - names of the slash commands and skills used
 - prompt text, cut to 200 characters
+- the model's reply, cut to 200 characters, when the reply used no tool
+- the description given to a shell command or an agent run, the reason a call was refused, and questions put to you with your choice, cut to 200 characters
+- commit subjects
+
+## Secrets
+
+Common shapes are replaced with `[redacted]` before anything is written: provider API keys and tokens, `Bearer` tokens, passwords in web addresses, values named like `API_KEY=` or `password:`, and private keys. Logs written by earlier versions are cleaned when read; the files on disk keep what they had.
+
+It does not catch every secret. A password written in a sentence, or a token with no known shape, is stored as typed. Read a page or report before you share it.
 
 ## What is not recorded
 

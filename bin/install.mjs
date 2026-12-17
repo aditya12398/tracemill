@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BunPrerequisite } from './bun-prerequisite.mjs';
+import { TerminalQuestion } from './terminal-question.mjs';
 
 const pkg = join(dirname(fileURLToPath(import.meta.url)), '..');
 const home = process.env.CLAUDE_PROCESS_VIEW_HOME || join(homedir(), '.claude', 'pipeline-plugin');
@@ -35,7 +36,8 @@ if (cmd === 'uninstall') {
   if (inst.status !== 0) die(`plugin install failed:\n${inst.stderr || inst.stdout}`);
   say(cmd === 'update' ? 'updated. Start a new Claude Code session to use it.' : 'installed. Start a new Claude Code session; every project is now recorded.');
   say('Run /process-view in a project to open its process graph.');
-  new BunPrerequisite((c, a, o) => spawnSync(c, a, { encoding: 'utf8', ...o }), say).ensure();
+  const question = new TerminalQuestion();
+  await new BunPrerequisite((c, a, o) => spawnSync(c, a, { encoding: 'utf8', ...o }), say, (q) => question.yes(q)).ensure();
 } else {
   console.log('usage: npx tracemill [install|update|uninstall]');
   process.exit(cmd === 'help' || cmd === '--help' ? 0 : 1);

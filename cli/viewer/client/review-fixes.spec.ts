@@ -60,7 +60,7 @@ describe('apply command', () => {
   test('names the CLI file, the case and the events root, quoted', () => {
     const apply = { cli: "/m o'd/cli/main.ts", caseName: 'my case', root: '/r' }
     expect(ProposalsView.applyCommand('abc', 'T', apply)).toBe(
-      `bun '/m o'\\''d/cli/main.ts' apply abc --text 'T' --case 'my case' --root '/r'`,
+      `cd '/m o'\\''d/cli' && bun '/m o'\\''d/cli/main.ts' apply abc --text 'T' --case 'my case' --root '/r'`,
     )
   })
 })

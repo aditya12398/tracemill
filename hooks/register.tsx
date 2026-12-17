@@ -130,7 +130,8 @@ async function open($: EngineInterface, path: string): Promise<boolean> {
 
 /** Builds the viewer file for a case. Returns its path, or '' when bun is missing or the build fails. Never throws. */
 async function buildViewer($: EngineInterface, name: string): Promise<{ path: string; count: string; missing: boolean; error: string }> {
-  const built = await $.process.run(['bun', `${$.plugin.root}/cli/main.ts`, 'view', name])
+  // bun obeys a bunfig.toml where it starts, which can run any script: never start it in the project
+  const built = await $.process.run(['bun', `${$.plugin.root}/cli/main.ts`, 'view', name], { cwd: $.plugin.root })
   if (built.exitCode !== 0) {
     const missing = built.exitCode === 127 || /not found|ENOENT/i.test(built.stderr)
     return { path: '', count: '0', missing, error: built.stderr.trim() || built.stdout.trim() }

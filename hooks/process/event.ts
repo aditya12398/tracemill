@@ -1,3 +1,5 @@
+import { Redactor } from './redactor'
+
 export const SCHEMA_VERSION = 1
 
 export type EventType = 'tool_call' | 'stage_move' | 'decision' | 'user_prompt' | 'context_loss' | 'friction' | 'commit' | 'agent_spawn' | 'agent_return' | 'session_start' | 'session_end' | 'model_turn'
@@ -49,7 +51,9 @@ export class EventLine {
   static serialize(e: ProcessEvent, intentMax = 200): string {
     const intent = EventLine.cut(e.intent, intentMax)
     const short = EventLine.cut(e.intent, INTENT_SHRUNK)
-    const decision = e.decision && { ...e.decision, options: e.decision.options.slice(0, OPTIONS_SHRUNK) }
+    const asked = EventLine.redacted(e.decision)
+    const decision = asked && { ...asked, options: asked.options.slice(0, OPTIONS_SHRUNK) }
+    e = { ...e, decision: asked, ...(e.agent_task === undefined ? {} : { agent_task: Redactor.text(e.agent_task) }) }
     const attempts: ProcessEvent[] = [
       { ...e, intent, file_paths: e.file_paths.slice(0, PATHS_MAX) },
       { ...e, intent, file_paths: e.file_paths.slice(0, PATHS_SHRUNK) },
@@ -86,10 +90,12 @@ export class EventLine {
       event_type: o.event_type,
       raw_tool: typeof o.raw_tool === 'string' ? o.raw_tool : '',
       command_head: typeof o.command_head === 'string' ? o.command_head : '',
-      command_sub: typeof o.command_sub === 'string' ? o.command_sub : '',
+      command_sub: typeof o.command_sub === 'string' && Redactor.text(o.command_sub) === o.command_sub ? o.command_sub : '',
       file_paths: Array.isArray(o.file_paths) ? (o.file_paths as string[]) : [],
       actor,
-      intent: typeof o.intent === 'string' ? o.intent : '',
+      intent: typeof o.intent === 'string' ? Redactor.text(o.intent) : '',
+      ...(typeof o.agent_task === 'string' ? { agent_task: Redactor.text(o.agent_task) } : {}),
+      ...(o.decision ? { decision: EventLine.redacted(o.decision as ProcessEvent['decision']) } : {}),
       outcome,
       tokens: { input: tokens.input ?? 0, output: tokens.output ?? 0, cache_read: tokens.cache_read ?? 0, cache_write: tokens.cache_write ?? 0 },
       duration_ms: typeof o.duration_ms === 'number' ? o.duration_ms : 0,
@@ -108,11 +114,12 @@ export class EventLine {
     const sub = (head === 'python' || head === 'python3') && args.includes('-m')
       ? args[args.indexOf('-m') + 1]
       : args.find((a) => !a.startsWith('-'))
-    return sub && /^[a-z][a-z0-9:_-]{0,20}$/.test(sub) ? sub : ''
+    return sub && /^[a-z][a-z0-9:_-]{0,20}$/.test(sub) && Redactor.text(sub) === sub ? sub : ''
   }
 
   static cut(text: string, max: number): string {
-    return Array.from(text).slice(0, max).join('')
+    // redacted first: a cut could leave a part of a key that no shape matches
+    return Array.from(Redactor.text(text)).slice(0, max).join('')
   }
 
   private static split(command: string): { head: string; args: string[] } {
@@ -125,6 +132,12 @@ export class EventLine {
     const word = words[i]
     if (word === undefined) return { head: '', args: [] }
     return { head: word.split('/').pop() ?? '', args: words.slice(i + 1) }
+  }
+
+  private static redacted(d: ProcessEvent['decision']): ProcessEvent['decision'] {
+    if (!d) return d
+    const clean = (v: unknown): string => Redactor.text(typeof v === 'string' ? v : '')
+    return { question: clean(d.question), options: Array.isArray(d.options) ? d.options.map(clean) : [], choice: clean(d.choice) }
   }
 
   static bytes(text: string): number {

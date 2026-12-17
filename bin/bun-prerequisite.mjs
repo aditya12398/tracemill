@@ -1,14 +1,19 @@
-/** The viewer runs on bun. Installs it with npm when the machine has none. */
+/** The viewer runs on bun. Offers to install it with npm when the machine has none. */
 export class BunPrerequisite {
-  constructor(run, say, platform = process.platform) {
+  constructor(run, say, confirm, platform = process.platform) {
     this.run = run;
     this.say = say;
+    this.confirm = confirm;
     this.platform = platform;
   }
 
-  ensure() {
+  async ensure() {
     if (this.#present()) return true;
-    this.say('bun is needed to build the graph and was not found. Installing it: npm install -g bun');
+    this.say('bun is needed to build the graph and was not found.');
+    if (!(await this.confirm('Install it now with: npm install -g bun ?'))) {
+      this.say('Nothing installed. Recording works without bun; to see the graph, run npm install -g bun or see https://bun.sh');
+      return false;
+    }
     // npm is a .cmd file on Windows, which only a shell can start
     const installed = this.run('npm', ['install', '-g', 'bun'], { shell: this.platform === 'win32', stdio: 'inherit' }).status === 0;
     if (installed && this.#present()) {

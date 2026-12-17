@@ -51,7 +51,10 @@ export class ProposalsView {
   static applyCommand(id: string, text: string, target?: ApplyTarget): string {
     const q = ProposalsView.quote
     const command = `bun ${target ? q(target.cli) : 'cli/main.ts'} apply ${id} --text ${q(text)}`
-    return target ? `${command} --case ${q(target.caseName)} --root ${q(target.root)}` : command
+    if (!target) return command
+    // bun obeys a bunfig.toml where it starts, so the command leaves the folder it is pasted in first
+    const home = target.cli.slice(0, target.cli.lastIndexOf('/')) || '/'
+    return `cd ${q(home)} && ${command} --case ${q(target.caseName)} --root ${q(target.root)}`
   }
 
   static quote(text: string): string {

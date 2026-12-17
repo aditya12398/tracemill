@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-function world(on: any, runs: string[][], config?: object, bunFails = false) {
+function world(on: any, runs: string[][], config?: object, bunFails = false, folders: string[] = []) {
   mock.clock(on)
   on('env.get', () => ({ value: '/home/u' }))
   on('store.get', () => ({ value: undefined }))
@@ -17,8 +17,11 @@ function world(on: any, runs: string[][], config?: object, bunFails = false) {
   on('fs.write', () => ({ value: undefined }))
   on('session.cwd', () => ({ value: '/work/app' }))
   on('session.machine', () => ({ value: { system: 'Linux', kernel: '', hardware: '', tools: [] } }))
-  on('process.run', (_: unknown, e: { argv: string[] }) => {
+  on('process.run', (_: unknown, e: { argv: string[]; cwd?: string; init?: { cwd?: string } }) => {
     runs.push(e.argv)
+    // 'plugin' when bun starts where its own script lives
+    const cwd = e.cwd ?? e.init?.cwd
+    if (e.argv[0] === 'bun') folders.push(e.argv[1] === `${cwd}/cli/main.ts` ? 'plugin' : String(cwd))
     if (bunFails && e.argv[0] === 'bun') return { value: { exitCode: 127, stdout: '', stderr: 'bun: not found' } }
     return { value: { exitCode: 0, stdout: e.argv[0] === 'bun' ? 'wrote /home/u/.claude/pipeline/viewer/app.html\n3 events\n' : '', stderr: '' } }
   })
@@ -71,4 +74,14 @@ test('a missing bun never breaks the session', async ($, on) => {
   await settle()
   await $.session.end({ reason: 'exit' } as any)
   expect(opens(runs)).toEqual([])
+})
+
+// bun obeys a bunfig.toml in the folder it starts in, so it must never start in the user's project
+test('bun starts in the plugin folder, not in the project', async ($, on) => {
+  const folders: string[] = []
+  world(on, [], undefined, false, folders)
+  await $.session.start(start)
+  await settle()
+  await $.command.run({ command: 'process-view', args: '' } as any)
+  expect(folders).toEqual(['plugin', 'plugin'])
 })

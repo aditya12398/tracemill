@@ -12,7 +12,7 @@ import type { ViewState } from './state'
 import type { Tag } from '../../../hooks/process/analysis/task-tags'
 
 const ATTENTION = 5
-const SHARE_NOTE = 'The report includes your prompt text and file names. Read it before you share it.'
+const SHARE_NOTE = 'The report includes your prompt text and file names. Common key shapes are removed, not every secret: read it before you share it.'
 
 /** The first screen: what happened, what went wrong, what to do about it. */
 export class OverviewView {

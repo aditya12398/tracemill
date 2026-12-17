@@ -3,6 +3,8 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
+import { Redactor } from '../hooks/process/redactor'
+
 /** The title Claude Code shows for a session, read from its transcript; a renamed session keeps the user's name. */
 export class SessionNames {
   constructor(private readonly projectsDir: string) {}
@@ -23,7 +25,7 @@ export class SessionNames {
       for (const file of await SessionNames.list(join(this.projectsDir, folder))) {
         if (!wanted.has(file)) continue
         const name = await of(join(this.projectsDir, folder, file))
-        if (name !== '') names[file.slice(0, -'.jsonl'.length)] = name
+        if (name !== '') names[file.slice(0, -'.jsonl'.length)] = Redactor.text(name)
       }
     }
     return names
