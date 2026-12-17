@@ -1,3 +1,5 @@
+import { StageName } from './stage-name'
+
 /** A file whose last line starting with `prefix` names the current stage. */
 export interface StageTracker { file: string; prefix: string; names: string[] }
 
@@ -18,7 +20,8 @@ export class StageSettings {
     const o = StageSettings.record(value)
     const commands: Record<string, string> = {}
     for (const [key, stage] of Object.entries(StageSettings.record(o.commands)).slice(0, NAMES_MAX)) {
-      if (typeof stage === 'string' && stage) commands[key.replace(/^\//, '')] = stage.slice(0, NAME_MAX)
+      const name = StageName.clean(stage)
+      if (name) commands[key.replace(/^\//, '')] = name
     }
     const tracker = StageSettings.tracker(o.tracker)
     return { detect: o.detect === 'done' ? 'done' : 'infer', ...(tracker ? { tracker } : {}), commands }
@@ -29,8 +32,8 @@ export class StageSettings {
     const { file, prefix, names } = StageSettings.record(value)
     if (typeof file !== 'string' || !file || /^[/~\\]|^[A-Za-z]:|(^|[/\\])\.\.([/\\]|$)/.test(file)) return undefined
     if (typeof prefix !== 'string' || !prefix.trim()) return undefined
-    const list = Array.isArray(names) ? names.filter((n): n is string => typeof n === 'string' && n !== '') : []
-    return { file, prefix: prefix.slice(0, NAME_MAX), names: list.slice(0, NAMES_MAX).map((n) => n.slice(0, NAME_MAX)) }
+    const list = Array.isArray(names) ? names.map(StageName.clean).filter((n) => n !== '') : []
+    return { file, prefix: prefix.slice(0, NAME_MAX), names: list.slice(0, NAMES_MAX) }
   }
 
   private static record(v: unknown): Record<string, unknown> {

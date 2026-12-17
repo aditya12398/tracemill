@@ -28,7 +28,7 @@ function hostOf($: EngineInterface): RecorderHost {
     fs: {
       read: (path, options) => $.fs.read(path, options),
       write: (path, data) => $.fs.write(path, data),
-      stat: (path) => $.fs.stat(path),
+      stat: (path, options) => $.fs.stat(path, options),
       list: (path) => $.fs.list(path),
     },
     every: (ms, work) => {
@@ -188,6 +188,8 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     live.cwd = e.cwd
     await quietly(() => recorder.start(hostOf($), projectFolder))
+    // the mod cannot set a file's mode, so the logs and pages are closed to other users here
+    void quietly(async () => $.process.run(['chmod', '-R', 'go-rwx', `${(await $.env.get('HOME')) ?? ''}/.claude/pipeline`], { cwd: $.plugin.root }))
     if (e.isInteractive) {
       await quietly(() => welcome($))
       void quietly(() => setUpStages($, e.cwd))

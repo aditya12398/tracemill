@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BunPrerequisite } from './bun-prerequisite.mjs';
+import { InstallFolder } from './install-folder.mjs';
 import { TerminalQuestion } from './terminal-question.mjs';
 
 const pkg = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -18,15 +19,19 @@ const say = (m) => console.log(`tracemill: ${m}`);
 const die = (m) => { console.error(`tracemill: ${m}`); process.exit(1); };
 
 const cmd = process.argv[2] || 'install';
+const removeHome = () => {
+  if (!new InstallFolder(home).mayReplace()) die(`${home} is not empty and is not an earlier install, so it is left alone. Set CLAUDE_PROCESS_VIEW_HOME to a new folder.`);
+  rmSync(home, { recursive: true, force: true });
+};
 
 if (cmd === 'uninstall') {
   run(['plugin', 'uninstall', 'pipeline@pipeline']);
   run(['plugin', 'marketplace', 'remove', 'pipeline']);
-  rmSync(home, { recursive: true, force: true });
+  removeHome();
   say('removed. Your event logs in ~/.claude/pipeline are untouched.');
 } else if (cmd === 'install' || cmd === 'update') {
   if (!has('claude')) die('Claude Code not found on PATH. Install it from https://claude.com/claude-code first.');
-  rmSync(home, { recursive: true, force: true });
+  removeHome();
   mkdirSync(home, { recursive: true });
   for (const p of parts) if (existsSync(join(pkg, p))) cpSync(join(pkg, p), join(home, p), { recursive: true });
   run(['plugin', 'marketplace', 'remove', 'pipeline']);

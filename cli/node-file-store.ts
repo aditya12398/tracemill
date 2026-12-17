@@ -5,6 +5,9 @@ import { dirname } from 'node:path'
 import type { FileStore } from '../hooks/process/file-store'
 
 const MISSING = 'ENOENT'
+/** what the store creates holds prompts and commands: for its owner only */
+const DIR_MODE = 0o700
+const FILE_MODE = 0o600
 
 /** FileStore over node:fs. Missing files read as null (or 0 and []). */
 export class NodeFileStore implements FileStore {
@@ -25,13 +28,15 @@ export class NodeFileStore implements FileStore {
   }
 
   async append(path: string, text: string): Promise<void> {
-    await fs.mkdir(dirname(path), { recursive: true })
-    await fs.appendFile(path, text, 'utf8')
+    await fs.mkdir(dirname(path), { recursive: true, mode: DIR_MODE })
+    await fs.appendFile(path, text, { encoding: 'utf8', mode: FILE_MODE })
   }
 
   async write(path: string, text: string): Promise<void> {
-    await fs.mkdir(dirname(path), { recursive: true })
-    await fs.writeFile(path, text, 'utf8')
+    await fs.mkdir(dirname(path), { recursive: true, mode: DIR_MODE })
+    await fs.writeFile(path, text, { encoding: 'utf8', mode: FILE_MODE })
+    // a file that was already there keeps its old mode unless told
+    await fs.chmod(path, FILE_MODE)
   }
 
   async size(path: string): Promise<number> {
@@ -59,7 +64,7 @@ export class NodeFileStore implements FileStore {
   }
 
   async gzip(from: string, to: string): Promise<void> {
-    await fs.writeFile(to, gzipSync(await fs.readFile(from)))
+    await fs.writeFile(to, gzipSync(await fs.readFile(from)), { mode: FILE_MODE })
     await fs.unlink(from)
   }
 

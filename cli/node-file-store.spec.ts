@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync, existsSync } from 'node:fs'
+import { chmodSync, mkdtempSync, rmSync, existsSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -110,3 +110,16 @@ function event(i: number): ProcessEvent {
     approximate: false,
   }
 }
+
+test('node file store: what it creates is for its owner only, and an open older file is closed', async () => {
+  const store = new NodeFileStore()
+  const mode = (path: string) => statSync(path).mode & 0o777
+  const dir = join(root, 'private')
+  await store.append(join(dir, 'a.jsonl'), 'x\n')
+  await store.write(join(dir, 'b.html'), 'x')
+  await store.gzip(join(dir, 'a.jsonl'), join(dir, 'a.gz'))
+  writeFileSync(join(dir, 'old.html'), 'x')
+  chmodSync(join(dir, 'old.html'), 0o664)
+  await store.write(join(dir, 'old.html'), 'y')
+  expect([dir, join(dir, 'a.gz'), join(dir, 'b.html'), join(dir, 'old.html')].map(mode)).toEqual([0o700, 0o600, 0o600, 0o600])
+})

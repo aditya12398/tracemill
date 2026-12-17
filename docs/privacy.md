@@ -45,7 +45,7 @@ The CSV and XES downloads hold times, steps, stages, outcomes and who acted, wit
 
 ## Where it lives
 
-In your home folder, outside your repositories. Old logs rotate at 50 MB, keeping five.
+In your home folder, outside your repositories. Old logs rotate at 50 MB, keeping five. The logs, pages and reports are readable by your user account only (on Linux and macOS).
 
 ## Delete it
 

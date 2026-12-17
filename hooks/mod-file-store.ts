@@ -5,7 +5,7 @@ import { EventLine } from './process/event'
 export interface FsLike {
   read(path: string, options?: { offset?: number; length?: number }): Promise<unknown>
   write(path: string, data: string): Promise<unknown>
-  stat(path: string): Promise<{ size: number }>
+  stat(path: string, options?: { resolve?: boolean }): Promise<{ size: number; realPath?: string }>
   list(path?: string): Promise<{ name: string }[]>
 }
 

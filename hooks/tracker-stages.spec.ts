@@ -8,7 +8,7 @@ const PLAN = '/work/app/PLAN.md'
 const TRANSCRIPT = '/t/s1.jsonl'
 const config = JSON.stringify({ stages: { detect: 'done', tracker: { file: 'PLAN.md', prefix: 'Phase:', names: ['Design', 'Code'] } } })
 
-function world(files: Record<string, string>) {
+function world(files: Record<string, string>, links: Record<string, string> = {}) {
   let now = 1000
   const host: RecorderHost = {
     now: async () => now++,
@@ -20,7 +20,8 @@ function world(files: Record<string, string>) {
         return files[path]!.slice(options?.offset ?? 0)
       },
       write: async (path, data) => { files[path] = data },
-      stat: async (path) => ({ size: files[path]?.length ?? 0 }),
+      // as the engine does, `realPath` says where a path lands
+      stat: async (path) => ({ size: files[path]?.length ?? 0, realPath: links[path] ?? path }),
       list: async () => [],
     },
     every: () => {},
@@ -48,6 +49,22 @@ describe('tracker file', () => {
     await recorder.sync()
     const moves = w.logged().filter((e) => e.event_type === 'stage_move')
     expect(moves.map((e) => e.stage)).toEqual(['Design', 'Code'])
+  })
+
+  test('a link that leads out of the project is not read', async () => {
+    const w = world({ [`${HOME}/.claude/pipeline/process-config.json`]: config, [PLAN]: 'Phase: hunter2\n' }, { [PLAN]: `${HOME}/notes.txt` })
+    const recorder = new HookRecorder()
+    await recorder.start(w.host, () => '/work/app')
+    await recorder.sync()
+    expect(w.logged().filter((e) => e.event_type === 'stage_move')).toEqual([])
+  })
+
+  test('a project reached through a link still works', async () => {
+    const w = world({ [`${HOME}/.claude/pipeline/process-config.json`]: config, [PLAN]: 'Phase: Design\n' }, { '/work/app': '/srv/app', [PLAN]: '/srv/app/PLAN.md' })
+    const recorder = new HookRecorder()
+    await recorder.start(w.host, () => '/work/app')
+    await recorder.sync()
+    expect(w.logged().filter((e) => e.event_type === 'stage_move').map((e) => e.stage)).toEqual(['Design'])
   })
 
   test('a project without the file keeps following the manifest', async () => {

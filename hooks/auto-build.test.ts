@@ -85,3 +85,12 @@ test('bun starts in the plugin folder, not in the project', async ($, on) => {
   await $.command.run({ command: 'process-view', args: '' } as any)
   expect(folders).toEqual(['plugin', 'plugin'])
 })
+
+// the mod cannot set a file's mode when it writes, so the folder is closed to other users
+test('the pipeline folder is made private at session start', async ($, on) => {
+  const runs: string[][] = []
+  world(on, runs)
+  await $.session.start(start)
+  await settle()
+  expect(runs).toContainEqual(['chmod', '-R', 'go-rwx', '/home/u/.claude/pipeline'])
+})

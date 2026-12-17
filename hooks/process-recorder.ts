@@ -129,13 +129,22 @@ export class HookRecorder {
     this.pending.push(StageTimeline.moveEvent({ ts, stage }, this.session))
   }
 
+  private async inside(folder: string, path: string): Promise<boolean> {
+    const real = async (p: string): Promise<string> => (await this.host.fs.stat(p, { resolve: true })).realPath ?? ''
+    const [root, file] = [await real(folder), await real(path)]
+    return root !== '' && (file.startsWith(`${root}/`) || file.startsWith(`${root}\\`))
+  }
+
   /** Records a change in the stage file the config names; the first read counts, so the session is not taken for unstaged. */
   private async readTracker(): Promise<void> {
     const tracker = this.config.stages?.tracker
     if (!tracker) return
     let stage = ''
     try {
-      stage = TrackerFile.stageIn(String(await this.host.fs.read(`${this.caseFolder()}/${tracker.file}`)), tracker.prefix)
+      const path = `${this.caseFolder()}/${tracker.file}`
+      // a link in a project could point at any file of the user's: only what stays inside is read
+      if (!(await this.inside(this.caseFolder(), path))) return
+      stage = TrackerFile.stageIn(String(await this.host.fs.read(path)), tracker.prefix)
     } catch {
       return // this project has no such file
     }
