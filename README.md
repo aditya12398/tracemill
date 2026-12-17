@@ -21,7 +21,7 @@ Tracemill logs every Claude Code session as a list of events on your machine. Fr
 npx tracemill
 ```
 
-Then start a new Claude Code session. The first one says that recording is on and how to open the graph. Needs Node 18+ and Claude Code. Building the viewer needs [bun](https://bun.sh); recording does not. If bun is missing, the installer asks before adding it with `npm install -g bun`.
+Then start a new Claude Code session. The first one says that recording is on and how to open the graph. Needs Node 18+ and Claude Code. Recording works with just those. Seeing the graph also needs [bun](https://bun.sh), however you installed, because your machine builds the page. If bun is missing, `npx tracemill` asks before adding it with `npm install -g bun`.
 
 <details>
 <summary>Install from inside Claude Code instead</summary>
@@ -65,6 +65,8 @@ Every session is recorded. At session start and end, Tracemill rebuilds a single
 
 To open it now, run `/process-view` in a session. `/process-view <project>` opens another project.
 
+`/pipeline` shows the project's stages as a flowchart inside Claude Code, and `/pipeline <folder>` shows another folder's.
+
 **Hand it to a model.** The Overview's **Copy for an LLM** button, and the `.md` file written beside the page, give the same report as plain text: totals, stages, what needs attention, corrections, failed steps, every task, and suggested guardrails, with event numbers that match the page. It includes your prompt text, so read it before you share it.
 
 To try it with made-up data, from a clone of this repository: `bun cli/main.ts demo`.
@@ -81,7 +83,7 @@ Tracemill keeps a record of **one project**: what was run, in what order, and ho
 |---|---|---|
 | How you tend to work, and what to try | Yes | No |
 | What happened while one feature was built | A summary at most | Pick the sessions on its git branch: every step, in order |
-| Why something was flagged | A written explanation | The events behind it, one click away |
+| Why something was flagged | The report's own prose | The events behind it, one click away |
 | Whether a new rule in `CLAUDE.md` helped | Not measured | Counts before and after, for rules drafted from findings |
 | Which model does better on bugfixes | No | Side by side, with small samples marked |
 | A log for an audit or a process-mining tool | No | CSV and XES export |
@@ -133,6 +135,6 @@ claude --plugin-dir .   # run from this folder
 
 Windows is untested.
 
-## Licence
+## License
 
 MIT. See [LICENSE](LICENSE).
