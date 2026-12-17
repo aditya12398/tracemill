@@ -2,6 +2,7 @@ import { Dom } from './dom'
 import { Router } from './router'
 import { FlagsView } from './flags-view'
 import { Format } from './format'
+import { ENDINGS, TaskEndings, type Ending } from '../../../hooks/process/analysis/task-endings'
 import { GraphView, type ViewerData } from './graph-view'
 import type { ViewState } from './state'
 import { ActivityMapper } from '../../../hooks/process/activity-map'
@@ -15,6 +16,8 @@ const PAGE = 25
 const SELECTED = '#2F4B6E'
 /** this many paths taken once are a long tail worth folding away */
 const FOLD_ONCE = 10
+/** fewer tasks than this and a share would say more than the numbers can */
+const ENOUGH = 10
 
 export class VariantsView {
   constructor(private readonly state: ViewState, private readonly data: ViewerData) {}
@@ -26,15 +29,35 @@ export class VariantsView {
     const tasks = TraceBuilder.build(events, 'task')
     const variants = Variants.of(tasks, mapper, 'group')
     if (variants.length === 0) into.appendChild(Dom.el('p', { class: 'empty' }, 'No variants in this view.'))
-    else into.appendChild(this.list(variants))
+    else {
+      const endings = TaskEndings.of(this.data.log ?? this.data.events, mapper)
+      into.appendChild(VariantsView.ended(TaskEndings.count(endings, tasks.map((t) => t.id))))
+      into.appendChild(this.list(variants, endings))
+    }
     const input: FlagInput = { traces: [...tasks, ...TraceBuilder.build(events, 'run')], allEvents: events, mapper, config: this.data.config }
     into.appendChild(VariantsView.flags([...LoopFlag.find(input), ...ReworkFlag.find(input)]))
   }
 
-  private list(variants: Variant[]): HTMLElement {
+  /** the whole view's endings, which also says what each colour means */
+  private static ended(n: Record<Ending, number>): HTMLElement {
+    const total = n.corrected + n.failing + n.committed + n.none
+    return Dom.el('div', { class: 'endings' },
+      Dom.el('p', { class: 'headline' }, `${n.committed} of ${total} task${total === 1 ? '' : 's'} ended in a commit. ${n.corrected} corrected, ${n.failing} left failing.`),
+      Dom.el('p', { class: 'ending-keys' }, ...ENDINGS.map(([id, label]) => Dom.el('span', { class: 'ending-key' }, Dom.el('span', { class: `ending-swatch ${id}` }), `${label} ${n[id]}`))))
+  }
+
+  private static how(endings: Map<string, Ending>, v: Variant): HTMLElement {
+    if (v.count < ENOUGH) return Dom.el('span', { class: 'ending-how ending-few' }, `${v.count} task${v.count === 1 ? '' : 's'}: too few to judge`)
+    const n = TaskEndings.count(endings, v.traceIds)
+    const words = `${n.corrected} corrected · ${n.failing} failing · ${n.committed} committed`
+    const parts = ENDINGS.filter(([id]) => n[id] > 0).map(([id]) => Dom.el('span', { class: `ending-part ${id}`, style: `flex-grow: ${n[id]}` }))
+    return Dom.el('span', { class: 'ending-how', title: `${words} · ${n.none} no signal` }, Dom.el('span', { class: 'ending-bar' }, ...parts), Dom.el('span', { class: 'ending-words muted' }, words))
+  }
+
+  private list(variants: Variant[], endings: Map<string, Ending>): HTMLElement {
     const max = Math.max(0, ...variants.map((v) => v.count))
     const body = Dom.el('div', { class: 'variants-body' })
-    const head = Dom.el('div', { class: 'variants-head' }, Dom.el('span', {}, 'Path'), Dom.el('span', {}, 'Tasks'), Dom.el('span', {}, 'Mean time'))
+    const head = Dom.el('div', { class: 'variants-head' }, Dom.el('span', {}, 'Path'), Dom.el('span', {}, 'Tasks'), Dom.el('span', {}, 'Mean time'), Dom.el('span', {}, 'How they ended'))
     let shown = PAGE
     const repeated = variants.filter((v) => v.count > 1)
     const once = variants.length - repeated.length
@@ -50,7 +73,8 @@ export class VariantsView {
           Dom.el('span', { class: 'variant-bar', style: `width: ${share}%` }),
           Dom.el('span', label, v.path.map(GraphView.words).join(' › ')),
           Dom.el('span', { class: 'num' }, String(v.count)),
-          Dom.el('span', { class: 'num' }, GraphView.duration(v.meanMs)))
+          Dom.el('span', { class: 'num' }, GraphView.duration(v.meanMs)),
+          VariantsView.how(endings, v))
         row.addEventListener('click', () => {
           this.state.set({ selectedVariant: selected ? null : v.path })
           draw()

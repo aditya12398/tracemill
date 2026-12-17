@@ -31,6 +31,9 @@ Optional. Create `~/.claude/pipeline/process-config.json` with only the keys you
 | `stages` | asked once | How stages are named. Delete the key to be asked again. |
 | `stages.tracker` | none | A file in your project; the last line starting with `prefix` names the current stage. |
 | `stages.commands` | none | Command or skill name to the stage it starts, used when stages are inferred. |
+| `rules.off` | none | Built-in checks to switch off: `test-before-commit`, `read-before-edit`, `stop-after-two-failures`. |
+| `rules.custom` | none | Your own checks, such as `{ "name": "Look before commit", "before": "Commit", "needs": "Read code" }`. `before` and `needs` are step groups. |
+| `warnings` | true | A notice on screen when a step of the current task keeps failing. |
 | `mapping` | built in | Rules that turn tool calls into named steps such as "Run tests". |
 
 A key with the wrong type falls back to its default.
@@ -54,6 +57,8 @@ bun cli/main.ts view <case> [--compare <case2>]   # write the viewer and <case>.
 bun cli/main.ts demo                              # the same from made-up data
 bun cli/main.ts flags <case>                      # list findings
 bun cli/main.ts proposals <case>                  # list proposals
+bun cli/main.ts proposals applied <id> --on <date> # record one you applied by hand
+bun cli/main.ts export <case> --format xes|csv    # for process-mining tools; --with-text adds prompts and commands
 bun cli/main.ts compare <caseA> <caseB>           # compare two cases
 bun cli/main.ts backfill <projectFolder>          # import past transcripts
 ```

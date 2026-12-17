@@ -4,6 +4,7 @@ import { ConfigLoader, DEFAULT_CONFIG, type ProcessConfig } from './process/conf
 import { EventEnricher } from './process/event-enricher'
 import { EventLine, type ReadEvent } from './process/event'
 import { EventStore } from './process/event-store'
+import { LiveWarning } from './process/live-warning'
 import { PromptTagger } from './process/prompt-tagger'
 import { StageTimeline } from './process/stage-timeline'
 import { TrackerFile } from './process/stages/tracker-file'
@@ -40,6 +41,7 @@ export class HookRecorder {
   private offset = 0
   private busy = false
   private warned = false
+  private warning: LiveWarning | null = null
   private session = ''
   private transcript = ''
   private caseFolder: () => string = () => ''
@@ -64,6 +66,7 @@ export class HookRecorder {
         actor: { kind: 'main' },
         intentMax: this.config.intentMax,
       })
+      if (this.config.warnings) this.warning = new LiveWarning(this.config, await host.now())
       await this.readTracker()
       host.every(SYNC_MS, async () => {
         if (this.files?.dirty()) await this.flush()
@@ -164,6 +167,7 @@ export class HookRecorder {
         this.enricher ??= new EventEnricher({ caseName: name, manifest, stages, source: 'live', approximate: false })
         const done = this.enricher.completeAll(all)
         await this.store.append(name, this.session, done)
+        for (const text of this.warning?.feed(done) ?? []) this.host.toast(text)
       }
       await this.flush()
     } catch (err) {

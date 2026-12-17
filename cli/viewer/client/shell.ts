@@ -1,5 +1,6 @@
 import type { ProcessEvent } from '../../../hooks/process/event'
 import { AgentRunsView } from './agent-runs-view'
+import { ChecksView } from './checks-view'
 import { CompareView } from './compare-view'
 import { Controls } from './controls'
 import { Dom } from './dom'
@@ -27,7 +28,7 @@ export interface ShellData extends ViewerData {
   other?: { caseName: string; events: ProcessEvent[] }
 }
 
-const TABS: [string, string | null][] = [['Overview', 'overview'], ['Graph', 'graph'], ['Timeline', 'timeline'], ['Variants', 'variants'], ['Flags', 'flags'], ['Agent runs', 'agents'], ['Compare', 'compare'], ['Proposals', 'proposals']]
+const TABS: [string, string | null][] = [['Overview', 'overview'], ['Graph', 'graph'], ['Timeline', 'timeline'], ['Variants', 'variants'], ['Flags', 'flags'], ['Checks', 'checks'], ['Agent runs', 'agents'], ['Compare', 'compare'], ['Proposals', 'proposals']]
 
 /** what each tab answers, said on hover */
 const ABOUT: Record<string, string> = {
@@ -36,6 +37,7 @@ const ABOUT: Record<string, string> = {
   timeline: 'Every task in order',
   variants: 'The different paths tasks took through the steps',
   flags: 'Rework, loops, cost and waits',
+  checks: 'How often your rules of working held',
   agents: 'What each subagent did and cost',
   compare: 'Two runs side by side',
   proposals: 'Suggested rules, to approve or dismiss',
@@ -95,8 +97,12 @@ export class Shell {
         state.clearListeners()
         state.set({ sessions: ids, selected: null, selectedVariant: null, selectedFinding: null, run: null, unfolded: new Set() })
         Shell.render(root, full)
-      }).render(controls, filters)
+      }, () => state.set({ panel: null })).render(controls, filters)
     }
+    // one drop-down at a time: a panel of the filter bar closes the session list
+    state.on(() => {
+      if (state.panel !== null) closeSessions()
+    })
     // closes what is open over the page, saying whether anything was
     const closeOpen = (): boolean => {
       const sessions = closeSessions()
@@ -134,6 +140,7 @@ export class Shell {
     if (route.tab === 'timeline') return new TimelineView(state, data).render(graph)
     if (route.tab === 'variants') return new VariantsView(state, data).render(graph)
     if (route.tab === 'agents') return route.agent ? new AgentRunsView(state, data).renderAgent(graph, route.agent) : new AgentRunsView(state, data).render(graph)
+    if (route.tab === 'checks') return new ChecksView(state, data).render(graph)
     if (route.tab === 'flags') return new FlagsView(state, data).render(graph)
     // Compare chooses its own sessions, so it gets them all
     if (route.tab === 'compare') return new CompareView(state, { ...full, events: Shell.compareEvents(full) }).render(graph)
@@ -150,7 +157,8 @@ export class Shell {
       const expanded = new Set(state.expanded)
       if (expanded.has(group)) expanded.delete(group)
       else expanded.add(group)
-      state.set({ expanded })
+      // the step picked is redrawn as several, or folded into one: nothing is left to stand for it
+      state.set({ expanded, selected: null })
     })
     const draw = (): void => {
       const model = view.render(graph)

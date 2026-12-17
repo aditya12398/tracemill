@@ -1,4 +1,5 @@
 import { Dom } from './dom'
+import { EventExport } from '../../../hooks/process/analysis/event-export'
 import { FindingWords } from './finding-words'
 import { FlagsView } from './flags-view'
 import { Format } from './format'
@@ -65,7 +66,18 @@ export class OverviewView {
     })
     const file = `${(this.data.caseName ?? 'process').replace(/[^A-Za-z0-9._-]/g, '_')}-report.md`
     const download = Dom.el('a', { class: 'link', 'data-control': 'download-report', download: file, href: `data:text/markdown;charset=utf-8,${encodeURIComponent(report)}` }, 'Download .md')
-    return Dom.el('div', { class: 'hand-over' }, Dom.el('div', { class: 'hand-over-actions' }, download, copy), note)
+    return Dom.el('div', { class: 'hand-over' }, Dom.el('div', { class: 'hand-over-actions' }, download, this.log('csv'), this.log('xes'), copy), note)
+  }
+
+  /** the log for a process-mining tool or a spreadsheet; what was typed and run is left out */
+  private log(format: 'csv' | 'xes'): HTMLElement {
+    const file = `${(this.data.caseName ?? 'process').replace(/[^A-Za-z0-9._-]/g, '_')}.${format}`
+    const link = Dom.el('a', { class: 'link', 'data-control': `download-${format}`, download: file, href: '#overview', title: 'The log without your prompts or commands' }, format.toUpperCase())
+    // built when asked for: a long log is large, and most visits never want it
+    link.addEventListener('click', () => {
+      link.setAttribute('href', `data:text/${format === 'csv' ? 'csv' : 'xml'};charset=utf-8,${encodeURIComponent(EventExport[format](this.data.events, this.data.config))}`)
+    })
+    return link
   }
 
   private stages(s: ReportSummary): HTMLElement {
@@ -79,7 +91,7 @@ export class OverviewView {
         this.state.filter = { ...this.state.filter, stages: [x.stage] }
       })
       return row
-    }))
+    }), Dom.el('a', { class: 'ended-line', href: Router.link('variants') }, `${s.ended.committed} committed · ${s.ended.corrected} corrected · ${s.ended.failing} left failing ›`))
   }
 
   private attention(s: ReportSummary): HTMLElement {

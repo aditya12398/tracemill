@@ -3,6 +3,7 @@ import type { ViewerData } from './graph-view'
 import { ProposalsView } from './proposals-view'
 import { ActivityMapper } from '../../../hooks/process/activity-map'
 import type { Flag, FlagKind } from '../../../hooks/process/analysis/flags'
+import { TaskEndings, type Ending } from '../../../hooks/process/analysis/task-endings'
 import { ProposalMaker, type Proposal } from '../../../hooks/process/analysis/proposals'
 import { TaskTags } from '../../../hooks/process/analysis/task-tags'
 import type { ProcessEvent } from '../../../hooks/process/event'
@@ -39,16 +40,29 @@ export class ReportSummary {
   /** each session's stages in the order it went through them */
   journeys: { session: string; ts: number; stages: string[] }[] = []
   proposals: Proposal[] = []
+  /** how many tasks ended each way, judged on the whole task whatever the filter keeps of it */
+  ended: Record<Ending, number> = { corrected: 0, failing: 0, committed: 0, none: 0 }
 
   static of(data: ViewerData): ReportSummary {
     const s = new ReportSummary()
-    const events = [...data.events].sort((a, b) => a.ts - b.ts)
+    // time is measured along the whole log, so that a filter does not stretch a step over what it left out
+    const log = [...(data.log ?? data.events)].sort((a, b) => a.ts - b.ts)
+    const kept = new Set(data.events.map((e) => e.id))
+    const events = log.filter((e) => kept.has(e.id))
+    const gaps = new Map<string, number>()
+    const before = new Map<string, number>()
+    const prompts = new Map<string, string>()
+    for (const e of log) {
+      gaps.set(e.id, e.ts - (before.get(e.session_id) ?? e.ts))
+      before.set(e.session_id, e.ts)
+      const key = TaskTags.key(e)
+      if (e.event_type === 'user_prompt' && e.intent !== '' && !prompts.has(key)) prompts.set(key, e.intent)
+    }
     const positions = FlagsView.positions(data.log ?? data.events)
     const mapper = ActivityMapper.shared(data.config.mapping)
     const stages = new Map<string, StageTime>()
     const tasks = new Map<string, TaskLine>()
     const journeys = new Map<string, { session: string; ts: number; stages: string[] }>()
-    const before = new Map<string, number>()
     const stepBefore = new Map<string, string>()
     const steps = new Map<string, { from: string; to: string; count: number }>()
     const agents = new Set<string>()
@@ -59,8 +73,7 @@ export class ReportSummary {
       stages.set(stage, at)
       at.events += 1
       // the time since the session's last event is work, unless nothing happened for longer than the idle limit
-      const gap = e.ts - (before.get(e.session_id) ?? e.ts)
-      before.set(e.session_id, e.ts)
+      const gap = gaps.get(e.id) ?? 0
       if (gap > data.config.thresholds.idleMs) s.awayMs += gap
       else {
         s.activeMs += gap
@@ -82,11 +95,10 @@ export class ReportSummary {
       s.outputTokens += e.tokens.output
 
       const key = TaskTags.key(e)
-      const task = tasks.get(key) ?? { key, session: e.session_id, ts: e.ts, prompt: '', events: 0, failed: 0, tags: [], number: said.number }
+      const task = tasks.get(key) ?? { key, session: e.session_id, ts: e.ts, prompt: prompts.get(key) ?? '', events: 0, failed: 0, tags: [], number: said.number }
       tasks.set(key, task)
       task.events += 1
       if (failed) task.failed += 1
-      if (task.prompt === '' && e.event_type === 'user_prompt') task.prompt = e.intent
       for (const tag of TaskTags.of(e)) if (!task.tags.includes(tag)) task.tags.push(tag)
 
       const journey = journeys.get(e.session_id) ?? { session: e.session_id, ts: e.ts, stages: [] }
@@ -103,6 +115,7 @@ export class ReportSummary {
       counted.count += 1
       steps.set(pair, counted)
     }
+    s.ended = TaskEndings.count(TaskEndings.of(data.log ?? data.events, mapper), tasks.keys())
     s.sessions = journeys.size
     s.tasks = tasks.size
     s.agentRuns = agents.size
@@ -116,7 +129,7 @@ export class ReportSummary {
     const flags = FlagsView.findings(events, data.config).filter((f) => staged || !FlagsView.needsStages(f.kind))
     s.loops = flags.filter((f) => f.kind === 'loop').length
     s.findings = ReportSummary.group(flags)
-    s.proposals = ProposalMaker.make(flags, events, ProposalsView.dismissed(data.dismissed), data.config).filter((p) => p.status === 'open')
+    s.proposals = ProposalMaker.make(flags, events, ProposalsView.dismissed(data.dismissed), data.config).filter((p) => p.status === 'open' && !(data.applied ?? []).some((r) => r.id === p.id))
     return s
   }
 

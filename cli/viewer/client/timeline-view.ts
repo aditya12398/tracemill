@@ -22,7 +22,7 @@ export class TimelineView {
 
   render(into: HTMLElement): void {
     Dom.clear(into)
-    const tasks = TimelineView.tasks(this.data.events)
+    const tasks = TimelineView.tasks(this.data.events, this.data.log ?? this.data.events)
     const box = Dom.el('input', { type: 'search', class: 'task-search', 'data-control': 'search', placeholder: 'Search prompts, commands and files', 'aria-label': 'Search' }) as HTMLInputElement
     box.value = this.state.search
     const count = Dom.el('span', { class: 'muted-note' })
@@ -127,7 +127,12 @@ export class TimelineView {
     return words.charAt(0).toUpperCase() + words.slice(1)
   }
 
-  private static tasks(events: ProcessEvent[]): Task[] {
+  /** titles come from the whole log: a filter may leave a task's prompt out */
+  private static tasks(events: ProcessEvent[], log: ProcessEvent[]): Task[] {
+    const prompts = new Map<string, string>()
+    for (const e of [...log].sort((a, b) => a.ts - b.ts)) {
+      if (e.event_type === 'user_prompt' && e.intent !== '' && !prompts.has(TaskTags.key(e))) prompts.set(TaskTags.key(e), e.intent)
+    }
     const byKey = new Map<string, ProcessEvent[]>()
     for (const e of events) {
       const key = TaskTags.key(e)
@@ -137,8 +142,7 @@ export class TimelineView {
     }
     const tasks = [...byKey].map(([key, list]): Task => {
       list.sort((a, b) => a.ts - b.ts)
-      const prompt = list.find((e) => e.event_type === 'user_prompt' && e.intent !== '')
-      return { key, session: list[0].session_id, events: list, title: prompt?.intent ?? 'Work with no prompt recorded' }
+      return { key, session: list[0].session_id, events: list, title: prompts.get(key) ?? 'Work with no prompt recorded' }
     })
     // sessions in the order they began, each session's tasks in order, so that one that ran beside another stays whole
     const began = new Map<string, number>()

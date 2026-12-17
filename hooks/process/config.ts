@@ -1,4 +1,5 @@
 import { NAMES } from '../flow'
+import { RuleSettings, type RuleSetting } from './conformance/rule-settings'
 import { StageSettings, type StageSetting } from './stages/stage-setting'
 
 /** tool/head/sub are exact matches; path is a regex tested on any file path; all given fields must match. */
@@ -30,6 +31,10 @@ export interface ProcessConfig {
   viewer: { autoBuild: boolean; openOnStart: boolean }
   /** absent until the user has been asked how they work */
   stages?: StageSetting
+  /** a notice on screen when a step of the task in hand keeps failing */
+  warnings: boolean
+  /** built-in rules switched off, and the user's own */
+  rules?: RuleSetting
 }
 
 export const DEFAULT_CONFIG: ProcessConfig = {
@@ -78,6 +83,7 @@ export const DEFAULT_CONFIG: ProcessConfig = {
   },
   scale: { maxEvents: 200000 },
   viewer: { autoBuild: true, openOnStart: false },
+  warnings: true,
 }
 
 export class ConfigLoader {
@@ -92,6 +98,7 @@ export class ConfigLoader {
     const w = ConfigLoader.record(o.viewer) ?? {}
     return {
       ...(o.stages === undefined ? {} : { stages: StageSettings.parse(o.stages) }),
+      ...(o.rules === undefined ? {} : { rules: RuleSettings.parse(o.rules) }),
       stageOrder: ConfigLoader.list(o.stageOrder, d.stageOrder),
       allowedSkips: ConfigLoader.list(o.allowedSkips, d.allowedSkips),
       allowedLoops: ConfigLoader.pairs(o.allowedLoops, d.allowedLoops),
@@ -117,6 +124,7 @@ export class ConfigLoader {
         autoBuild: typeof w.autoBuild === 'boolean' ? w.autoBuild : d.viewer.autoBuild,
         openOnStart: typeof w.openOnStart === 'boolean' ? w.openOnStart : d.viewer.openOnStart,
       },
+      warnings: o.warnings !== false,
     }
   }
 

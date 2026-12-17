@@ -153,9 +153,9 @@ export class Controls {
     return { button, panel, syncPanel }
   }
 
-  /** Label first, then the value, then a caret: "Trace  Task ▾". */
+  /** Label first, then the value: "Trace  Task". */
   private static ctl(label: string, control: HTMLSelectElement): HTMLElement {
-    return Dom.el('label', { class: 'ctl' }, Dom.el('span', { class: 'ctl-label' }, label), control, Dom.el('span', { class: 'caret' }, '▾'))
+    return Dom.el('label', { class: 'ctl' }, Dom.el('span', { class: 'ctl-label' }, label), control)
   }
 
   private static select(name: string, options: [string, string][]): HTMLSelectElement {

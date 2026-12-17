@@ -46,6 +46,8 @@ One line per task: its prompt, what happened in it, and how many events. Open a 
 
 Each task is a path through the steps. Variants groups identical paths with a count and mean time. `Read, Edit, Run tests, Commit` is the clean path. Six rounds of `Edit, Run tests` before the commit is rework. "Show this path on the graph" draws the selected path.
 
+Each task also ends one of four ways, the first that applies: corrected (you put it right), left failing (a test or the last step failed), committed, or no signal. A path shows its share of each once 10 tasks have taken it.
+
 ## Flags: what wastes time?
 
 | Flag | Meaning |
@@ -59,6 +61,12 @@ Each task is a path through the steps. Variants groups identical paths with a co
 | Context break | A compaction, handoff or restart. |
 
 Problems come first and time away last; the buttons above the list show one kind at a time. Hover a link to see what the event was. The headline total is flagged time: it includes user waits and counts overlapping time once.
+
+## Checks: did the work follow your rules?
+
+Three rules are built in: test before commit, read a file before editing it, and stop after two failures. Each shows how often it held and which tasks broke it. Switch them off or add your own under `rules` in the config.
+
+While you work, a notice appears when a step fails twice running, or keeps going round. Only you see it: nothing is sent to the model, so it costs no tokens. `"warnings": false` turns it off.
 
 ## Agent runs: what do agents cost?
 
@@ -77,6 +85,8 @@ bun cli/main.ts view <case> --compare <case2>
 ## Proposals: what should change?
 
 Each repeated pattern gets a drafted guardrail line and the measurement behind it. Open one, then edit it, dismiss it, or approve it. Nothing is written to `CLAUDE.md` or skills until you approve.
+
+Once a rule is applied, the tab shows how often its finding turned up before and since, per 100 tasks, when both sides have at least 10 tasks. Other things change between the two periods too, so read it as a hint.
 
 ## A review routine
 

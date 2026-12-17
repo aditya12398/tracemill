@@ -30,6 +30,10 @@ When it builds the viewer, Tracemill reads each session's title and git branch f
 
 Beside each page, Tracemill writes a Markdown report of the same data (`<project>.md`), and the page can copy or download it. It holds prompt text, commands, file paths and session names. It stays on your machine unless you share it or paste it into a model.
 
+## Exports
+
+The CSV and XES downloads hold times, steps, stages, outcomes and who acted, with no prompts or commands. `export --with-text` adds them.
+
 ## Where it lives
 
 In your home folder, outside your repositories. Old logs rotate at 50 MB, keeping five.

@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 
+import { AppliedFile } from '../applied-file'
 import { ReportFile } from '../viewer/report-file'
 import { ViewerBuilder } from '../viewer/viewer-builder'
 import { CaseData } from './case-data'
@@ -20,6 +21,7 @@ export class ViewCommand {
     if (warning !== null) env.err(warning)
     const events = await CaseData.events(env, name, config)
     const dismissed = await CaseData.dismissed(env)
+    const applied = await AppliedFile.read(env)
     const compare = a.flag('--compare')
     const other = compare === undefined ? undefined : { caseName: compare, events: await CaseData.events(env, compare, config) }
     const ids = [...new Set(events.map((e) => e.session_id))]
@@ -30,6 +32,7 @@ export class ViewCommand {
       events,
       config,
       dismissed,
+      applied,
       generatedAt: env.now(),
       maxEvents: config.scale.maxEvents,
       other,
@@ -42,7 +45,7 @@ export class ViewCommand {
     env.out(`wrote ${path}`)
     env.out(`${events.length} events`)
     if (events.length === 0) env.out(`no events found for ${name}`)
-    else await ReportFile.write(env, path, { caseName: name, events, config, dismissed, sessionNames, sessionBranches })
+    else await ReportFile.write(env, path, { caseName: name, events, config, dismissed, applied, sessionNames, sessionBranches })
     if (events.length > config.scale.maxEvents) {
       env.out(`warning: viewer shows a subset, the last ${config.scale.maxEvents} of ${events.length} events`)
     }

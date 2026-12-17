@@ -8,6 +8,8 @@ export interface Proposal {
   evidence: string[]
   /** the flags this proposal was built from */
   flagIds: string[]
+  /** the kinds of finding the rule is meant to stop */
+  kinds: Flag['kind'][]
   target: string
   text: string
   saving: { ms: number; tokens: number; basis: string }
@@ -117,6 +119,7 @@ export class ProposalMaker {
       finding: d.finding,
       evidence: [...new Set(d.flags.flatMap((f) => f.evidence))],
       flagIds: d.flags.map((f) => f.id),
+      kinds: [...new Set(d.flags.map((f) => f.kind))],
       target: d.target,
       text: d.text,
       saving: { ms, tokens, basis: parts.filter((p) => p !== '').join(', ') },

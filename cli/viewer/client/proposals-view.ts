@@ -1,3 +1,4 @@
+import { AppliedView } from './applied-view'
 import { FlagsView } from './flags-view'
 import { Dom } from './dom'
 import type { ApplyTarget, ViewerData } from './graph-view'
@@ -5,6 +6,8 @@ import type { ViewState } from './state'
 import { ProposalMaker, type Proposal } from '../../../hooks/process/analysis/proposals'
 
 const DISMISSED_KEY = 'process-dismissed'
+const EDITS_KEY = 'process-edits:'
+const NOTHING = 'Write the rule first: there is nothing to apply.'
 const APPLIED = 'Run this in a terminal to apply.'
 const COPY_FAILED = 'Copy failed. Select the command and copy it.'
 const PANE_NOTE = (id: string): string => `Run it in a terminal, then type APPLY ${id} to confirm.`
@@ -16,12 +19,15 @@ export class ProposalsView {
     const events = this.state.run === null ? this.data.events : this.data.events.filter((e) => e.run_id === this.state.run)
     const flags = FlagsView.findings(events, this.data.config)
     const open = ProposalMaker.make(flags, events, ProposalsView.dismissed(this.data.dismissed), this.data.config).filter((p) => p.status === 'open')
-    this.list(into, open)
+    this.list(into, open.filter((p) => !this.done(p.id)))
   }
 
   list(into: HTMLElement, proposals: Proposal[]): void {
     Dom.clear(into)
-    if (proposals.length === 0) into.appendChild(Dom.el('p', { class: 'empty' }, 'No proposals.'))
+    const applied = AppliedView.section(this.data)
+    for (const section of applied) into.appendChild(section)
+    if (applied.length && proposals.length) into.appendChild(Dom.el('h3', { class: 'muted' }, 'Open'))
+    if (proposals.length === 0 && !applied.length) into.appendChild(Dom.el('p', { class: 'empty' }, 'No proposals.'))
     for (const p of proposals) into.appendChild(this.card(into, proposals, p))
     if (!ProposalsView.hidden()) return
     const restore = Dom.el('button', { type: 'button', class: 'link', 'data-control': 'restore' }, 'Restore dismissed proposals')
@@ -30,6 +36,10 @@ export class ProposalsView {
       this.render(into)
     })
     into.appendChild(restore)
+  }
+
+  private done(id: string): boolean {
+    return (this.data.applied ?? []).some((r) => r.id === id)
   }
 
   /** whether this browser has dismissed any */
@@ -50,11 +60,16 @@ export class ProposalsView {
 
   private card(into: HTMLElement, all: Proposal[], p: Proposal): HTMLElement {
     const area = Dom.el('textarea', { class: 'proposal-text', rows: '4' }) as HTMLTextAreaElement
-    area.value = p.text
+    area.value = ProposalsView.edited(p)
+    area.addEventListener('input', () => ProposalsView.keep(p.id, area.value))
     const note = Dom.el('p', { class: 'muted' })
     const copy = Dom.el('button', { type: 'button', class: 'link' }, 'Copy apply command')
     const dismiss = Dom.el('button', { type: 'button', class: 'link' }, 'Dismiss')
     copy.addEventListener('click', () => {
+      if (area.value.trim() === '') {
+        note.textContent = NOTHING
+        return
+      }
       const command = ProposalsView.applyCommand(p.id, area.value, this.data.apply)
       try {
         navigator.clipboard.writeText(command).then(undefined, () => ProposalsView.copyFailed(note, command))
@@ -83,12 +98,17 @@ export class ProposalsView {
   /** the Flags board's proposal pane: the same command, edit and dismiss as the Proposals tab */
   static pane(p: Proposal, onChange: () => void, target?: ApplyTarget): HTMLElement {
     const area = Dom.el('textarea', { class: 'proposal-text', rows: '4' }) as HTMLTextAreaElement
-    area.value = p.text
+    area.value = ProposalsView.edited(p)
+    area.addEventListener('input', () => ProposalsView.keep(p.id, area.value))
     const note = Dom.el('p', { class: 'muted' })
     const approve = Dom.el('button', { type: 'button', class: 'primary' }, 'Copy apply command')
     const edit = Dom.el('button', { type: 'button', class: 'link' }, 'Edit text')
     const dismiss = Dom.el('button', { type: 'button', class: 'link' }, 'Dismiss')
     approve.addEventListener('click', () => {
+      if (area.value.trim() === '') {
+        note.textContent = NOTHING
+        return
+      }
       const command = ProposalsView.applyCommand(p.id, area.value, target)
       try {
         navigator.clipboard.writeText(command).then(undefined, () => ProposalsView.copyFailed(note, command))
@@ -110,6 +130,15 @@ export class ProposalsView {
       approve,
       note,
     )
+  }
+
+  /** the rule as last typed in this browser, else as proposed */
+  private static edited(p: Proposal): string {
+    return (typeof localStorage === 'undefined' ? null : localStorage.getItem(EDITS_KEY + p.id)) ?? p.text
+  }
+
+  private static keep(id: string, text: string): void {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(EDITS_KEY + id, text)
   }
 
   static copyFailed(note: HTMLElement, command: string): void {

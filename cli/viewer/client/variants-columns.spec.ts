@@ -40,11 +40,11 @@ afterEach(() => {
 })
 
 describe('variants list', () => {
-  test('it has column headings: Path, Tasks, Mean time', () => {
+  test('it has column headings: Path, Tasks, Mean time, How they ended', () => {
     const into = new FakeDocument(['app']).createElement('div')
     new VariantsView(new ViewState(), data).render(into as unknown as HTMLElement)
     const head = all(into, (n) => n.attributes.class === 'variants-head')[0]
-    expect(all(head, (n) => n.nodeName === 'span').map((n) => n.textContent)).toEqual(['Path', 'Tasks', 'Mean time'])
+    expect(all(head, (n) => n.nodeName === 'span').map((n) => n.textContent)).toEqual(['Path', 'Tasks', 'Mean time', 'How they ended'])
   })
 
   test('a selected row offers a link to the graph; no row selected offers none', () => {

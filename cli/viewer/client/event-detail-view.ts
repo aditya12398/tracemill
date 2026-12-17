@@ -61,7 +61,7 @@ export class EventDetailView {
     return Dom.el('div', { class: 'row' },
       Dom.el('span', { class: 'num muted' }, new Date(e.ts).toISOString().slice(0, 19).replace('T', ' ')),
       Dom.el('a', { class: 'link', href: Router.link('event', e.id), title: tool }, e.intent || tool),
-      Dom.el('span', { class: 'num' }, e.outcome.status))
+      Dom.el('span', { class: 'num' }, e.outcome.status === 'unknown' ? '' : e.outcome.status))
   }
 
   /** "Task: <name> · <shown> of <total> events shown", the event time, its type, and Previous / Next */

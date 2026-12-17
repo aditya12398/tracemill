@@ -1,4 +1,5 @@
 import type { ProcessConfig } from '../../hooks/process/config'
+import { AppliedFile } from '../applied-file'
 import { ProposalWriter } from '../proposal-writer'
 import { CaseAnalysis } from './case-analysis'
 import { CaseData } from './case-data'
@@ -43,11 +44,12 @@ export class ApplyCommand {
       return 1
     }
     env.out(result.message)
+    await AppliedFile.record(env, { id: proposal.id, text, target: proposal.target, kinds: proposal.kinds, ts: env.now() })
     return 0
   }
 
   /** The case whose latest event is the newest; null when there are no cases. */
-  private static async latestCase(env: CliEnv, config: ProcessConfig): Promise<string | null> {
+  static async latestCase(env: CliEnv, config: ProcessConfig): Promise<string | null> {
     let best: { name: string; ts: number } | null = null
     for (const name of await env.files.list(env.eventsRoot)) {
       const events = await CaseData.events(env, name, config)

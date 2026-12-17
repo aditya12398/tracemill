@@ -41,6 +41,18 @@ describe('dark theme', () => {
     for (const colour of used) expect(Theme.covers(colour)).toBe(true)
   })
 
+  test('the open list of a drop-down is coloured with the theme, not left to the browser', () => {
+    const rule = /(?:^|\n)select option[^{]*\{([^}]*)\}/.exec(STYLE)?.[1] ?? ''
+    expect(rule).toContain('background: var(--panel)')
+    expect(rule).toContain('color: var(--ink)')
+  })
+
+  test('no drop-down is see-through: the browser paints its list from that colour, white if there is none', () => {
+    const rules = STYLE.split('\n').filter((l) => /^[^{]*\bselect\b[^{]*\{/.test(l) && l.includes('background'))
+    expect(rules.length).toBeGreaterThan(3)
+    for (const rule of rules) expect(rule).not.toContain('background: transparent')
+  })
+
   test('text stays readable on its background', () => {
     const { page, panel, ink, muted, accent, bad, good, warn, node, badFill } = Theme.DARK
     for (const bg of [page, panel, node, badFill]) expect(contrast(ink, bg)).toBeGreaterThan(7)

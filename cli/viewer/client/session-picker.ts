@@ -25,6 +25,7 @@ export class SessionPicker {
     private readonly chosen: string[],
     private readonly saved: SavedGroups,
     private readonly onApply: (ids: string[]) => void,
+    private readonly onOpen: () => void = () => {},
   ) {
     this.draft = new Set(chosen)
   }
@@ -37,6 +38,7 @@ export class SessionPicker {
     const panel = Dom.el('div', { class: 'sessions-panel', hidden: '' })
     button.addEventListener('click', () => {
       this.open = !this.open
+      if (this.open) this.onOpen()
       if (this.open) panel.removeAttribute('hidden')
       else panel.setAttribute('hidden', '')
       Dom.clear(panel)

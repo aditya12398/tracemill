@@ -1,5 +1,6 @@
 import { ConfigLoader, type ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
+import type { AppliedRule } from '../../hooks/process/analysis/rule-effect'
 import { DemoSession } from './demo-session'
 
 export interface Demo {
@@ -8,6 +9,7 @@ export interface Demo {
   config: ProcessConfig
   sessionNames: Record<string, string>
   sessionBranches: Record<string, string>
+  applied: AppliedRule[]
 }
 
 const DAY = 86_400_000
@@ -31,6 +33,7 @@ export class DemoData {
       events: sessions.flatMap((s) => s.events),
       sessionNames: Object.fromEntries(sessions.map((s, i) => [s.id, names[i]])),
       sessionBranches: Object.fromEntries(sessions.map((s, i) => [s.id, branches[i]])),
+      applied: [{ id: 'demo-applied', text: 'Read a file before changing it.', target: '~/.claude/CLAUDE.md', kinds: ['rework'], ts: START + 2 * DAY }],
     }
   }
 

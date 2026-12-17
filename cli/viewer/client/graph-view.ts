@@ -17,7 +17,9 @@ import { FlagsView } from './flags-view'
 
 export interface ApplyTarget { cli: string; caseName: string; root: string }
 /** `log`: every event of the sessions shown, when `events` is what the filters kept; event numbers count from it */
-export interface ViewerData { log?: ProcessEvent[]; events: ProcessEvent[]; config: ProcessConfig; dismissed?: string[]; apply?: ApplyTarget; sessionNames?: Record<string, string>; sessionBranches?: Record<string, string>; caseName?: string }
+import type { AppliedRule } from '../../../hooks/process/analysis/rule-effect'
+
+export interface ViewerData { applied?: AppliedRule[]; log?: ProcessEvent[]; events: ProcessEvent[]; config: ProcessConfig; dismissed?: string[]; apply?: ApplyTarget; sessionNames?: Record<string, string>; sessionBranches?: Record<string, string>; caseName?: string }
 export interface ViewModel {
   graph: Graph
   variants: number

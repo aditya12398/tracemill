@@ -4,6 +4,7 @@ import { EventCodec, type Packed } from './client/event-codec'
 import type { ApplyTarget } from './client/graph-view'
 import { Theme } from './client/theme'
 import { STYLE } from './client/style'
+import type { AppliedRule } from '../../hooks/process/analysis/rule-effect'
 import type { ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
 
@@ -12,6 +13,7 @@ export interface ViewerInput {
   events: ProcessEvent[]
   config: ProcessConfig
   dismissed: string[]
+  applied?: AppliedRule[]
   generatedAt: number
   maxEvents: number
   apply?: ApplyTarget
@@ -26,6 +28,7 @@ interface EmbeddedData {
   events: Packed
   config: ProcessConfig
   dismissed: string[]
+  applied?: AppliedRule[]
   generatedAt: number
   apply?: ApplyTarget
   sessionNames?: Record<string, string>
@@ -42,6 +45,7 @@ export class ViewerBuilder {
       events: EventCodec.encode(events),
       config: i.config,
       dismissed: i.dismissed,
+      applied: i.applied,
       apply: i.apply,
       sessionNames: i.sessionNames,
       sessionBranches: i.sessionBranches,
