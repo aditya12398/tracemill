@@ -1,21 +1,75 @@
-# Tracemill
+<h1 align="center">Tracemill</h1>
 
-Process mining for Claude Code. Make fewer repeated mistakes in long coding runs, and see which model or setup gets each kind of problem done.
+<p align="center"><b>Local telemetry for coding harnesses.</b><br>
+See what your agent actually did, and what to tell it next time.</p>
 
-[![npm](https://img.shields.io/npm/v/tracemill)](https://www.npmjs.com/package/tracemill)
-[![License](https://img.shields.io/github/license/ytann/tracemill)](LICENSE)
+<p align="center">
+<a href="https://www.npmjs.com/package/tracemill"><img src="https://img.shields.io/npm/v/tracemill" alt="npm"></a>
+<a href="LICENSE"><img src="https://img.shields.io/github/license/ytann/tracemill" alt="License"></a>
+</p>
 
-**[Try the live demo](https://ytann.github.io/tracemill/)** — a made-up shop's sessions, nothing to install.
+<p align="center"><a href="https://ytann.github.io/tracemill/"><b>Try the live demo →</b></a></p>
 
-![Tracemill overview](https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png)
+<p align="center"><a href="https://ytann.github.io/tracemill/"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png" alt="Tracemill overview: active time, where it went, and what needs attention" width="100%"></a></p>
 
-Tracemill logs every Claude Code session as a list of events on your machine. From that log it:
+```
+npx tracemill
+```
 
-- **Cuts repeated mistakes.** Loops, stretches with no progress and rough handoffs after a compaction or an agent's answer are flagged, and become guardrails you can approve. The Overview shows whether corrections, loops and rework are going down.
-- **Compares by problem type.** Models, branches, saved groups and runs side by side for bugfixes, features, refactors, tests, docs and ops. Logs from another harness can be [imported](docs/import-format.md) and compared the same way.
-- **Spots work going off track.** A test changed right after it failed, or a long run of steps with no edit, commit or passing test, shows with the events behind it.
+It records Claude Code live; logs from other harnesses can be [imported](docs/import-format.md). Everything stays on your machine, and recording and viewing cost no tokens.
 
-**No extra tokens.** Recording your sessions and building the graph run on your machine and never call a model. The one exception is optional: on first use Tracemill asks whether Claude Haiku may read your instruction files once, to learn what your stages are called. `/process-view` and `/pipeline` print to your screen only (Claude Code 2.1.326 or later). If you add a proposed guardrail to `CLAUDE.md`, Claude reads that line like any other.
+## From a finding to a fix
+
+One example, from the made-up shop in the demo.
+
+**It noticed** that `pytest` failed 6 times in 3 sessions.
+
+**It drafted a line** for `CLAUDE.md`:
+
+> In the demo-shop project, `pytest` keeps failing. When it does, show the error and fix the cause before running it again.
+
+**You decide.** Edit, approve or dismiss it. Nothing is written until you approve.
+
+**Then it checks** the count before and after, and says when there is too little to judge.
+
+## What it shows you
+
+- **Repeated mistakes.** Loops, stretches with no progress and rough handoffs after a compaction or a subagent's answer. The Overview shows whether corrections, loops and rework are going down.
+- **Work going off track.** A test changed right after it failed, or a long run of steps with no edit, commit or passing test, with the events behind it.
+- **Which setup does better.** Models, branches, saved groups and runs side by side for bugfixes, features, refactors, tests, docs and ops.
+
+<table>
+<tr>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/proposals.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/proposals.png" alt="Proposals" width="100%"></a><br><b>Proposals</b><br>Guardrails to approve or dismiss.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png" alt="Flags" width="100%"></a><br><b>Flags</b><br>Every finding, with its events one click away.</td>
+</tr>
+<tr>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png" alt="Graph" width="100%"></a><br><b>Graph</b><br>Your steps from Start to End, and where they loop.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/compare.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/compare.png" alt="Compare" width="100%"></a><br><b>Compare</b><br>Setups by problem type, or two runs by stage.</td>
+</tr>
+</table>
+
+<details>
+<summary><b>More screens:</b> Timeline, Variants, Checks, Agent runs, Usage, dark theme</summary>
+
+<table>
+<tr>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/timeline.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/timeline.png" alt="Timeline" width="100%"></a><br><b>Timeline</b><br>Every task in order; open one for its events.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/variants.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/variants.png" alt="Variants" width="100%"></a><br><b>Variants</b><br>The distinct paths tasks took.</td>
+</tr>
+<tr>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/checks.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/checks.png" alt="Checks" width="100%"></a><br><b>Checks</b><br>Did the work follow your own rules?</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agents.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agents.png" alt="Agent runs" width="100%"></a><br><b>Agent runs</b><br>Cost and span of each subagent.</td>
+</tr>
+<tr>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/usage.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/usage.png" alt="Usage" width="100%"></a><br><b>Usage</b><br>Where calls, tokens and time went.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/dark.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/dark.png" alt="Dark theme" width="100%"></a><br><b>Dark theme</b><br>Follows your system, or switch it.</td>
+</tr>
+</table>
+
+</details>
+
+Screenshots use made-up data. [Reading each tab](docs/guide.md) explains what to look for.
 
 ## Install
 
@@ -33,6 +87,10 @@ The installer offers to read your past Claude Code sessions (projects used in th
 ```
 
 </details>
+
+## Tokens and network
+
+Recording your sessions and building the graph run on your machine and never call a model. The one exception is optional: on first use Tracemill asks whether Claude Haiku may read your instruction files once, to learn what your stages are called. `/process-view` and `/pipeline` print to your screen only (Claude Code 2.1.326 or later). If you add a proposed guardrail to `CLAUDE.md`, Claude reads that line like any other.
 
 ## Update
 
@@ -92,33 +150,6 @@ Tracemill keeps a record of **one project**: what was run, in what order, and ho
 | Cost in tokens | Uses them | None to record or view |
 
 The limits: it records from the day you install it (older sessions can be [imported](docs/guide.md) from the transcripts Claude Code still has), it stores no file contents or command output, and each person's log stays on their own machine. There is no team view yet.
-
-## What you see
-
-<table>
-<tr>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png" alt="Overview"></a><br><b>Overview</b><br>What happened, what to look at, what to do.</td>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png" alt="Graph"></a><br><b>Graph</b><br>Your steps from Start to End, and where they loop.</td>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/timeline.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/timeline.png" alt="Timeline"></a><br><b>Timeline</b><br>Every task in order; open one for its events.</td>
-</tr>
-<tr>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png" alt="Flags"></a><br><b>Flags</b><br>Rework, loops, off-track work, handoffs, cost and waits.</td>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/variants.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/variants.png" alt="Variants"></a><br><b>Variants</b><br>The distinct paths tasks took.</td>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agents.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agents.png" alt="Agent runs"></a><br><b>Agent runs</b><br>Cost and span of each subagent.</td>
-</tr>
-<tr>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/compare.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/compare.png" alt="Compare"></a><br><b>Compare</b><br>Setups by problem type, or two runs by stage.</td>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/proposals.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/proposals.png" alt="Proposals"></a><br><b>Proposals</b><br>Guardrails to approve or dismiss.</td>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/dark.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/dark.png" alt="Dark theme"></a><br><b>Dark theme</b><br>Follows your system, or switch it.</td>
-</tr>
-<tr>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/checks.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/checks.png" alt="Checks"></a><br><b>Checks</b><br>Did the work follow your own rules?</td>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/usage.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/usage.png" alt="Usage"></a><br><b>Usage</b><br>Where calls, tokens and time went.</td>
-<td width="33%"></td>
-</tr>
-</table>
-
-Screenshots use synthetic demo data. [Reading each tab](docs/guide.md) explains what to look for.
 
 ## Docs
 
