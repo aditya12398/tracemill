@@ -23,7 +23,7 @@ Tracemill logs every Claude Code session as a list of events on your machine. Fr
 npx tracemill
 ```
 
-Then start a new Claude Code session. The first one says that recording is on and how to open the graph. Needs Node 18+ and Claude Code. Recording works with just those. Seeing the graph also needs [bun](https://bun.sh), however you installed, because your machine builds the page. If bun is missing, `npx tracemill` asks before adding it with `npm install -g bun`.
+The installer offers to read your past Claude Code sessions (projects used in the last 30 days, at most 10) and builds a page from one, so there is something to look at right away. It reads them on your machine and sends nothing. Then start a new Claude Code session. The first one says that recording is on and how to open the graph. Needs Node 18+ and Claude Code. Recording works with just those. Seeing the graph also needs [bun](https://bun.sh), however you installed, because your machine builds the page. If bun is missing, `npx tracemill` asks before adding it with `npm install -g bun`.
 
 <details>
 <summary>Install from inside Claude Code instead</summary>
@@ -91,7 +91,7 @@ Tracemill keeps a record of **one project**: what was run, in what order, and ho
 | A log for an audit or a process-mining tool | No | CSV and XES export |
 | Cost in tokens | Uses them | None to record or view |
 
-The limits: it records from the day you install it (older sessions can be [imported](docs/guide.md) from transcripts), it stores no file contents or command output, and each person's log stays on their own machine. There is no team view yet.
+The limits: it records from the day you install it (older sessions can be [imported](docs/guide.md) from the transcripts Claude Code still has), it stores no file contents or command output, and each person's log stays on their own machine. There is no team view yet.
 
 ## What you see
 

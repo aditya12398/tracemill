@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BunPrerequisite } from './bun-prerequisite.mjs';
+import { HistoryOffer } from './history-offer.mjs';
 import { InstallFolder } from './install-folder.mjs';
 import { TerminalQuestion } from './terminal-question.mjs';
 
@@ -13,6 +14,7 @@ const pkg = join(dirname(fileURLToPath(import.meta.url)), '..');
 const home = process.env.CLAUDE_PROCESS_VIEW_HOME || join(homedir(), '.claude', 'pipeline-plugin');
 const parts = ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'hooks', 'cli', 'types', 'tsconfig.json', 'LICENSE', 'README.md'];
 
+const exec = (c, a, o) => spawnSync(c, a, { encoding: 'utf8', ...o });
 const run = (args) => spawnSync('claude', args, { encoding: 'utf8' });
 const has = (cmd) => spawnSync(cmd, ['--version'], { encoding: 'utf8' }).status === 0;
 const say = (m) => console.log(`tracemill: ${m}`);
@@ -30,6 +32,7 @@ if (cmd === 'uninstall') {
   removeHome();
   say('removed. Your event logs in ~/.claude/pipeline are untouched.');
 } else if (cmd === 'install' || cmd === 'update') {
+  console.log('\nTracemill: local telemetry for coding harnesses\n');
   if (!has('claude')) die('Claude Code not found on PATH. Install it from https://claude.com/claude-code first.');
   removeHome();
   mkdirSync(home, { recursive: true });
@@ -42,7 +45,9 @@ if (cmd === 'uninstall') {
   say(cmd === 'update' ? 'updated. Start a new Claude Code session to use it.' : 'installed. Start a new Claude Code session; every project is now recorded.');
   say('Run /process-view in a project to open its process graph.');
   const question = new TerminalQuestion();
-  await new BunPrerequisite((c, a, o) => spawnSync(c, a, { encoding: 'utf8', ...o }), say, (q) => question.yes(q)).ensure();
+  const bun = await new BunPrerequisite(exec, say, (q) => question.yes(q)).ensure();
+  if (cmd === 'install' && bun) await new HistoryOffer(exec, say, (q) => question.yes(q)).offer(home);
+  else if (cmd === 'install') say(`To import past sessions later: bun ${join(home, 'cli', 'main.ts')} backfill --recent 30`);
 } else {
   console.log('usage: npx tracemill [install|update|uninstall]');
   process.exit(cmd === 'help' || cmd === '--help' ? 0 : 1);

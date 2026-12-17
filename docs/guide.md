@@ -128,11 +128,14 @@ Once a rule drafted from a finding is applied, the tab shows how often that find
 4. Approve proposals for the real ones.
 5. A week later, use Compare to check the new run against the old one.
 
-To see history from before you installed, import old transcripts:
+To see history from before you installed, say yes when the installer offers it, or import old transcripts yourself:
 
 ```
-bun cli/main.ts backfill <projectFolder>
+bun cli/main.ts backfill --recent 30          # projects used in the last 30 days, at most 10
+bun cli/main.ts backfill <projectFolder>      # one project
 ```
+
+A session counts for the folder it started in, or that folder's git repository. If you usually start Claude Code in a parent folder, its sessions are imported under that folder's name.
 
 Logs from another harness come in through one format, described in [import-format.md](import-format.md):
 

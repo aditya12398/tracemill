@@ -19,7 +19,7 @@ export class TranscriptFolder {
     const sessions: SessionEntry[] = []
     const seen = new Set<string>()
     for (const slug of await this.slugs()) {
-      for (const name of await TranscriptFolder.names(slug)) {
+      for (const name of await TranscriptFolder.names(slug).catch((): string[] => [])) {
         if (!name.endsWith('.jsonl')) continue
         const sessionId = name.slice(0, -'.jsonl'.length)
         if (seen.has(sessionId)) continue
@@ -45,7 +45,7 @@ export class TranscriptFolder {
     const found = new Map<string, AgentEntry>()
     for (const slug of await this.slugs()) {
       const dir = join(slug, sessionId, 'subagents')
-      for (const name of await TranscriptFolder.names(dir)) {
+      for (const name of await TranscriptFolder.names(dir).catch((): string[] => [])) {
         const file = AGENT_FILE.exec(name)
         const meta = AGENT_META.exec(name)
         const id = (file ?? meta)?.[1]
@@ -73,6 +73,9 @@ export class TranscriptFolder {
         }
         if (typeof cwd === 'string' && (cwd === root || cwd.startsWith(`${root}/`))) return true
       }
+      return false
+    } catch {
+      // unreadable: it is left out, and must not stop the other projects
       return false
     } finally {
       rl.close()

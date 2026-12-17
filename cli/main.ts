@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { createInterface } from 'node:readline'
 
 import { Backfill } from './backfill'
@@ -11,6 +11,7 @@ import { CompareCommand } from './commands/compare-command'
 import { ExportCommand } from './commands/export-command'
 import { FlagsCommand } from './commands/flags-command'
 import { ImportCommand } from './commands/import-command'
+import { ImportRecentCommand } from './commands/import-recent-command'
 import { ProposalsCommand } from './commands/proposals-command'
 import { ViewCommand } from './commands/view-command'
 import { NodeFileStore } from './node-file-store'
@@ -22,6 +23,7 @@ import { EventStore } from '../hooks/process/event-store'
 const USAGE = [
   'usage:',
   '  bun cli/main.ts backfill <projectFolder> [--out <eventsRoot>] [--until <ISO time>]',
+  '  bun cli/main.ts backfill --recent <days> [--max <n>]',
   '  bun cli/main.ts totals --root <eventsRoot> --case <name> [--until <ISO time>]',
   '  bun cli/main.ts view <case> [--root <eventsRoot>] [--out <file>] [--compare <case2>]',
   '  bun cli/main.ts demo [--out <file>]',
@@ -36,6 +38,8 @@ const USAGE = [
 ].join('\n')
 
 const home = homedir()
+/** sessions started in these are scratch work, not projects */
+const TEMP_FOLDERS = [tmpdir(), '/tmp', '/private/tmp', '/var/folders', '/private/var/folders']
 const pipelineDir = `${home}/.claude/pipeline`
 
 function parse(args: string[]): { positional: string[]; flags: Map<string, string> } {
@@ -126,7 +130,7 @@ function fail(message: string): number {
 
 async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv
-  if (command === 'backfill') return backfill(rest)
+  if (command === 'backfill') return rest.includes('--recent') ? ImportRecentCommand.run(rest, viewerEnv(rest), `${home}/.claude/projects`, TEMP_FOLDERS) : backfill(rest)
   if (command === 'totals') return totals(rest)
   if (command === 'view') return ViewCommand.run(rest, viewerEnv(rest))
   if (command === 'demo') return DemoCommand.run(rest, viewerEnv(rest))
