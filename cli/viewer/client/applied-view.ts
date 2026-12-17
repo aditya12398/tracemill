@@ -4,7 +4,7 @@ import type { ViewerData } from './graph-view'
 import { ENOUGH_TASKS, RuleEffect, type Effect, type Side } from '../../../hooks/process/analysis/rule-effect'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const VERDICT: Record<Effect['verdict'], string> = { fewer: 'Fewer findings', more: 'More findings', same: 'No change', few: 'Too few to judge' }
+const VERDICT: Record<Effect['verdict'], string> = { fewer: 'Fewer findings', more: 'More findings', same: 'No change', few: 'Too few to judge', unmeasured: 'Not measured' }
 const CAVEAT = 'Two periods differ in more than the rule, so read this as a hint, not proof.'
 
 /** The guardrails already applied, each with how often its finding turned up before and since. */
@@ -47,9 +47,12 @@ export class AppliedView {
       Dom.el('span', {}, label),
       Dom.el('span', { class: 'effect-track' }, Dom.el('span', { class: `effect-bar ${cls}`, style: `width: ${(100 * RuleEffect.rate(side)) / most}%` })),
       Dom.el('span', { class: 'muted' }, AppliedView.rate(side)))
-    const shown = e.verdict === 'few'
-      ? [Dom.el('p', { class: 'muted-note' }, `${e.before.tasks} tasks before, ${e.after.tasks} since. A rate needs ${ENOUGH_TASKS} tasks on each side.`)]
-      : [bar('Before', e.before, 'was'), bar('After', e.after, 'now')]
+    const note = (text: string): HTMLElement[] => [Dom.el('p', { class: 'muted-note' }, text)]
+    const shown = e.verdict === 'unmeasured'
+      ? note('Tracemill cannot count this one yet.')
+      : e.verdict === 'few'
+        ? note(`${e.before.tasks} tasks before, ${e.after.tasks} since. A rate needs ${ENOUGH_TASKS} tasks on each side.`)
+        : [bar('Before', e.before, 'was'), bar('After', e.after, 'now')]
     return Dom.el('div', { class: 'applied-rule' },
       Dom.el('div', { class: 'applied-say' },
         Dom.el('p', { class: 'proposal-say' }, e.rule.text),

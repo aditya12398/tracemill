@@ -13,7 +13,7 @@ test('defaults hold the stage order and thresholds', () => {
   expect(DEFAULT_CONFIG.stageOrder[10]).toBe('Record')
   same(DEFAULT_CONFIG.allowedSkips, ['Beta', 'Release'])
   same(DEFAULT_CONFIG.allowedLoops, [['Test loop', 'Approvals']])
-  same(DEFAULT_CONFIG.thresholds, { idleMs: 600000, loopCount: 3, loopFailures: 2, costTokens: 50000, costMs: 900000 })
+  same(DEFAULT_CONFIG.thresholds, { idleMs: 600000, awayMs: 3600000, loopCount: 3, loopFailures: 2, costTokens: 50000, costMs: 900000 })
   same(DEFAULT_CONFIG.rotation, { maxBytes: 52428800, keep: 5 })
   expect(DEFAULT_CONFIG.intentMax).toBe(200)
   expect(DEFAULT_CONFIG.scale.maxEvents).toBe(200000)

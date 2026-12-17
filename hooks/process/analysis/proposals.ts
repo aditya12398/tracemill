@@ -1,5 +1,9 @@
 import { DEFAULT_CONFIG, type ProcessConfig } from '../config'
 import type { ProcessEvent } from '../event'
+import { CommandAdvice } from './advice/command-advice'
+import { CorrectionAdvice } from './advice/correction-advice'
+import type { Draft } from './advice/draft'
+import { RereadAdvice } from './advice/reread-advice'
 import type { Flag } from './flags'
 
 export interface Proposal {
@@ -16,19 +20,19 @@ export interface Proposal {
   status: 'open' | 'dismissed'
 }
 
-type Draft = { target: string; text: string; finding: string; desc: string; flags: Flag[] }
-
 const CLAUDE = '~/.claude/CLAUDE.md'
 const SOFTDEV = '~/.claude/skills/softdev/SKILL.md'
 const MINUTE = 60000
-const LONG_WAIT_KINDS = new Set<Flag['kind']>(['idle_wait', 'user_wait'])
 
 export class ProposalMaker {
   static make(flags: Flag[], events: ProcessEvent[], dismissed: string[], config: ProcessConfig = DEFAULT_CONFIG): Proposal[] {
     const byId = new Map(events.map((e): [string, ProcessEvent] => [e.id, e]))
+    // what names a command, your words or a file comes first: it is the most specific
     const drafts = [
+      ...CommandAdvice.drafts(events),
+      ...CorrectionAdvice.drafts(events),
+      ...RereadAdvice.drafts(events),
       ProposalMaker.loop(flags, config),
-      ProposalMaker.wait(flags, config),
       ProposalMaker.deviation(flags, byId, config),
       ProposalMaker.cost(flags, config),
     ]
@@ -57,19 +61,6 @@ export class ProposalMaker {
       text: `After two failed runs of ${activity}, stop and report the failure before a third attempt.`,
       finding: `${activity} looped in ${tasks(list)} tasks.`,
       desc: `${ProposalMaker.count(list.length, 'loop')} of ${activity}`,
-      flags: list,
-    }
-  }
-
-  private static wait(flags: Flag[], config: ProcessConfig): Draft | null {
-    const { idleMs } = config.thresholds
-    const list = flags.filter((f) => LONG_WAIT_KINDS.has(f.kind) && f.measure > 2 * idleMs)
-    if (list.length < 3) return null
-    return {
-      target: CLAUDE,
-      text: 'When waiting on the user, say what is needed in one line so the wait is short.',
-      finding: `${list.length} waits over ${Math.round((2 * idleMs) / MINUTE)} min, idle or waiting on the user.`,
-      desc: ProposalMaker.count(list.length, 'long wait'),
       flags: list,
     }
   }
@@ -117,7 +108,7 @@ export class ProposalMaker {
     return {
       id,
       finding: d.finding,
-      evidence: [...new Set(d.flags.flatMap((f) => f.evidence))],
+      evidence: [...new Set(d.evidence ?? d.flags.flatMap((f) => f.evidence))],
       flagIds: d.flags.map((f) => f.id),
       kinds: [...new Set(d.flags.map((f) => f.kind))],
       target: d.target,

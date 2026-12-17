@@ -21,9 +21,8 @@ const config = (thresholds: Partial<ProcessConfig['thresholds']>): ProcessConfig
 describe('proposals use the given config', () => {
   const waits = [wait('a', 0, 5 * MIN), wait('b', 0, 5 * MIN), wait('c', 0, 5 * MIN)]
 
-  test('a lower idle threshold makes shorter waits long', () => {
-    expect(ProposalMaker.make(waits, [], [])).toEqual([])
-    expect(ProposalMaker.make(waits, [], [], config({ idleMs: MIN }))[0].finding).toContain('3 waits over 2 min')
+  test('long waits give no rule, however low the idle threshold', () => {
+    expect(ProposalMaker.make(waits, [], [], config({ idleMs: MIN }))).toEqual([])
   })
 
   test('the cost text states the configured token limit', () => {
@@ -36,10 +35,10 @@ describe('proposals use the given config', () => {
 describe('the proposal beside a flag', () => {
   test('is one built from that flag, not one that only shares an event', () => {
     const loop = (id: string): Flag => ({ ...wait(id, 0, 3), kind: 'loop', label: 'Edit code/source file', unit: 'count', evidence: ['shared'] })
-    const long = ['a', 'b', 'c'].map((id) => ({ ...wait(id, 0, 30 * MIN), evidence: [id === 'a' ? 'shared' : id] }))
-    const proposals = ProposalMaker.make([loop('L1'), loop('L2'), ...long], [], [])
+    const costly = ['a', 'b'].map((id): Flag => ({ ...wait(id, 0, 90000), kind: 'high_cost', unit: 'tokens', evidence: [id === 'a' ? 'shared' : id] }))
+    const proposals = ProposalMaker.make([loop('L1'), loop('L2'), ...costly], [], [])
     expect(proposals.length).toBe(2)
-    expect(FlagsView.proposalFor(long[0], proposals)?.text).toContain('When waiting on the user')
+    expect(FlagsView.proposalFor(costly[0], proposals)?.text).toContain('Check scope and cost')
     expect(FlagsView.proposalFor(loop('L1'), proposals)?.text).toContain('After two failed runs')
     expect(FlagsView.proposalFor({ ...wait('short', 0, MIN), evidence: ['shared'] }, proposals)).toBeUndefined()
   })

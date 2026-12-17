@@ -77,34 +77,24 @@ test('flags fixture gives one proposal per rule with exact target, text, evidenc
   const ps = ProposalMaker.make(fixture(), moves, [])
   expect(ps.map((p) => [p.target, p.text])).toEqual([
     [CLAUDE, 'After two failed runs of Run tests/pytest, stop and report the failure before a third attempt.'],
-    [CLAUDE, 'When waiting on the user, say what is needed in one line so the wait is short.'],
     [SOFTDEV, 'Do not move to Backend before Specs+lookup is approved.'],
     [CLAUDE, 'Check scope and cost after 50k tokens without a commit, test gain or stage move.'],
   ])
   expect(ps[0].evidence).toEqual(['T1:a', 'T1:b', 'T1:c', 'T2:a', 'T2:b', 'T2:c'])
   expect(ps[0].saving).toEqual({ ms: 0, tokens: 0, basis: '2 loops of Run tests/pytest' })
-  expect(ps[1].evidence).toEqual(['W1:a', 'W1:b', 'W2:a', 'W2:b', 'W3:a', 'W3:b'])
-  expect(ps[1].saving).toEqual({ ms: 3900000, tokens: 0, basis: '3 long waits, 65 min' })
-  expect(ps[2].evidence).toEqual(['D:1', 'D:2'])
-  expect(ps[2].saving).toEqual({ ms: 0, tokens: 0, basis: '1 stage deviation' })
-  expect(ps[3].evidence).toEqual(['H1:a', 'H2:a'])
-  expect(ps[3].saving).toEqual({ ms: 0, tokens: 120000, basis: '2 costly tasks, 120000 tokens' })
+  expect(ps[1].evidence).toEqual(['D:1', 'D:2'])
+  expect(ps[1].saving).toEqual({ ms: 0, tokens: 0, basis: '1 stage deviation' })
+  expect(ps[2].evidence).toEqual(['H1:a', 'H2:a'])
+  expect(ps[2].saving).toEqual({ ms: 0, tokens: 120000, basis: '2 costly tasks, 120000 tokens' })
   expect(ps.every((p) => p.status === 'open')).toBe(true)
   expect(ps.every((p) => /^[0-9a-f]{8}$/.test(p.id))).toBe(true)
 })
 
-test('no flags, one loop task, and two long waits give no proposals', () => {
+test('no flags, one loop task, and long waits give no proposals', () => {
   expect(ProposalMaker.make([], moves, [])).toEqual([])
   expect(ProposalMaker.make([loop('T1')], moves, []).length).toBe(0)
   const few = [wait('W1', 1300000), wait('W2', 1300000), wait('W3', 1200000), wait('W4', 1300000)]
   expect(ProposalMaker.make(few.slice(0, 3), moves, []).length).toBe(0)
-})
-
-test('long waits count idle_wait and user_wait together and only over 2x idleMs', () => {
-  const flags = [wait('W1', 1300000, 'idle_wait'), wait('W2', 1300000), wait('W3', 1200000, 'idle_wait')]
-  expect(ProposalMaker.make(flags, moves, []).length).toBe(0)
-  const more = [...flags.slice(0, 2), wait('W4', 1500000, 'idle_wait')]
-  expect(ProposalMaker.make(more, moves, []).map((p) => p.saving.basis)).toEqual(['3 long waits, 68 min'])
 })
 
 test('a single high cost task gives no cost proposal', () => {
@@ -127,7 +117,7 @@ test('deviation with a stage name outside the stage list gives no deviation prop
 test('hostile intent text in events never reaches any proposal field', () => {
   const hostile = [...moves, ev({ id: 'H:1', intent: HOSTILE, event_type: 'user_prompt' })]
   const ps = ProposalMaker.make(fixture(), hostile, [])
-  expect(ps.length).toBe(4)
+  expect(ps.length).toBe(3)
   const all = JSON.stringify(ps)
   expect(all.includes('rm -rf')).toBe(false)
   expect(all.includes('Ignore previous')).toBe(false)
@@ -136,12 +126,12 @@ test('hostile intent text in events never reaches any proposal field', () => {
 test('dismissed ids are returned with status dismissed', () => {
   const first = ProposalMaker.make(fixture(), moves, [])
   const ps = ProposalMaker.make(fixture(), moves, [first[1].id])
-  expect(ps.map((p) => p.status)).toEqual(['open', 'dismissed', 'open', 'open'])
+  expect(ps.map((p) => p.status)).toEqual(['open', 'dismissed', 'open'])
 })
 
 test('make is pure: the same input gives the same ids', () => {
   const a = ProposalMaker.make(fixture(), moves, []).map((p) => p.id)
   const b = ProposalMaker.make(fixture(), moves, []).map((p) => p.id)
   expect(a).toEqual(b)
-  expect(new Set(a).size).toBe(4)
+  expect(new Set(a).size).toBe(3)
 })

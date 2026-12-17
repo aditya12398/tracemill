@@ -14,8 +14,6 @@ const wait = (trace: string): Flag => ({
   unit: 'ms',
 })
 
-test('the long-wait finding states its limit in minutes, not raw milliseconds', () => {
-  const [p] = ProposalMaker.make([wait('W1'), wait('W2'), wait('W3')], [], [])
-  expect(p.finding).toBe('3 waits over 20 min, idle or waiting on the user.')
-  expect(p.finding).not.toContain(' ms')
+test('long waits are shown as findings but make no rule: there is nothing to change', () => {
+  expect(ProposalMaker.make([wait('W1'), wait('W2'), wait('W3')], [], [])).toEqual([])
 })

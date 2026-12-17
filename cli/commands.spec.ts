@@ -18,7 +18,7 @@ import type { ProcessEvent } from '../hooks/process/event'
 const PIPE = '/pipe'
 const ROOT = '/pipe/events'
 const CLAUDE_MD_REL = '.claude/CLAUDE.md'
-const WAIT_TEXT = 'When waiting on the user, say what is needed in one line so the wait is short.'
+const COST_TEXT = 'Check scope and cost after 50k tokens without a commit, test gain or stage move.'
 const IDLE = DEFAULT_CONFIG.thresholds.idleMs
 
 // Targets resolve against homedir(); the store is in memory, so nothing real is written.
@@ -159,6 +159,11 @@ test('view --compare embeds the second case under data.other', async () => {
   expect(data.other?.events.map((e) => e.intent)).toEqual(['second case step'])
 })
 
+/** two tasks that cost much and got nowhere, which is enough for one proposal */
+function costEvents(): ProcessEvent[] {
+  return [1, 2].map((i) => ev(i, { task_id: `t${i}`, tokens: { input: 0, output: 60000, cache_read: 0, cache_write: 0 } }))
+}
+
 test('flags prints one line per flag and a summary', async () => {
   const files = new MemoryFileStore()
   await seed(files, 'demo', waitEvents())
@@ -173,10 +178,10 @@ test('flags prints one line per flag and a summary', async () => {
 
 test('proposals prints each proposal with id, target and text', async () => {
   const files = new MemoryFileStore()
-  await seed(files, 'demo', waitEvents())
+  await seed(files, 'demo', costEvents())
   const { env, out } = harness(files)
   expect(await ProposalsCommand.run(['demo'], env)).toBe(0)
-  const line = lineWith(out, WAIT_TEXT)
+  const line = lineWith(out, COST_TEXT)
   expect(line).toContain('~/.claude/CLAUDE.md')
   expect(line.split(' | ')[0]).toMatch(/^[0-9a-f]{8}$/)
 })
@@ -193,11 +198,11 @@ test('compare prints the stage table for two cases', async () => {
 
 test('apply with a wrong answer writes nothing and exits 1', async () => {
   const files = new MemoryFileStore()
-  await seed(files, 'demo', waitEvents())
+  await seed(files, 'demo', costEvents())
   await files.write(`${home}/${CLAUDE_MD_REL}`, '# Notes\n')
   const id = await proposalId(files)
   const { env, out } = harness(files, { readLine: async () => 'yes' })
-  expect(await ApplyCommand.run([id, '--case', 'demo', '--text', WAIT_TEXT], env)).toBe(1)
+  expect(await ApplyCommand.run([id, '--case', 'demo', '--text', COST_TEXT], env)).toBe(1)
   expect(lineWith(out, `Type APPLY ${id} to write it:`)).toBeDefined()
   expect(await files.read(`${home}/${CLAUDE_MD_REL}`)).toBe('# Notes\n')
   expect(out.join('\n')).toContain('nothing written')
@@ -205,31 +210,31 @@ test('apply with a wrong answer writes nothing and exits 1', async () => {
 
 test('apply with the exact answer appends the bullet', async () => {
   const files = new MemoryFileStore()
-  await seed(files, 'demo', waitEvents())
+  await seed(files, 'demo', costEvents())
   await files.write(`${home}/${CLAUDE_MD_REL}`, '# Notes\n')
   const id = await proposalId(files)
   const { env } = harness(files, { readLine: async () => `APPLY ${id}` })
-  expect(await ApplyCommand.run([id, '--case', 'demo', '--text', WAIT_TEXT], env)).toBe(0)
-  expect(await files.read(`${home}/${CLAUDE_MD_REL}`)).toContain(`- ${WAIT_TEXT}`)
+  expect(await ApplyCommand.run([id, '--case', 'demo', '--text', COST_TEXT], env)).toBe(0)
+  expect(await files.read(`${home}/${CLAUDE_MD_REL}`)).toContain(`- ${COST_TEXT}`)
 })
 
 test('apply with stdin closed writes nothing and exits 1', async () => {
   const files = new MemoryFileStore()
-  await seed(files, 'demo', waitEvents())
+  await seed(files, 'demo', costEvents())
   await files.write(`${home}/${CLAUDE_MD_REL}`, '# Notes\n')
   const id = await proposalId(files)
   const { env, out } = harness(files, { readLine: async () => null })
-  expect(await ApplyCommand.run([id, '--case', 'demo', '--text', WAIT_TEXT], env)).toBe(1)
+  expect(await ApplyCommand.run([id, '--case', 'demo', '--text', COST_TEXT], env)).toBe(1)
   expect(await files.read(`${home}/${CLAUDE_MD_REL}`)).toBe('# Notes\n')
   expect(out.join('\n')).toContain('nothing written')
 })
 
 test('apply with an unknown proposal id exits 1 and writes nothing', async () => {
   const files = new MemoryFileStore()
-  await seed(files, 'demo', waitEvents())
+  await seed(files, 'demo', costEvents())
   await files.write(`${home}/${CLAUDE_MD_REL}`, '# Notes\n')
   const { env, err } = harness(files, { readLine: async () => 'APPLY deadbeef' })
-  expect(await ApplyCommand.run(['deadbeef', '--case', 'demo', '--text', WAIT_TEXT], env)).toBe(1)
+  expect(await ApplyCommand.run(['deadbeef', '--case', 'demo', '--text', COST_TEXT], env)).toBe(1)
   expect(err.join('\n')).toContain('no proposal deadbeef')
   expect(await files.read(`${home}/${CLAUDE_MD_REL}`)).toBe('# Notes\n')
 })
@@ -237,7 +242,7 @@ test('apply with an unknown proposal id exits 1 and writes nothing', async () =>
 async function proposalId(files: MemoryFileStore): Promise<string> {
   const { env, out } = harness(files)
   await ProposalsCommand.run(['demo'], env)
-  return lineWith(out, WAIT_TEXT).split(' | ')[0]
+  return lineWith(out, COST_TEXT).split(' | ')[0]
 }
 
 test('a session with no manifest gets inferred stages, compared in working order', async () => {

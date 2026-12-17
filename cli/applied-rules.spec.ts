@@ -10,7 +10,6 @@ import type { ProcessEvent } from '../hooks/process/event'
 import { CaseData } from './commands/case-data'
 import { CaseAnalysis } from './commands/case-analysis'
 
-const IDLE = DEFAULT_CONFIG.thresholds.idleMs
 const PATH = '/pipe/proposals-applied.json'
 const rule = { id: 'abc', text: 'Stop.', target: '~/.claude/CLAUDE.md', kinds: ['loop' as const], ts: 5 }
 
@@ -21,11 +20,11 @@ function env(files = new MemoryFileStore()) {
   return { e, out, err, files }
 }
 
-/** three long waits, which is enough for one proposal */
+/** two tasks that cost much and got nowhere, which is enough for one proposal */
 async function seed(e: CliEnv): Promise<string> {
   const store = new EventStore({ files: e.files, root: e.eventsRoot, config: DEFAULT_CONFIG, warn: e.err })
-  for (let i = 0; i < 4; i++) {
-    await store.append('demo', 's1', [{ v: 1, id: `s1:${i}`, ts: i * IDLE * 3, run_id: 'r', session_id: 's1', task_id: 'T1', case: 'demo', stage: 'Build', event_type: 'user_prompt', raw_tool: '', command_head: '', command_sub: '', file_paths: [], actor: { kind: 'main' }, intent: 'go', outcome: { status: 'ok' }, tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 }, duration_ms: 0, commit_sha: '', source: 'live', approximate: false } as ProcessEvent])
+  for (let i = 0; i < 2; i++) {
+    await store.append('demo', 's1', [{ v: 1, id: `s1:${i}`, ts: i, run_id: 'r', session_id: 's1', task_id: `T${i}`, case: 'demo', stage: 'Build', event_type: 'user_prompt', raw_tool: '', command_head: '', command_sub: '', file_paths: [], actor: { kind: 'main' }, intent: 'go', outcome: { status: 'ok' }, tokens: { input: 0, output: 60000, cache_read: 0, cache_write: 0 }, duration_ms: 0, commit_sha: '', source: 'live', approximate: false } as ProcessEvent])
   }
   const { config } = await CaseData.config(e)
   return CaseAnalysis.proposals(await CaseData.events(e, 'demo', config), config, [])[0].id

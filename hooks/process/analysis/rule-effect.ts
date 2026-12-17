@@ -6,7 +6,7 @@ import { TaskTags } from './task-tags'
 export interface AppliedRule { id: string; text: string; target: string; kinds: Flag['kind'][]; ts: number }
 
 export interface Side { findings: number; tasks: number }
-export interface Effect { rule: AppliedRule; before: Side; after: Side; verdict: 'fewer' | 'more' | 'same' | 'few' }
+export interface Effect { rule: AppliedRule; before: Side; after: Side; verdict: 'fewer' | 'more' | 'same' | 'few' | 'unmeasured' }
 
 /** fewer tasks than this on one side and a rate would say more than the numbers can */
 export const ENOUGH_TASKS = 10
@@ -29,7 +29,8 @@ export class RuleEffect {
       const ts = when.get(f.evidence[0])
       if (ts !== undefined && rule.kinds.includes(f.kind)) side(ts).findings += 1
     }
-    return { rule, before, after, verdict: RuleEffect.verdict(before, after) }
+    // advice read straight from the events has no finding to count afterwards
+    return { rule, before, after, verdict: rule.kinds.length === 0 ? 'unmeasured' : RuleEffect.verdict(before, after) }
   }
 
   /** findings per 100 tasks */

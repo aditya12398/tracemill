@@ -78,7 +78,7 @@ Tracemill keeps a record of **one project**: what was run, in what order, and ho
 | How you tend to work, and what to try | Yes | No |
 | What happened while one feature was built | A summary at most | Pick the sessions on its git branch: every step, in order |
 | Why something was flagged | A written explanation | The events behind it, one click away |
-| Whether a new rule in `CLAUDE.md` helped | Not measured | Counts before and after the date |
+| Whether a new rule in `CLAUDE.md` helped | Not measured | Counts before and after, for rules about loops, cost and stage order |
 | A log for an audit or a process-mining tool | No | CSV and XES export |
 | Cost in tokens | Uses them | None to record or view |
 

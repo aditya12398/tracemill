@@ -63,7 +63,8 @@ describe('how tasks ended, on screen', () => {
 
 describe('applied rules on Proposals', () => {
   const applied = () => {
-    const [p] = ReportSummary.of(demo).proposals
+    // a rule built from findings, so there is something to count afterwards
+    const p = ReportSummary.of(demo).proposals.find((x) => x.kinds.length > 0)!
     return [{ id: p.id, text: 'Stop after two failed runs.', target: p.target, kinds: p.kinds, ts: Date.UTC(2026, 11, 9) }]
   }
   const render = (): FakeNode => {

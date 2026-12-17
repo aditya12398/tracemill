@@ -21,7 +21,7 @@ export interface ProcessConfig {
   stageOrder: string[]
   allowedSkips: string[]
   allowedLoops: [string, string][]
-  thresholds: { idleMs: number; loopCount: number; loopFailures: number; costTokens: number; costMs: number }
+  thresholds: { idleMs: number; awayMs: number; loopCount: number; loopFailures: number; costTokens: number; costMs: number }
   rotation: { maxBytes: number; keep: number }
   intentMax: number
   mapping: MappingRule[]
@@ -41,7 +41,7 @@ export const DEFAULT_CONFIG: ProcessConfig = {
   stageOrder: [...NAMES],
   allowedSkips: ['Beta', 'Release'],
   allowedLoops: [['Test loop', 'Approvals']],
-  thresholds: { idleMs: 600000, loopCount: 3, loopFailures: 2, costTokens: 50000, costMs: 900000 },
+  thresholds: { idleMs: 600000, awayMs: 3600000, loopCount: 3, loopFailures: 2, costTokens: 50000, costMs: 900000 },
   rotation: { maxBytes: 52428800, keep: 5 },
   intentMax: 200,
   mapping: [
@@ -104,6 +104,7 @@ export class ConfigLoader {
       allowedLoops: ConfigLoader.pairs(o.allowedLoops, d.allowedLoops),
       thresholds: {
         idleMs: ConfigLoader.num(t.idleMs, d.thresholds.idleMs),
+        awayMs: ConfigLoader.num(t.awayMs, d.thresholds.awayMs),
         loopCount: ConfigLoader.num(t.loopCount, d.thresholds.loopCount),
         loopFailures: ConfigLoader.num(t.loopFailures, d.thresholds.loopFailures),
         costTokens: ConfigLoader.num(t.costTokens, d.thresholds.costTokens),

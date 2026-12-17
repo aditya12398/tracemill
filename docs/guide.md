@@ -94,7 +94,16 @@ bun cli/main.ts view <case> --compare <case2>
 
 Each repeated pattern gets a drafted guardrail line and the measurement behind it. Open one, then edit it, dismiss it, or approve it. Nothing is written to `CLAUDE.md` or skills until you approve.
 
-Once a rule is applied, the tab shows how often its finding turned up before and since, per 100 tasks, when both sides have at least 10 tasks. Other things change between the two periods too, so read it as a hint.
+| Drafted when | What it says |
+|---|---|
+| A command fails 3 times or more | Names the command |
+| You told Claude it got something wrong, with a lasting wish ("never", "don't", "instead") | Your own words, to edit into a rule. It guesses which messages are rules, so read each one |
+| A file is read 5 times or more across 2 sessions, and never edited | Names the file |
+| A step keeps failing, a task costs much with nothing to show, or a stage is skipped | Says when to stop and check |
+
+Waiting is shown as a finding but drafts no rule.
+
+Once a rule drafted from a finding is applied, the tab shows how often that finding turned up before and since, per 100 tasks, when both sides have at least 10 tasks. Other things change between the two periods too, so read it as a hint. Rules about a command, a file or your own words are not counted yet.
 
 ## A review routine
 
