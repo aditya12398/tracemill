@@ -80,7 +80,7 @@ describe('dismissed list from the builder', () => {
 
   test('hides that proposal on the Proposals tab', () => {
     const events = [0, 1, 2].flatMap((n) =>
-      [0, 41 * MIN].map((ts) => ({
+      [0, 10, 20, 30, 41].map((m) => m * MIN).map((ts) => ({
         v: 1, id: `e${n}-${ts}`, ts, run_id: 'r', session_id: 's', task_id: `T${n}`, case: 'c', stage: 'Build',
         event_type: 'tool_call' as const, raw_tool: 'Read', command_head: '', command_sub: '', file_paths: [],
         actor: { kind: 'main' as const }, intent: '', outcome: { status: 'ok' as const },

@@ -13,7 +13,7 @@ export class HighCostFlag {
       .map((t): { trace: typeof t; tokens: number; span: number } => ({
         trace: t,
         tokens: t.events.reduce((sum, e) => sum + e.tokens.input + e.tokens.output + e.tokens.cache_write, 0),
-        span: t.events[t.events.length - 1].ts - t.events[0].ts,
+        span: HighCostFlag.active(t.events, i.config.thresholds.idleMs),
       }))
       .filter(({ tokens, span }) => tokens > costTokens || span > costMs)
       .map(({ trace, tokens, span }): Flag => {
@@ -30,6 +30,14 @@ export class HighCostFlag {
           unit: byTokens ? 'tokens' : 'ms',
         }
       })
+  }
+
+  /** time worked: a gap longer than idleMs is time away, as in the active figure */
+  private static active(events: ProcessEvent[], idleMs: number): number {
+    return events.slice(1).reduce((sum, e, k) => {
+      const gap = e.ts - events[k].ts
+      return gap <= idleMs ? sum + gap : sum
+    }, 0)
   }
 
   private static yields(events: ProcessEvent[]): boolean {

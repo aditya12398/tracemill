@@ -165,7 +165,8 @@ test('high cost: tests_passed rising from 5 to 8 is a yield', () => {
 
 test('high cost: 14 min with 1k tokens and no yield is not flagged, 16 min is', () => {
   const tokens = { input: 1000, output: 0, cache_read: 0, cache_write: 0 }
-  const span = (ms: number, id: string) => task(id, [read(`${id}:a`, 0, { tokens }), read(`${id}:b`, ms)])
+  // a step halfway, so no gap is long enough to count as time away
+  const span = (ms: number, id: string) => task(id, [read(`${id}:a`, 0, { tokens }), read(`${id}:m`, ms / 2), read(`${id}:b`, ms)])
   const flags = HighCostFlag.find(input([span(14 * 60000, 'sp14'), span(16 * 60000, 'sp16')]))
   expect(flags.length).toBe(1)
   expect(flags[0].trace_id).toBe('sp16')
@@ -231,4 +232,12 @@ test('FlagFinder combines all kinds sorted by at', () => {
   const flags = FlagFinder.all(input([idle], [loss]))
   expect(kinds(flags)).toEqual(['context_break', 'idle_wait'])
   expect(flags[0].at).toBeLessThan(flags[1].at)
+})
+
+test('high cost: time away is not counted, only gaps up to idleMs', () => {
+  const away = task('hc-away', [read('a:1', 0), read('a:2', 3_600_000)])
+  expect(HighCostFlag.find(input([away])).length).toBe(0)
+  const busy = task('hc-busy', [0, 1, 2, 3].map((n) => read(`b:${n}`, n * 300_001)).concat(read('b:4', 90_000_000)))
+  const flags = HighCostFlag.find(input([busy]))
+  expect(flags.map((f) => [f.measure, f.unit])).toEqual([[900_003, 'ms']])
 })
