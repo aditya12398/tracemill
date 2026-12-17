@@ -159,6 +159,10 @@ claude --plugin-dir .   # run from this folder
 
 Windows is untested.
 
+## Feedback
+
+If something breaks or a finding in your report is wrong, [open an issue](https://github.com/ytann/tracemill/issues). Please include your OS and `claude --version`. Read a report before you paste any of it, because it contains your prompt text.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
