@@ -43,6 +43,10 @@ Beside each page, Tracemill writes a Markdown report of the same data (`<project
 
 The CSV and XES downloads hold times, steps, stages, outcomes and who acted, with no prompts or commands. `export --with-text` adds them.
 
+## Past sessions at install
+
+Only if you answer yes (Enter means yes; with no terminal it means no), the installer reads your Claude Code transcripts under `~/.claude/projects`, and the git history and `PROJECT_MANIFEST.md` of the folders those sessions ran in. What it keeps is cut and redacted like recorded events, in the same place. Delete a project's folder under `~/.claude/pipeline/events/` to remove it.
+
 ## Imported logs
 
 `import` reads the file you name and nothing it mentions. Text is redacted and cut like recorded text, and stored in the same place with the same permissions. See [import-format.md](import-format.md).

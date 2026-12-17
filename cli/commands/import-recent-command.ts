@@ -1,0 +1,118 @@
+import { basename, join, resolve } from 'node:path'
+
+import { Backfill } from '../backfill'
+import { ProjectFinder } from '../project-finder'
+import { CaseData } from './case-data'
+import { CliArgs } from './cli-args'
+import type { CliEnv } from './cli-env'
+import { ViewCommand } from './view-command'
+
+const USAGE = 'usage: backfill --recent <days> [--max <n>]'
+const DAY = 86_400_000
+const DEFAULT_MAX = 10
+const MARKER = 'import-source.json'
+const CASE = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/
+
+type Pick = { kind: 'use' | 'there'; name: string }
+
+/** Imports the projects used in the last N days, then builds the page for the case with the most events. */
+export class ImportRecentCommand {
+  static async run(args: string[], env: CliEnv, projectsDir: string, temps: string[] = []): Promise<number> {
+    const a = new CliArgs(args)
+    const recent = a.flag('--recent')
+    const days = Number(recent)
+    const max = Number(a.flag('--max') ?? DEFAULT_MAX)
+    if (a.positional.length !== 0 || recent === undefined || !Number.isFinite(days) || days <= 0 || !Number.isInteger(max) || max < 1) {
+      env.err(USAGE)
+      return 2
+    }
+    const found = (await new ProjectFinder(projectsDir, undefined, temps).find(env.now() - days * DAY)).slice(0, max)
+    if (found.length === 0) {
+      env.out(`no sessions from the last ${recent} days`)
+      return 0
+    }
+    const { config, warning } = await CaseData.config(env)
+    if (warning !== null) env.err(warning)
+
+    env.out(`reading ${found.length} projects; this can take a minute`)
+    const handled: string[] = []
+    for (const project of found) {
+      const base = basename(project.folder).replace(/[^A-Za-z0-9._-]/g, '_')
+      if (!CASE.test(base)) {
+        env.err(`skipped ${base}: folder name cannot be a case name`)
+        continue
+      }
+      const pick = await ImportRecentCommand.pick(env, project.folder, base)
+      if (pick.kind === 'there') {
+        env.out(`${pick.name}: already there`)
+        handled.push(pick.name)
+        continue
+      }
+      const mark = (done: boolean): Promise<void> => env.files.write(join(env.eventsRoot, pick.name, MARKER), JSON.stringify({ folder: project.folder, done }) + '\n')
+      try {
+        // marked before the import starts: one that stops halfway is run again, which replaces what it left
+        await mark(false)
+        const report = await new Backfill().run({
+          projectFolder: project.folder,
+          projectsDir,
+          pipelineDir: env.pipelineDir,
+          eventsRoot: env.eventsRoot,
+          config,
+          caseName: pick.name,
+          sessionIds: project.ids,
+        })
+        await mark(true)
+        env.out(`${pick.name}: ${report.sessions} sessions, ${report.events} events`)
+        handled.push(pick.name)
+      } catch (e) {
+        env.err(`skipped ${pick.name}: ${e instanceof Error ? e.message : String(e)}`)
+      }
+    }
+    if (handled.length === 0) return 0
+
+    const counted: { name: string; events: { ts: number }[] }[] = []
+    for (const name of handled) counted.push({ name, events: await CaseData.events(env, name, config) })
+    const all = counted.flatMap((c) => c.events)
+    if (all.length > 0) env.out(`going back to ${new Date(Math.min(...all.map((e) => e.ts))).toISOString().slice(0, 10)}`)
+    const best = counted.reduce((b, c) => (c.events.length > b.events.length ? c : b))
+    if (best.events.length === 0) return 0
+
+    let path = ''
+    const viewEnv: CliEnv = {
+      ...env,
+      out: (s) => {
+        if (s.startsWith('wrote ')) path = s.slice('wrote '.length)
+        else if (s.startsWith('warning:')) env.out(s)
+      },
+    }
+    const code = await ViewCommand.run([best.name], viewEnv)
+    if (code !== 0 || path === '') return code
+    env.out(`page: ${resolve(path)}`)
+    return 0
+  }
+
+  /** The case a project imports into: its own name when free or already its own, else the next free `base-N`. */
+  private static async pick(env: CliEnv, folder: string, base: string): Promise<Pick> {
+    for (let n = 1; ; n++) {
+      const name = n === 1 ? base : `${base}-${n}`
+      const dir = join(env.eventsRoot, name)
+      if ((await env.files.list(dir)).length === 0) return { kind: 'use', name }
+      const source = await ImportRecentCommand.source(env, dir)
+      if (source?.folder === folder) return { kind: source.done ? 'there' : 'use', name }
+      // a case with files and no marker is recorded live, or was imported by hand: left alone
+      if (n === 1 && source === null) return { kind: 'there', name }
+    }
+  }
+
+  /** What a case's marker says it was imported from, and whether that finished; null when there is no marker. */
+  private static async source(env: CliEnv, dir: string): Promise<{ folder: string; done: boolean } | null> {
+    const text = await env.files.read(join(dir, MARKER))
+    if (text === null) return null
+    try {
+      const marker = JSON.parse(text) as { folder?: unknown; done?: unknown }
+      return typeof marker.folder === 'string' ? { folder: marker.folder, done: marker.done !== false } : null
+    } catch {
+      return null
+    }
+  }
+}

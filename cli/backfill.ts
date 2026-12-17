@@ -22,6 +22,10 @@ export interface BackfillOptions {
   config: ProcessConfig
   /** epoch ms; events after it are dropped */
   until?: number
+  /** case name; defaults to the basename of projectFolder */
+  caseName?: string
+  /** only these sessions; by default every session that ran in the folder */
+  sessionIds?: string[]
 }
 
 export interface BackfillReport {
@@ -40,12 +44,13 @@ const REPORT = 'backfill-report.json'
 export class Backfill {
   async run(o: BackfillOptions): Promise<BackfillReport> {
     const files = new NodeFileStore()
-    const name = basename(o.projectFolder)
+    const name = o.caseName ?? basename(o.projectFolder)
     const dir = join(o.eventsRoot, name.replace(/[^A-Za-z0-9._-]/g, '_'))
     const until = o.until ?? Infinity
     const keep = (e: ReadEvent): boolean => e.ts <= until
 
-    const sessions = await new TranscriptFolder(o.projectsDir).sessionsFor(o.projectFolder)
+    const inFolder = await new TranscriptFolder(o.projectsDir).sessionsFor(o.projectFolder)
+    const sessions = o.sessionIds === undefined ? inFolder : inFolder.filter((s) => o.sessionIds!.includes(s.sessionId))
     const gaps: Gap[] = []
     const seenGaps = new Set<string>()
     const bySession = new Map<string, ReadEvent[]>()
@@ -62,7 +67,7 @@ export class Backfill {
     }
 
     const ranges = this.ranges(bySession)
-    const timeline = StageTimeline.fromPipelineRecord(await this.pipelineRecord(files, `${o.pipelineDir}/${name}.json`))
+    const timeline = StageTimeline.fromPipelineRecord(await this.pipelineRecord(files, `${o.pipelineDir}/${basename(o.projectFolder)}.json`))
     const gitIds = new Set<string>()
     const known = new Set<string>()
     for (const events of bySession.values()) {
