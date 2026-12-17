@@ -6,7 +6,7 @@ Each tab answers one question. To follow along, build the demo (four sessions of
 
 The page opens here: one sentence, the numbers behind it, time by stage, what needs attention, what to do next, and the path each session took. Underlined numbers and each item lead to the detail.
 
-**Are mistakes going down?** At the bottom, the older half of your tasks is set against the newer half: corrections, loops and rework per task. It says up or down only when the counts differ by 3 or more, and needs 5 tasks in each half. Open **By problem type** for each kind of work. It is a hint from a small sample, not proof.
+**Are mistakes going down?** At the bottom, the older half of your tasks is set against the newer half: corrections, loops and rework per task (rework is left out when no stages were recorded). It says up or down only when the counts differ by 3 or more, and needs 5 tasks in each half. Open **By problem type** for each kind of work. It is a hint from a small sample, not proof.
 
 **Copy for an LLM** and **Download .md** give the report as text. Paste it into a model and ask where work was done twice, what you had to correct, or what rule would have prevented it. It includes your prompt text and file names.
 

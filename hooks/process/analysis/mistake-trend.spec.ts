@@ -126,3 +126,14 @@ describe('corrections in TaskProfiler', () => {
     expect(TaskProfiler.of([ask, ev()], DEFAULT_CONFIG)[0]!.corrections).toBe(0)
   })
 })
+
+describe('rework with no recorded stages', () => {
+  const tasks = (stagesRecorded: boolean) => Array.from({ length: 4 }, (_, i) => ({
+    key: `k${i}`, started: i, problem_class: 'general', loops: 0, rework: 0, corrections: 0, stagesRecorded,
+  })) as unknown as Parameters<typeof MistakeTrend.of>[0]
+
+  test('is left out, since a return could not have been seen', () => {
+    expect(MistakeTrend.of(tasks(false), 2).rows!.map((r) => r.measure)).toEqual(['corrections', 'loops'])
+    expect(MistakeTrend.of(tasks(true), 2).rows!.map((r) => r.measure)).toEqual(['corrections', 'loops', 'rework'])
+  })
+})

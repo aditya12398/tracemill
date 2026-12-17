@@ -33,7 +33,9 @@ export class MistakeTrend {
     const later = sorted.slice(cut)
     const rows = earlier.length < tooFew || later.length < tooFew
       ? null
-      : MEASURES.map(([measure, count]) => MistakeTrend.row(measure, count, earlier, later))
+      // with no stages anywhere a return could not be seen: 0.00 would read as a clean result
+      : MEASURES.filter(([measure]) => measure !== 'rework' || sorted.some((p) => p.stagesRecorded))
+        .map(([measure, count]) => MistakeTrend.row(measure, count, earlier, later))
     return { earlierTasks: earlier.length, laterTasks: later.length, rows }
   }
 
