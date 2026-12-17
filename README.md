@@ -30,7 +30,7 @@ Then start a new Claude Code session. The first one says that recording is on an
 
 ## Update
 
-Tracemill does not check for updates on its own. It makes no network calls.
+Tracemill does not check for updates on its own. Apart from the one optional setup call above, it makes no network calls.
 
 ```
 npx tracemill@latest update
@@ -64,6 +64,25 @@ To open it now, run `/process-view` in a session. `/process-view <project>` open
 **Hand it to a model.** The Overview's **Copy for an LLM** button, and the `.md` file written beside the page, give the same report as plain text: totals, stages, what needs attention, corrections, failed steps, every task, and suggested guardrails, with event numbers that match the page. It includes your prompt text, so read it before you share it.
 
 To try it with made-up data, from a clone of this repository: `bun cli/main.ts demo`.
+
+## Why not `/insights`?
+
+Use both. They answer different questions.
+
+`/insights` is built into Claude Code. It has a model write a report about **you**: your habits and friction across all your projects.
+
+Tracemill keeps a record of **one project**: what was run, in what order, and how it ended. That matters more as a project grows, when "why does this work this way?" has to be answered weeks later.
+
+| You want to know | `/insights` | Tracemill |
+|---|---|---|
+| How you tend to work, and what to try | Yes | No |
+| What happened while one feature was built | A summary at most | Pick the sessions on its git branch: every step, in order |
+| Why something was flagged | A written explanation | The events behind it, one click away |
+| Whether a new rule in `CLAUDE.md` helped | Not measured | Counts before and after the date |
+| A log for an audit or a process-mining tool | No | CSV and XES export |
+| Cost in tokens | Uses them | None to record or view |
+
+The limits: it records from the day you install it (older sessions can be [imported](docs/guide.md) from transcripts), it stores no file contents or command output, and each person's log stays on their own machine. There is no team view yet.
 
 ## What you see
 
