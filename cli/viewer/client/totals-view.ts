@@ -35,7 +35,7 @@ export class TotalsView {
     const head = [BY.find(([d]) => d === by)![2], 'Calls', 'Output tokens', 'Time', 'Share of time']
     into.appendChild(Dom.el('section', { class: 'totals' },
       Dom.el('p', { class: 'headline' }, 'Where the calls, tokens and time went'),
-      Dom.el('p', { class: 'muted-note' }, 'Totals for the sessions and filters chosen above. Longest first.'),
+      Dom.el('p', { class: 'muted-note' }, 'For the sessions and filters chosen above. Longest first.'),
       Dom.el('div', { class: 'path-choice' }, ...BY.map(chip)),
       Dom.el('div', { class: 'total-head' }, ...head.map((h) => Dom.el('span', {}, h))),
       ...rows.map((r) => TotalsView.row(r, by, all))))

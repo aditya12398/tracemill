@@ -104,7 +104,7 @@ The limits: it records from the day you install it (older sessions can be [impor
 </tr>
 <tr>
 <td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/checks.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/checks.png" alt="Checks"></a><br><b>Checks</b><br>Did the work follow your own rules?</td>
-<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/totals.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/totals.png" alt="Totals"></a><br><b>Totals</b><br>Where calls, tokens and time went.</td>
+<td width="33%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/usage.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/usage.png" alt="Usage"></a><br><b>Usage</b><br>Where calls, tokens and time went.</td>
 <td width="33%"></td>
 </tr>
 </table>

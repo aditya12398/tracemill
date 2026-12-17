@@ -74,7 +74,7 @@ While you work, a notice appears when a step fails twice running, or keeps going
 
 Each subagent run with its task, type, model, span, calls and tokens, on one timeline. Use it to see how much output comes from agents and which type is heaviest.
 
-## Totals: where did calls, tokens and time go?
+## Usage: where did calls, tokens and time go?
 
 One breakdown at a time, by activity, stage, agent type or model, longest first.
 

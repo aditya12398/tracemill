@@ -28,7 +28,11 @@ const names = (root: FakeNode): string[] => cls(root, 'total-row').map((r) => r.
 const times = (root: FakeNode): number[] => cls(root, 'total-row').map((r) => Number(r.attributes['data-ms']))
 const pick = (root: FakeNode, dim: string): void => all(root, (x) => x.attributes['data-control'] === `totals:${dim}`)[0].dispatch('click')
 
-describe('Totals tab', () => {
+describe('Usage tab', () => {
+  test('is named for what it shows', () => {
+    expect(all(app('#totals'), (x) => x.nodeName === 'a' && x.attributes.href === '#totals')[0].textContent).toBe('Usage')
+  })
+
   test('has its own tab, and the table is no longer under Flags', () => {
     expect(all(app('#totals'), (x) => x.nodeName === 'a' && x.attributes.href === '#totals').length).toBe(1)
     expect(cls(app('#flags'), 'cost-row').length).toBe(0)

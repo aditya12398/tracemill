@@ -29,7 +29,7 @@ export interface ShellData extends ViewerData {
   other?: { caseName: string; events: ProcessEvent[] }
 }
 
-const TABS: [string, string | null][] = [['Overview', 'overview'], ['Graph', 'graph'], ['Timeline', 'timeline'], ['Variants', 'variants'], ['Flags', 'flags'], ['Checks', 'checks'], ['Agent runs', 'agents'], ['Totals', 'totals'], ['Compare', 'compare'], ['Proposals', 'proposals']]
+const TABS: [string, string | null][] = [['Overview', 'overview'], ['Graph', 'graph'], ['Timeline', 'timeline'], ['Variants', 'variants'], ['Flags', 'flags'], ['Checks', 'checks'], ['Agent runs', 'agents'], ['Usage', 'totals'], ['Compare', 'compare'], ['Proposals', 'proposals']]
 
 /** what each tab answers, said on hover */
 const ABOUT: Record<string, string> = {
