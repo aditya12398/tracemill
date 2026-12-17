@@ -1,7 +1,9 @@
 <h1 align="center">Tracemill</h1>
 
-<p align="center"><b>Local telemetry for coding harnesses.</b><br>
-See what your agent actually did, and what to tell it next time.</p>
+<p align="center"><b>Local telemetry for coding harnesses.</b></p>
+
+<p align="center">Tracemill keeps a log of every command, edit and test run in your Claude Code sessions and draws it as a process graph.<br>
+Where the same trouble keeps coming back, it drafts a line for your <code>CLAUDE.md</code>.</p>
 
 <p align="center">
 <a href="https://www.npmjs.com/package/tracemill"><img src="https://img.shields.io/npm/v/tracemill" alt="npm"></a>
@@ -16,27 +18,22 @@ See what your agent actually did, and what to tell it next time.</p>
 npx tracemill
 ```
 
-It records Claude Code live; logs from other harnesses can be [imported](docs/import-format.md). Everything stays on your machine, and recording and viewing cost no tokens.
+Live recording works with Claude Code. Logs from other tools can be [imported](docs/import-format.md). The logs are files in `~/.claude/pipeline` and are not uploaded anywhere. Recording and viewing them does not call a model, so it costs no tokens.
 
-## From a finding to a fix
+## An example
 
-One example, from the made-up shop in the demo.
-
-**It noticed** that `pytest` failed 6 times in 3 sessions.
-
-**It drafted a line** for `CLAUDE.md`:
+In the demo project `pytest` failed 6 times across 3 sessions. Tracemill drafted this line for `CLAUDE.md`:
 
 > In the demo-shop project, `pytest` keeps failing. When it does, show the error and fix the cause before running it again.
 
-**You decide.** Edit, approve or dismiss it. Nothing is written until you approve.
+You can edit it, approve it or dismiss it. Once approved, Tracemill goes on counting that failure in later sessions, so you can see whether the line helped (it says so when there are too few sessions to tell).
 
-**Then it checks** the count before and after, and says when there is too little to judge.
+## Features
 
-## What it shows you
-
-- **Repeated mistakes.** Loops, stretches with no progress and rough handoffs after a compaction or a subagent's answer. The Overview shows whether corrections, loops and rework are going down.
-- **Work going off track.** A test changed right after it failed, or a long run of steps with no edit, commit or passing test, with the events behind it.
-- **Which setup does better.** Models, branches, saved groups and runs side by side for bugfixes, features, refactors, tests, docs and ops.
+- Flags loops, long stretches with no edit or passing test, and trouble after a context compaction or a subagent's answer.
+- Flags a test that was changed right after it failed.
+- Compares models, branches or single runs by type of task (bugfix, feature, refactor, tests, docs, ops).
+- Shows whether your corrections, loops and rework are going down over time.
 
 <table>
 <tr>
@@ -127,17 +124,13 @@ To open it now, run `/process-view` in a session. `/process-view <project>` open
 
 `/pipeline` shows the project's stages as a flowchart inside Claude Code, and `/pipeline <folder>` shows another folder's.
 
-**Hand it to a model.** The Overview's **Copy for an LLM** button, and the `.md` file written beside the page, give the same report as plain text: totals, stages, what needs attention, corrections, failed steps, every task, and suggested guardrails, with event numbers that match the page. It includes your prompt text, so read it before you share it.
+The Overview's **Copy for an LLM** button, and the `.md` file written beside the page, give the same report as plain text to paste into a model: totals, stages, what needs attention, corrections, failed steps, every task, and suggested guardrails, with event numbers that match the page. It includes your prompt text, so read it before you share it.
 
 To try it with made-up data, from a clone of this repository: `bun cli/main.ts demo`.
 
-## Why not `/insights`?
+## Compared with `/insights`
 
-Use both. They answer different questions.
-
-`/insights` is built into Claude Code. It has a model write a report about **you**: your habits and friction across all your projects.
-
-Tracemill keeps a record of **one project**: what was run, in what order, and how it ended. That matters more as a project grows, when "why does this work this way?" has to be answered weeks later.
+`/insights` is built into Claude Code. It has a model write a report on your habits and friction across all your projects. Tracemill keeps a record of one project: what was run, in what order and how it ended. The record helps when you come back weeks later and want to know why something works the way it does. The two answer different questions and you can use both.
 
 | You want to know | `/insights` | Tracemill |
 |---|---|---|
