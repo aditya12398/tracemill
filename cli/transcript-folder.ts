@@ -74,6 +74,9 @@ export class TranscriptFolder {
         if (typeof cwd === 'string' && (cwd === root || cwd.startsWith(`${root}/`))) return true
       }
       return false
+    } catch {
+      // unreadable: it is left out, and must not stop the other projects
+      return false
     } finally {
       rl.close()
     }

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -282,4 +282,46 @@ test('the page goes to a project whose folder still exists, though a deleted one
   const out: string[] = []
   await ImportRecentCommand.run(['--recent', '30'], env(w, out, []), w.projects)
   expect(out.find((l) => l.startsWith('page: '))).toContain('here.html')
+})
+
+/** A case the recorder wrote: event files named by session, no marker. */
+function live(w: World, name: string, id: string): void {
+  mkdirSync(join(w.events, name), { recursive: true })
+  writeFileSync(join(w.events, name, `${id}.jsonl`), '{"live":true}\n')
+}
+
+test('a live case of another folder with the same name does not stop the import', async () => {
+  const w = world()
+  const other = project(w, 'a/app')
+  const mine = project(w, 'b/app')
+  session(w, '-a', 'other-1', other, 90)
+  session(w, '-b', 'mine-1', mine, 1)
+  live(w, 'app', 'other-1')
+  const r = await importRecent(w)
+  expect(cases(w)).toEqual(['app', 'app-2'])
+  expect(r.out.some((l) => l.startsWith('app-2: 1 sessions'))).toBe(true)
+})
+
+test('a session recorded under another case name is not imported again', async () => {
+  const w = world()
+  const repo = project(w, 'other')
+  session(w, '-o', 'rec-1', repo, 1)
+  session(w, '-o', 'old-1', repo, 2)
+  live(w, 'recordedname', 'rec-1')
+  const r = await importRecent(w)
+  expect(r.out.some((l) => l.startsWith('other: 1 sessions'))).toBe(true)
+  expect(readdirSync(join(w.events, 'other')).filter((f) => f.startsWith('rec-1'))).toEqual([])
+})
+
+test('an unreadable transcript of one project stops no other, and damaged ones are reported', async () => {
+  const w = world()
+  const good = project(w, 'good')
+  session(w, '-good', 'g1', good, 1)
+  const locked = session(w, '-locked', 'l1', project(w, 'locked'), 1)
+  session(w, '-junk', 'j1', project(w, 'junk'), 1, 'not json at all\n\u0000\u0001\n')
+  chmodSync(locked, 0o000)
+  const r = await importRecent(w)
+  chmodSync(locked, 0o600)
+  expect(r.out.some((l) => l.startsWith('good: 1 sessions'))).toBe(true)
+  expect(r.out).toContain('skipped 2 transcripts that are damaged or cannot be read')
 })

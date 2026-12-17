@@ -12,14 +12,19 @@ const SESSION_FILE = /\.jsonl$/
 
 /** The projects found in the transcript folder: one per git repository, or folder, that sessions started in, newest first. */
 export class ProjectFinder {
+  /** transcripts the last find could not read, or found no record in */
+  skipped = 0
+
   constructor(private readonly projectsDir: string, private readonly home: string = homedir(), private readonly temps: string[] = []) {}
 
   async find(since: number): Promise<FoundProject[]> {
     const byFolder = new Map<string, FoundProject>()
+    this.skipped = 0
     for (const slug of await ProjectFinder.slugs(this.projectsDir)) {
       for (const file of await ProjectFinder.sessionFiles(slug)) {
         const start = await ProjectFinder.startFolder(file)
-        if (start === null || this.temps.some((temp) => ProjectFinder.within(start, temp))) continue
+        if (start === undefined) this.skipped += 1
+        if (start === undefined || start === null || this.temps.some((temp) => ProjectFinder.within(start, temp))) continue
         const folder = this.root(start)
         if (folder === this.home || folder === '/') continue
         const lastUsed = (await stat(file)).mtimeMs
@@ -67,12 +72,16 @@ export class ProjectFinder {
     }
   }
 
-  /** The first cwd in the file, when it is an absolute path; null otherwise or when the file cannot be read. */
-  private static async startFolder(file: string): Promise<string | null> {
+  /** The first cwd in the file, when it is an absolute path; null when there is none; undefined when the file is damaged or cannot be read. */
+  private static async startFolder(file: string): Promise<string | null | undefined> {
     let rl: ReturnType<typeof createInterface> | null = null
     try {
       rl = createInterface({ input: createReadStream(file, 'utf8'), crlfDelay: Infinity })
+      let record = false
+      let text = false
       for await (const line of rl) {
+        text ||= line.trim() !== ''
+        record ||= ProjectFinder.parses(line)
         if (!line.includes('"cwd"')) continue
         let cwd: unknown
         try {
@@ -84,11 +93,20 @@ export class ProjectFinder {
         if (!isAbsolute(cwd)) return null
         return cwd.replace(/\/+$/, '') || '/'
       }
-      return null
+      return text && !record ? undefined : null
     } catch {
-      return null
+      return undefined
     } finally {
       rl?.close()
+    }
+  }
+
+  private static parses(line: string): boolean {
+    try {
+      JSON.parse(line)
+      return true
+    } catch {
+      return false
     }
   }
 

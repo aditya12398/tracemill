@@ -27,7 +27,10 @@ export class ImportRecentCommand {
       env.err(USAGE)
       return 2
     }
-    const found = (await new ProjectFinder(projectsDir, undefined, temps).find(env.now() - days * DAY)).slice(0, max)
+    const finder = new ProjectFinder(projectsDir, undefined, temps)
+    const known = await finder.find(0)
+    if (finder.skipped > 0) env.out(`skipped ${finder.skipped} transcripts that are damaged or cannot be read`)
+    const found = known.filter((p) => p.lastUsed >= env.now() - days * DAY).slice(0, max)
     if (found.length === 0) {
       env.out(`no sessions from the last ${recent} days`)
       return 0
@@ -35,6 +38,9 @@ export class ImportRecentCommand {
     const { config, warning } = await CaseData.config(env)
     if (warning !== null) env.err(warning)
 
+    const folderOf = new Map(known.flatMap((p) => p.ids.map((id): [string, string] => [id, p.folder])))
+    const stored = await ImportRecentCommand.stored(env)
+    const recorded = new Set([...stored.values()].flatMap((ids) => [...ids]))
     env.out(`reading ${found.length} projects; this can take a minute`)
     const handled: string[] = []
     const present = new Set<string>()
@@ -44,7 +50,10 @@ export class ImportRecentCommand {
         env.err(`skipped ${base}: folder name cannot be a case name`)
         continue
       }
-      const pick = await ImportRecentCommand.pick(env, project.folder, base)
+      const todo = project.ids.filter((id) => !recorded.has(id))
+      let pick = await ImportRecentCommand.pick(env, project.folder, base, stored, folderOf)
+      // every session is recorded already, under whatever name
+      if (pick.kind === 'use' && todo.length === 0) pick = { kind: 'there', name: ImportRecentCommand.holder(stored, project.ids) ?? pick.name }
       if (existsSync(project.folder)) present.add(pick.name)
       if (pick.kind === 'there') {
         env.out(`${pick.name}: already there`)
@@ -62,7 +71,7 @@ export class ImportRecentCommand {
           eventsRoot: env.eventsRoot,
           config,
           caseName: pick.name,
-          sessionIds: project.ids,
+          sessionIds: todo,
         })
         await mark(true)
         env.out(`${pick.name}: ${report.sessions} sessions, ${report.events} events`)
@@ -97,16 +106,38 @@ export class ImportRecentCommand {
   }
 
   /** The case a project imports into: its own name when free or already its own, else the next free `base-N`. */
-  private static async pick(env: CliEnv, folder: string, base: string): Promise<Pick> {
+  private static async pick(env: CliEnv, folder: string, base: string, stored: Map<string, Set<string>>, folderOf: Map<string, string>): Promise<Pick> {
     for (let n = 1; ; n++) {
       const name = n === 1 ? base : `${base}-${n}`
       const dir = join(env.eventsRoot, name)
       if ((await env.files.list(dir)).length === 0) return { kind: 'use', name }
       const source = await ImportRecentCommand.source(env, dir)
       if (source?.folder === folder) return { kind: source.done ? 'there' : 'use', name }
-      // a case with files and no marker is recorded live, or was imported by hand: left alone
-      if (n === 1 && source === null) return { kind: 'there', name }
+      // a case with no marker is recorded live, or was imported by hand. It is left alone when it is
+      // this project's, or when no transcript says whose it is
+      if (n === 1 && source === null) {
+        const folders = [...(stored.get(name) ?? [])].flatMap((id) => folderOf.get(id) ?? [])
+        if (folders.length === 0 || folders.includes(folder)) return { kind: 'there', name }
+      }
     }
+  }
+
+  /** The sessions each case already holds. What this command imported itself is not counted: it may be replaced. */
+  private static async stored(env: CliEnv): Promise<Map<string, Set<string>>> {
+    const cases = new Map<string, Set<string>>()
+    for (const name of await env.files.list(env.eventsRoot)) {
+      const dir = join(env.eventsRoot, name)
+      const ours = (await ImportRecentCommand.source(env, dir)) !== null
+      const files = (await env.files.list(dir)).filter((f) => /\.jsonl(\.gz)?$/.test(f) && !(ours && f.endsWith('.backfill.jsonl')))
+      cases.set(name, new Set(files.map((f) => f.slice(0, f.indexOf('.')))))
+    }
+    return cases
+  }
+
+  /** the case holding most of these sessions */
+  private static holder(stored: Map<string, Set<string>>, ids: string[]): string | undefined {
+    const count = (held: Set<string>): number => ids.filter((id) => held.has(id)).length
+    return [...stored].filter(([, held]) => count(held) > 0).sort((a, b) => count(b[1]) - count(a[1]))[0]?.[0]
   }
 
   /** What a case's marker says it was imported from, and whether that finished; null when there is no marker. */

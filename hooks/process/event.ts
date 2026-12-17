@@ -56,6 +56,13 @@ export class EventLine {
     const asked = EventLine.redacted(e.decision)
     const decision = asked && { ...asked, options: asked.options.slice(0, OPTIONS_SHRUNK) }
     e = { ...e, decision: asked, ...(e.agent_task === undefined ? {} : { agent_task: Redactor.text(e.agent_task) }) }
+    e = {
+      ...e,
+      raw_tool: Redactor.text(e.raw_tool ?? ''),
+      command_head: Redactor.text(e.command_head ?? ''),
+      file_paths: (e.file_paths ?? []).map((path) => Redactor.text(path)),
+      actor: EventLine.named(e.actor),
+    }
     const attempts: ProcessEvent[] = [
       { ...e, intent, file_paths: e.file_paths.slice(0, PATHS_MAX) },
       { ...e, intent, file_paths: e.file_paths.slice(0, PATHS_SHRUNK) },
@@ -64,6 +71,16 @@ export class EventLine {
     ]
     const line = attempts.map((a) => JSON.stringify(a)).find((l) => EventLine.bytes(l) <= LINE_MAX_BYTES)
     return line ?? JSON.stringify(attempts[attempts.length - 1])
+  }
+
+  /** the names in an actor come from a log, so they are redacted like any other text */
+  private static named(actor: Actor | undefined): Actor {
+    const { model, agent_type } = actor ?? {}
+    return {
+      ...(actor ?? { kind: 'main' }),
+      ...(model === undefined ? {} : { model: Redactor.text(model) }),
+      ...(agent_type === undefined ? {} : { agent_type: Redactor.text(agent_type) }),
+    }
   }
 
   static parse(line: string): ProcessEvent | null {
