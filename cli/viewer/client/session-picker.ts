@@ -114,17 +114,22 @@ export class SessionPicker {
   private footer(): HTMLElement {
     this.picked = Dom.el('div', { class: 'sessions-picked', 'data-control': 'picked' })
     const name = Dom.el('input', { type: 'text', placeholder: 'Group name', 'data-control': 'group-name' }) as HTMLInputElement
-    const naming = Dom.el('div', { class: 'sessions-naming', hidden: '' }, name, this.link('save-name', 'Save', () => {
+    const save = this.link('save', 'Save as group', () => {
+      naming.removeAttribute('hidden')
+      save.setAttribute('hidden', '')
+    })
+    const naming: HTMLElement = Dom.el('div', { class: 'sessions-naming', hidden: '' }, name, this.link('save-name', 'Save', () => {
       const title = name.value.trim()
       if (!title || this.draft.size === 0) return
       this.saved.save(title, [...this.draft])
       naming.setAttribute('hidden', '')
+      save.removeAttribute('hidden')
     }))
     const apply = Dom.el('button', { type: 'button', class: 'sessions-apply', 'data-control': 'apply' }, 'Show as one process')
     apply.addEventListener('click', () => this.onApply(this.draft.size === this.rows.length ? [] : [...this.draft]))
     return Dom.el('div', { class: 'sessions-footer' },
       Dom.el('div', {}, this.picked, Dom.el('div', { class: 'sessions-meta' }, 'Saved groups stay in this browser')),
-      naming, this.link('save', 'Save as group', () => naming.removeAttribute('hidden')), apply)
+      naming, save, apply)
   }
 
   private link(name: string, label: string, act: () => void): HTMLElement {

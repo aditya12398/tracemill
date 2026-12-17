@@ -122,7 +122,7 @@ describe('variant selection in the variants view', () => {
   const pathOf = (row: FakeNode): FakeNode => all(row, (n) => n.attributes.class === 'variant-path')[0]
 
   test('clicking a row selects its path, clicking the same row again clears it', () => {
-    const state = new ViewState()
+    const state = Object.assign(new ViewState(), { variantPaths: 'detailed' as const })
     const into = mount()
     new VariantsView(state, data(events)).render(into as unknown as HTMLElement)
     expect(pathOf(rows(into)[0]).textContent).toBe('A › C')
@@ -133,7 +133,7 @@ describe('variant selection in the variants view', () => {
   })
 
   test('the selected row label is indigo and no other row is', () => {
-    const state = new ViewState()
+    const state = Object.assign(new ViewState(), { variantPaths: 'detailed' as const })
     const into = mount()
     new VariantsView(state, data(events)).render(into as unknown as HTMLElement)
     rows(into)[1].dispatch('click')
@@ -142,7 +142,7 @@ describe('variant selection in the variants view', () => {
   })
 
   test('a selection made before rendering marks the matching row', () => {
-    const state = new ViewState()
+    const state = Object.assign(new ViewState(), { variantPaths: 'detailed' as const })
     state.set({ selectedVariant: ['A', 'B'] })
     const into = mount()
     new VariantsView(state, data(events)).render(into as unknown as HTMLElement)

@@ -24,18 +24,37 @@ export class VariantsView {
 
   render(into: HTMLElement): void {
     Dom.clear(into)
+    const key = this.state.variantPaths === 'key'
     const events = this.state.run === null ? this.data.events : this.data.events.filter((e) => e.run_id === this.state.run)
     const mapper = ActivityMapper.shared(this.data.config.mapping)
     const tasks = TraceBuilder.build(events, 'task')
-    const variants = Variants.of(tasks, mapper, 'group')
+    const variants = key ? Variants.key(tasks, mapper) : Variants.of(tasks, mapper, 'group', true)
     if (variants.length === 0) into.appendChild(Dom.el('p', { class: 'empty' }, 'No variants in this view.'))
     else {
       const endings = TaskEndings.of(this.data.log ?? this.data.events, mapper)
       into.appendChild(VariantsView.ended(TaskEndings.count(endings, tasks.map((t) => t.id))))
-      into.appendChild(this.list(variants, endings))
+      into.appendChild(this.choice(into))
+      into.appendChild(this.list(variants, endings, key))
     }
     const input: FlagInput = { traces: [...tasks, ...TraceBuilder.build(events, 'run')], allEvents: events, mapper, config: this.data.config }
     into.appendChild(VariantsView.flags([...LoopFlag.find(input), ...ReworkFlag.find(input)]))
+  }
+
+  /** the switch between key steps and every step, with what the one shown leaves out */
+  private choice(into: HTMLElement): HTMLElement {
+    const chosen = this.state.variantPaths
+    const button = (value: ViewState['variantPaths'], label: string): HTMLElement => {
+      const el = Dom.el('button', { type: 'button', class: chosen === value ? 'chip on' : 'chip', 'data-control': `paths:${value}`, 'aria-pressed': String(chosen === value) }, label)
+      el.addEventListener('click', () => {
+        this.state.variantPaths = value
+        this.render(into)
+      })
+      return el
+    }
+    const left = chosen === 'key'
+      ? 'Paths compare changing, testing and committing only. Repeats count once.'
+      : 'Stage changes and back-to-back repeats are left out when paths are compared.'
+    return Dom.el('div', { class: 'path-choice' }, button('key', 'Key steps'), button('detailed', 'Detailed'), Dom.el('span', { class: 'muted-note' }, left))
   }
 
   /** the whole view's endings, which also says what each colour means */
@@ -54,7 +73,7 @@ export class VariantsView {
     return Dom.el('span', { class: 'ending-how', title: `${words} · ${n.none} no signal` }, Dom.el('span', { class: 'ending-bar' }, ...parts), Dom.el('span', { class: 'ending-words muted' }, words))
   }
 
-  private list(variants: Variant[], endings: Map<string, Ending>): HTMLElement {
+  private list(variants: Variant[], endings: Map<string, Ending>, key: boolean): HTMLElement {
     const max = Math.max(0, ...variants.map((v) => v.count))
     const body = Dom.el('div', { class: 'variants-body' })
     const head = Dom.el('div', { class: 'variants-head' }, Dom.el('span', {}, 'Path'), Dom.el('span', {}, 'Tasks'), Dom.el('span', {}, 'Mean time'), Dom.el('span', {}, 'How they ended'))
@@ -69,13 +88,14 @@ export class VariantsView {
         const share = max === 0 ? 0 : (v.count / max) * 100
         const selected = VariantsView.same(this.state.selectedVariant, v.path)
         const label: Record<string, string> = selected ? { class: 'variant-path', style: `color: ${SELECTED}` } : { class: 'variant-path' }
-        const row = Dom.el('div', { class: 'variant' },
+        const row = Dom.el('div', { class: key ? 'variant plain' : 'variant' },
           Dom.el('span', { class: 'variant-bar', style: `width: ${share}%` }),
-          Dom.el('span', label, v.path.map(GraphView.words).join(' › ')),
+          Dom.el('span', label, v.path.map(GraphView.words).join(' › ') || 'No change, test or commit'),
           Dom.el('span', { class: 'num' }, String(v.count)),
           Dom.el('span', { class: 'num' }, GraphView.duration(v.meanMs)),
           VariantsView.how(endings, v))
-        row.addEventListener('click', () => {
+        // the graph draws every step, so only a detailed path can be shown on it
+        if (!key) row.addEventListener('click', () => {
           this.state.set({ selectedVariant: selected ? null : v.path })
           draw()
         })

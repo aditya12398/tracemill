@@ -287,7 +287,7 @@ describe('variants', () => {
       ...letters('T3', ['A', 'B', 'C']),
     ]
     const into = mount()
-    new VariantsView(new ViewState(), data(events)).render(into as unknown as HTMLElement)
+    new VariantsView(Object.assign(new ViewState(), { variantPaths: 'detailed' as const }), data(events)).render(into as unknown as HTMLElement)
     const rows = all(into, (n) => n.attributes.class === 'variant')
     expect(rows.length).toBe(2)
     expect(rows[0].textContent).toContain('A › B')
@@ -298,7 +298,7 @@ describe('variants', () => {
 
   test('a single variant renders one row', () => {
     const into = mount()
-    new VariantsView(new ViewState(), data(letters('T1', ['A']))).render(into as unknown as HTMLElement)
+    new VariantsView(Object.assign(new ViewState(), { variantPaths: 'detailed' as const }), data(letters('T1', ['A']))).render(into as unknown as HTMLElement)
     expect(all(into, (n) => n.attributes.class === 'variant').length).toBe(1)
   })
 
@@ -306,7 +306,7 @@ describe('variants', () => {
     const events: ProcessEvent[] = []
     for (let i = 0; i < 100; i++) events.push(ev(`T${i}`, 1000, { raw_tool: `Tool${i}` }))
     const into = mount()
-    new VariantsView(new ViewState(), data(events)).render(into as unknown as HTMLElement)
+    new VariantsView(Object.assign(new ViewState(), { variantPaths: 'detailed' as const }), data(events)).render(into as unknown as HTMLElement)
     expect(all(into, (n) => n.attributes.class === 'variant').length).toBe(25)
     expect(link(into, 'Show more')).toBeDefined()
   })
@@ -315,7 +315,7 @@ describe('variants', () => {
     const n = DEFAULT_CONFIG.thresholds.loopCount
     const events = Array.from({ length: n }, (_, i) => ev('T-1', i * 1000, { id: `l${i}`, raw_tool: 'Read' }))
     const into = mount()
-    new VariantsView(new ViewState(), data(events)).render(into as unknown as HTMLElement)
+    new VariantsView(Object.assign(new ViewState(), { variantPaths: 'detailed' as const }), data(events)).render(into as unknown as HTMLElement)
     expect(all(into, (x) => x.textContent === 'Rework and loops').length).toBeGreaterThan(0)
     expect(all(into, (x) => x.attributes.class === 'flag').length).toBeGreaterThan(0)
   })
@@ -342,6 +342,7 @@ describe('shell routing', () => {
     g.document = doc
     const root = doc.getElementById('app')!
     Shell.render(root as unknown as HTMLElement, { caseName: 'demo', events: letters('T1', ['A', 'B']), config: ANY_REPEAT, truncated: null })
+    all(root, (n) => n.attributes['data-control'] === 'paths:detailed')[0].dispatch('click')
     expect(all(root, (n) => n.attributes.class === 'variant').length).toBe(1)
   })
 })

@@ -138,6 +138,17 @@ describe('session picker', () => {
     control(root, 'save-name').dispatch('click')
     expect(new SavedGroups('app').all()).toEqual({ Shares: ['s1'] })
   })
+
+  test('the button that opens the name box makes way for it, and comes back after saving', () => {
+    const root = page()
+    control(root, 'sessions').dispatch('click')
+    tick(root, 'session:s1')
+    control(root, 'save').dispatch('click')
+    expect(control(root, 'save').attributes.hidden).toBe('')
+    control(root, 'group-name').value = 'Shares'
+    control(root, 'save-name').dispatch('click')
+    expect(control(root, 'save').attributes.hidden).toBeUndefined()
+  })
 })
 
 describe('Compare with sessions', () => {

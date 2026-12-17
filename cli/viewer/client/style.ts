@@ -95,10 +95,10 @@ button.sessions-button { color: var(--ink); background: var(--panel); border: 1p
 .sessions-row { padding-left: 32px; }
 .sessions-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sessions-meta { margin-left: auto; font-size: 11px; font-weight: 400; color: var(--muted); white-space: nowrap; }
-.sessions-footer { display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--hairline); padding-top: 8px; }
+.sessions-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; border-top: 1px solid var(--hairline); padding-top: 8px; }
 .sessions-footer > :first-child { margin-right: auto; }
 .sessions-footer .sessions-meta { margin: 0; }
-.sessions-picked { font-size: 12px; font-weight: 600; }
+.sessions-picked { font-size: 12px; font-weight: 600; white-space: nowrap; }
 .sessions-naming { display: flex; gap: 8px; }
 .sessions-apply { color: #FFFFFF; background: var(--accent); border: 0; border-radius: 6px; padding: 8px 16px; }
 button.drop-button { font: 600 13px "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--hairline); border-radius: 6px; padding: 4px 8px; cursor: pointer; white-space: nowrap; }
@@ -158,7 +158,7 @@ button.primary { border: 0; cursor: pointer; }
 .stage-row { display: grid; grid-template-columns: 8em minmax(0, 1fr) 6em; align-items: center; gap: 12px; font-size: 13px; }
 .stage-row .num { font-size: 12px; color: var(--muted); text-align: right; }
 .stage-track { display: flex; height: .65em; }
-.stage-bar { background: var(--accent); border-radius: 4px; }
+.stage-bar { background: var(--node-outline); border-radius: 4px; }
 a.attention { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--hairline); }
 a.attention:hover { background: var(--panel); }
 .suggestion p, .journey p { margin: 0; }
@@ -263,6 +263,8 @@ a { color: inherit; text-decoration: none; }
 .ending-swatch.committed, .ending-part.committed { background: var(--success); }
 .ending-swatch.none, .ending-part.none { background: var(--node-outline); }
 .ended-line { font-size: 12px; color: var(--muted); text-decoration: none; }
+.path-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
+.variant.plain { cursor: default; }
 .applied-rule { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--hairline); }
 .applied-rule p { margin: 0 0 4px; }
 .effect-line { display: grid; grid-template-columns: 4em minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; }

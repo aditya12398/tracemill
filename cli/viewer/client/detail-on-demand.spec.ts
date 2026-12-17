@@ -79,15 +79,17 @@ describe('proposals', () => {
 })
 
 describe('variants', () => {
-  const tools = ['Read', 'Edit', 'Bash', 'Grep', 'Glob', 'WebSearch', 'Write', 'WebFetch', 'Skill', 'Task', 'NotebookEdit', 'LSP']
+  // a server each, so that the twelve paths differ in their steps and not merely in how often one repeats
+  const tools = Array.from({ length: 12 }, (_, i) => `mcp__server${i}__run`)
   const events = [
     ...['a', 'b'].flatMap((task, i) => [prompt(i * 10, task)]),
-    ...tools.flatMap((raw_tool, i) => [prompt(100 + i * 10, `once${i}`), prompt(101 + i * 10, `once${i}`, { event_type: 'tool_call', raw_tool, command_head: `c${i}` }), ...Array.from({ length: i }, (_, k) => prompt(102 + i * 10 + k, `once${i}`, { event_type: 'commit', raw_tool: '' }))]),
+    ...tools.flatMap((raw_tool, i) => [prompt(100 + i * 10, `once${i}`), prompt(101 + i * 10, `once${i}`, { event_type: 'tool_call', raw_tool, command_head: `c${i}` })]),
   ]
   const data: ShellData = { caseName: 'v', events, config: DEFAULT_CONFIG, truncated: null }
 
   test('folds the paths taken only once behind a button when there are many', () => {
     const root = app('#variants', data)
+    control(root, 'paths:detailed').dispatch('click')
     expect(cls(root, 'variant').length).toBe(1)
     const more = control(root, 'show-once')
     expect(more.textContent).toBe('Show 12 paths taken once')

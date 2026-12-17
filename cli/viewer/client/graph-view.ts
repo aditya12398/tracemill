@@ -205,7 +205,7 @@ export class GraphView {
     const { events, traces, mapper, detail } = GraphView.scope(state, data)
     const flags = GraphView.findings(state, data, events)
     const { graph: built, owner } = new FlowGraph(mapper, data.config).analyse(traces, detail, state.expanded, state.split, flags)
-    const analysis: Analysis = { events, mapper, flags, built, owner, variantList: Variants.of(traces, mapper, 'group'), mapping: null }
+    const analysis: Analysis = { events, mapper, flags, built, owner, variantList: Variants.of(traces, mapper, 'group', true), mapping: null }
     GraphView.scoped = { events: data.events, config: data.config, key, value: analysis }
     return analysis
   }
@@ -610,6 +610,8 @@ export class GraphView {
   }
 
   private static onPath(path: string[], from: string, to: string): boolean {
+    // repeats are left out of a path, so a step's loop onto itself belongs to any path through it
+    if (from === to) return path.includes(from)
     return path.some((id, i) => i > 0 && id === to && path[i - 1] === from)
   }
 

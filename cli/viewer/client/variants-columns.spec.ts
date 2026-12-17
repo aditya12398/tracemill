@@ -42,13 +42,13 @@ afterEach(() => {
 describe('variants list', () => {
   test('it has column headings: Path, Tasks, Mean time, How they ended', () => {
     const into = new FakeDocument(['app']).createElement('div')
-    new VariantsView(new ViewState(), data).render(into as unknown as HTMLElement)
+    new VariantsView(Object.assign(new ViewState(), { variantPaths: 'detailed' as const }), data).render(into as unknown as HTMLElement)
     const head = all(into, (n) => n.attributes.class === 'variants-head')[0]
     expect(all(head, (n) => n.nodeName === 'span').map((n) => n.textContent)).toEqual(['Path', 'Tasks', 'Mean time', 'How they ended'])
   })
 
   test('a selected row offers a link to the graph; no row selected offers none', () => {
-    const state = new ViewState()
+    const state = Object.assign(new ViewState(), { variantPaths: 'detailed' as const })
     const into = new FakeDocument(['app']).createElement('div')
     new VariantsView(state, data).render(into as unknown as HTMLElement)
     expect(all(into, (n) => (n.attributes.class ?? '').includes('variant-show')).length).toBe(0)

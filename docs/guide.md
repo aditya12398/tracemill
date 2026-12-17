@@ -44,7 +44,7 @@ One line per task: its prompt, what happened in it, and how many events. Open a 
 
 ## Variants: which paths do tasks take?
 
-Each task is a path through the steps. Variants groups identical paths with a count and mean time. `Read, Edit, Run tests, Commit` is the clean path. Six rounds of `Edit, Run tests` before the commit is rework. "Show this path on the graph" draws the selected path.
+Each task is a path through the steps. Variants groups matching paths with a count and mean time. It first compares key steps only, changing, testing and committing, so `Change, Test, Commit` is the clean path. "Detailed" compares every step instead, leaving out stage changes, and there "Show this path on the graph" draws the selected path. In both, back-to-back repeats, of one step or of a round such as edit then test, count once. Repeated rounds show up under Rework and loops, below the paths.
 
 Each task also ends one of four ways, the first that applies: corrected (you put it right), left failing (a test or the last step failed), committed, or no signal. A path shows its share of each once 10 tasks have taken it.
 

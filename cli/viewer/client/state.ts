@@ -71,6 +71,8 @@ export class ViewState {
   findingKind: FlagKind | null = null
   /** whether the Variants tab lists the paths taken only once */
   showOnce = false
+  /** Variants compares the key steps, or every step */
+  variantPaths: 'key' | 'detailed' = 'key'
   private readonly listeners: (() => void)[] = []
 
   clearListeners(): void {
