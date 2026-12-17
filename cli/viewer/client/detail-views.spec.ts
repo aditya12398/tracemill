@@ -311,13 +311,12 @@ describe('variants', () => {
     expect(link(into, 'Show more')).toBeDefined()
   })
 
-  test('a repeated activity shows under rework and loops', () => {
+  test('a repeated activity is counted in the link to Flags', () => {
     const n = DEFAULT_CONFIG.thresholds.loopCount
     const events = Array.from({ length: n }, (_, i) => ev('T-1', i * 1000, { id: `l${i}`, raw_tool: 'Read' }))
     const into = mount()
     new VariantsView(Object.assign(new ViewState(), { variantPaths: 'detailed' as const }), data(events)).render(into as unknown as HTMLElement)
-    expect(all(into, (x) => x.textContent === 'Rework and loops').length).toBeGreaterThan(0)
-    expect(all(into, (x) => x.attributes.class === 'flag').length).toBeGreaterThan(0)
+    expect(all(into, (x) => x.attributes.href === '#flags').map((x) => x.textContent)).toEqual(['1 rework and loop finding on Flags'])
   })
 })
 

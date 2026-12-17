@@ -61,8 +61,8 @@ describe('flags board', () => {
   })
 
   test('an event link says what the event was', () => {
-    const link = all(app('#flags'), (n) => n.nodeName === 'a' && (n.attributes.href ?? '').startsWith('#event/'))[0]
-    expect(link.attributes.title!.length).toBeGreaterThan(5)
+    const link = cls(app('#flags'), 'step')[0]
+    expect(link.textContent.length).toBeGreaterThan(5)
   })
 })
 

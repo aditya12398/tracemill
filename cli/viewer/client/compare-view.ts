@@ -16,7 +16,7 @@ const BAR_MAX = 300
 const BAR_MIN = 2
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MEASURES: [CompareMeasure, string][] = [['time', 'Active time'], ['output', 'Output tokens'], ['loops', 'Loops']]
-const LEGEND = 'Green is lower than run A, red is higher. Stages that exist in only one run show a dash.'
+const LEGEND = 'Each pair is A over B. A shorter bar is better. Green is lower than run A, red is higher. Stages that exist in only one run show a dash.'
 
 type Tone = 'good' | 'bad' | 'warn' | 'same' | ''
 /** something Run A or B can be: a run, or sessions taken together */
@@ -53,20 +53,27 @@ export class CompareView {
     const measureEl = CompareView.select('measure', MEASURES, measure)
     measureEl.addEventListener('change', () => this.update(into, { compareMeasure: measureEl.value as CompareMeasure }))
     const muted = (text: string): HTMLElement => Dom.el('span', { class: 'compare-muted' }, text)
+    const key = (side: 'a' | 'b'): HTMLElement => Dom.el('span', { class: `compare-key ${side}` }, side.toUpperCase())
     root.appendChild(Dom.el('div', { class: 'compare-select' },
-      muted('Run A'), choice('run-a', a, 'compareA'),
-      muted('Run B'), choice('run-b', b, 'compareB'),
-      Dom.el('span', { class: 'compare-measure' }, muted('Measure'), measureEl)))
+      key('a'), choice('run-a', a, 'compareA'),
+      key('b'), choice('run-b', b, 'compareB')))
 
     const input: FlagInputBase = { mapper: ActivityMapper.shared(this.data.config.mapping), config: this.data.config }
     const of = (id: string): Choice => runs.find((r) => r.id === id) as Choice
     const sa = this.side(of(a), input)
     const sb = this.side(of(b), input)
+    root.appendChild(Dom.el('div', {},
+      Dom.el('p', { class: 'headline compare-verdict' }, CompareView.verdict(sa, sb)),
+      Dom.el('p', { class: 'compare-legend' },
+        Dom.el('span', { class: 'compare-dot a' }), 'Run A ',
+        Dom.el('span', { class: 'compare-dot b' }), 'Run B. ', LEGEND)))
     root.appendChild(CompareView.stats(sa, sb))
-    root.appendChild(CompareView.table(sa, sb, measure, StageInferrer.order(this.data.config)))
-    root.appendChild(Dom.el('p', { class: 'compare-legend' },
-      Dom.el('span', { class: 'compare-dot a' }), 'Run A ',
-      Dom.el('span', { class: 'compare-dot b' }), 'Run B. ', LEGEND))
+    const order = StageInferrer.order(this.data.config)
+    root.appendChild(Dom.el('div', { class: 'mirror-head' }, Dom.el('h2', {}, 'Where the difference is'), Dom.el('span', { class: 'compare-measure' }, muted('Measure'), measureEl)))
+    root.appendChild(CompareView.mirror(sa, sb, measure, order))
+    root.appendChild(Dom.el('details', { class: 'compare-exact' },
+      Dom.el('summary', { class: 'link' }, 'Exact figures: time, output and loops for A and B by stage'),
+      CompareView.table(sa, sb, measure, order)))
   }
 
   /** the choosable runs in start order; labels "<case>, <D Mon>" in UTC, later duplicates get " (run n)" */
@@ -139,16 +146,46 @@ export class CompareView {
     return [...picked, ...(picked.length ? runs.map((r): Choice => ({ ...r, heading: 'Runs' })) : runs)]
   }
 
+  /** one sentence on B against A; a figure A never had is left out */
+  private static verdict(a: Side, b: Side): string {
+    const share = (from: number, to: number, less: string, more: string, same: string): string => {
+      const p = RunComparison.percent(from, to)
+      if (p === null) return ''
+      return Math.abs(p) <= NO_CHANGE ? same : `${Math.abs(p)}% ${p < 0 ? less : more}`
+    }
+    const time = share(a.summary.total.ms, b.summary.total.ms, 'less active time than A', 'more active time than A', 'about the same active time as A')
+    const output = share(a.extras.output, b.extras.output, 'fewer tokens', 'more tokens', 'about as many tokens')
+    const d = b.summary.total.loops - a.summary.total.loops
+    const times = Math.abs(d) === 1 ? 'once' : `${Math.abs(d)} times`
+    const parts = [time && `took ${time}`, output && `wrote ${output}`, d !== 0 && `looped ${times} ${d < 0 ? 'less' : 'more'}`].filter((x): x is string => Boolean(x))
+    if (parts.length === 0) return 'A and B cannot be compared: run A has no time or tokens recorded.'
+    const last = parts.pop()!
+    return `B ${parts.length ? `${parts.join(', ')} and ${last}` : last}.`
+  }
+
   private static stats(a: Side, b: Side): HTMLElement {
-    const stat = (value: string, change: Change, label: string): HTMLElement => Dom.el('div', { class: 'compare-stat' },
-      Dom.el('div', {}, Dom.el('span', { class: 'compare-num' }, value), Dom.el('span', { class: `compare-delta ${change.tone}` }, change.text)),
-      Dom.el('div', { class: 'compare-label' }, label))
+    const stat = (label: string, va: number, vb: number, say: (n: number) => string, change: Change, words: [less: string, more: string]): HTMLElement => {
+      const max = Math.max(va, vb)
+      const row = (side: 'a' | 'b', v: number, shown: Record<string, string>): HTMLElement => Dom.el('div', { class: 'compare-pair' },
+        Dom.el('span', { class: 'compare-side' }, side.toUpperCase()),
+        Dom.el('span', { class: 'compare-track' }, Dom.el('span', { class: `bar ${side}`, style: `width: ${max === 0 ? 0 : (v / max) * 100}%` })),
+        Dom.el('span', shown, say(v)))
+      const difference = va === vb ? 'the same' : `B ${say(Math.abs(vb - va))} ${vb < va ? words[0] : words[1]}`
+      return Dom.el('div', { class: 'compare-stat' },
+        Dom.el('div', { class: 'compare-label' }, label),
+        row('a', va, { class: 'compare-was' }),
+        row('b', vb, { class: 'compare-num' }),
+        Dom.el('div', {}, Dom.el('span', { class: `compare-words ${change.tone}` }, difference), Dom.el('span', { class: `compare-delta ${change.tone}` }, change.text)))
+    }
+    const fewer: [string, string] = ['fewer', 'more']
+    const less: [string, string] = ['less', 'more']
+    const count = (x: number, y: number, higher: Tone): Change => CompareView.countChange(x, y, higher)
     return Dom.el('div', { class: 'compare-stats' },
-      stat(Format.duration(b.summary.total.ms), CompareView.percentChange(a.summary.total.ms, b.summary.total.ms), 'active time'),
-      stat(Format.count(b.extras.output), CompareView.percentChange(a.extras.output, b.extras.output), 'output tokens'),
-      stat(String(b.summary.total.loops), CompareView.countChange(a.summary.total.loops, b.summary.total.loops, 'bad'), 'loops'),
-      stat(String(b.extras.agentRuns), CompareView.countChange(a.extras.agentRuns, b.extras.agentRuns, 'warn'), 'agent runs'),
-      stat(String(b.extras.rework), CompareView.countChange(a.extras.rework, b.extras.rework, 'bad'), 'rework rounds'))
+      stat('active time', a.summary.total.ms, b.summary.total.ms, Format.duration, CompareView.percentChange(a.summary.total.ms, b.summary.total.ms), less),
+      stat('output tokens', a.extras.output, b.extras.output, Format.count, CompareView.percentChange(a.extras.output, b.extras.output), less),
+      stat('loops', a.summary.total.loops, b.summary.total.loops, String, count(a.summary.total.loops, b.summary.total.loops, 'bad'), fewer),
+      stat('agent runs', a.extras.agentRuns, b.extras.agentRuns, String, count(a.extras.agentRuns, b.extras.agentRuns, 'warn'), fewer),
+      stat('rework rounds', a.extras.rework, b.extras.rework, String, count(a.extras.rework, b.extras.rework, 'bad'), fewer))
   }
 
   /** whole percent from a to b; within 5% is "no change"; "–" when a is zero */
@@ -166,7 +203,8 @@ export class CompareView {
     return { text: `${d > 0 ? '+' : ''}${d}`, tone: d < 0 ? 'good' : higher }
   }
 
-  private static table(a: Side, b: Side, measure: CompareMeasure, order: string[]): HTMLElement {
+  /** every stage either side went through, in stage order, with what each side did in it */
+  private static rows(a: Side, b: Side, order: string[]): { stage: string; ca: Cell | null; cb: Cell | null }[] {
     const names = [...new Set([...a.summary.stages, ...b.summary.stages].map((s) => s.stage))]
     const rank = (stage: string): number => {
       const k = order.indexOf(stage)
@@ -177,8 +215,45 @@ export class CompareView {
       const row = s.summary.stages.find((x) => x.stage === stage)
       return row === undefined ? null : { ms: row.ms, output: s.extras.stages.get(stage) ?? 0, loops: row.loops }
     }
-    const rows = names.map((stage) => ({ stage, ca: cell(a, stage), cb: cell(b, stage) }))
-    const value = (c: Cell): number => (measure === 'time' ? c.ms : measure === 'output' ? c.output : c.loops)
+    return names.map((stage) => ({ stage, ca: cell(a, stage), cb: cell(b, stage) }))
+  }
+
+  private static value(c: Cell, measure: CompareMeasure): number {
+    return measure === 'time' ? c.ms : measure === 'output' ? c.output : c.loops
+  }
+
+  /** the stages facing each other: A grows to the left, B to the right */
+  private static mirror(a: Side, b: Side, measure: CompareMeasure, order: string[]): HTMLElement {
+    const rows = CompareView.rows(a, b, order)
+    const max = Math.max(0, ...rows.flatMap((r) => [r.ca, r.cb]).map((c) => (c ? CompareView.value(c, measure) : 0)))
+    const say = measure === 'time' ? Format.duration : measure === 'output' ? Format.count : String
+    const side = (name: 'a' | 'b', c: Cell | null): HTMLElement => {
+      if (c === null) return Dom.el('span', { class: `mirror-${name}` }, Dom.el('span', { class: 'compare-muted' }, 'not done'))
+      const v = CompareView.value(c, measure)
+      const bar = Dom.el('span', { class: `bar ${name}`, style: `width: ${max === 0 ? 0 : (v / max) * 80}%` })
+      const text = Dom.el('span', { class: 'mirror-value' }, say(v))
+      return Dom.el('span', { class: `mirror-${name}` }, ...(name === 'a' ? [text, bar] : [bar, text]))
+    }
+    const difference = (ca: Cell | null, cb: Cell | null): Change => {
+      if (ca === null || cb === null) return { text: `only in ${ca ? 'A' : 'B'}`, tone: 'same' }
+      const [from, to] = [CompareView.value(ca, measure), CompareView.value(cb, measure)]
+      if (from === to) return { text: 'the same', tone: 'same' }
+      const word = to < from ? (measure === 'loops' ? 'fewer' : 'less') : 'more'
+      const p = RunComparison.percent(from, to)
+      const percent = p === null || measure === 'loops' ? '' : ` (${p > 0 ? '+' : ''}${p}%)`
+      return { text: `${say(Math.abs(to - from))} ${word}${percent}`, tone: to < from ? 'good' : 'bad' }
+    }
+    return Dom.el('div', { class: 'mirror' },
+      Dom.el('div', { class: 'mirror-titles' }, Dom.el('span', { class: 'mirror-a' }, '◂ A'), Dom.el('span', {}, 'Stage'), Dom.el('span', { class: 'mirror-b' }, 'B ▸'), Dom.el('span', {}, 'B against A')),
+      ...rows.map(({ stage, ca, cb }) => {
+        const d = difference(ca, cb)
+        return Dom.el('div', { class: 'mirror-row' }, side('a', ca), Dom.el('span', { class: 'mirror-stage' }, stage), side('b', cb), Dom.el('span', { class: `mirror-diff ${d.tone}` }, d.text))
+      }))
+  }
+
+  private static table(a: Side, b: Side, measure: CompareMeasure, order: string[]): HTMLElement {
+    const rows = CompareView.rows(a, b, order)
+    const value = (c: Cell): number => CompareView.value(c, measure)
     const max = Math.max(0, ...rows.flatMap((r) => [r.ca, r.cb]).filter((c): c is Cell => c !== null).map(value))
     const width = (c: Cell): number => {
       const v = value(c)

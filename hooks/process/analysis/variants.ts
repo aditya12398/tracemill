@@ -23,7 +23,12 @@ export class Variants {
 
   /** paths of changing, testing and committing only; a task that did none of them has an empty one */
   static key(traces: Trace[], mapper: ActivityMapper): Variant[] {
-    return Variants.group(traces, (t) => Variants.condense(t.events.flatMap((e) => KEY_STEPS[mapper.map(e).group] ?? [])))
+    return Variants.group(traces, (t) => Variants.condense(Variants.keySteps(t, mapper)))
+  }
+
+  /** a task's changes, test runs and commits, every one of them, in order */
+  static keySteps(t: Trace, mapper: ActivityMapper): string[] {
+    return t.events.flatMap((e) => KEY_STEPS[mapper.map(e).group] ?? [])
   }
 
   private static group(traces: Trace[], pathOf: (t: Trace) => string[]): Variant[] {

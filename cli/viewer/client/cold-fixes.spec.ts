@@ -90,15 +90,15 @@ describe('drop-downs', () => {
 })
 
 describe('evidence', () => {
-  test('"+N more" shows the rest without choosing something else', () => {
+  test('"N more steps" shows the rest without choosing something else', () => {
     const root = app('#flags')
-    const more = cls(root, 'evidence-more')[0]
+    const more = cls(root, 'steps-more')[0]
     const box = more.parentNode!
     const before = links(box).length
     const n = Number(/\d+/.exec(more.textContent)![0])
     more.dispatch('click')
     expect(links(box).length).toBe(before + n)
-    expect(cls(box, 'evidence-more').length).toBe(0)
+    expect(cls(box, 'steps-more').length).toBe(0)
   })
 })
 
@@ -110,7 +110,7 @@ describe('flags wording', () => {
     expect(root.textContent).not.toContain('1 findings')
     expect(root.textContent).not.toContain('0ms of flagged time')
     const pane = cls(root, 'finding-detail')[0]
-    expect(pane.children.indexOf(cls(pane, 'proposal-head')[0])).toBeGreaterThan(pane.children.indexOf(cls(pane, 'evidence')[0]))
+    expect(pane.children.indexOf(cls(pane, 'proposal-head')[0])).toBeGreaterThan(pane.children.indexOf(cls(pane, 'steps')[0]))
   })
 })
 

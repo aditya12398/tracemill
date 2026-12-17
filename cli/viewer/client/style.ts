@@ -164,6 +164,17 @@ a.attention:hover { background: var(--panel); }
 .suggestion p, .journey p { margin: 0; }
 .suggestion { padding: 8px 0; border-bottom: 1px solid var(--hairline); }
 .journey-name { font-size: 12px; color: var(--muted); }
+.finding-where { font-size: 12px; color: var(--muted); }
+.finding-meaning { margin: 0 0 12px; }
+.finding-task { margin: 8px 0 4px; }
+.steps { display: flex; flex-direction: column; align-items: stretch; }
+.step { display: grid; grid-template-columns: 7em minmax(0, 1.2fr) minmax(0, 1fr) 4em; gap: 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--hairline); font-size: 12px; }
+.step-time { color: var(--muted); }
+.step-verb { font-weight: 600; }
+.step-detail { overflow-wrap: anywhere; }
+.step-outcome.failed { color: var(--fail); }
+.step-outcome.passed { color: var(--success); }
+.steps-more { align-self: flex-start; margin: 8px 0 0; }
 .finding-say { margin: 0; font-size: 13px; color: var(--muted); }
 .finding-kinds { padding: 0 0 16px; }
 details.proposal summary { display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
@@ -221,6 +232,29 @@ a { color: inherit; text-decoration: none; }
 .compare-view .bad { color: var(--fail); }
 .compare-view .warn { color: var(--warning); }
 .compare-view .same { color: var(--muted); }
+.compare-verdict { margin: 0 0 4px; }
+.compare-pair .compare-num { font: inherit; font-weight: 700; }
+.totals .headline { flex: none; }
+.compare-key { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.compare-key::after { content: ""; width: .75em; height: .75em; }
+.compare-key.a::after { background: var(--node-outline); }
+.compare-key.b::after { background: var(--accent); }
+.compare-stats > .compare-stat { display: flex; flex-direction: column; gap: 4px; flex-basis: 12em; }
+.compare-pair { display: grid; grid-template-columns: 1em minmax(0, 1fr) 5em; gap: 8px; align-items: center; font-size: 12px; }
+.compare-side { color: var(--muted); }
+.compare-track { display: flex; }
+.compare-words { font-size: 12px; font-weight: 600; }
+.mirror-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.mirror-head .compare-measure { display: flex; align-items: center; gap: 8px; }
+.mirror-head select { font: 600 13px "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 0; padding: 0; }
+.mirror-titles, .mirror-row { display: grid; grid-template-columns: minmax(0, 1fr) 7em minmax(0, 1fr) 12em; gap: 16px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--hairline); }
+.mirror-titles { font-size: 12px; font-weight: 600; color: var(--muted); }
+.mirror-a, .mirror-b { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mirror-a { justify-content: flex-end; }
+.mirror-stage { font-weight: 600; }
+.mirror-value { font-size: 12px; white-space: nowrap; }
+.mirror-diff { font-weight: 600; }
+.compare-exact summary { padding: 8px 0; }
 .compare-legend { margin: 0; font-size: 12px; color: var(--muted); }
 .compare-dot { display: inline-block; width: 0.5em; height: 0.5em; margin: 0 4px 0 0; vertical-align: middle; }
 .compare-dot.a { background: var(--node-outline); }
@@ -247,10 +281,19 @@ a { color: inherit; text-decoration: none; }
 .result.success .dot { background: var(--success); }
 .result.failure .dot { background: var(--fail); }
 .gap { color: var(--muted); padding: 4px 0; }
-.variants-head { display: grid; grid-template-columns: 1fr 8% 12% 32%; gap: 12px; padding: 4px 0; color: var(--muted); font-weight: 600; }
+.variants-head { display: grid; grid-template-columns: minmax(0, 1fr) 6% 9% 16% 28%; gap: 12px; padding: 4px 0; color: var(--muted); font-weight: 600; }
 .variant-show { display: block; padding: 0 0 8px; }
-.variant { display: grid; grid-template-columns: 1fr 8% 12% 32%; gap: 12px; align-items: baseline; padding: 8px 0; }
-.variant-bar { grid-column: 1 / -1; display: block; height: 2px; background: var(--accent); }
+.variant { display: grid; grid-template-columns: minmax(0, 1fr) 6% 9% 16% 28%; gap: 12px; align-items: baseline; padding: 8px 0; }
+.variants-head, .variant { border-bottom: 1px solid var(--hairline); }
+.variant-what { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.variant-what .variant-path { font-weight: 600; }
+.variant-tasks, .variant-none { font-size: 12px; }
+.variant-tasks summary { color: var(--muted); cursor: pointer; }
+.variant-tasks a { display: block; padding: 4px 0 0 12px; }
+.variant-again { font-size: 12px; margin: 0; }
+.variant-again.round { color: var(--fail); }
+.variants-what { margin: 0 0 12px; }
+.variants-findings { display: inline-block; margin-top: 16px; }
 .ending-keys { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; margin: 0 0 16px; }
 .ending-key { display: inline-flex; align-items: center; gap: 8px; }
 .ending-swatch { width: 0.75em; height: 0.75em; }
@@ -263,6 +306,13 @@ a { color: inherit; text-decoration: none; }
 .ending-swatch.committed, .ending-part.committed { background: var(--success); }
 .ending-swatch.none, .ending-part.none { background: var(--node-outline); }
 .ended-line { font-size: 12px; color: var(--muted); text-decoration: none; }
+.totals { display: flex; flex-direction: column; }
+.total-head, .total-row { display: grid; grid-template-columns: minmax(0, 1.6fr) 5em 8em 7em minmax(0, 3fr); gap: 16px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--hairline); }
+.total-head { font-size: 12px; font-weight: 600; color: var(--muted); }
+.total-name { font-weight: 600; }
+.total-track { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.total-bar { display: block; height: 8px; min-width: .25em; background: var(--node-outline); border-radius: 4px; }
+.total-share { font-size: 12px; color: var(--muted); }
 .path-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
 .variant.plain { cursor: default; }
 .applied-rule { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--hairline); }

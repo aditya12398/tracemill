@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 
-import { CostView } from './cost-view'
+import { TotalsView } from './totals-view'
 import { FlagsView } from './flags-view'
 import type { ViewerData } from './graph-view'
 import { ProposalsView } from './proposals-view'
@@ -77,10 +77,6 @@ function walk(node: FakeNode, pred: (n: FakeNode) => boolean): FakeNode[] {
   return out
 }
 
-function section(root: FakeNode, title: string): FakeNode | undefined {
-  return walk(root, (n) => n.nodeName === 'section' && (n.firstChild?.textContent ?? '').startsWith(title))[0]
-}
-
 function button(root: FakeNode, label: string): FakeNode {
   const found = walk(root, (n) => n.nodeName === 'button' && n.textContent === label)[0]
   if (found === undefined) throw new Error(`no button ${label}`)
@@ -126,7 +122,8 @@ describe('FlagsView', () => {
     expect(text).toContain('1 run')
     expect(text).not.toContain('Rework')
     const loop = walk(root, (n) => (n.attributes.class ?? '').startsWith('finding-block') && n.textContent.includes('Loop')) [0] as FakeNode
-    const links = walk(loop, (n) => n.nodeName === 'a').map((n) => n.attributes.href)
+    loop.dispatch('click')
+    const links = walk(root, (n) => n.attributes.class === 'step').map((n) => n.attributes.href)
     expect(links).toEqual(['#event/l1', '#event/l2', '#event/l3'])
   })
 
@@ -152,20 +149,19 @@ describe('FlagsView', () => {
     expect(root.textContent).toContain('No findings.')
   })
 
-  test('the cost section sorts each table by output tokens', () => {
+  test('the cost figures sort equal times by output tokens', () => {
     const root = new FakeNode('div')
-    new FlagsView(new ViewState(), data(SOFTDEV)).render(root as unknown as HTMLElement)
-    const model = section(root, 'By model')?.textContent ?? ''
-    expect(model.indexOf('m-big')).toBeGreaterThan(-1)
-    expect(model.indexOf('m-big')).toBeLessThan(model.indexOf('m-small'))
+    const state = Object.assign(new ViewState(), { totalsBy: 'model' as const })
+    new TotalsView(state, data(SOFTDEV)).render(root as unknown as HTMLElement)
+    const text = root.textContent
+    expect(text.indexOf('m-big')).toBeGreaterThan(-1)
+    expect(text.indexOf('m-big')).toBeLessThan(text.indexOf('m-small'))
   })
 
-  test('CostView renders the four tables', () => {
+  test('all four breakdowns are offered', () => {
     const root = new FakeNode('div')
-    new CostView(new ViewState(), data(SOFTDEV)).render(root as unknown as HTMLElement)
-    for (const title of ['By activity', 'By agent type', 'By model', 'By stage']) {
-      expect(section(root, title)).toBeDefined()
-    }
+    new TotalsView(new ViewState(), data(SOFTDEV)).render(root as unknown as HTMLElement)
+    for (const title of ['By activity', 'By agent type', 'By model', 'By stage']) expect(button(root, title)).toBeDefined()
   })
 })
 

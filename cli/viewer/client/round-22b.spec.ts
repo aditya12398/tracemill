@@ -90,30 +90,30 @@ function waits(n: number): ProcessEvent[] {
 }
 
 describe('flags evidence', () => {
-  test('evidence is shown as event numbers, never raw ids', () => {
+  test('evidence is listed as timed steps, never raw ids', () => {
     const events = loop('T-1', 6)
     const into = mount()
     new FlagsView(new ViewState(), data(events)).render(into as unknown as HTMLElement)
     const links = all(into, (n) => n.nodeName === 'a' && n.attributes.href?.startsWith('#event/') === true)
     expect(links.length).toBeGreaterThan(0)
-    for (const l of links) expect(l.textContent).toMatch(/^event \d+$/)
+    for (const l of links) expect(l.textContent).not.toContain('T-1-')
   })
 
-  test('at most four event links, then +N more', () => {
+  test('at most five steps at first, then the rest on request', () => {
     const events = loop('T-1', 7)
     const into = mount()
     new FlagsView(new ViewState(), data(events)).render(into as unknown as HTMLElement)
-    const block = all(into, (n) => cls(n).startsWith('finding-block'))[0]
-    expect(all(block, (n) => n.nodeName === 'a').length).toBeLessThanOrEqual(4)
-    expect(all(block, (n) => n.textContent.includes('more')).length).toBeGreaterThan(0)
+    const steps = () => all(into, (n) => cls(n) === 'step').length
+    expect(steps()).toBe(5)
+    all(into, (n) => cls(n) === 'link steps-more')[0].dispatch('click')
+    expect(steps()).toBe(7)
   })
 
-  test('the event number is the position in the log, from 1', () => {
+  test('a step leads to its own event', () => {
     const events = loop('T-1', 3)
     const into = mount()
     new FlagsView(new ViewState(), data(events)).render(into as unknown as HTMLElement)
-    const first = all(into, (n) => n.nodeName === 'a' && n.attributes.href === `#event/${events[0].id}`)[0]
-    expect(first.textContent).toBe('event 1')
+    expect(all(into, (n) => cls(n) === 'step').map((n) => n.attributes.href)).toEqual(events.map((e) => `#event/${e.id}`))
   })
 
   test('the Proposals tab uses the same event numbers', () => {
@@ -126,7 +126,7 @@ describe('flags evidence', () => {
 })
 
 describe('flags titles', () => {
-  test('finding titles are sentence case words, with arrows between steps', () => {
+  test('finding titles are sentences in plain words', () => {
     const into = mount()
     new FlagsView(new ViewState(), data(waits(3))).render(into as unknown as HTMLElement)
     const titles = all(into, (n) => cls(n) === 'finding-title').map((n) => n.textContent)
@@ -135,7 +135,6 @@ describe('flags titles', () => {
       expect(t).not.toContain('_')
       expect(t).not.toContain(' -> ')
     }
-    expect(titles.some((t) => t.includes(' → '))).toBe(true)
   })
 })
 
@@ -153,7 +152,7 @@ describe('flags list', () => {
   test('the list is sorted by time impact, largest first', () => {
     const into = mount()
     new FlagsView(new ViewState(), data(waits(3))).render(into as unknown as HTMLElement)
-    const meta = all(into, (n) => cls(n) === 'finding-meta').map((n) => n.textContent)
+    const meta = all(into, (n) => cls(n) === 'finding-say').map((n) => n.textContent)
     expect(meta[0]).toContain('41m 0s')
   })
 })

@@ -1,15 +1,16 @@
 import { Dom } from './dom'
 import { Router } from './router'
-import { FlagsView } from './flags-view'
-import { Format } from './format'
 import { ENDINGS, TaskEndings, type Ending } from '../../../hooks/process/analysis/task-endings'
 import { GraphView, type ViewerData } from './graph-view'
 import type { ViewState } from './state'
 import { ActivityMapper } from '../../../hooks/process/activity-map'
-import { type Flag, type FlagInput } from '../../../hooks/process/analysis/flags'
+import type { FlagInput } from '../../../hooks/process/analysis/flags'
 import { LoopFlag } from '../../../hooks/process/analysis/loop-flag'
 import { ReworkFlag } from '../../../hooks/process/analysis/rework-flag'
-import { TraceBuilder } from '../../../hooks/process/analysis/trace-builder'
+import { TraceBuilder, type Trace } from '../../../hooks/process/analysis/trace-builder'
+import { TaskRounds } from '../../../hooks/process/analysis/task-rounds'
+import { TaskTags } from '../../../hooks/process/analysis/task-tags'
+import type { ProcessEvent } from '../../../hooks/process/event'
 import { Variants, type Variant } from '../../../hooks/process/analysis/variants'
 
 const PAGE = 25
@@ -18,6 +19,9 @@ const SELECTED = '#2F4B6E'
 const FOLD_ONCE = 10
 /** fewer tasks than this and a share would say more than the numbers can */
 const ENOUGH = 10
+const EXAMPLES = 10
+const TITLE_MAX = 60
+const WHAT = 'A task starts at your prompt and ends at the next one. Its path is what was done in between. Tasks done the same way share a row.'
 
 export class VariantsView {
   constructor(private readonly state: ViewState, private readonly data: ViewerData) {}
@@ -33,11 +37,13 @@ export class VariantsView {
     else {
       const endings = TaskEndings.of(this.data.log ?? this.data.events, mapper)
       into.appendChild(VariantsView.ended(TaskEndings.count(endings, tasks.map((t) => t.id))))
+      into.appendChild(Dom.el('p', { class: 'muted-note variants-what' }, WHAT))
       into.appendChild(this.choice(into))
-      into.appendChild(this.list(variants, endings, key))
+      into.appendChild(this.list(variants, endings, key, tasks, mapper))
     }
     const input: FlagInput = { traces: [...tasks, ...TraceBuilder.build(events, 'run')], allEvents: events, mapper, config: this.data.config }
-    into.appendChild(VariantsView.flags([...LoopFlag.find(input), ...ReworkFlag.find(input)]))
+    const found = LoopFlag.find(input).length + ReworkFlag.find(input).length
+    if (found) into.appendChild(Dom.el('a', { class: 'link variants-findings', href: Router.link('flags') }, `${found} rework and loop finding${found === 1 ? '' : 's'} on Flags`))
   }
 
   /** the switch between key steps and every step, with what the one shown leaves out */
@@ -73,10 +79,11 @@ export class VariantsView {
     return Dom.el('span', { class: 'ending-how', title: `${words} · ${n.none} no signal` }, Dom.el('span', { class: 'ending-bar' }, ...parts), Dom.el('span', { class: 'ending-words muted' }, words))
   }
 
-  private list(variants: Variant[], endings: Map<string, Ending>, key: boolean): HTMLElement {
-    const max = Math.max(0, ...variants.map((v) => v.count))
+  private list(variants: Variant[], endings: Map<string, Ending>, key: boolean, tasks: Trace[], mapper: ActivityMapper): HTMLElement {
+    const byId = new Map(tasks.map((t) => [t.id, t]))
+    const prompts = VariantsView.prompts(this.data.log ?? this.data.events)
     const body = Dom.el('div', { class: 'variants-body' })
-    const head = Dom.el('div', { class: 'variants-head' }, Dom.el('span', {}, 'Path'), Dom.el('span', {}, 'Tasks'), Dom.el('span', {}, 'Mean time'), Dom.el('span', {}, 'How they ended'))
+    const head = Dom.el('div', { class: 'variants-head' }, Dom.el('span', {}, 'Path, and a task that took it'), Dom.el('span', {}, 'Tasks'), Dom.el('span', {}, 'Mean time'), Dom.el('span', {}, 'Went round again'), Dom.el('span', {}, 'How they ended'))
     let shown = PAGE
     const repeated = variants.filter((v) => v.count > 1)
     const once = variants.length - repeated.length
@@ -85,14 +92,15 @@ export class VariantsView {
       Dom.clear(body)
       const listed = folds && !this.state.showOnce ? repeated : variants
       for (const v of listed.slice(0, shown)) {
-        const share = max === 0 ? 0 : (v.count / max) * 100
         const selected = VariantsView.same(this.state.selectedVariant, v.path)
         const label: Record<string, string> = selected ? { class: 'variant-path', style: `color: ${SELECTED}` } : { class: 'variant-path' }
         const row = Dom.el('div', { class: key ? 'variant plain' : 'variant' },
-          Dom.el('span', { class: 'variant-bar', style: `width: ${share}%` }),
-          Dom.el('span', label, v.path.map(GraphView.words).join(' › ') || 'No change, test or commit'),
+          Dom.el('div', { class: 'variant-what' },
+            Dom.el('span', label, v.path.map(GraphView.words).join(' › ') || 'No change, test or commit'),
+            VariantsView.examples(v, prompts)),
           Dom.el('span', { class: 'num' }, String(v.count)),
           Dom.el('span', { class: 'num' }, GraphView.duration(v.meanMs)),
+          VariantsView.again(v.traceIds.map((id) => byId.get(id)!), mapper),
           VariantsView.how(endings, v))
         // the graph draws every step, so only a detailed path can be shown on it
         if (!key) row.addEventListener('click', () => {
@@ -127,13 +135,32 @@ export class VariantsView {
     return selected !== null && selected.length === path.length && selected.every((id, i) => id === path[i])
   }
 
-  private static flags(flags: Flag[]): HTMLElement {
-    const section = Dom.el('section', { class: 'flags' }, Dom.el('h3', { class: 'muted' }, 'Rework and loops'))
-    if (flags.length === 0) section.appendChild(Dom.el('p', { class: 'empty' }, 'None'))
-    for (const f of flags) {
-      const kind = f.kind === 'loop' ? 'Loop' : 'Rework'
-      section.appendChild(Dom.el('div', { class: 'flag' }, Dom.el('span', { class: 'muted' }, kind), Format.flagLabel(f.label), Dom.el('span', { class: 'num' }, FlagsView.measure(f))))
+  private static again(tasks: Trace[], mapper: ActivityMapper): HTMLElement {
+    const words = TaskRounds.say(tasks, mapper)
+    return Dom.el('span', { class: words === 'none' ? 'variant-again muted' : 'variant-again round' }, words)
+  }
+
+  /** each task's first prompt, from the whole log: a filter may leave it out */
+  private static prompts(events: ProcessEvent[]): Map<string, { text: string; id: string }> {
+    const out = new Map<string, { text: string; id: string }>()
+    for (const e of events) {
+      if (e.event_type === 'user_prompt' && e.intent !== '' && !out.has(TaskTags.key(e))) out.set(TaskTags.key(e), { text: e.intent, id: e.id })
     }
-    return section
+    return out
+  }
+
+  private static examples(v: Variant, prompts: Map<string, { text: string; id: string }>): HTMLElement {
+    const found = v.traceIds.flatMap((id) => prompts.get(id) ?? [])
+    if (found.length === 0) return Dom.el('span', { class: 'variant-none muted' }, 'no prompt recorded')
+    const links = found.slice(0, EXAMPLES).map((p) => Dom.el('a', { class: 'link', href: Router.link('event', p.id) }, p.text))
+    const more = found.length > EXAMPLES ? [Dom.el('span', { class: 'muted-note' }, `and ${found.length - EXAMPLES} more on the Timeline`)] : []
+    const box = Dom.el('details', { class: 'variant-tasks' }, Dom.el('summary', {}, `e.g. “${VariantsView.short(found[0].text)}”`), ...links, ...more)
+    // opening the tasks is not picking the path
+    box.addEventListener('click', (e) => e.stopPropagation())
+    return box
+  }
+
+  private static short(text: string): string {
+    return text.length > TITLE_MAX ? `${text.slice(0, TITLE_MAX - 1)}…` : text
   }
 }

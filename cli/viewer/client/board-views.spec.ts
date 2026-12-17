@@ -133,7 +133,7 @@ describe('board 03 retrospect: master detail', () => {
     expect(blocks.length).toBeGreaterThan(1)
     blocks[1].dispatch('click')
     const detail = all(into, (n) => n.attributes.class === 'finding-detail')[0]
-    expect(detail.textContent).toContain('Evidence')
+    expect(detail.textContent).toContain('What happened')
     expect(all(into, (n) => n.attributes.class === 'finding-block selected').length).toBe(1)
     expect(state.selectedFinding).not.toBeNull()
     const hasProposal = all(into, (n) => n.textContent === 'Copy apply command').length > 0

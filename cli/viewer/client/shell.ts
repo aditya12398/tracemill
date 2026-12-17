@@ -7,6 +7,7 @@ import { Dom } from './dom'
 import { ThemeSwitch } from './theme-switch'
 import { OverviewView } from './overview-view'
 import { TimelineView } from './timeline-view'
+import { TotalsView } from './totals-view'
 import { EventFilter } from '../../../hooks/process/analysis/event-filter'
 import { EventDetailView } from './event-detail-view'
 import { FlagsView } from './flags-view'
@@ -28,7 +29,7 @@ export interface ShellData extends ViewerData {
   other?: { caseName: string; events: ProcessEvent[] }
 }
 
-const TABS: [string, string | null][] = [['Overview', 'overview'], ['Graph', 'graph'], ['Timeline', 'timeline'], ['Variants', 'variants'], ['Flags', 'flags'], ['Checks', 'checks'], ['Agent runs', 'agents'], ['Compare', 'compare'], ['Proposals', 'proposals']]
+const TABS: [string, string | null][] = [['Overview', 'overview'], ['Graph', 'graph'], ['Timeline', 'timeline'], ['Variants', 'variants'], ['Flags', 'flags'], ['Checks', 'checks'], ['Agent runs', 'agents'], ['Totals', 'totals'], ['Compare', 'compare'], ['Proposals', 'proposals']]
 
 /** what each tab answers, said on hover */
 const ABOUT: Record<string, string> = {
@@ -39,6 +40,7 @@ const ABOUT: Record<string, string> = {
   flags: 'Rework, loops, cost and waits',
   checks: 'How often your rules of working held',
   agents: 'What each subagent did and cost',
+  totals: 'Calls, tokens and time, by activity, stage, agent or model',
   compare: 'Two runs side by side',
   proposals: 'Suggested rules, to approve or dismiss',
 }
@@ -140,6 +142,7 @@ export class Shell {
     if (route.tab === 'timeline') return new TimelineView(state, data).render(graph)
     if (route.tab === 'variants') return new VariantsView(state, data).render(graph)
     if (route.tab === 'agents') return route.agent ? new AgentRunsView(state, data).renderAgent(graph, route.agent) : new AgentRunsView(state, data).render(graph)
+    if (route.tab === 'totals') return new TotalsView(state, data).render(graph)
     if (route.tab === 'checks') return new ChecksView(state, data).render(graph)
     if (route.tab === 'flags') return new FlagsView(state, data).render(graph)
     // Compare chooses its own sessions, so it gets them all

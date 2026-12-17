@@ -44,11 +44,13 @@ One line per task: its prompt, what happened in it, and how many events. Open a 
 
 ## Variants: which paths do tasks take?
 
-Each task is a path through the steps. Variants groups matching paths with a count and mean time. It first compares key steps only, changing, testing and committing, so `Change, Test, Commit` is the clean path. "Detailed" compares every step instead, leaving out stage changes, and there "Show this path on the graph" draws the selected path. In both, back-to-back repeats, of one step or of a round such as edit then test, count once. Repeated rounds show up under Rework and loops, below the paths.
+Each task is a path through the steps. Variants groups matching paths with a count and mean time. It first compares key steps only, changing, testing and committing, so `Change, Test, Commit` is the clean path. "Detailed" compares every step instead, leaving out stage changes, and there "Show this path on the graph" draws the selected path. In both, back-to-back repeats, of one step or of a round such as edit then test, count once. Each row quotes a task that took the path and opens to all of them, and "Went round again" counts the tasks that tested again.
 
 Each task also ends one of four ways, the first that applies: corrected (you put it right), left failing (a test or the last step failed), committed, or no signal. A path shows its share of each once 10 tasks have taken it.
 
 ## Flags: what wastes time?
+
+Each finding names the session, time and prompt of the task it happened in, and lists what was done as timed steps.
 
 | Flag | Meaning |
 |---|---|
@@ -72,7 +74,13 @@ While you work, a notice appears when a step fails twice running, or keeps going
 
 Each subagent run with its task, type, model, span, calls and tokens, on one timeline. Use it to see how much output comes from agents and which type is heaviest.
 
+## Totals: where did calls, tokens and time go?
+
+One breakdown at a time, by activity, stage, agent type or model, longest first.
+
 ## Compare: did the change help?
+
+Compare opens with a sentence on how B did against A, shows each total as a pair of bars, and sets the stages back to back with the difference written out. A shorter bar is better.
 
 Pick two runs, from one project or two, and compare time, output tokens, loops, agent runs and rework by stage.
 

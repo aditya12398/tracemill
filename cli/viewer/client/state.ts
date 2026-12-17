@@ -1,3 +1,4 @@
+import type { CostDimension } from '../../../hooks/process/analysis/cost'
 import type { FilterSpec } from '../../../hooks/process/analysis/event-filter'
 import type { FlagKind } from '../../../hooks/process/analysis/flags'
 import type { CaseLevel } from '../../../hooks/process/analysis/trace-builder'
@@ -73,6 +74,8 @@ export class ViewState {
   showOnce = false
   /** Variants compares the key steps, or every step */
   variantPaths: 'key' | 'detailed' = 'key'
+  /** what the Totals tab breaks its figures down by */
+  totalsBy: CostDimension = 'activity'
   private readonly listeners: (() => void)[] = []
 
   clearListeners(): void {

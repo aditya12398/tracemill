@@ -1,5 +1,5 @@
-import { CostView } from './cost-view'
 import { Dom } from './dom'
+import { FindingContext, type Step } from './finding-context'
 import { FindingWords } from './finding-words'
 import { Format } from './format'
 import { GraphView, type ViewerData } from './graph-view'
@@ -18,6 +18,18 @@ const NON_SOFTDEV = 'Non-SoftDev log: only loop, idle and cost flags are shown.'
 const PAGE = 25
 const CAP = 200
 const EVIDENCE_SHOWN = 4
+const STEPS_SHOWN = 5
+/** steps named in the list, before "and more" */
+const STEPS_SAID = 3
+const MEANS: Record<FlagKind, string> = {
+  rework: 'a stage was left and entered again',
+  loop: 'the same step ran several times in a row',
+  high_cost: 'much time or many tokens with no change or commit to show',
+  deviation: 'a stage was skipped or taken out of order',
+  context_break: 'the conversation lost or handed over its context',
+  user_wait: 'the work stood still until you answered',
+  idle_wait: 'nothing happened for a long while',
+}
 const WAITS: FlagKind[] = ['idle_wait', 'user_wait']
 /** problems first, worst sort first; time away is not one and goes last */
 const ORDER: FlagKind[] = ['rework', 'loop', 'high_cost', 'deviation', 'context_break', 'user_wait', 'idle_wait']
@@ -42,7 +54,7 @@ const LABELS: Record<FlagKind, string> = {
 }
 
 export class FlagsView {
-  private said = new Map<string, string>()
+  private context!: FindingContext
 
   constructor(private readonly state: ViewState, private readonly data: ViewerData) {}
 
@@ -59,9 +71,8 @@ export class FlagsView {
       const kinds = ORDER.filter((k) => flags.some((f) => f.kind === k))
       const kind = this.state.findingKind !== null && kinds.includes(this.state.findingKind) ? this.state.findingKind : null
       if (kinds.length > 1) into.appendChild(this.kinds(into, flags, kinds, kind))
-      into.appendChild(this.board(events, kind === null ? flags : flags.filter((f) => f.kind === kind)))
+      into.appendChild(this.board(events, kind === null ? flags : flags.filter((f) => f.kind === kind), kind))
     }
-    new CostView(this.state, this.data).render(into)
   }
 
   private kinds(into: HTMLElement, flags: Flag[], kinds: FlagKind[], shown: FlagKind | null): HTMLElement {
@@ -161,7 +172,7 @@ export class FlagsView {
   }
 
   /** "<n> findings · about <time> of flagged time and <tokens>", then the list beside the selected finding's proposal */
-  private board(events: ProcessEvent[], flags: Flag[]): HTMLElement {
+  private board(events: ProcessEvent[], flags: Flag[], kind: FlagKind | null): HTMLElement {
     const ms = FlagsView.flaggedMs(flags)
     const tokens = flags.filter((f) => f.unit === 'tokens').reduce((sum, f) => sum + f.measure, 0)
     // one kind on its own has either time or tokens, and "0ms" beside it reads as a fault
@@ -169,8 +180,8 @@ export class FlagsView {
     const amounts = [!one || ms > 0 ? `${Format.duration(ms)} of flagged time` : '', !one || tokens > 0 ? Format.tokens(tokens) : ''].filter(Boolean)
     const summary = Dom.el('p', { class: 'summary' }, `${flags.length} ${flags.length === 1 ? 'finding' : 'findings'}${amounts.length ? ` · about ${amounts.join(' and ')}` : ''}`)
     let selected = flags.find((f) => f.id === this.state.selectedFinding) ?? flags[0]
-    const positions = FlagsView.positions(this.data.log ?? this.data.events)
-    this.said = FlagsView.says(this.data.log ?? this.data.events)
+    this.context = new FindingContext(this.data.log ?? this.data.events, ActivityMapper.shared(this.data.config.mapping), this.data.sessionNames)
+    const meaning = kind === null ? 'Each finding names the task it happened in.' : `${LABELS[kind]}: ${MEANS[kind]}.`
     const list = Dom.el('div', { class: 'findings' })
     let shown = PAGE
     // choosing a finding swaps the pane beside the list, so the list keeps its place
@@ -179,7 +190,7 @@ export class FlagsView {
       selected = f
       this.state.set({ selectedFinding: f.id })
       Dom.clear(side)
-      side.appendChild(this.detail(f, proposals, positions))
+      side.appendChild(this.detail(f, proposals))
       for (const [id, node] of blocks) node.setAttribute('class', id === f.id ? 'finding-block selected' : 'finding-block')
       // in a narrow window the detail sits under the list, out of sight
       if (typeof matchMedia === 'function' && matchMedia('(max-width: 1100px)').matches) side.scrollIntoView?.({ block: 'start' })
@@ -189,7 +200,7 @@ export class FlagsView {
       Dom.clear(list)
       blocks.clear()
       for (const f of flags.slice(0, Math.min(shown, CAP))) {
-        const node = this.block(f, f.id === selected.id, positions, choose)
+        const node = this.block(f, f.id === selected.id, choose)
         blocks.set(f.id, node)
         list.appendChild(node)
       }
@@ -203,38 +214,60 @@ export class FlagsView {
       }
     }
     const proposals = ProposalMaker.make(flags, events, ProposalsView.dismissed(this.data.dismissed), this.data.config)
-    side.appendChild(this.detail(selected, proposals, positions))
+    side.appendChild(this.detail(selected, proposals))
     draw()
     return Dom.el('div', { class: 'board' },
       Dom.el('div', { class: 'board-head' }, summary, Dom.el('span', { class: 'sort' }, 'Problems first, then time away')),
+      Dom.el('p', { class: 'muted-note finding-meaning' }, meaning),
       Dom.el('div', { class: 'board-body' }, list, side))
   }
 
-  private block(f: Flag, selected: boolean, positions: Map<string, number>, choose: (f: Flag) => void): HTMLElement {
+  private block(f: Flag, selected: boolean, choose: (f: Flag) => void): HTMLElement {
     const colour = FlagsView.colour(f.kind)
+    const c = this.context.of(f)
+    const where = [c.session, `${c.day} ${c.time}`, c.prompt && `“${c.prompt}”`].filter(Boolean).join(' · ')
+    const said = c.steps.slice(0, STEPS_SAID).map((x) => (x.outcome ? `${x.verb}, ${x.outcome}` : x.verb)).join(' → ')
     const node = Dom.el('div', { class: selected ? 'finding-block selected' : 'finding-block' },
       Dom.el('span', { class: 'kind', style: `color: ${colour}` }, Dom.el('span', { class: 'dot', style: `background: ${colour}` }), FlagsView.kindLabel(f.kind)),
-      Dom.el('span', { class: 'finding-title' }, Format.flagLabel(f.label)),
-      Dom.el('span', { class: 'finding-say' }, FindingWords.of(f)),
-      Dom.el('span', { class: 'finding-meta' }, `${FlagsView.measure(f)} · `, FlagsView.evidence(f.evidence, positions, this.said)),
+      Dom.el('span', { class: 'finding-title' }, FindingWords.of(f)),
+      Dom.el('span', { class: 'finding-where' }, c.others ? `${where} and ${c.others} more task${c.others === 1 ? '' : 's'}` : where),
+      Dom.el('span', { class: 'finding-say' }, `${said}${c.steps.length > STEPS_SAID ? ' …' : ''} · ${FlagsView.measure(f)}`),
       Dom.el('span', { class: 'chevron' }, '›'))
     node.addEventListener('click', () => choose(f))
     return node
   }
 
-  private detail(f: Flag, proposals: Proposal[], positions: Map<string, number>): HTMLElement {
+  private detail(f: Flag, proposals: Proposal[]): HTMLElement {
     const p = FlagsView.proposalFor(f, proposals)
+    const c = this.context.of(f)
     const body: (Node | string)[] = [
-      Dom.el('h3', { class: 'detail-title' }, Format.flagLabel(f.label)),
-      Dom.el('p', { class: 'finding-say' }, FindingWords.of(f)),
+      Dom.el('h3', { class: 'detail-title' }, FindingWords.of(f)),
+      Dom.el('p', { class: 'finding-task' }, c.prompt ? `Task: “${c.prompt}”` : 'Task with no prompt recorded'),
+      ...(c.promptId ? [Dom.el('a', { class: 'link', href: Router.link('event', c.promptId) }, `${c.session} · ${c.day} · open the task ›`)] : []),
       Dom.el('p', { class: 'finding-measure' }, `Measured in this run: ${FlagsView.measure(f)}`),
-      Dom.el('p', { class: 'muted' }, 'Evidence'),
-      FlagsView.evidence(f.evidence, positions, this.said),
+      Dom.el('p', { class: 'muted' }, 'What happened'),
+      FlagsView.steps(c.steps),
       // the heading belongs to the proposal under it, not to the finding
       Dom.el('p', { class: 'proposal-head' }, 'Proposed guardrail'),
     ]
     if (p === undefined) body.push(Dom.el('p', { class: 'muted' }, 'No proposal for this finding.'))
     else body.push(ProposalsView.pane(p, () => this.state.set({}), this.data.apply))
     return Dom.el('div', { class: 'finding-detail' }, ...body)
+  }
+
+  private static steps(steps: Step[]): HTMLElement {
+    const row = (x: Step): HTMLElement => Dom.el('a', { class: 'step', href: Router.link('event', x.id) },
+      Dom.el('span', { class: 'step-time' }, x.time), Dom.el('span', { class: 'step-verb' }, x.verb), Dom.el('span', { class: 'step-detail' }, x.detail), Dom.el('span', { class: `step-outcome ${x.outcome}` }, x.outcome))
+    const box = Dom.el('div', { class: 'steps' }, ...steps.slice(0, STEPS_SHOWN).map(row))
+    const rest = steps.length - STEPS_SHOWN
+    if (rest > 0) {
+      const more = Dom.el('button', { type: 'button', class: 'link steps-more' }, `${rest} more step${rest === 1 ? '' : 's'}`)
+      more.addEventListener('click', () => {
+        box.removeChild(more)
+        for (const x of steps.slice(STEPS_SHOWN)) box.appendChild(row(x))
+      })
+      box.appendChild(more)
+    }
+    return box
   }
 }
