@@ -98,11 +98,15 @@ export class OverviewView {
   }
 
   private attention(s: ReportSummary): HTMLElement {
-    const item = ({ flag, times }: Finding): HTMLElement => {
+    const positions = FlagsView.positions(this.data.log ?? this.data.events)
+    const item = ({ flag, times, evidence }: Finding): HTMLElement => {
+      // the same numbers, and the same four at most, as the written report
+      const at = [...new Set(evidence)].map((id) => positions.get(id)).filter((n): n is number => n !== undefined).slice(0, 4)
       const colour = FlagsView.colour(flag.kind)
       const link = Dom.el('a', { class: 'attention', href: Router.link('flags') },
         Dom.el('span', { class: 'kind', style: `color: ${colour}` }, Dom.el('span', { class: 'dot', style: `background: ${colour}` }), FlagsView.kindLabel(flag.kind)),
-        Dom.el('span', { class: 'attention-text' }, `${FindingWords.of(flag)}${times > 1 ? ` · ${times} like this` : ''}`))
+        Dom.el('span', { class: 'attention-text' }, `${FindingWords.of(flag)}${times > 1 ? ` · ${times} like this` : ''}`),
+        Dom.el('span', { class: 'attention-events muted-note' }, `${at.length === 1 ? 'event' : 'events'} ${at.join(', ')}`))
       link.addEventListener('click', () => {
         this.state.selectedFinding = flag.id
       })

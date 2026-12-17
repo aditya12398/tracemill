@@ -21,6 +21,15 @@ async function run(...lines: string[]) {
 }
 
 describe('hostile import', () => {
+  test('markup and spreadsheet formulas are kept as text, never as a name', async () => {
+    const r = await run(line({ harness: '=cmd' }), line({ session: '<script>' }), line({ type: 'prompt', text: '<script>alert(1)</script>', model: '=cmd|a' }))
+    expect(await r.go()).toBe(0)
+    expect(r.out.join()).toContain('2 lines skipped')
+    const events = await r.store.readCase('demo')
+    expect(events.length).toBe(1)
+    expect(events[0]!.actor.model).not.toBe('=cmd|a')
+  })
+
   test('a key in a name field is never stored', async () => {
     const r = await run(line({ session: KEY }), line({ harness: KEY.toLowerCase().replace('sk-', 'sk-a') }), line({ session: 's2', model: KEY, tool: KEY, agent: KEY, type: 'agent_spawn' }))
     await r.go()

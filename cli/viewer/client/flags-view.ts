@@ -253,6 +253,7 @@ export class FlagsView {
       Dom.el('p', { class: 'finding-task' }, c.prompt ? `Task: “${c.prompt}”` : 'Task with no prompt recorded'),
       ...(c.promptId ? [Dom.el('a', { class: 'link', href: Router.link('event', c.promptId) }, `${c.session} · ${c.day} · open the task ›`)] : []),
       Dom.el('p', { class: 'finding-measure' }, `Measured in this run: ${FlagsView.measure(f)}`),
+      Dom.el('p', { class: 'finding-events muted-note' }, FlagsView.evidence(f.evidence, FlagsView.positions(this.data.log ?? this.data.events))),
       Dom.el('p', { class: 'muted' }, 'What happened'),
       FlagsView.steps(c.steps),
       // the heading belongs to the proposal under it, not to the finding

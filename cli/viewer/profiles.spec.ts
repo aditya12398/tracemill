@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
 import { DEFAULT_CONFIG } from '../../hooks/process/config'
+import { EventStore } from '../../hooks/process/event-store'
+import { GroupComparison } from '../../hooks/process/analysis/group-comparison'
+import { GroupFormat } from '../../hooks/process/analysis/group-format'
+import { MemoryFileStore } from '../../hooks/process/fixtures/memory-file-store'
+import type { CliEnv } from '../commands/cli-env'
+import { CompareCommand } from '../commands/compare-command'
 import type { ProcessEvent } from '../../hooks/process/event'
 import { ReportDigest } from './client/report-digest'
 import { ViewerBuilder } from './viewer-builder'
@@ -13,6 +19,24 @@ const ev = (n: number, over: Partial<ProcessEvent> = {}): ProcessEvent => ({
 const events = Array.from({ length: 6 }, (_, i) => ev(i + 1))
 
 describe('task figures in the page and the report', () => {
+  test('the command, the screen and the report give the same numbers when the page has to drop events', async () => {
+    const many = Array.from({ length: 24 }, (_, i) => ev(i + 1, { actor: { kind: 'main', model: i % 2 ? 'm-1' : 'm-2' }, outcome: { status: i % 5 ? 'ok' : 'fail' } }))
+    const out: string[] = []
+    const files = new MemoryFileStore()
+    const env: CliEnv = { pipelineDir: '/pipe', eventsRoot: '/pipe/events', files, out: (s) => out.push(s), err: (s) => out.push(s), now: () => 0 }
+    const store = new EventStore({ files, root: env.eventsRoot, config: DEFAULT_CONFIG, warn: () => {} })
+    await store.append('c', 's', many)
+    expect(await CompareCommand.run(['c', '--by', 'model', '--format', 'md'], env)).toBe(0)
+
+    const html = await new ViewerBuilder().build({ caseName: 'c', events: many, config: DEFAULT_CONFIG, dismissed: [], generatedAt: 0, maxEvents: 4 })
+    const page = JSON.parse(html.split('<script id="data" type="application/json">')[1]!.split('</script>')[0]!)
+    // what the Compare screen draws is this comparison of the page's profiles
+    const screen = GroupFormat.of(GroupComparison.of(page.profiles, { by: 'model' }, DEFAULT_CONFIG.thresholds.tooFew), 'model', 'md')
+
+    expect(out.join('\n').trim()).toBe(screen.trim())
+    expect(ReportDigest.markdown({ events: many, config: DEFAULT_CONFIG })).toContain(screen.trim())
+  })
+
   test('the page holds profiles of every task, also those of events it has no room for', async () => {
     const html = await new ViewerBuilder().build({ caseName: 'c', events, config: DEFAULT_CONFIG, dismissed: [], generatedAt: 0, maxEvents: 2 })
     const data = JSON.parse(html.split('<script id="data" type="application/json">')[1]!.split('</script>')[0]!)

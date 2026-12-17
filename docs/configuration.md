@@ -5,7 +5,7 @@ Optional. Create `~/.claude/pipeline/process-config.json` with only the keys you
 ```json
 {
   "viewer": { "autoBuild": true, "openOnStart": false },
-  "thresholds": { "idleMs": 600000, "awayMs": 3600000, "loopCount": 3, "loopFailures": 2, "costTokens": 50000, "costMs": 900000, "tooFew": 5, "stallCalls": 25 },
+  "thresholds": { "idleMs": 600000, "awayMs": 3600000, "loopCount": 3, "loopFailures": 2, "costTokens": 50000, "costMs": 900000, "too_few": 5, "stallCalls": 25 },
   "allowedSkips": ["Beta", "Release"],
   "allowedLoops": [["Test loop", "Approvals"]],
   "stages": {

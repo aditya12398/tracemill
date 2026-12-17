@@ -112,12 +112,12 @@ describe('corrections in TaskProfiler', () => {
       duration_ms: 0, commit_sha: '', source: 'live', approximate: false, ...over,
     }
   }
-  const correction = (actor: 'main' | 'subagent' = 'main') =>
+  const correction = (actor: 'main' | 'agent' = 'main') =>
     ev({ event_type: 'user_prompt', raw_tool: '', intent: 'no, not that', prompt_tag: 'correction', actor: { kind: actor } })
 
   test('counts the main agent corrections of a task, not subagent ones', () => {
     const ask = ev({ event_type: 'user_prompt', raw_tool: '', intent: 'fix it', prompt_tag: 'new_request' })
-    const [p] = TaskProfiler.of([ask, correction(), correction(), correction('subagent'), ev()], DEFAULT_CONFIG)
+    const [p] = TaskProfiler.of([ask, correction(), correction(), correction('agent'), ev()], DEFAULT_CONFIG)
     expect(p!.corrections).toBe(2)
   })
 

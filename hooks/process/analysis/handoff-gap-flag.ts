@@ -21,13 +21,12 @@ export class HandoffGapFlag {
 
   private static session(events: ProcessEvent[], i: FlagInput): Flag[] {
     const out: Flag[] = []
+    // grows as the session is walked: rescanning it at every handoff is slow on a long log
+    const readBefore = new Set<string>()
     events.forEach((h, n) => {
+      if (HandoffGapFlag.isMainCall(h) && i.mapper.map(h).group === 'Read code') h.file_paths.forEach((p) => readBefore.add(p))
       if (!isHandoff(h)) return
       const window = HandoffGapFlag.window(events, n)
-      const readBefore = new Set<string>()
-      for (const e of events.slice(0, n)) {
-        if (HandoffGapFlag.isMainCall(e) && i.mapper.map(e).group === 'Read code') e.file_paths.forEach((p) => readBefore.add(p))
-      }
       const failed = window.filter((e) => HandoffGapFlag.isMainCall(e) && e.outcome.status === 'fail')
       const corrected = window.filter((e) => e.event_type === 'user_prompt' && e.prompt_tag === 'correction')
       const reread = window.filter((e) => HandoffGapFlag.isMainCall(e) && i.mapper.map(e).group === 'Read code' && e.file_paths.some((p) => readBefore.has(p)))
