@@ -5,6 +5,8 @@ Process mining for Claude Code. Make fewer repeated mistakes in long coding runs
 [![npm](https://img.shields.io/npm/v/tracemill)](https://www.npmjs.com/package/tracemill)
 [![License](https://img.shields.io/github/license/ytann/tracemill)](LICENSE)
 
+**[Try the live demo](https://ytann.github.io/tracemill/)** — a made-up shop's sessions, nothing to install.
+
 ![Tracemill overview](https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png)
 
 Tracemill logs every Claude Code session as a list of events on your machine. From that log it:
