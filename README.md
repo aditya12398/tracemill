@@ -126,6 +126,14 @@ The Overview's **Copy for an LLM** button, and the `.md` file written beside the
 
 To try it with made-up data, from a clone of this repository: `bun cli/main.ts demo`.
 
+Settings and data commands (from a clone, `bun cli/main.ts <command>`):
+
+- `/tracemill <setting> <value>` in a session, or `config <setting> <value>` in a terminal, changes a setting such as the AI check judge. Settings that would send data off your machine need the terminal and `--confirm-send-data`.
+- `migrate` builds the local trajectory database from your event logs after taking a backup; `restore` rebuilds it (`restore --logs <backup>` puts the logs back).
+- `hotspots <project>` ranks the files where trouble keeps happening; `samples` checks stored steps against the logs; `fix` records whether you accepted a suggested fix; `handcheck` measures how accurate a detector is on 30 hand-checked samples.
+
+Signals (`signals` in `process-config.json`): counts, names and times are recorded by default; free-text signals (rule text, hook reasons, thinking) are off until you turn them on.
+
 ## Compared with `/insights`
 
 `/insights` is built into Claude Code. It has a model write a report on your habits and friction across all your projects. Tracemill keeps a record of one project: what was run, in what order and how it ended. The record helps when you come back weeks later and want to know why something works the way it does. The two answer different questions and you can use both.

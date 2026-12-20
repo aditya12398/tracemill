@@ -6,6 +6,7 @@ import { ManifestStage } from './manifest-stage'
 import { HookRecorder, type RecorderHost } from './process-recorder'
 import { ConfigLoader } from './process/config'
 import { REPLY_SCHEMA, StageSetup } from './stage-setup'
+import { TracemillCommand } from './tracemill-command'
 import { WelcomeNote } from './welcome-note'
 
 // per session, so one terminal never picks up another's project
@@ -156,6 +157,7 @@ export const register: Register = on => {
     // after the project is chosen, so the build names the same folder as the log
     void quietly(() => autoBuild($, true))
     await $.command.register({ name: 'process-view', description: 'Build the process viewer for this project (or a given case) and open it' })
+    await $.command.register({ name: 'tracemill', description: 'Change a Tracemill setting, for example /tracemill judge claude', argumentHint: '<setting> <value>' })
     // a manifest written by a shell command raises no file event
     $.clock.every(1000, async () => {
       await quietly(() => refresh($))
@@ -174,10 +176,19 @@ export const register: Register = on => {
     return shown(`Viewer for ${name}: ${path} (${count} events). Opened in your browser.`)
   })
 
+  on('command.run', { command: 'tracemill' }, async ($, e) =>
+    shown(await new TracemillCommand({ run: (argv) => $.process.run(argv, { cwd: $.plugin.root }) }, `${$.plugin.root}/cli/main.ts`).handle(e.args ?? '')),
+  )
+
   on('tool.check', async ($, e, next) => {
     const verdict = await next(e)
     await quietly(async () => recorder.onToolCheck(await $.clock.now(), e, verdict))
     return verdict
+  })
+
+  on('tool.run', async ($, e, next) => {
+    await quietly(async () => recorder.onToolRun(await $.clock.now(), e))
+    return next(e)
   })
 
   on('tool.call', async ($, e, next) => {
