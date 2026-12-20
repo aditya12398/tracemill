@@ -1,0 +1,21 @@
+/** version 3: signal columns on step and the opt-in free text apart; the cursor reset makes the next ingest re-read every log once */
+export const SCHEMA_V3: string[] = [
+  "ALTER TABLE step ADD COLUMN perm_by TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE step ADD COLUMN perm_answer TEXT NOT NULL DEFAULT ''",
+  'ALTER TABLE step ADD COLUMN perm_delay_ms INTEGER NOT NULL DEFAULT 0',
+  "ALTER TABLE step ADD COLUMN hook_name TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE step ADD COLUMN hook_decision TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE step ADD COLUMN mcp_server TEXT NOT NULL DEFAULT ''",
+  'ALTER TABLE step ADD COLUMN cache_hit INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE step ADD COLUMN response_delay_ms INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE step ADD COLUMN interrupted INTEGER NOT NULL DEFAULT 0',
+  "ALTER TABLE step ADD COLUMN test_framework TEXT NOT NULL DEFAULT ''",
+  'ALTER TABLE step ADD COLUMN tests_passed INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE step ADD COLUMN tests_failed INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE step ADD COLUMN tests_skipped INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE step ADD COLUMN thinking_chars INTEGER NOT NULL DEFAULT 0',
+  'CREATE TABLE step_content (step_id TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY (step_id, kind))',
+  "CREATE INDEX step_permission ON step (session_id, ts) WHERE perm_answer <> ''",
+  "CREATE INDEX step_mcp ON step (mcp_server, ts) WHERE mcp_server <> ''",
+  'DELETE FROM ingest_cursor',
+]

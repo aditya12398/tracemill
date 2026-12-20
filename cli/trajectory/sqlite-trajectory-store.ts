@@ -4,6 +4,11 @@ import { dirname } from 'node:path'
 
 import { ForwardMigrator } from './forward-migrator'
 import { SessionTaskSql } from './session-task-sql'
+import { SignalColumns } from './signal-columns'
+import type { McpServerCount, SignalCounts, SignalKind, SignalScope } from './signal-queries'
+import { SignalSql } from './signal-sql'
+import { StepReader } from './step-reader'
+import type { StepContent } from './step-signals'
 import type { SessionRow } from './session-row'
 import type { IngestCursor, StepRow } from './step-row'
 import type { FinishedTask, TaskFilter } from './task-history'
@@ -21,7 +26,7 @@ const STEP_COLUMNS = [
   'id', 'case_name', 'session_id', 'task_id', 'ts', 'stage', 'event_type', 'tool',
   'cmd_head', 'cmd_sub', 'outcome', 'tokens_in', 'tokens_out', 'cache_read', 'cache_write',
   'duration_ms', 'actor_kind', 'agent_type', 'model', 'friction_kind', 'failure_mode_id',
-  'commit_sha', 'src_file', 'src_offset',
+  'commit_sha', 'src_file', 'src_offset', ...SignalColumns.NAMES,
 ]
 /** columns that keep their first value (outcome has its own rule) */
 const KEEP_FIRST = new Set(['id', 'ts', 'src_file', 'src_offset', 'outcome'])
@@ -39,23 +44,25 @@ const UPSERT_SQL =
 export class SqliteTrajectoryStore implements TrajectoryStore {
   private db: Database | null = null
   private tasks: SessionTaskSql | null = null
+  private signals: SignalSql | null = null
+  private reader: StepReader | null = null
 
   open(path: string, options: { readonly?: boolean } = {}): void {
     try {
       if (options.readonly) {
         this.db = new Database(path, { readonly: true })
-        this.tasks = new SessionTaskSql(this.db)
         if (this.schemaVersion() < ForwardMigrator.latest()) {
           throw new Error('database needs migration: run migrate')
         }
+        this.attach(this.db)
         return
       }
       mkdirSync(dirname(path), { recursive: true, mode: DIR_MODE })
       if (!existsSync(path)) closeSync(openSync(path, 'a', FILE_MODE))
       this.db = new Database(path, { create: true })
-      this.tasks = new SessionTaskSql(this.db)
       // migrate before switching to WAL: a newer database must stay byte-for-byte unchanged
       new ForwardMigrator().migrate(this.db)
+      this.attach(this.db)
       this.db.run('PRAGMA journal_mode = WAL')
       this.db.run('PRAGMA synchronous = NORMAL')
       for (const file of [path, `${path}-wal`, `${path}-shm`]) {
@@ -71,6 +78,8 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
     this.db?.close()
     this.db = null
     this.tasks = null
+    this.signals = null
+    this.reader = null
   }
 
   schemaVersion(): number {
@@ -86,9 +95,12 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
     const db = this.conn()
     const insert = db.prepare(UPSERT_SQL)
     const insertFile = db.prepare('INSERT OR IGNORE INTO step_file (step_id, path) VALUES (?, ?)')
+    const insertContent = db.prepare('INSERT OR IGNORE INTO step_content (step_id, kind, text) VALUES (?, ?, ?)')
     db.transaction(() => {
       for (const row of rows) {
-        insert.run(Object.fromEntries(STEP_COLUMNS.map((c) => [`@${c}`, row[c as keyof StepRow]])))
+        const values = { ...row, ...SignalColumns.valuesOf(row) } as Record<string, unknown>
+        insert.run(Object.fromEntries(STEP_COLUMNS.map((c) => [`@${c}`, values[c]])) as Record<string, string | number>)
+        for (const c of row.signals?.content ?? []) insertContent.run(row.id, c.kind, c.text)
         for (const path of row.files.slice(0, MAX_FILES)) insertFile.run(row.id, path)
       }
     })()
@@ -153,6 +165,23 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
   finishedTasks(filter?: TaskFilter): FinishedTask[] { return this.sql().finishedTasks(filter) }
   countFinished(filter?: TaskFilter): number { return this.sql().countFinished(filter) }
 
+  signalCounts(scope?: SignalScope): SignalCounts { return this.signalSql().signalCounts(scope) }
+  mcpByServer(scope?: SignalScope): McpServerCount[] { return this.signalSql().mcpByServer(scope) }
+  stepsBySignal(kind: SignalKind, limit: number, scope?: SignalScope): StepRow[] { return this.signalSql().stepsBySignal(kind, limit, scope) }
+  stepContent(stepId: string): StepContent[] { return this.signalSql().stepContent(stepId) }
+  sampleSteps(count: number, seed: number): StepRow[] { return this.signalSql().sampleSteps(count, seed) }
+
+  private attach(db: Database): void {
+    this.tasks = new SessionTaskSql(db)
+    this.signals = new SignalSql(db)
+    this.reader = new StepReader(db)
+  }
+
+  private signalSql(): SignalSql {
+    if (!this.signals) throw new Error(NOT_OPEN)
+    return this.signals
+  }
+
   private sql(): SessionTaskSql {
     if (!this.tasks) throw new Error(NOT_OPEN)
     return this.tasks
@@ -163,12 +192,9 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
     return this.db
   }
 
-  /** attaches each step's files (insertion order) to rows read from the step table */
+  /** attaches each step's files (insertion order) and signals to rows read from the step table */
   private withFiles(rows: Record<string, unknown>[]): StepRow[] {
-    const files = this.conn().query('SELECT path FROM step_file WHERE step_id = ? ORDER BY rowid')
-    return rows.map((r) => ({
-      ...(r as unknown as StepRow),
-      files: (files.all(r.id as string) as { path: string }[]).map((f) => f.path),
-    }))
+    if (!this.reader) throw new Error(NOT_OPEN)
+    return this.reader.rows(rows)
   }
 }
