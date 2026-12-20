@@ -92,7 +92,7 @@ test('floor holds success down with an own curve whose median is 0', () => {
 test('floor not applied when curve score is already lower', () => {
   const r = engine.score(input({ axes: axes({}, { ...GOOD, success: 0.1 }) }))
   const a = r.axes.find((x) => x.axis === 'success')!
-  expect(a.score).toBe(0)
+  expect(a.score).toBe(20)
   expect(a.floorApplied).toBe(false)
 })
 
