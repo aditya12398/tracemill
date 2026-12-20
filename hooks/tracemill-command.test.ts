@@ -1,13 +1,12 @@
-// Wiring test for /tracemill. Passes only after hooks/register.tsx is wired (task 17, "Wiring").
-// Not run until the orchestrator renames it to tracemill-command.test.ts.
+// Wiring test for /tracemill: the command is registered and runs the terminal program (task 17).
 import { expect, mock, test } from 'claude-code/testing'
 
-function world(on: any, runs: string[][]) {
+function world(on: any, runs: string[][], registered: string[] = []) {
   mock.clock(on)
   on('env.get', () => ({ value: '/home/u' }))
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
-  on('command.register', () => ({ value: { command: 'x' } }))
+  on('command.register', (_: unknown, e: { name: string }) => (registered.push(e.name), { value: { command: e.name } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('ui.blit', () => ({ value: {} }))
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
@@ -26,8 +25,7 @@ const start = { cwd: '/work/app', surface: 'terminal', isInteractive: true } as 
 test('/tracemill registers and runs the terminal program, display only', async ($, on) => {
   const runs: string[][] = []
   const registered: string[] = []
-  world(on, runs)
-  on('command.register', (_: unknown, e: { name: string }) => (registered.push(e.name), { value: { command: e.name } }))
+  world(on, runs, registered)
   await $.session.start(start)
   expect(registered).toContain('tracemill')
   const out = await $.command.run({ command: 'tracemill', args: 'judge claude', origin: { kind: 'user' } } as any)

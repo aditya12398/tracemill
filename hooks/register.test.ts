@@ -64,10 +64,10 @@ function world(on: any, manifest: string) {
   return { files, commands, moves, reached, frictions }
 }
 
-test('only /process-view is registered', async ($, on) => {
+test('only /process-view and /tracemill are registered', async ($, on) => {
   const w = world(on, 'Stage: Requirements')
   await $.session.start(start)
-  expect(w.commands).toEqual(['process-view'])
+  expect(w.commands).toEqual(['process-view', 'tracemill'])
 })
 
 test('writing the manifest records the stage move', async ($, on) => {

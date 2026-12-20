@@ -12,6 +12,13 @@ import { ExportCommand } from './commands/export-command'
 import { FlagsCommand } from './commands/flags-command'
 import { ImportCommand } from './commands/import-command'
 import { ImportRecentCommand } from './commands/import-recent-command'
+import { ConfigCommand } from './commands/config-command'
+import { FixCommand } from './commands/fix-command'
+import { HandCheckCommand } from './commands/handcheck-command'
+import { HotspotsCommand } from './commands/hotspots-command'
+import { MigrateCommand } from './commands/migrate-command'
+import { RestoreCommand } from './commands/restore-command'
+import { SamplesCommand } from './commands/samples-command'
 import { ProposalsCommand } from './commands/proposals-command'
 import { ViewCommand } from './commands/view-command'
 import { NodeFileStore } from './node-file-store'
@@ -35,6 +42,17 @@ const USAGE = [
   '  bun cli/main.ts compare <caseA> <caseB> [--root <eventsRoot>]',
   '  bun cli/main.ts compare <case> --by harness|model|branch|run [--sides a,b] [--only dim=value] [--format md|csv|json] [--root <eventsRoot>]',
   '  bun cli/main.ts apply <proposal id> --text "<text>" [--case <case>] [--root <eventsRoot>]',
+  '  bun cli/main.ts migrate [--root <eventsRoot>]',
+  '  bun cli/main.ts restore [--logs <backupDir>] [--force] [--root <eventsRoot>]',
+  '  bun cli/main.ts hotspots <case> [--root <eventsRoot>] [--window all|30d] [--limit <n>] [--format text|json] [--check stability] [--db <path>]',
+  '  bun cli/main.ts samples [--count <n>] [--seed <n>] [--root <eventsRoot>]',
+  '  bun cli/main.ts handcheck draw <detector> --outputs <file> [--out <file>]',
+  '  bun cli/main.ts handcheck run <detector> [--set <file>] [--outputs <file>]',
+  '  bun cli/main.ts handcheck status',
+  '  bun cli/main.ts handcheck experiments',
+  '  bun cli/main.ts fix <option-id> accept|edit|reject [--text "<text>"] [--note "<text>"]',
+  '  bun cli/main.ts fix outcomes',
+  '  bun cli/main.ts config [<key> [<value>] [--key-env NAME] [--model NAME] [--confirm-send-data]]',
 ].join('\n')
 
 const home = homedir()
@@ -140,6 +158,13 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'import') return ImportCommand.run(rest, viewerEnv(rest))
   if (command === 'export') return ExportCommand.run(rest, viewerEnv(rest))
   if (command === 'apply') return ApplyCommand.run(rest, viewerEnv(rest))
+  if (command === 'migrate') return MigrateCommand.run(rest, viewerEnv(rest))
+  if (command === 'restore') return RestoreCommand.run(rest, viewerEnv(rest))
+  if (command === 'hotspots') return HotspotsCommand.run(rest, viewerEnv(rest))
+  if (command === 'samples') return SamplesCommand.run(rest, viewerEnv(rest))
+  if (command === 'handcheck') return HandCheckCommand.run(rest, viewerEnv(rest))
+  if (command === 'fix') return FixCommand.run(rest, viewerEnv(rest))
+  if (command === 'config') return ConfigCommand.run(rest, viewerEnv(rest))
   return fail('unknown command')
 }
 
