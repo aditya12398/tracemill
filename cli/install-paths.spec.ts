@@ -108,7 +108,7 @@ function collectShippedFiles(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
     if (entry.isDirectory()) {
-      collectShippedFiles(full, out)
+      if (entry.name !== 'fixtures') collectShippedFiles(full, out)
     } else if (
       entry.isFile()
       && !entry.name.endsWith('.spec.ts')
