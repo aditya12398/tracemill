@@ -1,0 +1,107 @@
+[
+  {
+    "file": "cli/judge/local-model-finder.ts",
+    "pattern": "http://127.0.0.1:11434/v1",
+    "reason": "Default local Ollama/LM Studio loopback addresses probed only when user configures local judge"
+  },
+  {
+    "file": "cli/judge/local-model-finder.ts",
+    "pattern": "fetch(url, init)",
+    "reason": "Injected fetch wrapper for probing local loopback judge servers"
+  },
+  {
+    "file": "cli/judge/openai-caller.ts",
+    "pattern": "fetch(url, init)",
+    "reason": "Injected fetch wrapper for opt-in local/hosted/endpoint OpenAI-compatible judge"
+  },
+  {
+    "file": "cli/benchmarks/benchmark-loader.ts",
+    "pattern": "https://",
+    "reason": "Static URL scheme validation for benchmark source_url metadata; no network call"
+  },
+  {
+    "file": "cli/benchmarks/benchmarks.json",
+    "pattern": "https://",
+    "reason": "Static citation URLs for published benchmark suites; never fetched"
+  },
+  {
+    "file": "cli/commands/export-command.ts",
+    "pattern": "http://www.xes-standard.org/",
+    "reason": "XML namespace URI literal in exported XES files; never fetched"
+  },
+  {
+    "file": "cli/viewer/client/dom.ts",
+    "pattern": "http://www.w3.org/2000/svg",
+    "reason": "SVG XML namespace URI constant for createElementNS; never fetched"
+  },
+  {
+    "file": "hooks/tracemill-command.ts",
+    "pattern": "https://bun.sh",
+    "reason": "Help text link shown when bun is missing; never fetched"
+  },
+  {
+    "file": "hooks/register.tsx",
+    "pattern": "https://bun.sh",
+    "reason": "Help text link shown when bun is missing; never fetched"
+  },
+  {
+    "file": "hooks/process/settings/judge-settings.ts",
+    "pattern": "http://127.0.0.1:11434/v1",
+    "reason": "Default local judge server URL setting (loopback only)"
+  },
+  {
+    "file": "hooks/process/settings/judge-url-key.ts",
+    "pattern": "https://",
+    "reason": "Help text describing allowed judge server URL schemes"
+  },
+  {
+    "file": "hooks/process/settings/url-policy.ts",
+    "pattern": "https://",
+    "reason": "URL scheme validation rule enforcing HTTPS off-machine and HTTP loopback-only"
+  },
+  {
+    "file": "hooks/process/settings/url-policy.ts",
+    "pattern": "http://",
+    "reason": "Error message stating http:// is allowed only for localhost"
+  },
+  {
+    "file": "hooks/process/settings/judge-key.ts",
+    "pattern": "https://example.com/v1",
+    "reason": "Usage example string for judge endpoint configuration"
+  },
+  {
+    "file": "bin/install.mjs",
+    "pattern": "https://claude.com/claude-code",
+    "reason": "Installer error message telling user where to install Claude Code"
+  },
+  {
+    "file": "bin/bun-prerequisite.mjs",
+    "pattern": "https://bun.sh",
+    "reason": "Installer message telling user where to install bun"
+  },
+  {
+    "file": "cli/regression/offline-harness.ts",
+    "pattern": "Bun.connect",
+    "reason": "Offline test harness intercepts and stubs Bun.connect"
+  },
+  {
+    "file": "cli/regression/offline-harness.ts",
+    "pattern": "WebSocket",
+    "reason": "Offline test harness intercepts and stubs WebSocket"
+  },
+  {
+    "file": "cli/regression/offline-harness.ts",
+    "pattern": "'node:http'",
+    "reason": "Offline test harness mocks node:http to block outbound calls"
+  },
+  {
+    "file": "cli/regression/offline-harness.ts",
+    "pattern": "'node:https'",
+    "reason": "Offline test harness mocks node:https to block outbound calls"
+  },
+  {
+    "file": "cli/regression/offline-harness.ts",
+    "pattern": "'node:net'",
+    "reason": "Offline test harness mocks node:net to block outbound calls"
+  }
+]

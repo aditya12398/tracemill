@@ -1,0 +1,255 @@
+import { Database } from 'bun:sqlite'
+import { existsSync } from 'node:fs'
+import { lstat, readdir, readFile, realpath, rm } from 'node:fs/promises'
+import { join, resolve, sep } from 'node:path'
+
+import { CaseEraser } from '../trajectory/case-eraser'
+import { CliArgs } from './cli-args'
+import type { CliEnv } from './cli-env'
+
+export interface ForgetPlan {
+  caseName: string
+  eventFolder: string
+  eventFiles: number
+  eventBytes: number
+  counts: Record<string, number>
+  reports: string[]
+  keptMarks: number
+  backups: string[]
+}
+
+const USAGE = 'usage: forget <case> [--yes] [--root <eventsRoot>]'
+const NO_PROJECT = 'no such project'
+const DB_BUSY = 'the database is busy; try again in a minute'
+
+function isHostileName(name: string): boolean {
+  if (!name || name.startsWith('-')) return true
+  if (name === '.' || name === '..' || name.includes('..')) return true
+  return /[/\\\0\r\n]/.test(name)
+}
+
+function isBusyError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error)
+  return /SQLITE_BUSY|database is locked|busy/i.test(msg)
+}
+
+function sanitizeCaseFolder(caseName: string): string {
+  return caseName.replace(/[^A-Za-z0-9._-]/g, '_')
+}
+
+/** Shows what will be deleted for a project; deletes DB rows then files only with --yes. */
+export class ForgetCommand {
+  static async run(args: string[], env: CliEnv): Promise<number> {
+    const yes = args.includes('--yes')
+    const a = new CliArgs(args.filter((x) => x !== '--yes'))
+    const [caseName] = a.positional
+    if (a.positional.length > 1) {
+      env.err(USAGE)
+      return 2
+    }
+    if (caseName === undefined || isHostileName(caseName)) {
+      env.err(NO_PROJECT)
+      return 2
+    }
+
+    const eventsRoot = a.flag('--root') ?? env.eventsRoot
+    const folderName = sanitizeCaseFolder(caseName)
+    const eventFolder = await ForgetCommand.resolveSafeFolder(eventsRoot, folderName)
+    if (!eventFolder) {
+      env.err(NO_PROJECT)
+      return 2
+    }
+
+    const { files: eventFiles, bytes: eventBytes } = await ForgetCommand.measureFolder(eventFolder)
+    const reports = await ForgetCommand.findReports(env.pipelineDir, folderName)
+    const backups = await ForgetCommand.findBackups(env.pipelineDir, folderName)
+    const fileMarks = await ForgetCommand.countFileMarks(env.pipelineDir, caseName, folderName)
+
+    const dbPath = join(env.pipelineDir, 'trajectories.db')
+    const hasDb = existsSync(dbPath)
+    let counts: Record<string, number> = {}
+    let dbMarks = 0
+
+    if (hasDb && !yes) {
+      let db: Database | null = null
+      try {
+        db = new Database(dbPath, { readonly: true })
+        const plan = new CaseEraser(db, { eventsRoot }).plan(caseName)
+        counts = plan.counts
+        dbMarks = plan.keptMarks
+      } catch (e) {
+        if (isBusyError(e)) {
+          env.err(DB_BUSY)
+          return 1
+        }
+        throw e
+      } finally {
+        db?.close()
+      }
+    }
+
+    const plan: ForgetPlan = {
+      caseName,
+      eventFolder,
+      eventFiles,
+      eventBytes,
+      counts,
+      reports,
+      keptMarks: fileMarks + dbMarks,
+      backups,
+    }
+
+    if (!yes) {
+      ForgetCommand.printPlan(plan, env)
+      env.out('nothing deleted; run again with --yes to delete this')
+      return 2
+    }
+
+    // With --yes: open read-write and delete DB rows FIRST before touching event folder.
+    if (hasDb) {
+      let db: Database | null = null
+      try {
+        db = new Database(dbPath)
+        db.run('PRAGMA busy_timeout = 0')
+        const erased = new CaseEraser(db, { eventsRoot }).erase(caseName)
+        plan.counts = erased.counts
+        plan.keptMarks = fileMarks + erased.keptMarks
+      } catch (e) {
+        if (isBusyError(e)) {
+          env.err(DB_BUSY)
+          return 1
+        }
+        env.err(e instanceof Error ? e.message : String(e))
+        return 1
+      } finally {
+        db?.close()
+      }
+    }
+
+    ForgetCommand.printPlan(plan, env)
+
+    try {
+      // rm recursive removes symlinks without following targets outside eventsRoot.
+      await rm(eventFolder, { recursive: true, force: true })
+    } catch (e) {
+      env.err(`database rows were removed, but event folder removal failed (the next ingest will re-import it): ${e instanceof Error ? e.message : String(e)}`)
+      return 1
+    }
+
+    for (const reportPath of plan.reports) {
+      await rm(reportPath, { recursive: true, force: true }).catch(() => undefined)
+    }
+
+    env.out('deleted')
+    return 0
+  }
+
+  private static printPlan(plan: ForgetPlan, env: CliEnv): void {
+    env.out(`event folder: ${plan.eventFolder} (${plan.eventFiles} files, ${plan.eventBytes} bytes)`)
+    const rowEntries = Object.entries(plan.counts)
+    env.out(rowEntries.length === 0
+      ? 'database rows: none'
+      : `database rows: ${rowEntries.map(([t, n]) => `${t} ${n}`).join(', ')}`)
+    env.out(plan.reports.length === 0
+      ? 'reports: none'
+      : `reports: ${plan.reports.join(', ')}`)
+    env.out(`kept: ${plan.keptMarks} marked steps (yours, reused across projects)`)
+    if (plan.backups.length > 0) {
+      env.out(`backups that still hold this project: ${plan.backups.join(', ')}`)
+      env.out('backups are not changed; delete them by hand if you want them gone')
+    }
+    env.out('browser local storage (saved groups, theme choice) stays in the browser')
+  }
+
+  private static async resolveSafeFolder(eventsRoot: string, folderName: string): Promise<string | null> {
+    let realRoot: string
+    try {
+      realRoot = await realpath(eventsRoot)
+    } catch {
+      return null
+    }
+    const candidate = resolve(eventsRoot, folderName)
+    let st
+    try {
+      st = await lstat(candidate)
+    } catch {
+      return null
+    }
+    if (st.isSymbolicLink() || !st.isDirectory()) return null
+    let realCandidate: string
+    try {
+      realCandidate = await realpath(candidate)
+    } catch {
+      return null
+    }
+    if (!realCandidate.startsWith(realRoot + sep)) return null
+    return candidate
+  }
+
+  private static async measureFolder(dir: string): Promise<{ files: number; bytes: number }> {
+    let files = 0
+    let bytes = 0
+    let entries: string[]
+    try {
+      entries = await readdir(dir)
+    } catch {
+      return { files, bytes }
+    }
+    for (const entry of entries) {
+      const full = join(dir, entry)
+      const st = await lstat(full)
+      if (st.isSymbolicLink()) {
+        files++
+      } else if (st.isDirectory()) {
+        const sub = await ForgetCommand.measureFolder(full)
+        files += sub.files
+        bytes += sub.bytes
+      } else if (st.isFile()) {
+        files++
+        bytes += st.size
+      }
+    }
+    return { files, bytes }
+  }
+
+  private static async findReports(pipelineDir: string, folderName: string): Promise<string[]> {
+    const candidates = [
+      join(pipelineDir, 'viewer', `${folderName}.html`),
+      join(pipelineDir, 'viewer', `${folderName}.md`),
+      join(pipelineDir, 'reports', folderName),
+    ]
+    return candidates.filter((p) => existsSync(p))
+  }
+
+  private static async findBackups(pipelineDir: string, folderName: string): Promise<string[]> {
+    const backupsDir = join(pipelineDir, 'backups')
+    let entries: string[]
+    try {
+      entries = await readdir(backupsDir)
+    } catch {
+      return []
+    }
+    const found: string[] = []
+    for (const name of entries.sort()) {
+      if (!name.startsWith('events-')) continue
+      const target = join(backupsDir, name, folderName)
+      if (existsSync(target)) found.push(join(backupsDir, name))
+    }
+    return found
+  }
+
+  private static async countFileMarks(pipelineDir: string, caseName: string, folderName: string): Promise<number> {
+    try {
+      const raw = await readFile(join(pipelineDir, 'judge-samples.json'), 'utf8')
+      const parsed = JSON.parse(raw) as { samples?: unknown }
+      if (!Array.isArray(parsed.samples)) return 0
+      return parsed.samples.filter((s) => {
+        if (typeof s !== 'object' || s === null) return false
+        const project = (s as Record<string, unknown>).project
+        return project === caseName || project === folderName
+      }).length
+    } catch {
+      return 0
+    }
+  }
+}
