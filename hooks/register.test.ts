@@ -13,9 +13,10 @@ function world(on: any, manifest: string) {
     [MANIFEST]: manifest,
   }
   const commands: string[] = []
-  const reached = { count: 0, homeFails: false }
+  const reached = { count: 0, homeFails: false, homeReads: 0, fileReads: 0, paths: [] as string[] }
   mock.clock(on)
   on('env.get', () => {
+    reached.homeReads++
     if (reached.homeFails) throw new Error('boom')
     return { value: '/home/u' }
   })
@@ -29,6 +30,8 @@ function world(on: any, manifest: string) {
   on('session.info', () => ({ value: { transcriptPath: TRANSCRIPT } }))
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
   on('fs.read', (_: unknown, e: { path: string; offset?: number }) => {
+    reached.fileReads++
+    reached.paths.push(e.path)
     const text = files[e.path]
     if (text === undefined) throw new Error('missing')
     return { value: e.offset ? text.slice(e.offset) : text }
@@ -126,4 +129,16 @@ test('P-08: a guard that fails lets the call through', async ($, on) => {
   const out = await $.tool.call({ tool: 'Edit', file_path: LOG, old_string: 'a', new_string: 'b' })
   expect(out).toEqual({ result: {} })
   expect(w.reached.count).toBe(before + 1)
+})
+
+test('P-08 cost: a call that does not name the log reads neither HOME nor any file', async ($, on) => {
+  const w = world(on, 'Stage: Requirements')
+  await $.session.start(start)
+  const home = w.reached.homeReads
+  const files = w.reached.paths.length
+  for (let i = 0; i < 20; i++) await $.tool.call({ tool: 'Read', file_path: '/x' } as any)
+  await $.tool.call({ tool: 'Bash', command: 'ls' } as any)
+  expect(w.reached.homeReads).toBe(home)
+  // start-up work still finishing in the background reads these; a tool call reads nothing else
+  expect(w.reached.paths.slice(files).filter((p) => !p.endsWith('/process-config.json') && !p.endsWith('/PROJECT_MANIFEST.md'))).toEqual([])
 })

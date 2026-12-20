@@ -2,6 +2,7 @@ const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const WRITERS = new Set(['rm', 'mv', 'cp', 'truncate', 'tee', 'dd', 'shred', 'ln', 'chmod', 'chown', 'rsync', 'install', 'python', 'python3', 'node', 'bun'])
 const OWN_COMMANDS = new Set(['view', 'flags', 'proposals', 'compare', 'export', 'totals', 'demo', 'migrate', 'restore', 'query', 'backfill'])
 const WRAPPERS = new Set(['sudo', 'env'])
+const LOG_TAIL = '/.claude/pipeline/events'
 
 /** Collapses `.`, `..` and repeated slashes. A relative path resolves against `/`. (A hooks module cannot import node:path.) */
 function normalize(path: string): string {
@@ -22,6 +23,17 @@ export class LogGuard {
   constructor(home: string) {
     this.root = normalize(`${home}/.claude/pipeline/events`)
     this.spellings = [this.root, '~/.claude/pipeline/events', '$HOME/.claude/pipeline/events', '${HOME}/.claude/pipeline/events']
+  }
+
+  /** False when no home folder could make `check` refuse this call, so the caller need not look the home up. Never false for a call `check` would refuse. */
+  static mayTouch(tool: string, input: unknown): boolean {
+    if (typeof input !== 'object' || input === null) return false
+    const fields = input as Record<string, unknown>
+    if (EDIT_TOOLS.has(tool)) {
+      const path = typeof fields.file_path === 'string' ? fields.file_path : fields.notebook_path
+      return typeof path === 'string' && normalize(path).includes(LOG_TAIL)
+    }
+    return tool === 'Bash' && typeof fields.command === 'string' && fields.command.includes(LOG_TAIL.slice(1))
   }
 
   /** a reason to refuse the call, or null to allow it */

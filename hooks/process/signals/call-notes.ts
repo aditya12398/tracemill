@@ -41,6 +41,12 @@ export class CallNotes implements SignalNotes {
     if (this.notes.size > MAX_NOTES) this.notes.delete(this.notes.keys().next().value as string)
   }
 
+  /** Whether `ran` would record anything: lets the caller skip reading the clock for a call nobody asked about. */
+  awaitsRun(toolUseId: string | undefined): boolean {
+    const note = toolUseId ? this.notes.get(toolUseId) : undefined
+    return note?.asked !== undefined && note.ranAt === undefined
+  }
+
   ran(ts: number, toolUseId: string | undefined): void {
     const note = toolUseId ? this.notes.get(toolUseId) : undefined
     if (note?.asked) note.ranAt = ts

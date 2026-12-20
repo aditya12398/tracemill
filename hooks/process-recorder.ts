@@ -100,6 +100,15 @@ export class HookRecorder {
     }
   }
 
+  /** Whether a run of this call is worth a timestamp (see CallNotes.awaitsRun). */
+  awaitsRun(toolUseId: string | undefined): boolean {
+    try {
+      return this.notes?.awaitsRun(toolUseId) ?? false
+    } catch {
+      return false
+    }
+  }
+
   onToolRun(ts: number, e: { tool_use_id?: string }): void {
     try {
       this.notes?.ran(ts, e?.tool_use_id)

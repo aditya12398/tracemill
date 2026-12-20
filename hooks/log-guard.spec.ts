@@ -80,3 +80,36 @@ describe('log guard: other input', () => {
     expect(guard.check('mcp__x__y', { file_path: LOG, command: `rm ${LOG}` })).toBeNull()
   })
 })
+
+describe('log guard: mayTouch (the cheap check before the home folder is looked up)', () => {
+  const calls: [string, unknown][] = [
+    ['Edit', { file_path: LOG }],
+    ['Edit', { file_path: `${R}/../events/x` }],
+    ['Write', { file_path: R }],
+    ['NotebookEdit', { notebook_path: LOG }],
+    ['Bash', { command: `rm ${LOG}` }],
+    ['Bash', { command: `echo x > ${LOG}` }],
+    ['Bash', { command: 'rm ~/.claude/pipeline/events/c/s.jsonl' }],
+    ['Bash', { command: 'rm $HOME/.claude/pipeline/events/c/s.jsonl' }],
+    ['Bash', { command: 'sed -i s/a/b/ ${HOME}/.claude/pipeline/events/c/s.jsonl' }],
+    ['Edit', { file_path: `${HOME}/a/.claude/x/../pipeline/events/y` }],
+    ['Edit', { file_path: `${HOME}/project/x.ts` }],
+    ['Read', { file_path: LOG }],
+    ['Bash', { command: 'ls' }],
+    ['Bash', { command: `cat ${LOG}` }],
+    ['Edit', null],
+  ]
+
+  test('is true for every call the guard refuses', () => {
+    for (const [tool, input] of calls) {
+      if (guard.check(tool, input) !== null) expect(LogGuard.mayTouch(tool, input)).toBe(true)
+    }
+  })
+
+  test('is false for ordinary calls', () => {
+    expect(LogGuard.mayTouch('Read', { file_path: '/x' })).toBe(false)
+    expect(LogGuard.mayTouch('Edit', { file_path: `${HOME}/project/x.ts` })).toBe(false)
+    expect(LogGuard.mayTouch('Bash', { command: 'ls -la' })).toBe(false)
+    expect(LogGuard.mayTouch('Edit', null)).toBe(false)
+  })
+})

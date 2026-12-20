@@ -187,7 +187,8 @@ export const register: Register = on => {
   })
 
   on('tool.run', async ($, e, next) => {
-    await quietly(async () => recorder.onToolRun(await $.clock.now(), e))
+    // the clock is read only for a call that was asked about: that is the only one a run time is kept for
+    if (recorder.awaitsRun(e.tool_use_id)) await quietly(async () => recorder.onToolRun(await $.clock.now(), e))
     return next(e)
   })
 
@@ -195,8 +196,12 @@ export const register: Register = on => {
     // the event log is append-only for the agent; a guard that fails must allow the call
     let reason: string | null = null
     try {
-      const home = (await $.env.get('HOME')) ?? ''
-      if (home !== '') reason = new LogGuard(home).check(e.tool, 'input' in e ? e.input : e)
+      const input = 'input' in e ? e.input : e
+      // the home folder is only looked up for a call that names the log: most calls cost nothing here
+      if (LogGuard.mayTouch(e.tool, input)) {
+        const home = (await $.env.get('HOME')) ?? ''
+        if (home !== '') reason = new LogGuard(home).check(e.tool, input)
+      }
     } catch {
       reason = null
     }
