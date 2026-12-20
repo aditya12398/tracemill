@@ -1,0 +1,38 @@
+import type { TaskMode } from './task-mode'
+
+/** the facts the measures need about one task; taskId is task.id (`<session_id>/<task_id>`) */
+export interface TaskFacts {
+  taskId: string
+  sessionId: string
+  project: string
+  mode: TaskMode
+  typeTag: string
+  started: number
+  ended: number
+  finished: boolean
+  outcome: 'corrected' | 'failing' | 'committed' | 'none'
+  /** task.step_count */
+  steps: number
+  /** task.failed_steps */
+  failedSteps: number
+  /** identical to the counted step before it, and not failed */
+  repeatedSteps: number
+  /** distinct steps with failure_mode_id loop or rework */
+  unfocusedSteps: number
+  /** tokens_in + tokens_out, cache excluded */
+  tokens: number
+  /** task.active_ms (agent time) */
+  durationMs: number
+  /** task.corrections */
+  corrections: number
+  permissionPrompts: number
+  questions: number
+  /** git revert or git restore steps */
+  reverts: number
+  finalTests: 'pass' | 'fail' | 'none'
+  /** the task's session has at least one user_prompt step */
+  signalsRecorded: boolean
+  lastStepId: string
+  /** step ids, each at most 20 */
+  evidence: { failed: string[]; repeated: string[]; unfocused: string[]; prompts: string[]; permission: string[]; reverts: string[] }
+}
