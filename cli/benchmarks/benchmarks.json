@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "data_version": "2026-12-20.1",
+  "generated": "2026-12-20",
+  "benchmarks": [
+    {
+      "id": "swe-bench-verified",
+      "name": "SWE-bench Verified",
+      "metric": "resolved, percent",
+      "kind": "percent",
+      "description": "Share of software engineering tasks resolved by an agent against repository tests.",
+      "source_url": "https://www.swebench.com/"
+    },
+    {
+      "id": "tau-bench",
+      "name": "tau-bench",
+      "metric": "pass^k, percent",
+      "kind": "percent",
+      "description": "Share of tasks passed on every one of k repeated trials of tool-using dialogue.",
+      "source_url": "https://github.com/sierra-research/tau-bench"
+    },
+    {
+      "id": "terminal-bench-2",
+      "name": "Terminal-Bench 2.0",
+      "metric": "task accuracy, percent",
+      "kind": "percent",
+      "description": "Share of terminal tasks completed in a sandboxed shell.",
+      "source_url": "https://www.tbench.ai/"
+    },
+    {
+      "id": "metr-time-horizon",
+      "name": "METR time horizon",
+      "metric": "50% task time horizon, minutes",
+      "kind": "minutes",
+      "description": "Length of task, measured in human time, that an agent completes half the time.",
+      "source_url": "https://metr.org/"
+    }
+  ],
+  "points": [
+    {
+      "id": "swe-bench-verified-a",
+      "benchmark": "swe-bench-verified",
+      "subject": "Demo point A",
+      "value": 40,
+      "metric": "resolved, percent",
+      "kind": "percent",
+      "date": "2026-12-20",
+      "source_url": "https://www.swebench.com/",
+      "demo": true,
+      "note": "Placeholder value for layout. Not checked against the source."
+    },
+    {
+      "id": "swe-bench-verified-b",
+      "benchmark": "swe-bench-verified",
+      "subject": "Demo point B",
+      "value": 65,
+      "metric": "resolved, percent",
+      "kind": "percent",
+      "date": "2026-12-20",
+      "source_url": "https://www.swebench.com/",
+      "demo": true,
+      "note": "Placeholder value for layout. Not checked against the source."
+    },
+    {
+      "id": "tau-bench-a",
+      "benchmark": "tau-bench",
+      "subject": "Demo point A",
+      "value": 30,
+      "metric": "pass^k, percent",
+      "kind": "percent",
+      "date": "2026-12-20",
+      "source_url": "https://github.com/sierra-research/tau-bench",
+      "demo": true,
+      "note": "Placeholder value for layout. Not checked against the source."
+    },
+    {
+      "id": "tau-bench-b",
+      "benchmark": "tau-bench",
+      "subject": "Demo point B",
+      "value": 55,
+      "metric": "pass^k, percent",
+      "kind": "percent",
+      "date": "2026-12-20",
+      "source_url": "https://github.com/sierra-research/tau-bench",
+      "demo": true,
+      "note": "Placeholder value for layout. Not checked against the source."
+    },
+    {
+      "id": "terminal-bench-2-a",
+      "benchmark": "terminal-bench-2",
+      "subject": "Demo point A",
+      "value": 25,
+      "metric": "task accuracy, percent",
+      "kind": "percent",
+      "date": "2026-12-20",
+      "source_url": "https://www.tbench.ai/",
+      "demo": true,
+      "note": "Placeholder value for layout. Not checked against the source."
+    },
+    {
+      "id": "terminal-bench-2-b",
+      "benchmark": "terminal-bench-2",
+      "subject": "Demo point B",
+      "value": 50,
+      "metric": "task accuracy, percent",
+      "kind": "percent",
+      "date": "2026-12-20",
+      "source_url": "https://www.tbench.ai/",
+      "demo": true,
+      "note": "Placeholder value for layout. Not checked against the source."
+    },
+    {
+      "id": "metr-time-horizon-a",
+      "benchmark": "metr-time-horizon",
+      "subject": "Demo point A",
+      "value": 30,
+      "metric": "50% task time horizon, minutes",
+      "kind": "minutes",
+      "date": "2026-12-20",
+      "source_url": "https://metr.org/",
+      "demo": true,
+      "note": "Placeholder value for layout. Not checked against the source."
+    },
+    {
+      "id": "metr-time-horizon-b",
+      "benchmark": "metr-time-horizon",
+      "subject": "Demo point B",
+      "value": 120,
+      "metric": "50% task time horizon, minutes",
+      "kind": "minutes",
+      "date": "2026-12-20",
+      "source_url": "https://metr.org/",
+      "demo": true,
+      "note": "Placeholder value for layout. Not checked against the source."
+    }
+  ]
+}
