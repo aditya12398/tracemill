@@ -21,6 +21,7 @@ import { RestoreCommand } from './commands/restore-command'
 import { SamplesCommand } from './commands/samples-command'
 import { ProposalsCommand } from './commands/proposals-command'
 import { ViewCommand } from './commands/view-command'
+import { ReportCommand } from './commands/report-command'
 import { StatusCacheCommand } from './commands/status-cache-command'
 import { BaselinesCommand } from './commands/baselines-command'
 import { JudgeCommand } from './commands/judge-command'
@@ -37,6 +38,7 @@ const USAGE = [
   '  bun cli/main.ts backfill --recent <days> [--max <n>]',
   '  bun cli/main.ts totals --root <eventsRoot> --case <name> [--until <ISO time>]',
   '  bun cli/main.ts view <case> [--root <eventsRoot>] [--out <file>] [--compare <case2>]',
+  '  bun cli/main.ts report [<case>] [--root <eventsRoot>] [--db <path>] [--out <file>] [--demo]',
   '  bun cli/main.ts demo [--out <file>]',
   '  bun cli/main.ts flags <case> [--root <eventsRoot>]',
   '  bun cli/main.ts proposals <case> [--root <eventsRoot>]',
@@ -161,6 +163,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'backfill') return rest.includes('--recent') ? ImportRecentCommand.run(rest, viewerEnv(rest), `${home}/.claude/projects`, TEMP_FOLDERS) : backfill(rest)
   if (command === 'totals') return totals(rest)
   if (command === 'view') return ViewCommand.run(rest, viewerEnv(rest))
+  if (command === 'report') return ReportCommand.run(rest, viewerEnv(rest))
   if (command === 'demo') return DemoCommand.run(rest, viewerEnv(rest))
   if (command === 'flags') return FlagsCommand.run(rest, viewerEnv(rest))
   if (command === 'proposals') return ProposalsCommand.run(rest, viewerEnv(rest))

@@ -1,0 +1,215 @@
+import { Dom } from '../../viewer/client/dom'
+import { EventExport } from '../../../hooks/process/analysis/event-export'
+import type { SessionRow } from '../../viewer/client/session-list'
+import type { ProcessEvent } from '../../../hooks/process/event'
+import type { ReportData } from '../report-data'
+import { ReportRouter } from './report-router'
+import { ReportSessionPicker } from './report-session-picker'
+import { ReportThemeSwitch } from './report-theme-switch'
+import type { ReportMenu, ReportPeriod, ReportState } from './report-state'
+import { SearchPopover } from './search-popover'
+
+export class HeaderMenus {
+  constructor(
+    private readonly state: ReportState,
+    private readonly data: ReportData,
+    private readonly events: ProcessEvent[],
+    private readonly onNavigate: (hash: string) => void,
+    private readonly onRerender: () => void,
+  ) {}
+
+  renderHeaderButtons(host: HTMLElement, overlay: HTMLElement): void {
+    const searchBtn = this.menuButton('Search', 'search', overlay, (p) => this.drawSearch(p))
+    const exportBtn = this.menuButton('Export ▾', 'export', overlay, (p) => this.drawExport(p))
+    const settingsBtn = this.menuButton('Settings ▾', 'settings', overlay, (p) => this.drawSettings(p))
+    host.appendChild(searchBtn)
+    host.appendChild(exportBtn)
+    host.appendChild(settingsBtn)
+    host.appendChild(ReportThemeSwitch.button())
+  }
+
+  renderSectionButtons(host: HTMLElement, overlay: HTMLElement, rows: SessionRow[], chosen: string[], onSessions: (ids: string[]) => void): void {
+    const label = chosen.length ? `${chosen.length} of ${rows.length} ▾` : `All ${rows.length} ▾`
+    const sessionsBtn = this.menuButton(`Sessions ${label}`, 'sessions', overlay, (p) => {
+      p.setAttribute('class', 'tm-popover tm-popover-wide')
+      new ReportSessionPicker(rows, chosen, this.data.caseName, this.state, (ids) => {
+        this.state.set({ openMenu: null })
+        onSessions(ids)
+      }).render(p)
+    })
+    const filtersBtn = this.menuButton('Filters ▾', 'filters', overlay, (p) => this.drawFilters(p))
+    host.appendChild(sessionsBtn)
+    host.appendChild(filtersBtn)
+  }
+
+  private menuButton(text: string, id: Exclude<ReportMenu, null>, overlay: HTMLElement, draw: (panel: HTMLElement) => void): HTMLElement {
+    const btn = Dom.el('button', {
+      type: 'button',
+      class: 'tm-hdr-btn',
+      'data-control': id,
+      'aria-expanded': String(this.state.openMenu === id),
+      'aria-haspopup': 'true',
+    }, text)
+    const panel = Dom.el('div', { class: 'tm-popover', role: 'dialog', 'data-menu': id })
+    if (this.state.openMenu === id) draw(panel)
+    else panel.setAttribute('hidden', '')
+    overlay.appendChild(panel)
+    btn.addEventListener('click', (e: Event) => {
+      e?.stopPropagation?.()
+      const next = this.state.openMenu === id ? null : id
+      this.state.set({ openMenu: next })
+      this.onRerender()
+    })
+    return btn
+  }
+
+  private drawSearch(panel: HTMLElement): void {
+    const input = Dom.el('input', { type: 'search', class: 'tm-pop-input', placeholder: 'Search prompts, commands, files', value: this.state.searchQuery }) as HTMLInputElement
+    const results = Dom.el('div')
+    const renderHits = (q: string): void => {
+      Dom.clear(results)
+      const hits = SearchPopover.matches(q, this.data, this.events)
+      if (!q.trim()) {
+        results.appendChild(Dom.el('p', { class: 'tm-pop-note' }, 'Searches prompts, commands and files in the sessions you picked.'))
+        return
+      }
+      if (hits.length === 0) {
+        results.appendChild(Dom.el('p', { class: 'tm-pop-note' }, 'No matches in the selected sessions.'))
+        return
+      }
+      for (const h of hits) {
+        const a = Dom.el('a', { class: 'tm-pop-link', href: ReportRouter.link('work', 'event', h.eventId) },
+          Dom.el('span', {}, Dom.el('strong', {}, `${h.kind} `), h.text),
+          Dom.el('span', { class: 'tm-muted' }, `${h.sessionShort} ${h.time}`))
+        a.addEventListener('click', () => {
+          this.state.set({ openMenu: null })
+          this.onNavigate(ReportRouter.link('work', 'event', h.eventId))
+        })
+        results.appendChild(a)
+      }
+    }
+    input.addEventListener('input', () => {
+      this.state.searchQuery = input.value ?? ''
+      renderHits(this.state.searchQuery)
+    })
+    panel.appendChild(input)
+    panel.appendChild(results)
+    renderHits(this.state.searchQuery)
+  }
+
+  private drawExport(panel: HTMLElement): void {
+    panel.appendChild(Dom.el('p', { class: 'tm-pop-title' }, 'Export'))
+    const copyLlm = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Copy for an LLM')
+    copyLlm.addEventListener('click', () => {
+      const text = `${this.data.caseName} · ${this.data.periodLabel}\nScore: ${this.data.score?.composite ?? '—'} (${this.data.score?.grade ?? '—'})\nEvents: ${this.events.length}`
+      HeaderMenus.copy(text)
+      copyLlm.textContent = 'Copied for an LLM'
+    })
+    const dlMd = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Download .md')
+    dlMd.addEventListener('click', () => HeaderMenus.download(`${this.data.caseName || 'tracemill'}.md`, 'text/markdown', `# ${this.data.caseName}\n\nEvents: ${this.events.length}\n`))
+    const dlCsv = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Download CSV')
+    dlCsv.addEventListener('click', () => HeaderMenus.download(`${this.data.caseName || 'tracemill'}.csv`, 'text/csv', EventExport.csv(this.events, this.data.config, false)))
+    const dlXes = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Download XES (process mining)')
+    dlXes.addEventListener('click', () => HeaderMenus.download(`${this.data.caseName || 'tracemill'}.xes`, 'application/xml', EventExport.xes(this.events, this.data.config, false, [])))
+    const copyMethod = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Copy the score method for an LLM')
+    copyMethod.addEventListener('click', () => {
+      HeaderMenus.copy('axis_i = curve(x_i, your 30-day history) 0 to 100\nscore = sum(w_i * axis_i) / sum(w_i)')
+      copyMethod.textContent = 'Copied score method'
+    })
+    panel.appendChild(copyLlm)
+    panel.appendChild(dlMd)
+    panel.appendChild(dlCsv)
+    panel.appendChild(dlXes)
+    panel.appendChild(copyMethod)
+    panel.appendChild(Dom.el('p', { class: 'tm-pop-note' }, 'Reports contain your prompt text. Read them before you share.'))
+  }
+
+  private drawSettings(panel: HTMLElement): void {
+    panel.appendChild(Dom.el('p', { class: 'tm-pop-title' }, 'Settings'))
+    const navRow = (label: string, right: string, section: string): HTMLElement => {
+      const a = Dom.el('a', { class: 'tm-pop-link', href: ReportRouter.link('settings', section) },
+        Dom.el('span', {}, label),
+        Dom.el('span', { class: 'tm-muted' }, right))
+      a.addEventListener('click', () => {
+        this.state.set({ openMenu: null })
+        this.onNavigate(ReportRouter.link('settings', section))
+      })
+      return a
+    }
+    panel.appendChild(navRow('AI check judge', `${this.data.judge.activeLabel || 'Not set'} ›`, 'judge'))
+    panel.appendChild(navRow('Thresholds', '›', 'thresholds'))
+    panel.appendChild(navRow('Privacy and data', '›', 'privacy'))
+    panel.appendChild(navRow('Agent access and trajectories', '›', 'access'))
+    const themeSel = Dom.el('select', { 'aria-label': 'Theme' }) as HTMLSelectElement
+    for (const [v, l] of [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']] as const) {
+      themeSel.appendChild(Dom.el('option', { value: v }, l))
+    }
+    themeSel.addEventListener('change', () => {
+      const v = themeSel.value as 'system' | 'light' | 'dark'
+      ReportThemeSwitch.setTheme(v)
+    })
+    panel.appendChild(Dom.el('div', { class: 'tm-pop-row' }, Dom.el('span', {}, 'Theme'), themeSel))
+    panel.appendChild(Dom.el('div', { class: 'tm-pop-row tm-muted' }, Dom.el('span', {}, 'Trust (planned)'), Dom.el('span', {}, 'Wave H')))
+  }
+
+  private drawFilters(panel: HTMLElement): void {
+    panel.appendChild(Dom.el('p', { class: 'tm-pop-title' }, 'Filters'))
+    const stages = ['All', ...new Set(this.events.map((e) => e.stage).filter(Boolean))]
+    const stageSel = Dom.el('select', { 'aria-label': 'Stage' }) as HTMLSelectElement
+    for (const s of stages) {
+      const opt = Dom.el('option', { value: s === 'All' ? '' : s }, s)
+      if ((this.state.filter.stage ?? '') === (s === 'All' ? '' : s)) opt.setAttribute('selected', 'selected')
+      stageSel.appendChild(opt)
+    }
+    const kindSel = Dom.el('select', { 'aria-label': 'Kind of problem' }) as HTMLSelectElement
+    for (const [v, l] of [['', 'All'], ['friction', 'Friction'], ['rework', 'Rework'], ['loop', 'Loop']] as const) {
+      const opt = Dom.el('option', { value: v }, l)
+      if ((this.state.filter.problem ?? '') === v) opt.setAttribute('selected', 'selected')
+      kindSel.appendChild(opt)
+    }
+    const periodSel = Dom.el('select', { 'aria-label': 'Period' }) as HTMLSelectElement
+    for (const [v, l] of [['30d', 'Last 30 days'], ['7d', 'Last 7 days'], ['all', 'All history']] as const) {
+      const opt = Dom.el('option', { value: v }, l)
+      if (this.state.period === v) opt.setAttribute('selected', 'selected')
+      periodSel.appendChild(opt)
+    }
+    panel.appendChild(Dom.el('div', { class: 'tm-pop-row' }, Dom.el('span', {}, 'Stage'), stageSel))
+    panel.appendChild(Dom.el('div', { class: 'tm-pop-row' }, Dom.el('span', {}, 'Kind of problem'), kindSel))
+    panel.appendChild(Dom.el('div', { class: 'tm-pop-row' }, Dom.el('span', {}, 'Type of task'), Dom.el('span', { class: 'tm-muted' }, this.state.taskType ?? 'All')))
+    panel.appendChild(Dom.el('div', { class: 'tm-pop-row' }, Dom.el('span', {}, 'Period'), periodSel))
+    const clearBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, 'Clear all')
+    clearBtn.addEventListener('click', () => {
+      this.state.set({ filter: {}, taskType: null, period: '30d', openMenu: null })
+      this.onRerender()
+    })
+    const applyBtn = Dom.el('button', { type: 'button', class: 'tm-btn-primary' }, 'Show results')
+    applyBtn.addEventListener('click', () => {
+      const filter = { ...this.state.filter }
+      if (stageSel.value) filter.stage = stageSel.value
+      else delete filter.stage
+      if (kindSel.value) filter.problem = kindSel.value
+      else delete filter.problem
+      this.state.set({ filter, period: (periodSel.value || '30d') as ReportPeriod, openMenu: null })
+      this.onRerender()
+    })
+    panel.appendChild(Dom.el('div', { class: 'tm-pop-row' }, clearBtn, applyBtn))
+  }
+
+  static copy(text: string): void {
+    try {
+      void navigator?.clipboard?.writeText(text)
+    } catch {
+      /* offline clipboard fallback ignored in headless DOM */
+    }
+  }
+
+  static download(filename: string, mime: string, content: string): void {
+    if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return
+    const url = URL.createObjectURL(new Blob([content], { type: mime }))
+    const a = Dom.el('a', { href: url, download: filename })
+    document.body?.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  }
+}

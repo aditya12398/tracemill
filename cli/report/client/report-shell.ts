@@ -1,0 +1,163 @@
+import { Dom } from '../../viewer/client/dom'
+import { EventFilter } from '../../../hooks/process/analysis/event-filter'
+import { SessionList } from '../../viewer/client/session-list'
+import type { ReportData, ReportTab } from '../report-data'
+import { HeaderMenus } from './header-menus'
+import type { PageContext, PageRegistry } from './page-registry'
+import { ReportRouter } from './report-router'
+import { ReportState } from './report-state'
+
+const TOP_TABS: Array<{ id: ReportTab; label: string; section?: string }> = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'score', label: 'Score', section: 'score' },
+  { id: 'work', label: 'Work', section: 'flow' },
+  { id: 'problems', label: 'Problems', section: 'causes' },
+  { id: 'compare', label: 'Compare', section: 'setups' },
+]
+
+const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>> = {
+  score: [
+    { id: 'score', label: 'Score' },
+    { id: 'benchmarks', label: 'Benchmarks' },
+    { id: 'method', label: 'Method' },
+  ],
+  work: [
+    { id: 'flow', label: 'Flow' },
+    { id: 'tasks', label: 'Tasks' },
+    { id: 'paths', label: 'Paths' },
+    { id: 'helpers', label: 'Helpers' },
+  ],
+  problems: [
+    { id: 'causes', label: 'Causes and fixes' },
+    { id: 'findings', label: 'All findings' },
+    { id: 'files', label: 'Files' },
+    { id: 'rules', label: 'Rules' },
+  ],
+  compare: [
+    { id: 'setups', label: 'Setups' },
+    { id: 'runs', label: 'Runs' },
+    { id: 'cost', label: 'Cost' },
+  ],
+}
+
+export class ReportShell {
+  private static readonly states = new WeakMap<object, ReportState>()
+
+  static render(root: HTMLElement, data: ReportData, registry?: PageRegistry): void {
+    const hash = typeof location === 'undefined' ? '' : location.hash
+    const route = ReportRouter.parse(hash)
+    const state = ReportShell.states.get(root) ?? new ReportState()
+    ReportShell.states.set(root, state)
+    state.clearListeners()
+
+    const navigate = (nextHash: string): void => {
+      if (typeof location !== 'undefined') location.hash = nextHash
+      ReportShell.render(root, data, registry)
+    }
+    const rerender = (): void => ReportShell.render(root, data, registry)
+
+    Dom.clear(root)
+    root.setAttribute('class', 'tm-app')
+
+    const allRows = SessionList.rows(data.events, data.sessionNames, data.sessionBranches, data.config.thresholds.idleMs)
+    const chosen = state.sessions.filter((id) => allRows.some((r) => r.id === id))
+    const sessionEvents = chosen.length ? data.events.filter((e) => chosen.includes(e.session_id)) : data.events
+    const filteredEvents = EventFilter.apply(sessionEvents, state.filter)
+
+    const subtitleText = [data.caseName, data.periodLabel].filter(Boolean).join(' · ')
+    const brand = Dom.el('div', { class: 'tm-brand' },
+      Dom.el('h1', {}, 'Tracemill Report and Eval'),
+      Dom.el('span', { class: 'tm-subtitle', title: subtitleText }, subtitleText))
+
+    const tabsNav = Dom.el('nav', { class: 'tm-tabs', role: 'tablist', 'aria-label': 'Report tabs' })
+    for (const t of TOP_TABS) {
+      const active = route.tab === t.id
+      const href = ReportRouter.link(t.id, t.section)
+      const a = Dom.el('a', {
+        class: active ? 'tm-tab active' : 'tm-tab',
+        href,
+        role: 'tab',
+        'aria-selected': String(active),
+      }, t.label)
+      tabsNav.appendChild(a)
+    }
+
+    const hdrControls = Dom.el('div', { class: 'tm-hdr-controls' })
+    const header = Dom.el('header', { class: 'tm-top' }, brand, tabsNav, hdrControls)
+    root.appendChild(header)
+
+    const overlay = Dom.el('div', { class: 'tm-overlay' })
+    const menus = new HeaderMenus(state, data, filteredEvents, navigate, rerender)
+    menus.renderHeaderButtons(hdrControls, overlay)
+
+    const sectionDefs = SECTIONS[route.tab]
+    if (sectionDefs && data.events.length > 0) {
+      const secLinks = Dom.el('nav', { class: 'tm-section-links', 'aria-label': 'Section tabs' })
+      const effectiveSection = ReportShell.effectiveSection(route.tab, route.section)
+      for (const s of sectionDefs) {
+        const active = effectiveSection === s.id
+        secLinks.appendChild(Dom.el('a', {
+          class: active ? 'tm-section-link active' : 'tm-section-link',
+          href: ReportRouter.link(route.tab, s.id),
+          'aria-current': active ? 'page' : 'false',
+        }, s.label))
+      }
+      const secControls = Dom.el('div', { class: 'tm-section-controls' })
+      menus.renderSectionButtons(secControls, overlay, allRows, chosen, (ids) => {
+        state.set({ sessions: ids })
+        rerender()
+      })
+      root.appendChild(Dom.el('div', { class: 'tm-sections' }, secLinks, secControls))
+    }
+
+    root.appendChild(overlay)
+
+    const content = Dom.el('main', { class: 'tm-content' })
+    root.appendChild(content)
+
+    if (data.demo) {
+      content.appendChild(Dom.el('div', { class: 'tm-banner info', role: 'status' },
+        Dom.el('span', {}, Dom.el('strong', {}, 'Demo data · '), 'You are looking at a sample project. Nothing here is yours.')))
+    }
+    if (data.truncated) {
+      content.appendChild(Dom.el('div', { class: 'tm-banner', role: 'status' },
+        `Showing the most recent ${data.truncated.shown} of ${data.truncated.total} events. The log is not changed.`))
+    }
+
+    const ctx: PageContext = { data, events: filteredEvents, route, state, navigate, rerender }
+
+    if (typeof window !== 'undefined') {
+      window.onkeydown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && state.openMenu !== null) {
+          state.set({ openMenu: null })
+          rerender()
+        }
+      }
+      window.onhashchange = () => ReportShell.render(root, data, registry)
+    }
+
+    content.addEventListener('click', () => {
+      if (state.openMenu !== null) {
+        state.set({ openMenu: null })
+        rerender()
+      }
+    })
+
+    if (data.events.length === 0 && route.tab !== 'settings') {
+      if (registry?.firstRun) registry.firstRun(content, ctx)
+      else content.appendChild(Dom.el('p', { class: 'tm-placeholder' }, 'Nothing recorded for this project yet'))
+      return
+    }
+
+    const renderer = registry?.get(route.tab, route.section)
+    if (renderer) renderer(content, ctx)
+    else content.appendChild(Dom.el('p', { class: 'tm-placeholder' }, `${route.tab} · ${route.section}`))
+  }
+
+  private static effectiveSection(tab: ReportTab, section: string): string {
+    if (tab === 'work' && (section === 'step')) return 'flow'
+    if (tab === 'work' && (section === 'event')) return 'tasks'
+    if (tab === 'work' && (section === 'agent')) return 'helpers'
+    return section
+  }
+}

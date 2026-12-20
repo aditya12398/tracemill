@@ -1,0 +1,122 @@
+import type { AppliedRule } from '../../hooks/process/analysis/rule-effect'
+import type { ProcessConfig } from '../../hooks/process/config'
+import type { ProcessEvent } from '../../hooks/process/event'
+import type { BenchmarkFile } from '../benchmarks/benchmark-types'
+import type { FixOption } from '../fixes/fix-option'
+import type { HotspotReport } from '../hotspots/hotspot-types'
+import type { QueryAnswer } from '../query/query-types'
+import type { ScoreResult } from '../score/score-result'
+import type { TaskMode } from '../score/task-mode'
+
+export type ReportTab = 'overview' | 'score' | 'work' | 'problems' | 'compare' | 'settings'
+
+export interface ReportRoute {
+  tab: ReportTab
+  section: string
+  id?: string
+  query?: Record<string, string>
+}
+
+export interface FailureModeSummary {
+  id: string
+  name: string
+  summary: string
+  count: number
+  sessions: number
+  rateLabel: string
+  lostMs: number
+  tokens: number
+  why: string[]
+  whySource: string
+  whyTokens: number
+  lowConfidence: boolean
+  handcheckNote?: string
+  sampleEvents: Array<{ id: string; time: string; tool: string; target: string; outcome: string }>
+  fixOptions: FixOption[]
+}
+
+export interface JudgeDisplayRow {
+  id: 'local' | 'claude' | 'hosted' | 'endpoint'
+  name: string
+  subtitle: string
+  licence: string
+  runsWhere: string
+  cost: string
+  testedRight: number | null
+  testedOf: number | null
+}
+
+export interface JudgeStatusSnapshot {
+  active: string
+  activeLabel: string
+  localFound: string | null
+  rows: JudgeDisplayRow[]
+  tokensUsed: number
+}
+
+export interface ReportHealth {
+  logUnreadable?: string
+  recorderOff?: boolean
+  logGap?: { from: number; to: number }
+  importing?: { done: number; total: number }
+}
+
+export interface ReportDbStats {
+  path: string
+  sizeBytes: number
+  steps: number
+  tasks: number
+  sessions: number
+  migratedFrom080: boolean
+}
+
+export interface ReportBuildInput {
+  caseName: string
+  periodLabel: string
+  dbPath: string
+  events: ProcessEvent[]
+  config: ProcessConfig
+  dismissed: string[]
+  applied?: AppliedRule[]
+  sessionNames?: Record<string, string>
+  sessionBranches?: Record<string, string>
+  generatedAt: number
+  maxEvents: number
+  other?: { caseName: string; events: ProcessEvent[] }
+  cliPath: string
+  eventsRoot: string
+  pipelineDir: string
+  health?: ReportHealth
+  demo?: boolean
+}
+
+export interface ReportData {
+  caseName: string
+  periodLabel: string
+  generatedAt: number
+  cliPath: string
+  eventsRoot: string
+  pipelineDir: string
+  events: ProcessEvent[]
+  other?: { caseName: string; events: ProcessEvent[] }
+  config: ProcessConfig
+  dismissed: string[]
+  applied?: AppliedRule[]
+  sessionNames?: Record<string, string>
+  sessionBranches?: Record<string, string>
+  truncated: { shown: number; total: number } | null
+  score: ScoreResult | null
+  scoresByMode: Record<TaskMode, ScoreResult | null>
+  scoresByScope: { session: Record<string, ScoreResult | null>; week: Record<string, ScoreResult | null> }
+  usualScore: number | null
+  hotspots: { all: HotspotReport; d30: HotspotReport }
+  failures: QueryAnswer
+  failureModes: FailureModeSummary[]
+  benchmarks: BenchmarkFile | null
+  judge: JudgeStatusSnapshot
+  dbStats: ReportDbStats | null
+  health?: ReportHealth
+  demo: boolean
+  evidenceAudit: { shown: number; total: number; missing: string[] }
+  contentOn: boolean
+}
