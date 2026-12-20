@@ -1,0 +1,85 @@
+import { expect, test } from 'bun:test'
+
+import { ConfigKeys } from './config-keys'
+import { JudgeSettingsReader } from './judge-settings'
+import { LocalModelAllowlist } from './local-model-allowlist'
+
+const URL1 = 'https://x.example/v1'
+const plan = (name: string, args: string[], options = {}) => ConfigKeys.plan(name, args, options)
+
+test('names are the 15 table keys, sorted; unknown keys are refused', () => {
+  expect(ConfigKeys.names()).toEqual([
+    'judge', 'judge.budgetTokens', 'judge.keyEnv', 'judge.model', 'judge.url',
+    'thresholds.awayMs', 'thresholds.costMs', 'thresholds.costTokens', 'thresholds.idleMs', 'thresholds.loopCount',
+    'thresholds.loopFailures', 'thresholds.stallCalls', 'thresholds.too_few', 'viewer.autoBuild', 'viewer.openOnStart',
+  ])
+  expect(ConfigKeys.find('mapping')).toBeNull()
+  expect(() => plan('mapping', ['x'])).toThrow(`unknown setting mapping. Settings: ${ConfigKeys.names().join(', ')}`)
+  expect(() => plan('__proto__', ['x'])).toThrow('unknown setting')
+})
+
+test('whole numbers and booleans', () => {
+  expect(plan('thresholds.loopCount', ['4'])).toMatchObject({ sets: [{ path: ['thresholds', 'loopCount'], value: 4 }], send: null, summary: 'thresholds.loopCount = 4' })
+  expect(plan('thresholds.too_few', ['8']).sets[0].path).toEqual(['thresholds', 'too_few'])
+  expect(plan('thresholds.loopFailures', ['0']).sets[0].value).toBe(0)
+  for (const bad of ['abc', '-1', '1.5', '1e3', '0x10', '99999', '', ' 4', '1234567890123', '+4']) {
+    expect(() => plan('thresholds.loopCount', [bad]), bad).toThrow('thresholds.loopCount must be a whole number from 1 to 1000')
+  }
+  expect(() => plan('thresholds.loopCount', [])).toThrow('thresholds.loopCount takes one value')
+  expect(() => plan('thresholds.loopCount', ['1', '2'])).toThrow('takes one value')
+  expect(() => plan('thresholds.idleMs', ['999'])).toThrow('from 1000 to 864000000')
+  expect(plan('judge.budgetTokens', ['0']).sets[0].value).toBe(0)
+  expect(plan('viewer.autoBuild', ['false']).sets[0]).toEqual({ path: ['viewer', 'autoBuild'], value: false })
+  for (const bad of ['yes', 'True', '1', '']) expect(() => plan('viewer.autoBuild', [bad])).toThrow('viewer.autoBuild must be true or false')
+})
+
+test('judge plans and what leaves the machine', () => {
+  for (const [args, opts] of [[['claude'], {}], [['local'], {}], [['local'], { model: 'Selene-1-Mini-Llama-3.1-8B' }]] as const) {
+    expect(plan('judge', [...args], opts).send).toBeNull()
+  }
+  expect(plan('judge', ['local'], { model: 'Selene-1-Mini-Llama-3.1-8B' }).sets.map((s) => s.path.join('.'))).toEqual(['judge.kind', 'judge.model'])
+  const hosted = plan('judge', ['hosted', URL1], { keyEnv: 'X_KEY' })
+  expect(hosted.send!.where).toContain('https://x.example/v1')
+  expect(hosted.send!.where).toContain('X_KEY')
+  expect(hosted.send!.what).toContain('200 characters')
+  expect(hosted.sets.map((s) => s.path.join('.'))).toEqual(['judge.kind', 'judge.url', 'judge.keyEnv'])
+  expect(plan('judge', ['endpoint', URL1]).send).not.toBeNull()
+  expect(plan('judge', ['endpoint', 'http://localhost:1/v1']).send).not.toBeNull()
+  expect(() => plan('judge', ['hosted', 'http://x.example'], { keyEnv: 'K' })).toThrow()
+  expect(() => plan('judge', ['hosted', URL1])).toThrow('judge hosted needs --key-env NAME: the environment variable that holds your key')
+  expect(() => plan('judge', ['claude'], { model: 'x' })).toThrow('judge claude takes no options')
+  expect(() => plan('judge', ['local'], { model: 'llama3' })).toThrow('llama3 is not on the list of Apache-2.0 judge models (Selene Mini 8B, Flow Judge 3.8B)')
+  expect(() => plan('judge', [])).toThrow('judge needs one of: claude, local, hosted, endpoint')
+  expect(() => plan('judge', ['bogus'])).toThrow('judge needs one of')
+  expect(plan('judge.url', ['http://localhost:1/v1']).send).toBeNull()
+  expect(plan('judge.url', ['https://x.example/v1']).send).not.toBeNull()
+  expect(() => plan('judge.url', ['http://x.example'])).toThrow()
+  expect(plan('judge.model', ['my-model:1b']).sets[0].value).toBe('my-model:1b')
+  expect(() => plan('judge.model', ['a b'])).toThrow()
+})
+
+test('key variable names: a name only, never a key', () => {
+  expect(plan('judge.keyEnv', ['MY_KEY']).sets[0].value).toBe('MY_KEY')
+  const secret = 'sk-ant-api03-xxxxxxxxxxxxxxxxxxxx'
+  for (const bad of ['lowercase', secret, 'A;B', 'A B', '']) {
+    expect(() => plan('judge.keyEnv', [bad]), bad).toThrow('is not an environment variable name. Put the key in an environment variable (for example TRACEMILL_JUDGE_KEY) and give its name here. The key itself is never stored.')
+  }
+  try { plan('judge.keyEnv', [secret]) } catch (e) { expect((e as Error).message).not.toContain('xxxxxxxx') }
+  expect(() => plan('judge', ['endpoint', URL1], { keyEnv: secret })).toThrow('never stored')
+})
+
+test('JudgeSettingsReader falls back on garbage and round-trips a valid block', () => {
+  const dflt = { kind: null, url: null, keyEnv: null, model: null, budgetTokens: 100000 }
+  for (const g of [null, [], { kind: 7 }, { url: 'file:///x' }, { keyEnv: 'sk-ant-1234567890123456' }, { budgetTokens: -5 }, 'x', { budgetTokens: 1.5 }]) {
+    expect(JudgeSettingsReader.from(g)).toEqual(dflt)
+  }
+  const ok = { kind: 'hosted', url: 'https://x.example/v1', keyEnv: 'X_KEY', model: 'm', budgetTokens: 5000 }
+  expect(JudgeSettingsReader.from(ok)).toEqual(ok)
+  expect(JudgeSettingsReader.DEFAULT_LOCAL_URL).toBe('http://127.0.0.1:11434/v1')
+})
+
+test('allowlist', () => {
+  expect(LocalModelAllowlist.match('hf.co/AtlaAI/Selene-1-Mini-Llama-3.1-8B')).toBe('Selene Mini 8B')
+  expect(LocalModelAllowlist.match('flowaicom/Flow-Judge-v0.1')).toBe('Flow Judge 3.8B')
+  expect(LocalModelAllowlist.match('llama3:8b')).toBeNull()
+})

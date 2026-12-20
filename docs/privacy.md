@@ -61,6 +61,8 @@ In your home folder, outside your repositories. Old logs rotate at 50 MB, keepin
 
 The event log is append-only for the agent: Tracemill refuses agent edits, writes and deletes there. This does not stop you from editing your own files.
 
+Settings that would send data off this machine can only be applied in a terminal with `--confirm-send-data`; the key is read from an environment variable and is never stored.
+
 ## Delete it
 
 Remove `~/.claude/pipeline/events/<project>/`. Nothing else holds the data. `npx tracemill uninstall` leaves logs in place.

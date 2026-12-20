@@ -6,6 +6,7 @@ Optional. Create `~/.claude/pipeline/process-config.json` with only the keys you
 {
   "viewer": { "autoBuild": true, "openOnStart": false },
   "thresholds": { "idleMs": 600000, "awayMs": 3600000, "loopCount": 3, "loopFailures": 2, "costTokens": 50000, "costMs": 900000, "too_few": 5, "stallCalls": 25 },
+  "judge": { "kind": "claude" },
   "allowedSkips": ["Beta", "Release"],
   "allowedLoops": [["Test loop", "Approvals"]],
   "stages": {
@@ -66,3 +67,25 @@ bun cli/main.ts compare <case> --by model         # by problem type; also harnes
 bun cli/main.ts import <file> --case <name>       # a log from another harness
 bun cli/main.ts backfill <projectFolder>          # import past transcripts
 ```
+
+## Settings commands
+
+Some settings can be changed with a command instead of by hand. In a terminal: `bun <plugin folder>/cli/main.ts config <key> <value>`. In Claude Code: `/tracemill <key> <value>`. `config` alone lists every key; `config <key>` shows one. Only the keys below are writable; everything else stays hand-edited. Other keys in the file are kept, and the previous file is kept as `process-config.json.bak`.
+
+| Key | Value |
+|---|---|
+| `judge` | `claude`, `local [--model NAME]`, `hosted <https address> --key-env NAME`, `endpoint <address> [--key-env NAME] [--model NAME]` |
+| `judge.url` | `https://...`, or `http://` for localhost only |
+| `judge.keyEnv` | name of an environment variable |
+| `judge.model` | letters, digits and `. _ : / -` |
+| `judge.budgetTokens` | whole number 0 to 10000000 |
+| `thresholds.idleMs`, `thresholds.awayMs`, `thresholds.costMs` | whole number 1000 to 864000000 |
+| `thresholds.loopCount`, `thresholds.too_few` | whole number 1 to 1000 |
+| `thresholds.loopFailures` | whole number 0 to 1000 |
+| `thresholds.costTokens` | whole number 1 to 1000000000 |
+| `thresholds.stallCalls` | whole number 1 to 10000 |
+| `viewer.autoBuild`, `viewer.openOnStart` | `true` or `false` |
+
+Three settings send data off this machine: `judge hosted`, `judge endpoint` and a `judge.url` that is not localhost. They print what is sent and where, and are applied only in a terminal with `--confirm-send-data`. `/tracemill` never applies them; it answers with the terminal command.
+
+Keys are never stored. Put the key in an environment variable (for example `TRACEMILL_JUDGE_KEY`) and give its name with `--key-env`. The name must be capitals, digits and `_`, and start with a capital letter.
