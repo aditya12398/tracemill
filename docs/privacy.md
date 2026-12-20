@@ -43,6 +43,18 @@ Beside each page, Tracemill writes a Markdown report of the same data (`<project
 
 The CSV and XES downloads hold times, steps, stages, outcomes and who acted, with no prompts or commands. `export --with-text` adds them.
 
+## The AI check
+
+An optional check asks a model whether a step served the task's goal. It looks only at steps of tasks that were flagged, never at everything.
+
+What is sent for each step: the tool, the first words of the command, the outcome, the stage, up to 10 file paths and the task goal. Each is cut to 200 characters with secrets replaced first. File contents are never sent.
+
+Through whom: your own Claude (Haiku, through the `claude` command and your plan) by default. A local model (Ollama or LM Studio, Apache-2.0 models only) only if you set it. A hosted service or your own endpoint only if you set it and pass `--confirm-send-data`; those leave this machine.
+
+Answers (yes, no or unsure, with a short reason) are cached in the local trajectory database, so a step is judged once per rubric version. Each build has a token budget (default 100,000; `config judge.budgetTokens`); when it is used up the check stops and the report says so.
+
+A key for a hosted service or endpoint is read from an environment variable whose name you give (`config judge.keyEnv`). The key itself is never stored, logged or written to a file.
+
 ## Past sessions at install
 
 Only if you answer yes (Enter means yes; with no terminal it means no), the installer reads your Claude Code transcripts under `~/.claude/projects`, and the git history and `PROJECT_MANIFEST.md` of the folders those sessions ran in. What it keeps is cut and redacted like recorded events, in the same place. Delete a project's folder under `~/.claude/pipeline/events/` to remove it.
