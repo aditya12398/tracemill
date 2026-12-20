@@ -131,6 +131,7 @@ Settings and data commands (from a clone, `bun cli/main.ts <command>`):
 - `/tracemill <setting> <value>` in a session, or `config <setting> <value>` in a terminal, changes a setting such as the AI check judge. Settings that would send data off your machine need the terminal and `--confirm-send-data`.
 - `migrate` builds the local trajectory database from your event logs after taking a backup; `restore` rebuilds it (`restore --logs <backup>` puts the logs back).
 - `hotspots <project>` ranks the files where trouble keeps happening; `samples` checks stored steps against the logs; `fix` records whether you accepted a suggested fix; `handcheck` measures how accurate a detector is on 30 hand-checked samples.
+- `query score|failures|hotspots|steps` answers read-only questions from the database (`--json` for scripts and agents); content such as prompt text shows only when `signals.content` is on. `baselines` stores the claim baselines; `judge mark|test|show` marks 30 steps and tests the AI check against them; `statuscache <project>` refreshes the file the status line reads.
 
 Signals (`signals` in `process-config.json`): counts, names and times are recorded by default; free-text signals (rule text, hook reasons, thinking) are off until you turn them on.
 

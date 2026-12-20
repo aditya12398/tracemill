@@ -2,7 +2,7 @@ import type { FileStore } from '../../hooks/process/file-store'
 
 /** whether content capture is on: true only for an exact `true` at the key */
 export class ContentSwitch {
-  static readonly KEY = 'capture.content'
+  static readonly KEY = 'signals.content'
 
   static async isOn(files: FileStore, configPath: string): Promise<boolean> {
     try {
