@@ -59,6 +59,8 @@ Groups of sessions you save in the viewer are kept in your browser's local stora
 
 In your home folder, outside your repositories. Old logs rotate at 50 MB, keeping five. The logs, pages and reports are readable by your user account only (on Linux and macOS).
 
+Settings that would send data off this machine can only be applied in a terminal with `--confirm-send-data`; the key is read from an environment variable and is never stored.
+
 ## Delete it
 
 Remove `~/.claude/pipeline/events/<project>/`. Nothing else holds the data. `npx tracemill uninstall` leaves logs in place.
