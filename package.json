@@ -6,6 +6,10 @@
   "bin": {
     "tracemill": "bin/install.mjs"
   },
+  "scripts": {
+    "test:scale": "TRACEMILL_SCALE=1 bun test cli/scale",
+    "test:scale:plugin": "TRACEMILL_SCALE=1 claude plugin test ."
+  },
   "files": [
     "bin",
     ".claude-plugin/plugin.json",

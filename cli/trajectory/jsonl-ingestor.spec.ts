@@ -262,3 +262,38 @@ test('secrets in an old log line (raw_tool, command_head, file path, model, agen
   expect(text).not.toContain('ABCDEFGHIJKLMNOPQRST')
   expect(text).not.toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
 })
+
+test('shouldStop returning true after the first file leaves stopped: true and a second run finishes with equal totals', async () => {
+  await files.write(`${ROOT}/case-a/s1.jsonl`, lines([ev(0), ev(1)]))
+  await files.write(`${ROOT}/case-a/s2.jsonl`, lines([ev(2), ev(3)]))
+  let stop = false
+  const first = await ing.ingestAll((done) => { if (done === 1) stop = true }, { shouldStop: () => stop })
+  expect(first.stopped).toBe(true)
+  expect(first.steps).toBe(2)
+  expect(store.countSteps()).toBe(2)
+
+  const second = await ing.ingestAll()
+  expect(second.stopped).toBeUndefined()
+  expect(second.steps).toBe(2)
+  expect(store.countSteps()).toBe(4)
+})
+
+test('shouldStop returning true inside a 6,000-row file stops at a 5,000 chunk with the cursor at that chunk', async () => {
+  const raw = lines(Array.from({ length: 6000 }, (_, i) => ev(i)))
+  await files.write(LIVE, raw)
+  let chunkChecks = 0
+  const first = await ing.ingestAll(undefined, { shouldStop: () => ++chunkChecks >= 3 })
+  // check 1: before file s1.jsonl; check 2: before chunk 0; check 3: before chunk 1 (after 5,000 rows committed)
+  expect(first.stopped).toBe(true)
+  expect(first.steps).toBe(5000)
+  expect(store.countSteps()).toBe(5000)
+  const cur = store.cursor(LIVE)
+  expect(cur).not.toBeNull()
+  expect(cur!.offset).toBeGreaterThan(0)
+  expect(cur!.offset).toBeLessThan(raw.length)
+
+  const second = await ing.ingestAll()
+  expect(second.steps).toBe(1000)
+  expect(store.countSteps()).toBe(6000)
+  expect(store.cursor(LIVE)?.offset).toBe(Buffer.byteLength(raw, 'utf8'))
+})

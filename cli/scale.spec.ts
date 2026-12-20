@@ -1,32 +1,12 @@
 import { expect, test } from 'bun:test'
 
+import { SyntheticEvents } from './scale/synthetic-events'
 import { FakeDocument } from './viewer/fixtures/fake-dom'
 import { ViewerBuilder } from './viewer/viewer-builder'
 import { DEFAULT_CONFIG } from '../hooks/process/config'
-import type { ProcessEvent } from '../hooks/process/event'
-
-const TOOLS = ['Read', 'Edit', 'Write', 'Bash', 'Grep', 'Glob', 'Agent', 'WebSearch']
-const HEADS = ['pytest', 'git', 'ls', 'npm', 'cat', 'sed']
-
-function make(n: number): ProcessEvent[] {
-  let seed = 7
-  const rnd = (): number => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296)
-  const out: ProcessEvent[] = new Array(n)
-  for (let i = 0; i < n; i++) {
-    const tool = TOOLS[Math.floor(rnd() * TOOLS.length)]!
-    out[i] = {
-      v: 1, id: `s:${i}`, ts: 1_700_000_000_000 + i * 1500, run_id: 'r', session_id: `s${Math.floor(i / 20000)}`,
-      task_id: `T-${Math.floor(i / 40)}`, case: 'c', stage: ['Specs', 'Plan+build', 'Test loop'][Math.floor(i / 5000) % 3]!,
-      event_type: 'tool_call', raw_tool: tool, command_head: tool === 'Bash' ? HEADS[Math.floor(rnd() * HEADS.length)]! : '',
-      command_sub: '', file_paths: tool === 'Edit' ? ['/a/b.ts'] : [], actor: { kind: 'main' }, intent: '', outcome: { status: rnd() < 0.05 ? 'fail' : 'ok' },
-      tokens: { input: 10, output: 20, cache_read: 0, cache_write: 0 }, duration_ms: 1000, commit_sha: '', source: 'live', approximate: false,
-    } as ProcessEvent
-  }
-  return out
-}
 
 async function run(n: number): Promise<{ ms: number; shown: number; truncated: unknown; bytes: number; input: number }> {
-  const events = make(n)
+  const events = SyntheticEvents.make(n)
   const t0 = performance.now()
   const html = await new ViewerBuilder().build({ caseName: 'c', events, config: DEFAULT_CONFIG, dismissed: [], generatedAt: 0, maxEvents: DEFAULT_CONFIG.scale.maxEvents })
   const built = performance.now() - t0

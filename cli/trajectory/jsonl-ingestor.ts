@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { EventLine } from '../../hooks/process/event'
 import type { FileStore } from '../../hooks/process/file-store'
-import type { Ingestor, IngestReport } from './ingestor'
+import type { IngestOptions, Ingestor, IngestReport } from './ingestor'
 import { SessionEventReader } from './session-event-reader'
 import { NoIndexer, type IndexTarget, type SessionIndexer } from './session-indexer'
 import { StepMapper } from './step-mapper'
@@ -33,19 +33,24 @@ export class JsonlIngestor implements Ingestor {
     private readonly indexer: SessionIndexer = new NoIndexer(),
   ) {}
 
-  async ingestAll(onProgress?: (done: number, total: number, file: string) => void): Promise<IngestReport> {
+  async ingestAll(onProgress?: (done: number, total: number, file: string) => void, options?: IngestOptions): Promise<IngestReport> {
     const logs = await this.logFiles()
     const report: IngestReport = { files: logs.length, skipped: 0, lines: 0, malformed: 0, steps: 0, tasks: 0 }
     const touched = new Map<string, IndexTarget>()
     let failed = 0
     let lastError: unknown = null
     for (const [index, log] of logs.entries()) {
-      const result = await this.ingestLog(log, report, touched)
+      if (options?.shouldStop?.()) {
+        report.stopped = true
+        return report
+      }
+      const result = await this.ingestLog(log, report, touched, options?.shouldStop)
       if (!result.ok) {
         failed++
         lastError = result.error
         report.skipped++
       }
+      if (report.stopped) return report
       onProgress?.(index + 1, logs.length, log.path)
     }
     if (logs.length > 0 && failed === logs.length) throw lastError
@@ -58,7 +63,9 @@ export class JsonlIngestor implements Ingestor {
   }
 
   /** a read error is returned (the file is skipped); a store error propagates */
-  private async ingestLog(log: LogFile, report: IngestReport, touched: Map<string, IndexTarget>): Promise<Attempt<void>> {
+  private async ingestLog(
+    log: LogFile, report: IngestReport, touched: Map<string, IndexTarget>, shouldStop?: () => boolean,
+  ): Promise<Attempt<void>> {
     const size = await attempt(() => this.files.size(log.path))
     if (!size.ok) return size
     const cur = this.store.cursor(log.path)
@@ -72,12 +79,12 @@ export class JsonlIngestor implements Ingestor {
     this.touch(log.path, touched)
     const bytes = Buffer.from(text.value, 'utf8')
     if (log.gz) {
-      this.commit(log.path, bytes, 0, bytes.length, { size: size.value, prefix_hash: '' }, report)
+      this.commit(log.path, bytes, 0, bytes.length, { size: size.value, prefix_hash: '' }, report, shouldStop)
     } else {
       const prefix = createHash('sha1').update(bytes.subarray(0, PREFIX_BYTES)).digest('hex')
       const start = cur && cur.prefix_hash === prefix && size.value >= cur.size ? cur.offset : 0
       const end = bytes.lastIndexOf(NEWLINE) + 1
-      this.commit(log.path, bytes, start, end, { size: size.value, prefix_hash: prefix }, report)
+      this.commit(log.path, bytes, start, end, { size: size.value, prefix_hash: prefix }, report, shouldStop)
     }
     return { ok: true, value: undefined }
   }
@@ -94,9 +101,10 @@ export class JsonlIngestor implements Ingestor {
   /** parses the complete lines in [start, end) and stores them in chunks; the cursor comes with the last chunk */
   private commit(
     path: string, bytes: Buffer, start: number, end: number,
-    state: { size: number; prefix_hash: string }, report: IngestReport,
+    state: { size: number; prefix_hash: string }, report: IngestReport, shouldStop?: () => boolean,
   ): void {
     const rows: StepRow[] = []
+    const rowEnds: number[] = []
     let pos = start
     while (pos < end) {
       const nl = bytes.indexOf(NEWLINE, pos)
@@ -106,21 +114,43 @@ export class JsonlIngestor implements Ingestor {
         report.lines++
         const event = EventLine.parse(line)
         if (event === null) report.malformed++
-        else rows.push(StepMapper.fromEvent(event, path, pos))
+        else {
+          rows.push(StepMapper.fromEvent(event, path, pos))
+          rowEnds.push(Math.min(stop + 1, end))
+        }
       }
       pos = stop + 1
     }
     const chunks: StepRow[][] = []
-    for (let i = 0; i < rows.length; i += CHUNK_ROWS) chunks.push(rows.slice(i, i + CHUNK_ROWS))
-    if (chunks.length === 0) chunks.push([])
+    const chunkEnds: number[] = []
+    for (let i = 0; i < rows.length; i += CHUNK_ROWS) {
+      chunks.push(rows.slice(i, i + CHUNK_ROWS))
+      chunkEnds.push(rowEnds[Math.min(i + CHUNK_ROWS, rowEnds.length) - 1]!)
+    }
+    if (chunks.length === 0) {
+      chunks.push([])
+      chunkEnds.push(end)
+    }
     const cursor: IngestCursor = { file: path, size: state.size, offset: end, prefix_hash: state.prefix_hash }
-    chunks.forEach((chunk, i) => {
+    let committed = 0
+    for (let i = 0; i < chunks.length; i++) {
+      if (shouldStop?.()) {
+        if (i > 0) {
+          const stoppedAt = chunkEnds[i - 1]!
+          this.store.setCursor({ file: path, size: stoppedAt, offset: stoppedAt, prefix_hash: state.prefix_hash })
+        }
+        report.stopped = true
+        report.steps += committed
+        return
+      }
+      const chunk = chunks[i]!
       this.store.transaction(() => {
         this.store.upsertSteps(chunk)
         if (i === chunks.length - 1) this.store.setCursor(cursor)
       })
-    })
-    report.steps += rows.length
+      committed += chunk.length
+    }
+    report.steps += committed
   }
 
   /** case folders, then their .jsonl, .backfill.jsonl and .jsonl.gz files, each sorted by name */
