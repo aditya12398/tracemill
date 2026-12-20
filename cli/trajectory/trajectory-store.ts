@@ -1,8 +1,9 @@
+import type { BaselineStore } from './baselines/baseline-store'
 import type { SignalQueries } from './signal-queries'
 import type { IngestCursor, StepRow } from './step-row'
 import type { TaskStore } from './task-store'
 
-export interface TrajectoryStore extends TaskStore, SignalQueries {
+export interface TrajectoryStore extends TaskStore, SignalQueries, BaselineStore {
   open(path: string, options?: { readonly?: boolean }): void   // creates and migrates unless readonly
   close(): void
   schemaVersion(): number

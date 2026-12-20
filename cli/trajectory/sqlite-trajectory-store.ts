@@ -2,6 +2,11 @@ import { Database } from 'bun:sqlite'
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { dirname } from 'node:path'
 
+import { BaselineSql } from './baselines/baseline-sql'
+import type { FileStepTime } from './baselines/baseline-store'
+import type {
+  BaselineMeasure, BaselineSet, EvidenceLink, FileBaseline, FileEvidence, FirstStep, TaskBaseline, TypeBaseline,
+} from './baselines/baseline-types'
 import { ForwardMigrator } from './forward-migrator'
 import { SessionTaskSql } from './session-task-sql'
 import { SignalColumns } from './signal-columns'
@@ -45,6 +50,7 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
   private db: Database | null = null
   private tasks: SessionTaskSql | null = null
   private signals: SignalSql | null = null
+  private baselines: BaselineSql | null = null
   private reader: StepReader | null = null
 
   open(path: string, options: { readonly?: boolean } = {}): void {
@@ -79,6 +85,7 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
     this.db = null
     this.tasks = null
     this.signals = null
+    this.baselines = null
     this.reader = null
   }
 
@@ -175,10 +182,28 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
   stepContent(stepId: string): StepContent[] { return this.signalSql().stepContent(stepId) }
   sampleSteps(count: number, seed: number): StepRow[] { return this.signalSql().sampleSteps(count, seed) }
 
+  replaceBaselines(set: BaselineSet): void { this.baselineSql().replaceBaselines(set) }
+  indexedSessions(): { case_name: string; session_id: string }[] { return this.baselineSql().indexedSessions() }
+  stepRefs(ids: string[]): Map<string, { src_file: string; src_offset: number }> { return this.baselineSql().stepRefs(ids) }
+  failureModeCounts(): { session_id: string; task_id: string; failure_mode_id: string; n: number }[] { return this.baselineSql().failureModeCounts() }
+  forEachFileStep(visit: (row: FileStepTime) => void): void { this.baselineSql().forEachFileStep(visit) }
+  baselineTasks(filter?: { typeTag?: string; mode?: string }): TaskBaseline[] { return this.baselineSql().baselineTasks(filter) }
+  baselineEvidence(taskId: string, measure?: BaselineMeasure): EvidenceLink[] { return this.baselineSql().baselineEvidence(taskId, measure) }
+  baselineFirstSteps(taskId: string): FirstStep[] { return this.baselineSql().baselineFirstSteps(taskId) }
+  baselineTypes(): TypeBaseline[] { return this.baselineSql().baselineTypes() }
+  baselineFiles(filter?: { caseName?: string; limit?: number }): FileBaseline[] { return this.baselineSql().baselineFiles(filter) }
+  baselineFileEvidence(caseName: string, path: string): FileEvidence[] { return this.baselineSql().baselineFileEvidence(caseName, path) }
+
   private attach(db: Database): void {
+    this.baselines = new BaselineSql(db)
     this.tasks = new SessionTaskSql(db)
     this.signals = new SignalSql(db)
     this.reader = new StepReader(db)
+  }
+
+  private baselineSql(): BaselineSql {
+    if (!this.baselines) throw new Error(NOT_OPEN)
+    return this.baselines
   }
 
   private signalSql(): SignalSql {
