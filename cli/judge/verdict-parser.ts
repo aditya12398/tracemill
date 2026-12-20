@@ -6,9 +6,8 @@ const MAX_REPLY = 4000
 /** Reads a model reply as data: only a bare yes, no or unsure counts. Nothing in the text is run or followed. */
 export class VerdictParser {
   static parse(raw: string): { verdict: JudgeVerdict; reason: string } {
-    if (typeof raw !== 'string' || raw.length > MAX_REPLY * 4 && raw.trim() === '') return { verdict: 'unsure', reason: 'empty reply' }
+    if (typeof raw !== 'string' || raw.trim() === '') return { verdict: 'unsure', reason: 'empty reply' }
     if (raw.length > MAX_REPLY) return { verdict: 'unsure', reason: 'reply too long' }
-    if (raw.trim() === '') return { verdict: 'unsure', reason: 'empty reply' }
     const lines = raw.split('\n')
     const at = lines.findIndex((l) => l.trim() !== '')
     const first = lines[at].trim().toLowerCase()
