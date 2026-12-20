@@ -41,3 +41,49 @@ test('12 file paths keep the first 10', () => {
   const row = StepMapper.fromEvent(event({ file_paths: paths }), '/log/s1.jsonl', 0)
   expect(row.files).toEqual(paths.slice(0, 10))
 })
+
+const SECRET = 'sk-ant-api03-' + 'abcdefghijklmnopqrst'
+
+test('signalsOf: an event with none of the 07a fields gives undefined and no signals property', () => {
+  expect(StepMapper.signalsOf(event())).toBeUndefined()
+  expect('signals' in StepMapper.fromEvent(event(), '/f', 0)).toBe(false)
+})
+
+test('signalsOf: each 07a field maps to its column', () => {
+  const s = StepMapper.signalsOf(event({
+    permission: { by: 'hook', answer: 'allow', delay_ms: 4000, rule: 'Bash(bun test)' },
+    hook_decision: { hook: 'guard', decision: 'deny', reason: 'no force push' },
+    mcp_server: 'ouroboros', cache_hit: true, response_delay_ms: 90_000, interrupted: true,
+    test_report: { framework: 'bun', passed: 10, failed: 1, skipped: 2 }, thinking_chars: 321, thinking: 'hmm',
+  }))!
+  expect(s).toEqual({
+    perm_by: 'hook', perm_answer: 'allow', perm_delay_ms: 4000, hook_name: 'guard', hook_decision: 'deny', mcp_server: 'ouroboros',
+    cache_hit: 1, response_delay_ms: 90_000, interrupted: 1, test_framework: 'bun', tests_passed: 10, tests_failed: 1, tests_skipped: 2,
+    thinking_chars: 321,
+    content: [{ kind: 'rule', text: 'Bash(bun test)' }, { kind: 'hook_reason', text: 'no force push' }, { kind: 'thinking', text: 'hmm' }],
+  })
+  expect(StepMapper.fromEvent(event({ mcp_server: 'x' }), '/f', 0).signals?.mcp_server).toBe('x')
+})
+
+test('signalsOf: cache_hit true, false, absent give 1, 2, 0', () => {
+  expect(StepMapper.signalsOf(event({ cache_hit: true }))!.cache_hit).toBe(1)
+  expect(StepMapper.signalsOf(event({ cache_hit: false }))!.cache_hit).toBe(2)
+  expect(StepMapper.signalsOf(event({ mcp_server: 'a' }))!.cache_hit).toBe(0)
+})
+
+test('signalsOf: long names are cut to 100, content to 200 code points, bad numbers become 0, secrets go', () => {
+  const s = StepMapper.signalsOf(event({
+    mcp_server: 'm'.repeat(300), response_delay_ms: -5, thinking_chars: Number.NaN,
+    permission: { by: 'rule', answer: 'deny', delay_ms: -1, rule: 'r'.repeat(500) + ` ${SECRET}` },
+    hook_decision: { hook: 'h'.repeat(300), decision: 'ask', reason: SECRET },
+    test_report: { framework: 'f'.repeat(300), passed: 1, failed: 0, skipped: 0 },
+  }))!
+  expect(s.mcp_server.length).toBe(100)
+  expect(s.hook_name.length).toBe(100)
+  expect(s.test_framework.length).toBe(100)
+  expect(s.response_delay_ms).toBe(0)
+  expect(s.thinking_chars).toBe(0)
+  expect(s.perm_delay_ms).toBe(0)
+  expect(Array.from(s.content[0]!.text).length).toBeLessThanOrEqual(200)
+  expect(JSON.stringify(s)).not.toContain(SECRET)
+})

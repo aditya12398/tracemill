@@ -11,6 +11,9 @@ export type FrictionKind = 'permission_denial' | 'hook_block' | 'tool_error' | '
 export interface Actor { kind: 'main' | 'agent'; agent_id?: string; agent_type?: string; model?: string }
 export interface Tokens { input: number; output: number; cache_read: number; cache_write: number }
 export interface Outcome { status: 'ok' | 'fail' | 'unknown'; tests_passed?: number; tests_failed?: number }
+export interface Permission { by: 'rule' | 'hook' | 'mode'; answer: 'allow' | 'deny' | 'unknown'; delay_ms: number; rule?: string }
+export interface HookDecision { hook: string; decision: 'allow' | 'ask' | 'deny'; reason?: string }
+export interface TestReport { framework: string; passed: number; failed: number; skipped: number }
 
 export interface ProcessEvent {
   v: number                    // SCHEMA_VERSION
@@ -37,6 +40,16 @@ export interface ProcessEvent {
   prompt_tag?: PromptTag
   context_loss_kind?: ContextLossKind
   friction_kind?: FrictionKind
+  permission?: Permission          // on a tool_call whose permission was asked
+  hook_decision?: HookDecision     // on a tool_call whose verdict a hook decided
+  mcp_server?: string              // on a tool_call whose raw_tool is mcp__<server>__<tool>
+  cache_hit?: boolean              // on the event that carries a message's tokens: cache_read > 0
+  response_delay_ms?: number       // on user_prompt: ms since the model's last line
+  interrupted?: true               // on user_prompt: the user interrupted the turn before this prompt
+  git_branch?: string              // on session_start
+  test_report?: TestReport         // on a tool_call whose output is a test summary
+  thinking_chars?: number          // on the event that carries a message's tokens: length of its thinking text
+  thinking?: string                // same event, only when signals.thinking is on; redacted, at most intentMax code points
 }
 
 /** What a reader produces; EventEnricher (task 06) adds the rest. */
@@ -48,6 +61,8 @@ const PATHS_SHRUNK = 3
 const INTENT_SHRUNK = 80
 const OPTIONS_SHRUNK = 4
 const SKIPPED_PREFIX = new Set(['sudo', 'env', 'time'])
+const SIGNAL_KEYS = ['permission', 'hook_decision', 'mcp_server', 'cache_hit', 'response_delay_ms', 'interrupted', 'git_branch', 'test_report', 'thinking_chars', 'thinking'] as const
+const NAME_MAX = 100
 
 export class EventLine {
   static serialize(e: ProcessEvent, intentMax = 200): string {
@@ -56,6 +71,7 @@ export class EventLine {
     const asked = EventLine.redacted(e.decision)
     const decision = asked && { ...asked, options: asked.options.slice(0, OPTIONS_SHRUNK) }
     e = { ...e, decision: asked, ...(e.agent_task === undefined ? {} : { agent_task: Redactor.text(e.agent_task) }) }
+    e = EventLine.withSignals(e, intentMax)
     e = {
       ...e,
       // `_` is a word character, so a key after `mcp__` has no word boundary: each part is redacted alone
@@ -64,14 +80,63 @@ export class EventLine {
       file_paths: (e.file_paths ?? []).map((path) => Redactor.text(path)),
       actor: EventLine.named(e.actor),
     }
+    const first: ProcessEvent = { ...e, intent, file_paths: e.file_paths.slice(0, PATHS_MAX) }
     const attempts: ProcessEvent[] = [
-      { ...e, intent, file_paths: e.file_paths.slice(0, PATHS_MAX) },
+      first,
+      EventLine.withoutFreeText(first),
       { ...e, intent, file_paths: e.file_paths.slice(0, PATHS_SHRUNK) },
       { ...e, intent: short, file_paths: e.file_paths.slice(0, PATHS_SHRUNK) },
       { ...e, intent: short, file_paths: e.file_paths.slice(0, PATHS_SHRUNK), decision },
     ]
     const line = attempts.map((a) => JSON.stringify(a)).find((l) => EventLine.bytes(l) <= LINE_MAX_BYTES)
     return line ?? JSON.stringify(attempts[attempts.length - 1])
+  }
+
+  /** the new signal fields, each kept only when its shape is right; text redacted and cut */
+  static signalFields(o: Record<string, unknown>, intentMax: number): Partial<ProcessEvent> {
+    const out: Record<string, unknown> = {}
+    const str = (v: unknown): v is string => typeof v === 'string'
+    const nat = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
+    const parts = (v: string): string => v.split('__').map((part) => Redactor.text(part)).join('__')
+    const p = o.permission
+    if (EventLine.plain(p) && ['rule', 'hook', 'mode'].includes(p.by as string) && ['allow', 'deny', 'unknown'].includes(p.answer as string) && nat(p.delay_ms) && (p.rule === undefined || str(p.rule))) {
+      out.permission = { by: p.by, answer: p.answer, delay_ms: p.delay_ms, ...(str(p.rule) ? { rule: EventLine.cut(p.rule, intentMax) } : {}) }
+    }
+    const h = o.hook_decision
+    if (EventLine.plain(h) && str(h.hook) && ['allow', 'ask', 'deny'].includes(h.decision as string) && (h.reason === undefined || str(h.reason))) {
+      out.hook_decision = { hook: parts(h.hook), decision: h.decision, ...(str(h.reason) ? { reason: EventLine.cut(h.reason, intentMax) } : {}) }
+    }
+    if (str(o.mcp_server)) out.mcp_server = parts(o.mcp_server)
+    if (typeof o.cache_hit === 'boolean') out.cache_hit = o.cache_hit
+    if (nat(o.response_delay_ms)) out.response_delay_ms = o.response_delay_ms
+    if (o.interrupted === true) out.interrupted = true
+    if (str(o.git_branch)) out.git_branch = EventLine.cut(o.git_branch, NAME_MAX)
+    const t = o.test_report
+    if (EventLine.plain(t) && str(t.framework) && nat(t.passed) && nat(t.failed) && nat(t.skipped)) {
+      out.test_report = { framework: EventLine.cut(t.framework, NAME_MAX), passed: t.passed, failed: t.failed, skipped: t.skipped }
+    }
+    if (nat(o.thinking_chars)) out.thinking_chars = o.thinking_chars
+    if (str(o.thinking)) out.thinking = EventLine.cut(o.thinking, intentMax)
+    return out as Partial<ProcessEvent>
+  }
+
+  private static plain(v: unknown): v is Record<string, unknown> {
+    return typeof v === 'object' && v !== null && !Array.isArray(v)
+  }
+
+  private static withSignals(e: ProcessEvent, intentMax: number): ProcessEvent {
+    const rest = { ...e } as Record<string, unknown>
+    for (const key of SIGNAL_KEYS) delete rest[key]
+    return { ...rest, ...EventLine.signalFields(e as unknown as Record<string, unknown>, intentMax) } as unknown as ProcessEvent
+  }
+
+  /** the free text of the signals goes first when a line is too long */
+  private static withoutFreeText(e: ProcessEvent): ProcessEvent {
+    const { thinking: _t, ...rest } = e
+    const out: ProcessEvent = rest
+    if (out.permission) { const { rule: _r, ...p } = out.permission; out.permission = p }
+    if (out.hook_decision) { const { reason: _h, ...d } = out.hook_decision; out.hook_decision = d }
+    return out
   }
 
   /** the names in an actor come from a log, so they are redacted like any other text */
@@ -98,7 +163,9 @@ export class EventLine {
     const outcome = (typeof o.outcome === 'object' && o.outcome !== null ? o.outcome : { status: 'unknown' }) as Outcome
     const actor = (typeof o.actor === 'object' && o.actor !== null ? o.actor : { kind: 'main' }) as Actor
     // spread first, then drop a harness that is not a plain name
-    const { harness, ...rest } = o
+    const { harness, ...kept } = o
+    const rest: Record<string, unknown> = { ...kept }
+    for (const key of SIGNAL_KEYS) delete rest[key]
     return {
       ...rest,
       ...(Harness.valid(harness) ? { harness } : {}),
@@ -125,6 +192,7 @@ export class EventLine {
       commit_sha: typeof o.commit_sha === 'string' ? o.commit_sha : '',
       source: o.source === 'backfill' ? 'backfill' : 'live',
       approximate: o.approximate === true,
+      ...EventLine.signalFields(o, 200),
     } as ProcessEvent
   }
 
