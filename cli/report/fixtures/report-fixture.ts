@@ -1,0 +1,158 @@
+import { DemoData } from '../../demo/demo-data'
+import { BenchmarkLoader } from '../../benchmarks/benchmark-loader'
+import { FAILURE_MODES } from '../../failure-modes/failure-mode-taxonomy'
+import type { ReportData } from '../report-data'
+
+export function makeReportFixture(overrides: Partial<ReportData> = {}): ReportData {
+  const demo = DemoData.build()
+  const score = {
+    scope: { kind: 'project' as const, id: 'demo-shop' },
+    mode: 'build' as const,
+    composite: 72,
+    grade: 'B' as const,
+    axes: [
+      { axis: 'success' as const, raw: 0.78, score: 81, weight: 22, trust: 'counted' as const, n: 11, floorApplied: false, dropped: null, evidenceRefs: [], judgeId: null },
+      { axis: 'reliability' as const, raw: 0.85, score: 64, weight: 11, trust: 'counted' as const, n: 96, floorApplied: false, dropped: null, evidenceRefs: [], judgeId: null },
+      { axis: 'focus' as const, raw: 0.62, score: 54, weight: 17, trust: 'checked' as const, n: 11, floorApplied: false, dropped: null, evidenceRefs: [], judgeId: 'claude' },
+      { axis: 'efficiency' as const, raw: 0.72, score: 77, weight: 17, trust: 'counted' as const, n: 11, floorApplied: false, dropped: null, evidenceRefs: [], judgeId: null },
+      { axis: 'autonomy' as const, raw: null, score: null, weight: 0, trust: 'counted' as const, n: 0, floorApplied: false, dropped: 'no-data' as const, evidenceRefs: [], judgeId: null },
+      { axis: 'quality' as const, raw: 0.83, score: 83, weight: 33, trust: 'ai-judged' as const, n: 11, floorApplied: false, dropped: null, evidenceRefs: [], judgeId: 'claude' },
+    ],
+    weakest: 'focus' as const,
+    earlyEstimate: true,
+    smallSample: false,
+    counts: { finishedTotal: 11, neededTotal: 20, inScope: 11, neededScope: 5 },
+    notes: ['Uses 5 of 6 axes.'],
+    curveVersion: 'default-v1',
+    judgeId: 'claude',
+    confidence: 'normal' as const,
+    computedAt: Date.UTC(2026, 11, 20),
+  }
+  const researchScore = {
+    ...score,
+    mode: 'research' as const,
+    composite: 70,
+    axes: score.axes.map((a) => a.axis === 'quality' ? { ...a, score: null, weight: 0, dropped: 'not-in-mode' as const } : a),
+  }
+  const sampleEv = demo.events.slice(0, 3).map((e) => ({
+    id: e.id,
+    time: new Date(e.ts).toISOString().slice(11, 19),
+    tool: e.tool ?? e.event_type,
+    target: e.files?.[0] ?? e.cmd_head ?? e.stage,
+    outcome: e.outcome ?? 'ok',
+  }))
+  const modes = FAILURE_MODES.slice(0, 3).map((m, idx) => ({
+    id: m.id,
+    name: m.name,
+    summary: m.rule,
+    count: [7, 6, 9][idx] ?? 3,
+    sessions: 3,
+    rateLabel: '9 per 100 edits',
+    lostMs: (5 - idx) * 60_000,
+    tokens: 14_000 * (idx + 1),
+    why: m.why_template,
+    whySource: 'rule template',
+    whyTokens: 0,
+    lowConfidence: idx === 2,
+    handcheckNote: idx === 2 ? 'Hand-check pending on 30 samples' : undefined,
+    sampleEvents: sampleEv,
+    fixOptions: [
+      { id: `${m.id}:hook:1`, mode_id: m.id, rank: 1, kind: 'hook' as const, title: `Run check hook for ${m.name}`, summary: 'Catches the error before tests run.', planned: false, cost: 'Low', evidence: 'Seen in 7 steps over 3 sessions', evidence_step_ids: sampleEv.map((s) => s.id), copy_text: 'echo check', config_text: 'PostToolUse matcher: Edit|Write', target: '.claude/settings.json' },
+      { id: `${m.id}:claude_md:1`, mode_id: m.id, rank: 2, kind: 'claude_md' as const, title: `Add guidance line to CLAUDE.md`, summary: 'Reminds Claude to check before running tests.', planned: false, cost: 'Zero', evidence: 'Seen in 7 steps', evidence_step_ids: [], copy_text: 'Check syntax before tests.', config_text: '', target: 'CLAUDE.md' },
+      { id: `${m.id}:guard:1`, mode_id: m.id, rank: 3, kind: 'guard' as const, title: 'Block test run until check passes', summary: 'Strict live guard.', planned: true, cost: 'Wave 2', evidence: 'Planned', evidence_step_ids: [], copy_text: '', config_text: '', target: '' },
+    ],
+  }))
+  const evs = demo.events.slice(0, 5)
+  const makeHs = (w: 'all' | '30d') => ({
+    case_name: demo.caseName,
+    window: w,
+    generatedAt: Date.UTC(2026, 11, 20),
+    totalFiles: 2,
+    rankedFiles: 1,
+    signalsMissing: [],
+    files: [
+      {
+        path: 'src/cart/checkout.py',
+        touches: 66,
+        sessions: 3,
+        troubleEvents: 38,
+        perTouch: 0.5758,
+        lowConfidence: false,
+        rank: 1,
+        agentTimeMs: 41 * 60_000,
+        tokens: 118_000,
+        breakdown: {
+          loops: { count: 14, evidence: evs.slice(0, 2).map((e) => `step:${e.id}`) },
+          rework: { count: 9, evidence: [`step:${evs[0].id}`] },
+          failedTests: { count: 11, evidence: [`step:${evs[1].id}`] },
+          toolErrors: { count: 2, evidence: [`step:${evs[2].id}`] },
+          corrections: { count: 2, evidence: [] },
+          reverts: { count: 0, evidence: [] },
+          edits: { total: 22, churn: 12, evidence: [] },
+          testOutcome: { last: 'fail' as const, evidence: [`step:${evs[1].id}`] },
+        },
+      },
+      {
+        path: 'src/ui/CartSummary.tsx',
+        touches: 12,
+        sessions: 2,
+        troubleEvents: 4,
+        perTouch: 0.3333,
+        lowConfidence: true,
+        rank: null,
+        agentTimeMs: 8 * 60_000,
+        tokens: 22_000,
+        breakdown: {
+          loops: { count: 1, evidence: [] },
+          rework: { count: 1, evidence: [] },
+          failedTests: { count: 1, evidence: [] },
+          toolErrors: { count: 1, evidence: [] },
+          corrections: { count: 0, evidence: [] },
+          reverts: { count: 0, evidence: [] },
+          edits: { total: 4, churn: 2, evidence: [] },
+          testOutcome: { last: 'pass' as const, evidence: [] },
+        },
+      },
+    ],
+  })
+  return {
+    caseName: demo.caseName,
+    periodLabel: 'last 30 days',
+    generatedAt: Date.UTC(2026, 11, 20),
+    cliPath: '/tmp/cli/main.ts',
+    eventsRoot: '/tmp/events',
+    pipelineDir: '/tmp/pipeline',
+    events: demo.events,
+    config: demo.config,
+    dismissed: [],
+    sessionNames: demo.sessionNames,
+    sessionBranches: demo.sessionBranches,
+    truncated: null,
+    score,
+    scoresByMode: { build: score, fix: score, research: researchScore, ops: score },
+    scoresByScope: { session: { [demo.events[0].session_id]: score }, week: { '2026-W51': score } },
+    usualScore: 66,
+    hotspots: { all: makeHs('all'), d30: makeHs('30d') },
+    failures: { kind: 'failures', columns: ['mode', 'name', 'steps', 'sessions', 'last_time'], rows: [], total: 0, cut: false, note: null, content: 'off', notices: [] },
+    failureModes: modes,
+    benchmarks: new BenchmarkLoader().load().file,
+    judge: {
+      active: 'claude',
+      activeLabel: 'Your Claude (Haiku)',
+      localFound: null,
+      tokensUsed: 14_000,
+      rows: [
+        { id: 'local', name: 'Local open model', subtitle: 'Selene Mini 8B or Flow Judge 3.8B, through Ollama or LM Studio', licence: 'Apache-2.0', runsWhere: 'Your machine. Nothing leaves it.', cost: 'Free. Slower.', testedRight: 28, testedOf: 30 },
+        { id: 'claude', name: 'Your Claude', subtitle: 'Haiku by default, Sonnet to explain', licence: 'Your Claude plan', runsWhere: 'Your steps go to Anthropic, as in normal use.', cost: 'About 14k tokens per 4 sessions.', testedRight: 29, testedOf: 30 },
+        { id: 'hosted', name: 'Hosted decision judge', subtitle: 'JEV or another vendor judge, with your own key', licence: 'Vendor terms', runsWhere: 'Step text goes to the vendor. Opt in.', cost: 'Vendor price. Fast.', testedRight: null, testedOf: 30 },
+        { id: 'endpoint', name: 'Your own endpoint', subtitle: 'Any OpenAI-compatible server', licence: 'Your choice', runsWhere: 'Where you point it.', cost: 'Yours.', testedRight: null, testedOf: 30 },
+      ],
+    },
+    dbStats: { path: '/tmp/pipeline/trajectories.db', sizeBytes: 38 * 1024 * 1024, steps: demo.events.length, tasks: 11, sessions: 4, migratedFrom080: true },
+    health: undefined,
+    demo: false,
+    evidenceAudit: { shown: 11, total: 12, missing: ['Usage cost estimate'] },
+    contentOn: false,
+    ...overrides,
+  }
+}
