@@ -1,3 +1,5 @@
+import type { StepSignals } from './step-signals'
+
 export interface StepRow {
   id: string            // ProcessEvent.id
   case_name: string
@@ -24,6 +26,7 @@ export interface StepRow {
   src_file: string      // path of the log file the event was read from
   src_offset: number    // byte offset of the line start in that file (0 for gz segments)
   files: string[]       // file_paths, at most 10
+  signals?: StepSignals // absent means every default; content is [] in bulk reads (use stepContent)
 }
 
 export interface IngestCursor { file: string; size: number; offset: number; prefix_hash: string }

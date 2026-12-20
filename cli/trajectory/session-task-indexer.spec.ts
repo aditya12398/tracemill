@@ -99,6 +99,19 @@ test('session row: project is the case; labels fill title and branch; a throwing
   expect([store.sessionRow('s1')!.title, store.sessionRow('s1')!.branch]).toEqual(['', ''])
 })
 
+test('session branch: labels win; else the first git_branch of a session_start event; else empty', async () => {
+  const start = (id: string, ts: number, branch: string): ProcessEvent =>
+    ev({ id, ts, event_type: 'session_start', raw_tool: '', git_branch: branch })
+  await put([start('s1:a', 100, 'feat/first'), start('s1:b', 200, 'feat/second'), ...task({ task: 'T-1', prompt: 'hello', t0: 5000 })])
+  await indexer().index([target])
+  expect(store.sessionRow('s1')!.branch).toBe('feat/first')
+  await indexer({ titles: async () => ({}), branches: async () => ({ s1: 'from-labels' }) }).index([target])
+  expect(store.sessionRow('s1')!.branch).toBe('from-labels')
+  await put(task({ task: 'T-1', prompt: 'hello', t0: 5000 }))
+  await indexer().index([target])
+  expect(store.sessionRow('s1')!.branch).toBe('')
+})
+
 test('running twice is stable; a grown log replaces the task row', async () => {
   const base = task({ task: 'T-1', prompt: 'add a thing', edits: 1, t0: 1000 })
   await put(base)

@@ -112,7 +112,8 @@ export class SessionTaskIndexer implements SessionIndexer {
       SessionTaskIndexer.label(() => this.labels.titles([session]), session),
       SessionTaskIndexer.label(() => this.labels.branches([session]), session),
     ])
-    return { id: session, case_name: first.case, project: first.case, started, ended, branch, title }
+    const fromLog = events.find((e) => e.event_type === 'session_start' && typeof e.git_branch === 'string' && e.git_branch !== '')?.git_branch ?? ''
+    return { id: session, case_name: first.case, project: first.case, started, ended, branch: branch === '' ? fromLog : branch, title }
   }
 
   private static async label(load: () => Promise<Record<string, string>>, session: string): Promise<string> {

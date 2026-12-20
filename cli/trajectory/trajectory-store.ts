@@ -1,7 +1,8 @@
+import type { SignalQueries } from './signal-queries'
 import type { IngestCursor, StepRow } from './step-row'
 import type { TaskStore } from './task-store'
 
-export interface TrajectoryStore extends TaskStore {
+export interface TrajectoryStore extends TaskStore, SignalQueries {
   open(path: string, options?: { readonly?: boolean }): void   // creates and migrates unless readonly
   close(): void
   schemaVersion(): number
@@ -13,6 +14,7 @@ export interface TrajectoryStore extends TaskStore {
   stepsBySession(sessionId: string): StepRow[] // ts ascending
   stepsByFile(path: string, limit: number): StepRow[]      // newest first
   stepsByMode(failureModeId: string, limit: number): StepRow[] // newest first
+  sampleSteps(count: number, seed: number): StepRow[]  // the same count and seed on the same database give the same rows
   cursor(file: string): IngestCursor | null
   setCursor(cursor: IngestCursor): void
   deleteCursors(): void
