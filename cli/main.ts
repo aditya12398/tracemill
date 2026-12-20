@@ -26,6 +26,8 @@ import { StatusCacheCommand } from './commands/status-cache-command'
 import { BaselinesCommand } from './commands/baselines-command'
 import { JudgeCommand } from './commands/judge-command'
 import { QueryCommand } from './commands/query-command'
+import { DoctorCommand } from './commands/doctor-command'
+import { ForgetCommand } from './commands/forget-command'
 import { NodeFileStore } from './node-file-store'
 import { SessionNames } from './session-names'
 import { Totals } from './totals'
@@ -65,6 +67,8 @@ const USAGE = [
   '  bun cli/main.ts judge test',
   '  bun cli/main.ts judge show',
   '  bun cli/main.ts query score|failures|hotspots|steps [--project P] [--session S] [--file F] [--mode M] [--scope session|project|week] [--window all|30d] [--limit N] [--json] [--refresh] [--root <eventsRoot>]',
+  '  bun cli/main.ts doctor [--root <eventsRoot>] [--json]',
+  '  bun cli/main.ts forget <case> [--yes] [--root <eventsRoot>]',
 ].join('\n')
 
 const home = homedir()
@@ -175,6 +179,8 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'baselines') return BaselinesCommand.run(rest, viewerEnv(rest))
   if (command === 'judge') return JudgeCommand.run(rest, viewerEnv(rest))
   if (command === 'query') return QueryCommand.run(rest, viewerEnv(rest))
+  if (command === 'doctor') return DoctorCommand.run(rest, viewerEnv(rest))
+  if (command === 'forget') return ForgetCommand.run(rest, viewerEnv(rest))
   if (command === 'migrate') return MigrateCommand.run(rest, viewerEnv(rest))
   if (command === 'restore') return RestoreCommand.run(rest, viewerEnv(rest))
   if (command === 'hotspots') return HotspotsCommand.run(rest, viewerEnv(rest))

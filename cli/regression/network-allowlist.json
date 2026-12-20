@@ -80,6 +80,11 @@
     "reason": "Installer message telling user where to install bun"
   },
   {
+    "file": "cli/commands/doctor-command.ts",
+    "pattern": "https://bun.sh",
+    "reason": "Plain text install hint shown to the user when bun is missing; no network call."
+  },
+  {
     "file": "cli/regression/offline-harness.ts",
     "pattern": "Bun.connect",
     "reason": "Offline test harness intercepts and stubs Bun.connect"
@@ -103,5 +108,15 @@
     "file": "cli/regression/offline-harness.ts",
     "pattern": "'node:net'",
     "reason": "Offline test harness mocks node:net to block outbound calls"
+  },
+  {
+    "file": "cli/commands/doctor-command.ts",
+    "pattern": "https://...",
+    "reason": "Plain text config usage hint in doctor output; no network call."
+  },
+  {
+    "file": "cli/report/client/words/score-words.ts",
+    "pattern": "https://",
+    "reason": "URL scheme validation/text constant only; no network call."
   }
 ]

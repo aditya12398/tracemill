@@ -21,4 +21,5 @@ jobs:
           node-version: 20
       - run: npm install -g @anthropic-ai/claude-code
       - run: bun test cli
+      - run: bun test hooks/process-signals-bench.spec.ts hooks/process/signals hooks/process-signals.spec.ts hooks/log-guard.spec.ts
       - run: claude plugin test .
