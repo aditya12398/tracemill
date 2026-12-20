@@ -19,7 +19,11 @@
     "types",
     "tsconfig.json",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "!**/*.spec.ts",
+    "!**/*.test.ts",
+    "!**/fixtures/**",
+    "!**/*.fixture.ts"
   ],
   "engines": {
     "node": ">=18"

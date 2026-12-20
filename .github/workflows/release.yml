@@ -1,0 +1,40 @@
+name: release
+
+# Draft release workflow for publishing Tracemill to npm with provenance.
+# To enable publishing:
+#   1. Configure npm Trusted Publishing (OIDC) for ytann/tracemill on npmjs.com
+#      pointing to this workflow file (release.yml), OR
+#   2. Add an NPM_TOKEN repository secret in GitHub Settings -> Secrets and variables -> Actions
+#      and uncomment the NODE_AUTH_TOKEN env line in the publish step below.
+# No secrets are committed or enabled by default.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          registry-url: 'https://registry.npmjs.org'
+      - run: bun test cli/security/supply-chain.spec.ts
+      - run: bun test cli
+      - name: Verify tarball contents
+        run: npm pack --dry-run
+      - name: Publish to npm with provenance
+        run: npm publish --provenance --access public
+        # env:
+        #   NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
