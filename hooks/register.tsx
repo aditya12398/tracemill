@@ -6,6 +6,7 @@ import { ManifestStage } from './manifest-stage'
 import { HookRecorder, type RecorderHost } from './process-recorder'
 import { ConfigLoader } from './process/config'
 import { REPLY_SCHEMA, StageSetup } from './stage-setup'
+import { StatusLineHook } from './status-line/status-line-hook'
 import { TracemillCommand } from './tracemill-command'
 import { WelcomeNote } from './welcome-note'
 
@@ -17,6 +18,8 @@ type Live = { stage: ManifestStage; folder: string; cwd: string }
 // this session's copy
 const live: Live = { stage: new ManifestStage(), folder: '', cwd: '' }
 const recorder = new HookRecorder()
+// the status line's extra text; null until a session has started
+let statusLine: StatusLineHook | null = null
 
 function hostOf($: EngineInterface): RecorderHost {
   return {
@@ -139,11 +142,31 @@ async function autoBuild($: EngineInterface, opening: boolean): Promise<void> {
   if (built.path && opening && config.viewer.openOnStart) await openFile($, built.path)
 }
 
+/** Refreshes the file the status line reads for the hotspot rank, in the background. bun starts in the plugin folder for the same reason as the viewer build. */
+async function refreshRankCache($: EngineInterface): Promise<void> {
+  const name = nameOf(projectFolder())
+  if (!name) return
+  await $.process.run(['bun', `${$.plugin.root}/cli/main.ts`, 'statuscache', name], { cwd: $.plugin.root })
+}
+
 export const register: Register = on => {
   Object.assign(live, { stage: new ManifestStage(), folder: '', cwd: '' })
+  statusLine = null
 
   on('session.start', async ($, e, next) => {
     live.cwd = e.cwd
+    await quietly(async () => {
+      const transcript = (await $.session.info()).transcriptPath
+      const session = (transcript.split('/').pop() ?? '').replace(/\.jsonl$/, '')
+      statusLine = new StatusLineHook({
+        now: () => $.clock.now(),
+        home: async () => (await $.env.get('HOME')) ?? '',
+        fs: { read: (p, o) => $.fs.read(p, o), stat: (p) => $.fs.stat(p) },
+        sessionId: () => session,
+        caseFolder: () => nameOf(projectFolder()).replace(/[^A-Za-z0-9._-]/g, '_'),
+        isRecording: () => recorder.isRunning(),
+      })
+    })
     await quietly(() => recorder.start(hostOf($), projectFolder))
     // the mod cannot set a file's mode, so the logs and pages are closed to other users here
     void quietly(async () => $.process.run(['chmod', '-R', 'go-rwx', `${(await $.env.get('HOME')) ?? ''}/.claude/pipeline`], { cwd: $.plugin.root }))
@@ -156,6 +179,7 @@ export const register: Register = on => {
     if (!(mine && (await open($, mine)))) await open($, e.cwd)
     // after the project is chosen, so the build names the same folder as the log
     void quietly(() => autoBuild($, true))
+    void quietly(() => refreshRankCache($))
     await $.command.register({ name: 'process-view', description: 'Build the process viewer for this project (or a given case) and open it' })
     await $.command.register({ name: 'tracemill', description: 'Change a Tracemill setting, for example /tracemill judge claude', argumentHint: '<setting> <value>' })
     // a manifest written by a shell command raises no file event
@@ -213,6 +237,7 @@ export const register: Register = on => {
     const ran = await next(e)
     await quietly(async () => recorder.onToolCall(await $.clock.now(), e, ran))
     const path = 'file_path' in e && typeof e.file_path === 'string' ? e.file_path : ''
+    if (path) statusLine?.onFile(path)
     if (path.endsWith('/PROJECT_MANIFEST.md')) {
       const dir = path.slice(0, -'/PROJECT_MANIFEST.md'.length)
       // the home folder is not a project
@@ -237,7 +262,19 @@ export const register: Register = on => {
     const out = await next(e)
     await quietly(() => recorder.sync(true))
     await quietly(() => autoBuild($, false))
+    void quietly(() => refreshRankCache($))
     return out
+  })
+
+  // adds the friction count and the hotspot rank to the status line; a fault leaves the line as it was
+  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    try {
+      const props = e.props as { text: string | null; maxRows: number }
+      const text = await statusLine?.compose(props.text, props.maxRows)
+      return next(text === undefined ? e : { ...e, props: { ...e.props, text } })
+    } catch {
+      return next(e)
+    }
   })
 
   on('turn.complete', async ($, e, next) => {

@@ -27,7 +27,7 @@ test('/process-view builds the viewer for the project folder name and opens it',
   world(on, runs)
   await $.session.start(start)
   const out = await $.command.run({ command: 'process-view', args: '', origin: { kind: 'user' } } as any)
-  const build = runs.find((a) => a[0] === 'bun')!
+  const build = runs.find((a) => a[0] === 'bun' && a[2] === 'view')!
   expect(build.slice(2)).toEqual(['view', 'app'])
   expect(build[1]).toMatch(/cli\/main\.ts$/)
   expect(out.text).toContain('/home/u/.claude/pipeline/viewer/app.html')

@@ -28,7 +28,8 @@ function world(on: any, runs: string[][], config?: object, bunFails = false, fol
 }
 
 const start = { cwd: '/work/app', surface: 'terminal', isInteractive: true } as const
-const builds = (runs: string[][]) => runs.filter((a) => a[0] === 'bun')
+// the viewer builds only: the status line's rank refresh (statuscache) is a different job, counted by its own test
+const builds = (runs: string[][]) => runs.filter((a) => a[0] === 'bun' && a[2] !== 'statuscache')
 const opens = (runs: string[][]) => runs.filter((a) => ['xdg-open', 'open'].includes(a[0]!))
 const settle = () => new Promise((r) => setTimeout(r, 20))
 
@@ -83,7 +84,9 @@ test('bun starts in the plugin folder, not in the project', async ($, on) => {
   await $.session.start(start)
   await settle()
   await $.command.run({ command: 'process-view', args: '' } as any)
-  expect(folders).toEqual(['plugin', 'plugin'])
+  // the viewer build and the rank refresh both start in the plugin folder, never in the project
+  expect(folders.length).toBeGreaterThanOrEqual(2)
+  expect(folders.every((f) => f === 'plugin')).toBe(true)
 })
 
 // the mod cannot set a file's mode when it writes, so the folder is closed to other users
@@ -93,4 +96,12 @@ test('the pipeline folder is made private at session start', async ($, on) => {
   await $.session.start(start)
   await settle()
   expect(runs).toContainEqual(['chmod', '-R', 'go-rwx', '/home/u/.claude/pipeline'])
+})
+
+test('session start and end refresh the status line rank file for this project', async ($, on) => {
+  const runs: string[][] = []
+  world(on, runs)
+  await $.session.start(start)
+  await settle()
+  expect(runs.filter((a) => a[2] === 'statuscache').map((a) => a.slice(2))).toEqual([['statuscache', 'app']])
 })
