@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+import { HookRecorder, type RecorderHost } from './process-recorder'
 import { TranscriptFixture } from './process/fixtures/transcript-fixture'
 
 const MANIFEST = '/work/app/PROJECT_MANIFEST.md'
@@ -141,4 +142,28 @@ test('a subagent run is read from its folder and closed with a return event at s
   expect(ret).toMatchObject({ agent_id: 'a1', agent_task: 'task 1' })
   expect(ret.tokens.output).toBe(0)
   expect(inner.tokens.output).toBe(40)
+})
+
+test('isRunning is false before start and true after a successful start', async () => {
+  const files: Record<string, string> = { [TRANSCRIPT]: '' }
+  const host: RecorderHost = {
+    now: async () => 1000,
+    home: async () => '/home/u',
+    transcriptPath: async () => TRANSCRIPT,
+    fs: {
+      read: async (path) => {
+        if (!(path in files)) throw new Error('missing')
+        return files[path]!
+      },
+      write: async (path, data) => { files[path] = data },
+      stat: async (path) => ({ size: files[path]?.length ?? 0 }),
+      list: async () => [],
+    },
+    every: () => {},
+    toast: () => {},
+  }
+  const recorder = new HookRecorder()
+  expect(recorder.isRunning()).toBe(false)
+  await recorder.start(host, () => '/work/app')
+  expect(recorder.isRunning()).toBe(true)
 })

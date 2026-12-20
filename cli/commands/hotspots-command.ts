@@ -65,7 +65,7 @@ export class HotspotsCommand {
   }
 
   /** brings the database up to date with the event logs; progress is shown only on the first build */
-  private static async ingest(dbPath: string, root: string, env: CliEnv): Promise<void> {
+  static async ingest(dbPath: string, root: string, env: CliEnv): Promise<void> {
     const fresh = !existsSync(dbPath)
     const store = new SqliteTrajectoryStore()
     store.open(dbPath)
