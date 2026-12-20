@@ -1,5 +1,7 @@
 import { NAMES } from '../manifest-stage'
 import { RuleSettings, type RuleSetting } from './conformance/rule-settings'
+import { SignalSettings } from './signals/signal-settings'
+import type { SignalSetting } from './signals/signal-setting'
 import { StageSettings, type StageSetting } from './stages/stage-setting'
 
 /** tool/head/sub are exact matches; path is a regex tested on any file path; all given fields must match. */
@@ -35,6 +37,8 @@ export interface ProcessConfig {
   warnings: boolean
   /** built-in rules switched off, and the user's own */
   rules?: RuleSetting
+  /** which extra signals the recorder writes: counts and times on, free text off */
+  signals: SignalSetting
 }
 
 export const DEFAULT_CONFIG: ProcessConfig = {
@@ -84,6 +88,7 @@ export const DEFAULT_CONFIG: ProcessConfig = {
   scale: { maxEvents: 200000 },
   viewer: { autoBuild: true, openOnStart: false },
   warnings: true,
+  signals: SignalSettings.DEFAULTS,
 }
 
 export class ConfigLoader {
@@ -128,6 +133,7 @@ export class ConfigLoader {
         openOnStart: typeof w.openOnStart === 'boolean' ? w.openOnStart : d.viewer.openOnStart,
       },
       warnings: o.warnings !== false,
+      signals: SignalSettings.parse(o.signals),
     }
   }
 

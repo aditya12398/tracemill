@@ -5,6 +5,10 @@ import type { Actor, EventType, Outcome, ReadEvent, Tokens } from './event'
 import { FrictionClassifier } from './friction-classifier'
 import type { PromptTagger } from './prompt-tagger'
 import { TestCounter } from './test-counter'
+import type { SignalNotes } from './signals/signal-notes'
+import type { SignalSetting } from './signals/signal-setting'
+import { TestReportReader } from './signals/test-report-reader'
+import type { ThinkingProbe } from './signals/thinking-probe'
 
 export interface ReaderOptions {
   sessionId: string
@@ -13,11 +17,15 @@ export interface ReaderOptions {
   intentMax: number
   sidechain?: boolean
   emitStart?: boolean
+  /** what the hooks saw of each call; with these three absent the output is what it always was */
+  notes?: SignalNotes
+  signals?: SignalSetting
+  probe?: ThinkingProbe
 }
 
 type Json = Record<string, unknown>
 
-interface Message { id: string; ts: number; model?: string; tokens: Tokens; lastText?: string; calls: number; taken: boolean }
+interface Message { id: string; ts: number; model?: string; tokens: Tokens; lastText?: string; calls: number; taken: boolean; thinkingChars: number; thinking?: string }
 interface Pending { id: string; name: string; input: Json; ts: number; textIntent?: string; msg: Message }
 interface Result { text: string; isError: boolean; ts: number }
 interface LastCall { failed: boolean; raw_tool: string; head: string; paths: string }
@@ -32,6 +40,7 @@ const PATH_KEYS = ['file_path', 'path', 'notebook_path']
 // path-like words in a shell command (a heredoc or redirect writes files without a file tool); the words only, never what is written
 const COMMAND_PATH = /(?:^|[\s=<>'"])((?:~|\.{0,2})?\/?[\w.@+-]+(?:\/[\w.@+-]+)*\.(?:tsx?|jsx?|mjs|cjs|py|md|json|ya?ml|toml|sh|css|html|sql|rs|go|java|kt))(?=$|[\s'"<>;|&)])/g
 const PATHS_MAX = 10
+const INTERRUPTED = /^\[Request interrupted by user/
 
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v)
 const zeros = (): Tokens => ({ input: 0, output: 0, cache_read: 0, cache_write: 0 })
@@ -57,6 +66,8 @@ export class TranscriptReader {
   private restartPending = false
   private restartSeen = false
   private last: LastCall | undefined
+  private lastModelTs: number | undefined
+  private interruptPending = false
 
   constructor(private readonly opts: ReaderOptions) {}
 
@@ -103,7 +114,7 @@ export class TranscriptReader {
     }
     if (!this.started) {
       this.started = true
-      if (this.opts.emitStart !== false) out.push(this.event('session_start', 'start', ts, this.opts.actor, ''))
+      if (this.opts.emitStart !== false) out.push({ ...this.event('session_start', 'start', ts, this.opts.actor, ''), ...this.opts.notes?.forSessionStart() })
     }
     if (this.restartPending) {
       this.restartPending = false
@@ -114,6 +125,12 @@ export class TranscriptReader {
     else if (type === 'user') this.user(parsed, ts, out)
     else if (type === 'system') this.system(parsed, ts, out)
     else this.derived(parsed, ts, out)
+    if (type === 'assistant' || (type === 'user' && TranscriptReader.hasResult(parsed))) this.lastModelTs = ts
+  }
+
+  private static hasResult(o: Json): boolean {
+    const content = (o.message as Json).content
+    return Array.isArray(content) && content.some((b) => isObject(b) && b.type === 'tool_result')
   }
 
   private static commandPaths(command: string): string[] {
@@ -138,7 +155,7 @@ export class TranscriptReader {
     let m = this.open
     if (!m || m.id !== id) {
       this.finalize(out)
-      m = { id, ts, tokens: zeros(), calls: 0, taken: false }
+      m = { id, ts, tokens: zeros(), calls: 0, taken: false, thinkingChars: 0 }
       this.open = m
     }
     if (typeof msg.model === 'string') m.model = msg.model
@@ -147,12 +164,22 @@ export class TranscriptReader {
     for (const block of content) {
       if (!isObject(block)) continue
       if (block.type === 'text' && typeof block.text === 'string') m.lastText = block.text
+      if (block.type === 'thinking') this.thought(m, block)
       if (block.type === 'tool_use' && typeof block.id === 'string' && typeof block.name === 'string') {
         m.calls += 1
         const input = isObject(block.input) ? block.input : {}
         this.pending.set(block.id, { id: block.id, name: block.name, input, ts, textIntent: m.lastText, msg: m })
       }
     }
+  }
+
+  private thought(m: Message, block: Json): void {
+    const { probe, signals } = this.opts
+    probe?.seen()
+    const text = typeof block.thinking === 'string' ? block.thinking : ''
+    m.thinkingChars += text.length
+    if (signals?.thinking && text !== '') m.thinking = m.thinking === undefined ? text : `${m.thinking}\n${text}`
+    probe?.text(text.trim() !== '', signals?.thinking === true)
   }
 
   private user(o: Json, ts: number, out: ReadEvent[]): void {
@@ -172,14 +199,28 @@ export class TranscriptReader {
     const text = textOf(content)
     const slash = COMMAND_PROMPT.exec(text.trimStart())?.[1]
     if (slash) {
-      out.push({ ...this.event('user_prompt', o.uuid as string, ts, this.opts.actor, `/${slash}`), raw_tool: 'Command', command_head: slash })
+      out.push({ ...this.event('user_prompt', o.uuid as string, ts, this.opts.actor, `/${slash}`), raw_tool: 'Command', command_head: slash, ...this.promptSignals(ts) })
       return
     }
-    if (SKIPPED_PROMPT.test(text.trimStart())) return
+    if (SKIPPED_PROMPT.test(text.trimStart())) {
+      const head = text.trimStart()
+      if (this.opts.signals?.timing && INTERRUPTED.test(head) && !head.includes('for tool use')) this.interruptPending = true
+      return
+    }
     out.push({
       ...this.event('user_prompt', o.uuid as string, ts, this.opts.actor, EventLine.cut(text, this.opts.intentMax)),
       prompt_tag: this.opts.tagger.tag(text),
+      ...this.promptSignals(ts),
     })
+  }
+
+  /** the delay since the model's last line, and whether the user interrupted before this prompt */
+  private promptSignals(ts: number): Partial<ReadEvent> {
+    if (!this.opts.signals?.timing) return {}
+    const delay = this.lastModelTs === undefined ? -1 : ts - this.lastModelTs
+    const interrupted = this.interruptPending
+    this.interruptPending = false
+    return { ...(delay >= 0 ? { response_delay_ms: delay } : {}), ...(interrupted ? { interrupted: true as const } : {}) }
   }
 
   private system(o: Json, ts: number, out: ReadEvent[]): void {
@@ -206,7 +247,7 @@ export class TranscriptReader {
     this.finalized.add(m.id)
     if (m.calls > 0) return
     const intent = EventLine.cut(m.lastText ?? '', this.opts.intentMax)
-    out.push({ ...this.event('model_turn', m.id, m.ts, this.actorFor(m.model), intent), tokens: this.take(m) })
+    out.push({ ...this.event('model_turn', m.id, m.ts, this.actorFor(m.model), intent), ...this.take(m) })
   }
 
   private call(p: Pending, result: Result | null, out: ReadEvent[]): void {
@@ -234,8 +275,9 @@ export class TranscriptReader {
       command_sub: sub,
       file_paths: paths,
       outcome,
-      tokens: this.take(msg),
+      ...this.take(msg),
       duration_ms: result ? result.ts - ts : 0,
+      ...this.callSignals(p, result, text),
     }
     if (isAgent) {
       const agentType = typeof input.subagent_type === 'string' ? input.subagent_type : 'general-purpose'
@@ -277,10 +319,35 @@ export class TranscriptReader {
     this.last = { failed, raw_tool: p.name, head, paths: key }
   }
 
-  private take(m: Message): Tokens {
-    if (m.taken) return zeros()
+  /** hands a message's tokens, and the signals that belong with them, to the one event that carries them */
+  private take(m: Message): Pick<ReadEvent, 'tokens'> & Partial<ReadEvent> {
+    if (m.taken) return { tokens: zeros() }
     m.taken = true
-    return m.tokens
+    const s = this.opts.signals
+    if (!s) return { tokens: m.tokens }
+    const t = m.tokens
+    const counted = t.input > 0 || t.output > 0 || t.cache_read > 0 || t.cache_write > 0
+    return {
+      tokens: t,
+      ...(s.cache && counted ? { cache_hit: t.cache_read > 0 } : {}),
+      ...(m.thinkingChars > 0 ? { thinking_chars: m.thinkingChars } : {}),
+      ...(s.thinking && m.thinking ? { thinking: EventLine.cut(m.thinking, this.opts.intentMax) } : {}),
+    }
+  }
+
+  private callSignals(p: Pending, result: Result | null, text: string): Partial<ReadEvent> {
+    const { signals, notes } = this.opts
+    if (!signals && !notes) return {}
+    const out: Partial<ReadEvent> = {}
+    if (signals?.mcp && p.name.startsWith('mcp__')) {
+      const server = p.name.split('__')[1]
+      if (server) out.mcp_server = server
+    }
+    if (signals?.tests && p.name === 'Bash' && result) {
+      const report = TestReportReader.parse(text)
+      if (report) out.test_report = report
+    }
+    return { ...out, ...notes?.forCall(p.id, result && { isError: result.isError, text: result.text, ts: result.ts }) }
   }
 
   private actorFor(model: string | undefined): Actor {
