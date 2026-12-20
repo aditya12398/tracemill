@@ -103,7 +103,7 @@ test('usage errors exit 2 and print the usage line', async () => {
   expect(out).toEqual([])
 })
 
-test('Q-07: content off by default; capture.content true shows prompt_head and thinking', async () => {
+test('Q-07: content off by default; signals.content true shows prompt_head and thinking', async () => {
   await seedLogs()
   await QueryCommand.run(['steps', '--limit', '1'], env())
   const d = new Database(db())
@@ -116,7 +116,7 @@ test('Q-07: content off by default; capture.content true shows prompt_head and t
   let doc = JSON.parse(out[0]!)
   expect(doc.content).toBe('off')
   expect('prompt_head' in doc.rows[0] || 'thinking' in doc.rows[0]).toBe(false)
-  await files.write(join(dir, 'process-config.json'), '{"capture":{"content":true}}')
+  await files.write(join(dir, 'process-config.json'), '{"signals":{"content":true}}')
   out = []
   await QueryCommand.run(['steps', '--json', '--session', 's3', '--limit', '1'], env())
   doc = JSON.parse(out[0]!)

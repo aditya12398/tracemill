@@ -21,6 +21,10 @@ import { RestoreCommand } from './commands/restore-command'
 import { SamplesCommand } from './commands/samples-command'
 import { ProposalsCommand } from './commands/proposals-command'
 import { ViewCommand } from './commands/view-command'
+import { StatusCacheCommand } from './commands/status-cache-command'
+import { BaselinesCommand } from './commands/baselines-command'
+import { JudgeCommand } from './commands/judge-command'
+import { QueryCommand } from './commands/query-command'
 import { NodeFileStore } from './node-file-store'
 import { SessionNames } from './session-names'
 import { Totals } from './totals'
@@ -53,6 +57,12 @@ const USAGE = [
   '  bun cli/main.ts fix <option-id> accept|edit|reject [--text "<text>"] [--note "<text>"]',
   '  bun cli/main.ts fix outcomes',
   '  bun cli/main.ts config [<key> [<value>] [--key-env NAME] [--model NAME] [--confirm-send-data]]',
+  '  bun cli/main.ts statuscache <case> [--root <eventsRoot>] [--db <path>]',
+  '  bun cli/main.ts baselines [--root <eventsRoot>]',
+  '  bun cli/main.ts judge mark',
+  '  bun cli/main.ts judge test',
+  '  bun cli/main.ts judge show',
+  '  bun cli/main.ts query score|failures|hotspots|steps [--project P] [--session S] [--file F] [--mode M] [--scope session|project|week] [--window all|30d] [--limit N] [--json] [--refresh] [--root <eventsRoot>]',
 ].join('\n')
 
 const home = homedir()
@@ -158,6 +168,10 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'import') return ImportCommand.run(rest, viewerEnv(rest))
   if (command === 'export') return ExportCommand.run(rest, viewerEnv(rest))
   if (command === 'apply') return ApplyCommand.run(rest, viewerEnv(rest))
+  if (command === 'statuscache') return StatusCacheCommand.run(rest, viewerEnv(rest))
+  if (command === 'baselines') return BaselinesCommand.run(rest, viewerEnv(rest))
+  if (command === 'judge') return JudgeCommand.run(rest, viewerEnv(rest))
+  if (command === 'query') return QueryCommand.run(rest, viewerEnv(rest))
   if (command === 'migrate') return MigrateCommand.run(rest, viewerEnv(rest))
   if (command === 'restore') return RestoreCommand.run(rest, viewerEnv(rest))
   if (command === 'hotspots') return HotspotsCommand.run(rest, viewerEnv(rest))

@@ -9,13 +9,13 @@ async function on(text: string | null): Promise<boolean> {
   return ContentSwitch.isOn(files, '/c.json')
 }
 
-test('Q-07: true only for capture.content exactly true', async () => {
-  expect(await on('{"capture":{"content":true}}')).toBe(true)
+test('Q-07: true only for signals.content exactly true', async () => {
+  expect(await on('{"signals":{"content":true}}')).toBe(true)
   expect(await on(null)).toBe(false)
   expect(await on('{not json')).toBe(false)
-  expect(await on('{"capture":{"content":"true"}}')).toBe(false)
-  expect(await on('{"capture":{"content":1}}')).toBe(false)
-  expect(await on('{"capture":{}}')).toBe(false)
+  expect(await on('{"signals":{"content":"true"}}')).toBe(false)
+  expect(await on('{"signals":{"content":1}}')).toBe(false)
+  expect(await on('{"signals":{}}')).toBe(false)
   expect(await on('null')).toBe(false)
 })
 
