@@ -1,0 +1,82 @@
+import { expect, test } from 'bun:test'
+import { existsSync } from 'node:fs'
+import { readdir, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { MigrateFixture } from '../trajectory/migrate-fixture'
+import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
+import { MigrateCommand } from './migrate-command'
+import { RestoreCommand } from './restore-command'
+
+function ids(path: string): string[] {
+  const s = new SqliteTrajectoryStore()
+  s.open(path, { readonly: true })
+  const r = s.stepIds()
+  s.close()
+  return r
+}
+
+test('P-04: delete the database, restore: same step count and sorted ids', async () => {
+  const fx = await MigrateFixture.create()
+  expect(await MigrateCommand.run([], fx.env())).toBe(0)
+  const before = ids(fx.dbPath)
+  await rm(fx.dbPath)
+  await rm(`${fx.dbPath}-wal`, { force: true })
+  await rm(`${fx.dbPath}-shm`, { force: true })
+  fx.out.length = 0
+  expect(await RestoreCommand.run([], fx.env())).toBe(0)
+  expect(fx.out.join('\n')).toContain('counts: source 200 events in 3 sessions, database 200 steps in 3 sessions')
+  const after = ids(fx.dbPath)
+  expect(after.length).toBe(200)
+  expect(after).toEqual(before)
+})
+
+test('restore replaces a corrupt database and exits 0', async () => {
+  const fx = await MigrateFixture.create()
+  await writeFile(fx.dbPath, 'plain text, not sqlite '.repeat(20))
+  expect(await RestoreCommand.run([], fx.env())).toBe(0)
+  expect(ids(fx.dbPath).length).toBe(200)
+})
+
+test('restore without --logs takes no new backup', async () => {
+  const fx = await MigrateFixture.create()
+  expect(await RestoreCommand.run([], fx.env())).toBe(0)
+  expect(existsSync(fx.backups)).toBe(false)
+})
+
+test('--logs on a non-empty root without --force: exit 2, root unchanged', async () => {
+  const fx = await MigrateFixture.create()
+  await MigrateCommand.run([], fx.env())
+  const [name] = await readdir(fx.backups)
+  const sentinel = join(fx.eventsRoot, 'case-0', 'only-here.jsonl')
+  await writeFile(sentinel, '')
+  expect(await RestoreCommand.run(['--logs', join(fx.backups, name)], fx.env())).toBe(2)
+  expect(fx.err.join('\n')).toContain('the event folder is not empty; add --force to replace it')
+  expect(existsSync(sentinel)).toBe(true)
+})
+
+test('--logs --force: old root is backed up, root equals the chosen backup, database rebuilt', async () => {
+  const fx = await MigrateFixture.create()
+  await MigrateCommand.run([], fx.env())
+  const [name] = await readdir(fx.backups)
+  const chosen = join(fx.backups, name)
+  const sentinel = join(fx.eventsRoot, 'case-0', 'only-here.jsonl')
+  await writeFile(sentinel, 'x\n')
+  fx.clock += 60_000
+  expect(await RestoreCommand.run(['--logs', chosen, '--force'], fx.env())).toBe(0)
+  expect(existsSync(sentinel)).toBe(false)
+  const all = await readdir(fx.backups)
+  expect(all.length).toBe(2)
+  const fresh = all.find((n) => n !== name) as string
+  expect(existsSync(join(fx.backups, fresh, 'case-0', 'only-here.jsonl'))).toBe(true)
+  for (const c of ['case-0', 'case-1', 'case-2']) {
+    expect((await readdir(join(fx.eventsRoot, c))).sort()).toEqual((await readdir(join(chosen, c))).sort())
+  }
+  expect(ids(fx.dbPath).length).toBe(200)
+})
+
+test('--logs with a missing folder: exit 2, no such backup', async () => {
+  const fx = await MigrateFixture.create()
+  expect(await RestoreCommand.run(['--logs', join(fx.pipelineDir, 'nope')], fx.env())).toBe(2)
+  expect(fx.err.join('\n')).toContain('no such backup')
+})
