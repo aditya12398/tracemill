@@ -56,6 +56,10 @@ export class HookRecorder {
 
   private host!: RecorderHost
 
+  isRunning(): boolean {
+    return this.store !== null && this.files !== null
+  }
+
   async start(host: RecorderHost, folderOf: () => string): Promise<void> {
     this.host = host
     try {
