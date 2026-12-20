@@ -1,0 +1,646 @@
+[
+  {
+    "v": 1,
+    "id": "s:0",
+    "ts": 1700000000000,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Edit",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [
+      "/a/b.ts"
+    ],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:1",
+    "ts": 1700000001500,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Grep",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:2",
+    "ts": 1700000003000,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Read",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:3",
+    "ts": 1700000004500,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Write",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:4",
+    "ts": 1700000006000,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Read",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:5",
+    "ts": 1700000007500,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "WebSearch",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:6",
+    "ts": 1700000009000,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Bash",
+    "command_head": "npm",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:7",
+    "ts": 1700000010500,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Agent",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:8",
+    "ts": 1700000012000,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Bash",
+    "command_head": "ls",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:9",
+    "ts": 1700000013500,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Write",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:10",
+    "ts": 1700000015000,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Read",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:11",
+    "ts": 1700000016500,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Agent",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:12",
+    "ts": 1700000018000,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Edit",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [
+      "/a/b.ts"
+    ],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:13",
+    "ts": 1700000019500,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Read",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:14",
+    "ts": 1700000021000,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Bash",
+    "command_head": "pytest",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:15",
+    "ts": 1700000022500,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Grep",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:16",
+    "ts": 1700000024000,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Read",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:17",
+    "ts": 1700000025500,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "WebSearch",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:18",
+    "ts": 1700000027000,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Grep",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  },
+  {
+    "v": 1,
+    "id": "s:19",
+    "ts": 1700000028500,
+    "run_id": "r",
+    "session_id": "s0",
+    "task_id": "T-0",
+    "case": "c",
+    "stage": "Specs",
+    "event_type": "tool_call",
+    "raw_tool": "Write",
+    "command_head": "",
+    "command_sub": "",
+    "file_paths": [],
+    "actor": {
+      "kind": "main"
+    },
+    "intent": "",
+    "outcome": {
+      "status": "ok"
+    },
+    "tokens": {
+      "input": 10,
+      "output": 20,
+      "cache_read": 0,
+      "cache_write": 0
+    },
+    "duration_ms": 1000,
+    "commit_sha": "",
+    "source": "live",
+    "approximate": false
+  }
+]
