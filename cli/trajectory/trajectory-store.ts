@@ -1,6 +1,7 @@
 import type { IngestCursor, StepRow } from './step-row'
+import type { TaskStore } from './task-store'
 
-export interface TrajectoryStore {
+export interface TrajectoryStore extends TaskStore {
   open(path: string, options?: { readonly?: boolean }): void   // creates and migrates unless readonly
   close(): void
   schemaVersion(): number

@@ -2,13 +2,14 @@ import type { Database } from 'bun:sqlite'
 
 import type { SchemaMigrator } from './schema-migrator'
 import { SCHEMA_V1 } from './schema-v1'
+import { SCHEMA_V2 } from './schema-v2'
 
 /** ordered schema versions: STEPS[n - 1] is the statements of version n */
-const STEPS: string[][] = [SCHEMA_V1]
+const STEPS: string[][] = [SCHEMA_V1, SCHEMA_V2]
 
 /** applies the versions above the database's user_version, forward only */
 export class ForwardMigrator implements SchemaMigrator {
-  latest(): number {
+  static latest(): number {
     return STEPS.length
   }
 
