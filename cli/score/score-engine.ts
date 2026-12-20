@@ -1,0 +1,90 @@
+import { AXIS_IDS, AXIS_LABELS, type AxisId } from './axis-id'
+import { AxisFloor } from './axis-floor'
+import type { AxisMeasureResult } from './axis-measure-result'
+import { FixedGradeRule } from './fixed-grade-rule'
+import { ModeWeightTable } from './mode-weight-table'
+import type { ReferenceCurve } from './reference-curve'
+import { MIN_FINISHED_TASKS, SMALL_SAMPLE_BELOW } from './score-limits'
+import type { AxisScore, ScoreResult } from './score-result'
+import type { Scope } from './scope'
+import type { TaskMode } from './task-mode'
+
+export interface ScoreInput {
+  scope: Scope
+  mode: TaskMode
+  axes: AxisMeasureResult[]
+  tasksInScope: number
+  finishedTotal: number
+  curve: ReferenceCurve
+  smallSampleBelow?: number
+  now: number
+}
+
+const round1 = (x: number): number => Math.round(x * 10) / 10
+
+/** turns six raw measures into axis scores, a composite, a grade and the notes that explain them */
+export class ScoreEngine {
+  private readonly table = new ModeWeightTable()
+  private readonly rule = new FixedGradeRule()
+
+  score(input: ScoreInput): ScoreResult {
+    const base = this.table.weights(input.mode)
+    const below = input.smallSampleBelow ?? SMALL_SAMPLE_BELOW
+    const axes: AxisScore[] = AXIS_IDS.map((axis) => this.axisScore(axis, input, base[axis] === 0))
+
+    const noData = axes.filter((a) => a.dropped === 'no-data').map((a) => a.axis)
+    const weights = this.table.effective(input.mode, noData)
+    const used = axes.filter((a) => a.dropped === null)
+    for (const a of axes) a.weight = weights && a.dropped === null ? weights[a.axis] : 0
+
+    const composite = weights && used.length ? round1(used.reduce((s, a) => s + (a.score as number) * a.weight / 100, 0)) : null
+    const weighted = used.filter((a) => a.weight > 0)
+    const grade = composite === null ? null : this.rule.grade(composite, weighted.map((a) => a.score as number))
+    let weakest: AxisScore | null = null
+    for (const a of weighted) if (weakest === null || (a.score as number) < (weakest.score as number)) weakest = a
+
+    const earlyEstimate = input.finishedTotal < MIN_FINISHED_TASKS
+    const smallSample = input.tasksInScope < below
+    const notes: string[] = []
+    if (noData.length) {
+      const possible = 6 - axes.filter((a) => a.dropped === 'not-in-mode').length
+      const left = AXIS_IDS.filter((a) => noData.includes(a)).map((a) => AXIS_LABELS[a]).join(', ')
+      notes.push(`Worked out from ${possible - noData.length} of ${possible} areas. Left out: ${left} (not enough data).`)
+    }
+    if (earlyEstimate) notes.push(`Early estimate: you have ${input.finishedTotal} finished tasks; ${MIN_FINISHED_TASKS} are needed to use your own history.`)
+    if (smallSample) notes.push(`Small sample: ${input.tasksInScope} tasks in this scope; ${below} are needed.`)
+    for (const a of axes) if (a.floorApplied) notes.push(`${AXIS_LABELS[a.axis]} is held down by a fixed floor because many tasks failed.`)
+
+    return {
+      scope: input.scope,
+      mode: input.mode,
+      composite,
+      grade,
+      axes,
+      weakest: weakest ? weakest.axis : null,
+      earlyEstimate,
+      smallSample,
+      counts: { finishedTotal: input.finishedTotal, neededTotal: MIN_FINISHED_TASKS, inScope: input.tasksInScope, neededScope: below },
+      notes,
+      curveVersion: input.curve.version,
+      judgeId: used.find((a) => a.judgeId)?.judgeId ?? '',
+      confidence: earlyEstimate || smallSample || composite === null ? 'low' : 'normal',
+      computedAt: input.now,
+    }
+  }
+
+  private axisScore(axis: AxisId, input: ScoreInput, notInMode: boolean): AxisScore {
+    const m = input.axes.find((a) => a.axis === axis)
+    const out: AxisScore = {
+      axis, raw: m?.raw ?? null, score: null, weight: 0, trust: m?.trust ?? 'counted', n: m?.n ?? 0,
+      floorApplied: false, dropped: null, evidenceRefs: m?.evidenceRefs ?? [], judgeId: m?.judgeId ?? null,
+    }
+    if (notInMode) return { ...out, dropped: 'not-in-mode' }
+    if (!m || !m.enough || m.raw === null) return { ...out, dropped: 'no-data' }
+    const curveScore = input.curve.map(axis, m.raw)
+    const ceiling = Number.isFinite(m.raw) ? AxisFloor.ceiling(axis, m.raw) : 100
+    out.score = round1(Math.min(curveScore, ceiling))
+    out.floorApplied = ceiling < curveScore
+    return out
+  }
+}

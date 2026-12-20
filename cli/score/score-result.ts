@@ -1,0 +1,41 @@
+import type { AxisId } from './axis-id'
+import type { Grade } from './grade-rule'
+import type { Scope } from './scope'
+import type { TaskMode } from './task-mode'
+import type { Trust } from './trust'
+
+export interface AxisScore {
+  axis: AxisId
+  raw: number | null
+  /** 0-100, one decimal; null when dropped */
+  score: number | null
+  /** effective weight after renormalising; 0 when dropped */
+  weight: number
+  trust: Trust
+  n: number
+  floorApplied: boolean
+  dropped: null | 'no-data' | 'not-in-mode'
+  evidenceRefs: string[]
+  judgeId: string | null
+}
+
+export interface ScoreResult {
+  scope: Scope
+  mode: TaskMode
+  /** null when no axis could be scored */
+  composite: number | null
+  grade: Grade | null
+  /** always the six, in AXIS_IDS order */
+  axes: AxisScore[]
+  weakest: AxisId | null
+  earlyEstimate: boolean
+  smallSample: boolean
+  counts: { finishedTotal: number; neededTotal: number; inScope: number; neededScope: number }
+  /** hover and composite notes, plain words */
+  notes: string[]
+  curveVersion: string
+  /** '' when no axis is AI-judged */
+  judgeId: string
+  confidence: 'normal' | 'low'
+  computedAt: number
+}
