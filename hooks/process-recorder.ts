@@ -6,6 +6,9 @@ import { EventLine, type ReadEvent } from './process/event'
 import { EventStore } from './process/event-store'
 import { LiveWarning } from './process/live-warning'
 import { PromptTagger } from './process/prompt-tagger'
+import { CallNotes } from './process/signals/call-notes'
+import { GitReader } from './process/signals/git-reader'
+import { ThinkingProbe } from './process/signals/thinking-probe'
 import { StageTimeline } from './process/stage-timeline'
 import { TrackerFile } from './process/stages/tracker-file'
 import { TranscriptReader } from './process/transcript-reader'
@@ -22,7 +25,7 @@ export interface RecorderHost {
   toast(text: string): void
 }
 
-type Deny = { decision?: string; reason?: string }
+type Verdict = { decision?: string; reason?: string; rule?: string; hook?: string }
 
 /** Records what the transcript lacks (denials, hook blocks, stage moves, agent ids) and syncs the transcript into the log. */
 export class HookRecorder {
@@ -46,6 +49,10 @@ export class HookRecorder {
   private transcript = ''
   private caseFolder: () => string = () => ''
   private root = ''
+  private notes: CallNotes | null = null
+  private probe: ThinkingProbe | null = null
+  private probePath = ''
+  private probeWritten = ''
 
   private host!: RecorderHost
 
@@ -60,11 +67,18 @@ export class HookRecorder {
       this.session = (this.transcript.split('/').pop() ?? '').replace(/\.jsonl$/, '') || `session-${await host.now()}`
       this.files = new ModFileStore(host.fs)
       this.store = new EventStore({ files: this.files, root: this.root, config: this.config, warn: (m) => this.warn(m) })
+      this.probePath = `${home}/.claude/pipeline/signal-probe/${this.session}.json`
+      this.notes = new CallNotes(this.config.signals, this.config.intentMax)
+      this.probe = new ThinkingProbe()
+      await this.readBranch(host)
       this.reader = new TranscriptReader({
         sessionId: this.session,
         tagger: new PromptTagger(this.config.tagger),
         actor: { kind: 'main' },
         intentMax: this.config.intentMax,
+        notes: this.notes,
+        signals: this.config.signals,
+        probe: this.probe,
       })
       if (this.config.warnings) this.warning = new LiveWarning(this.config, await host.now())
       await this.readTracker()
@@ -76,7 +90,30 @@ export class HookRecorder {
     }
   }
 
-  onToolCheck(ts: number, e: { tool: string; input: unknown }, verdict: Deny): void {
+  private async readBranch(host: RecorderHost): Promise<void> {
+    if (!this.config.signals.git) return
+    try {
+      const branch = await new GitReader(host.fs).branch(this.caseFolder())
+      if (branch !== '') this.notes?.setSession({ git_branch: branch })
+    } catch {
+      /* no branch to note */
+    }
+  }
+
+  onToolRun(ts: number, e: { tool_use_id?: string }): void {
+    try {
+      this.notes?.ran(ts, e?.tool_use_id)
+    } catch {
+      /* a note is never worth a fault */
+    }
+  }
+
+  onToolCheck(ts: number, e: { tool: string; input: unknown; tool_use_id?: string }, verdict: Verdict): void {
+    try {
+      this.notes?.checked(ts, e?.tool_use_id, verdict)
+    } catch {
+      /* a note is never worth a fault */
+    }
     if (verdict?.decision !== 'deny') return
     const input = (e.input ?? {}) as { command?: unknown }
     const head = typeof input.command === 'string' ? EventLine.commandHead(input.command) : ''
@@ -179,10 +216,25 @@ export class HookRecorder {
         for (const text of this.warning?.feed(done) ?? []) this.host.toast(text)
       }
       await this.flush()
+      await this.writeProbe()
     } catch (err) {
       this.warn(`process log sync failed: ${String(err)}`)
     } finally {
       this.busy = false
+    }
+  }
+
+  /** where thinking capture stands, for task 08's experiments table */
+  private async writeProbe(): Promise<void> {
+    try {
+      const probe = this.probe
+      if (!probe || probe.count() === 0 || !this.files) return
+      const state = probe.json(0)
+      if (state === this.probeWritten) return
+      await this.files.write(this.probePath, probe.json(await this.host.now()))
+      this.probeWritten = state
+    } catch {
+      /* a failed write is a log fault, and those are swallowed */
     }
   }
 
@@ -228,6 +280,8 @@ export class HookRecorder {
             spawnEventId: spawn,
             tagger: new PromptTagger(this.config.tagger),
             intentMax: this.config.intentMax,
+            notes: this.notes ?? undefined,
+            signals: this.config.signals,
           }),
           offset: 0,
           done: false,
