@@ -66,7 +66,13 @@ bun cli/main.ts compare <caseA> <caseB>           # compare two cases
 bun cli/main.ts compare <case> --by model         # by problem type; also harness, branch, run
 bun cli/main.ts import <file> --case <name>       # a log from another harness
 bun cli/main.ts backfill <projectFolder>          # import past transcripts
+bun cli/main.ts query score [--scope session|project|week] [--project P] [--session S] [--limit N] [--json]   # scores
+bun cli/main.ts query failures [--project P] [--session S] [--file F] [--mode M] [--limit N] [--json]         # failure modes
+bun cli/main.ts query hotspots [--project P] [--file F] [--window all|30d] [--limit N] [--json]               # trouble files
+bun cli/main.ts query steps [--project P] [--session S] [--file F] [--mode M] [--limit N] [--json]            # steps, newest first
 ```
+
+Query commands are read-only and run in their own process; they never change a setting or touch a session. Each row carries the log file and offset it came from. The first query builds the database from your logs; `--refresh` reads new log lines first.
 
 ## Settings commands
 

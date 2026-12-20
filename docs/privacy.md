@@ -75,6 +75,8 @@ The event log is append-only for the agent: Tracemill refuses agent edits, write
 
 Settings that would send data off this machine can only be applied in a terminal with `--confirm-send-data`; the key is read from an environment variable and is never stored.
 
+`query` answers carry metadata only; prompt text and thinking are included only when content capture is on.
+
 ## Delete it
 
 Remove `~/.claude/pipeline/events/<project>/`. Nothing else holds the data. `npx tracemill uninstall` leaves logs in place.
