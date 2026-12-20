@@ -59,6 +59,8 @@ Groups of sessions you save in the viewer are kept in your browser's local stora
 
 In your home folder, outside your repositories. Old logs rotate at 50 MB, keeping five. The logs, pages and reports are readable by your user account only (on Linux and macOS).
 
+The event log is append-only for the agent: Tracemill refuses agent edits, writes and deletes there. This does not stop you from editing your own files.
+
 ## Delete it
 
 Remove `~/.claude/pipeline/events/<project>/`. Nothing else holds the data. `npx tracemill uninstall` leaves logs in place.
