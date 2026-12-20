@@ -192,10 +192,10 @@ test('a secret in an old log line is redacted before it reaches the row', async 
 })
 
 test('empty root and a zero-byte file report no steps, lines, malformed or skipped, and no error', async () => {
-  expect(await ing.ingestAll()).toEqual({ files: 0, skipped: 0, lines: 0, malformed: 0, steps: 0 })
+  expect(await ing.ingestAll()).toEqual({ files: 0, skipped: 0, lines: 0, malformed: 0, steps: 0, tasks: expect.any(Number) })
   await files.write(LIVE, '')
   const report = await ing.ingestAll()
-  expect(report).toEqual({ files: 1, skipped: 0, lines: 0, malformed: 0, steps: 0 })
+  expect(report).toEqual({ files: 1, skipped: 0, lines: 0, malformed: 0, steps: 0, tasks: expect.any(Number) })
   expect(store.countSteps()).toBe(0)
 })
 

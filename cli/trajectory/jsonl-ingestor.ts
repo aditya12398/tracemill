@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { EventLine } from '../../hooks/process/event'
 import type { FileStore } from '../../hooks/process/file-store'
 import type { Ingestor, IngestReport } from './ingestor'
+import { SessionEventReader } from './session-event-reader'
+import { NoIndexer, type IndexTarget, type SessionIndexer } from './session-indexer'
 import { StepMapper } from './step-mapper'
 import type { IngestCursor, StepRow } from './step-row'
 import type { TrajectoryStore } from './trajectory-store'
@@ -28,15 +30,17 @@ export class JsonlIngestor implements Ingestor {
     private readonly files: FileStore,
     private readonly store: TrajectoryStore,
     private readonly eventsRoot: string,
+    private readonly indexer: SessionIndexer = new NoIndexer(),
   ) {}
 
   async ingestAll(onProgress?: (done: number, total: number, file: string) => void): Promise<IngestReport> {
     const logs = await this.logFiles()
-    const report: IngestReport = { files: logs.length, skipped: 0, lines: 0, malformed: 0, steps: 0 }
+    const report: IngestReport = { files: logs.length, skipped: 0, lines: 0, malformed: 0, steps: 0, tasks: 0 }
+    const touched = new Map<string, IndexTarget>()
     let failed = 0
     let lastError: unknown = null
     for (const [index, log] of logs.entries()) {
-      const result = await this.ingestLog(log, report)
+      const result = await this.ingestLog(log, report, touched)
       if (!result.ok) {
         failed++
         lastError = result.error
@@ -45,11 +49,16 @@ export class JsonlIngestor implements Ingestor {
       onProgress?.(index + 1, logs.length, log.path)
     }
     if (logs.length > 0 && failed === logs.length) throw lastError
+    for (const s of this.store.unindexedSessions()) {
+      const target = { folder: SessionEventReader.folderOf(s.case_name), session: s.session_id }
+      touched.set(`${target.folder}\n${target.session}`, target)
+    }
+    report.tasks = await this.indexer.index([...touched.values()])
     return report
   }
 
   /** a read error is returned (the file is skipped); a store error propagates */
-  private async ingestLog(log: LogFile, report: IngestReport): Promise<Attempt<void>> {
+  private async ingestLog(log: LogFile, report: IngestReport, touched: Map<string, IndexTarget>): Promise<Attempt<void>> {
     const size = await attempt(() => this.files.size(log.path))
     if (!size.ok) return size
     const cur = this.store.cursor(log.path)
@@ -60,6 +69,7 @@ export class JsonlIngestor implements Ingestor {
     const text = await attempt(() => (log.gz ? this.files.readGz(log.path) : this.files.read(log.path)))
     if (!text.ok) return text
     if (text.value === null) return { ok: true, value: undefined }
+    this.touch(log.path, touched)
     const bytes = Buffer.from(text.value, 'utf8')
     if (log.gz) {
       this.commit(log.path, bytes, 0, bytes.length, { size: size.value, prefix_hash: '' }, report)
@@ -70,6 +80,15 @@ export class JsonlIngestor implements Ingestor {
       this.commit(log.path, bytes, start, end, { size: size.value, prefix_hash: prefix }, report)
     }
     return { ok: true, value: undefined }
+  }
+
+  /** remembers the session of a file that was read, so it gets indexed */
+  private touch(path: string, touched: Map<string, IndexTarget>): void {
+    const parts = path.split('/')
+    const session = SessionEventReader.sessionOf(parts[parts.length - 1]!)
+    if (session === null) return
+    const folder = parts[parts.length - 2]!
+    touched.set(`${folder}\n${session}`, { folder, session })
   }
 
   /** parses the complete lines in [start, end) and stores them in chunks; the cursor comes with the last chunk */
