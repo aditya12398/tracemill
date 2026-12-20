@@ -1,0 +1,305 @@
+import { EventExport } from '../../../hooks/process/analysis/event-export'
+import { Dom } from '../../viewer/client/dom'
+import { Format } from '../../viewer/client/format'
+import { HeaderMenus } from './header-menus'
+import { MiniRadarSvg } from './mini-radar-svg'
+import { OverviewModel, type OverviewViewData } from './overview-model'
+import type { PageContext } from './page-registry'
+import { ReportRouter } from './report-router'
+import { OverviewWords, type OverviewSubTab } from './words/overview-words'
+
+const WARN_MODES = new Set(['cost', 'wrong_file'])
+
+/** Overview landing page matching Penpot boards 03 (light) and 27 (dark). */
+export class OverviewPage {
+  private static readonly activeTabs = new WeakMap<object, OverviewSubTab>()
+
+  static render(host: HTMLElement, ctx: PageContext): void {
+    const view = OverviewModel.build(ctx.data, ctx.events)
+    const active: OverviewSubTab = OverviewPage.activeTabs.get(ctx.state) ?? 'attention'
+
+    Dom.clear(host)
+
+    host.appendChild(OverviewPage.renderHeadline(view, ctx))
+    host.appendChild(OverviewPage.renderKpis(view))
+    host.appendChild(Dom.el('p', { class: 'tm-page-sub', style: 'margin: 0 0 18px;' }, OverviewWords.KPI_HINT))
+
+    const leftCol = Dom.el('div', { style: 'min-width: 0;' })
+    OverviewPage.renderLeftColumn(leftCol, view, active, ctx)
+
+    const rightCol = OverviewPage.renderRadar(view)
+    host.appendChild(Dom.el('div', { class: 'tm-grid-2', style: 'margin-top: 4px;' }, leftCol, rightCol))
+
+    host.appendChild(Dom.el('hr', { class: 'tm-divider' }))
+    host.appendChild(OverviewPage.renderGoDeeper())
+  }
+
+  private static renderHeadline(view: OverviewViewData, ctx: PageContext): HTMLElement {
+    const textWrap = Dom.el('div', { style: 'min-width: 0; flex: 1 1 auto;' },
+      Dom.el('h2', { class: 'tm-page-h', style: 'margin: 0 0 8px;' }, view.headline),
+      Dom.el('p', { class: 'tm-page-sub', style: 'margin: 0;' }, view.meta))
+
+    const copyBtn = Dom.el('button', { type: 'button', class: 'tm-btn-primary' }, OverviewWords.COPY_LLM)
+    copyBtn.addEventListener('click', () => {
+      OverviewPage.copyWithFallback(OverviewPage.buildMarkdown(view, ctx))
+      copyBtn.textContent = OverviewWords.COPIED
+      const timer = setTimeout(() => { copyBtn.textContent = OverviewWords.COPY_LLM }, 2000)
+      if (typeof timer === 'object' && timer !== null && 'unref' in timer && typeof timer.unref === 'function') {
+        timer.unref()
+      }
+    })
+
+    const baseName = ctx.data.caseName || 'tracemill'
+    const dlMd = Dom.el('button', { type: 'button', class: 'tm-btn-link', style: 'font-size: 12px;' }, OverviewWords.DOWNLOAD_MD)
+    dlMd.addEventListener('click', () => {
+      HeaderMenus.download(`${baseName}.md`, 'text/markdown', OverviewPage.buildMarkdown(view, ctx))
+    })
+    const dlCsv = Dom.el('button', { type: 'button', class: 'tm-btn-link', style: 'font-size: 12px;' }, OverviewWords.DOWNLOAD_CSV)
+    dlCsv.addEventListener('click', () => {
+      HeaderMenus.download(`${baseName}.csv`, 'text/csv', EventExport.csv(ctx.events, ctx.data.config, false))
+    })
+    const dlXes = Dom.el('button', { type: 'button', class: 'tm-btn-link', style: 'font-size: 12px;' }, OverviewWords.DOWNLOAD_XES)
+    dlXes.addEventListener('click', () => {
+      HeaderMenus.download(`${baseName}.xes`, 'application/xml', EventExport.xes(ctx.events, ctx.data.config, false, []))
+    })
+
+    const dlRow = Dom.el('div', { style: 'display: flex; align-items: center; gap: 12px;' }, dlMd, dlCsv, dlXes)
+    const actions = Dom.el('div', { style: 'display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: 0 0 auto;' }, copyBtn, dlRow)
+
+    return Dom.el('section', {
+      'data-block-id': 'overview.headline',
+      'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.headline'],
+      style: 'display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; padding-bottom: 8px;',
+    }, textWrap, actions)
+  }
+
+  private static renderKpis(view: OverviewViewData): HTMLElement {
+    const row = Dom.el('section', {
+      class: 'tm-kpi-row',
+      'data-block-id': 'overview.kpis',
+      'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.kpis'],
+    })
+    for (const kpi of view.kpis) {
+      const valCls = kpi.id === 'score' ? 'tm-kpi-val accent' : 'tm-kpi-val'
+      const trendCls = kpi.tone === 'neutral' ? 'tm-kpi-trend' : `tm-kpi-trend ${kpi.tone}`
+      row.appendChild(Dom.el('a', { class: 'tm-kpi', href: kpi.href, 'data-kpi': kpi.id },
+        Dom.el('span', { class: valCls }, kpi.value),
+        Dom.el('span', { class: 'tm-kpi-lbl' }, kpi.label),
+        Dom.el('span', { class: trendCls }, kpi.trend),
+        Dom.el('span', { class: 'tm-kpi-chev', 'aria-hidden': 'true' }, '›')))
+    }
+    return row
+  }
+
+  private static renderLeftColumn(host: HTMLElement, view: OverviewViewData, active: OverviewSubTab, ctx: PageContext): void {
+    Dom.clear(host)
+
+    const tabCounts: Partial<Record<OverviewSubTab, number>> = {
+      attention: view.needsAttention.length,
+      next: view.whatToDoNext.length,
+    }
+    const tabBar = Dom.el('div', {
+      role: 'tablist',
+      'aria-label': 'Overview details',
+      style: 'display: flex; flex-wrap: wrap; gap: 22px; border-bottom: 1px solid var(--hairline); margin-bottom: 14px;',
+    })
+    for (const def of OverviewWords.SUB_TABS) {
+      const isSelected = active === def.id
+      const count = tabCounts[def.id]
+      const label = count !== undefined && count > 0 ? `${def.label}  ${count}` : def.label
+      const btn = Dom.el('button', {
+        type: 'button',
+        role: 'tab',
+        'data-subtab': def.id,
+        'aria-selected': String(isSelected),
+        class: isSelected ? 'tm-pop-tab active' : 'tm-pop-tab',
+      }, label)
+      btn.addEventListener('click', () => {
+        OverviewPage.activeTabs.set(ctx.state, def.id)
+        OverviewPage.renderLeftColumn(host, view, def.id, ctx)
+      })
+      tabBar.appendChild(btn)
+    }
+
+    host.appendChild(tabBar)
+    host.appendChild(OverviewPage.renderSubPanel(view, active))
+  }
+
+  private static renderSubPanel(view: OverviewViewData, active: OverviewSubTab): HTMLElement {
+    switch (active) {
+      case 'attention': return OverviewPage.renderAttentionPanel(view)
+      case 'stages': return OverviewPage.renderStagesPanel(view)
+      case 'next': return OverviewPage.renderNextPanel(view)
+      case 'paths': return OverviewPage.renderPathsPanel(view)
+    }
+  }
+
+  private static renderAttentionPanel(view: OverviewViewData): HTMLElement {
+    const block = Dom.el('section', {
+      role: 'tabpanel',
+      'data-block-id': 'overview.attention',
+      'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.attention'],
+    })
+    if (view.needsAttention.length === 0) {
+      block.appendChild(Dom.el('p', { class: 'tm-empty-note' }, OverviewWords.EMPTY_ATTENTION))
+    } else {
+      for (const item of view.needsAttention) {
+        const isWarn = WARN_MODES.has(item.id)
+        const dotCls = isWarn ? 'tm-dot warn' : 'tm-dot bad'
+        const titleCls = isWarn ? 'tm-warn' : 'tm-bad'
+        block.appendChild(Dom.el('div', {
+          style: 'display: grid; grid-template-columns: minmax(140px, 1.1fr) minmax(0, 2fr) auto auto; gap: 12px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--hairline); font-size: 13px;',
+        },
+        Dom.el('span', { class: titleCls, style: 'font-weight: 600;' },
+          Dom.el('span', { class: dotCls, 'aria-hidden': 'true' }),
+          item.title),
+        Dom.el('span', {}, item.detail),
+        Dom.el('span', { class: 'tm-muted', style: 'font-size: 12px; white-space: nowrap;' }, item.stat),
+        Dom.el('a', { class: 'tm-btn-link', href: item.href, style: 'font-weight: 600; white-space: nowrap;' }, 'Fix it ›')))
+      }
+    }
+    block.appendChild(Dom.el('div', { style: 'padding-top: 14px;' },
+      Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('problems', 'findings') },
+        OverviewWords.seeAllFindings(view.totalFindings))))
+    return block
+  }
+
+  private static renderStagesPanel(view: OverviewViewData): HTMLElement {
+    const block = Dom.el('section', {
+      role: 'tabpanel',
+      'data-block-id': 'overview.stages',
+      'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.stages'],
+    })
+    if (view.timeByStage.length === 0) {
+      block.appendChild(Dom.el('p', { class: 'tm-empty-note' }, OverviewWords.EMPTY_STAGES))
+    } else {
+      for (const s of view.timeByStage) {
+        const widthPct = Math.max(2, Math.min(100, Math.round(s.share)))
+        block.appendChild(Dom.el('div', {
+          style: 'display: grid; grid-template-columns: 110px minmax(0, 1fr) 80px; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--hairline); font-size: 13px;',
+        },
+        Dom.el('span', { style: 'font-weight: 600;' }, s.stage),
+        Dom.el('div', { class: 'tm-bar-track' },
+          Dom.el('div', { class: 'tm-bar-fill', style: `width: ${widthPct}%;` })),
+        Dom.el('span', { class: 'tm-muted', style: 'text-align: right; font-size: 12px; white-space: nowrap;' }, Format.duration(s.ms))))
+      }
+    }
+    block.appendChild(Dom.el('div', { style: 'padding-top: 14px;' },
+      Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'flow') }, 'Open flow ›')))
+    return block
+  }
+
+  private static renderNextPanel(view: OverviewViewData): HTMLElement {
+    const block = Dom.el('section', {
+      role: 'tabpanel',
+      'data-block-id': 'overview.next',
+      'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.next'],
+    })
+    if (view.whatToDoNext.length === 0) {
+      block.appendChild(Dom.el('p', { class: 'tm-empty-note' }, OverviewWords.EMPTY_NEXT))
+    } else {
+      for (const opt of view.whatToDoNext) {
+        block.appendChild(Dom.el('div', {
+          style: 'display: grid; grid-template-columns: minmax(140px, 1.2fr) minmax(0, 2fr) auto; gap: 12px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--hairline); font-size: 13px;',
+        },
+        Dom.el('span', { style: 'font-weight: 600;' }, opt.title),
+        Dom.el('span', { class: 'tm-muted' }, opt.summary),
+        Dom.el('a', { class: 'tm-btn-link', href: opt.href, style: 'font-weight: 600; white-space: nowrap;' }, 'View fix ›')))
+      }
+    }
+    return block
+  }
+
+  private static renderPathsPanel(view: OverviewViewData): HTMLElement {
+    const block = Dom.el('section', {
+      role: 'tabpanel',
+      'data-block-id': 'overview.paths',
+      'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.paths'],
+    })
+    if (view.taskPaths.length === 0) {
+      block.appendChild(Dom.el('p', { class: 'tm-empty-note' }, OverviewWords.EMPTY_PATHS))
+    } else {
+      for (const row of view.taskPaths) {
+        const countLabel = `${row.count} ${row.count === 1 ? 'task' : 'tasks'}`
+        block.appendChild(Dom.el('div', {
+          style: 'display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--hairline); font-size: 13px;',
+        },
+        Dom.el('span', {}, row.path),
+        Dom.el('span', { class: 'tm-muted', style: 'font-size: 12px; white-space: nowrap;' }, countLabel)))
+      }
+    }
+    block.appendChild(Dom.el('div', { style: 'padding-top: 14px;' },
+      Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'paths') }, 'Open paths ›')))
+    return block
+  }
+
+  private static renderRadar(view: OverviewViewData): HTMLElement {
+    const scored = view.radar.filter((a) => a.value !== null).length
+    const total = view.radar.length
+    const block = Dom.el('aside', {
+      'data-block-id': 'overview.radar',
+      'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.radar'],
+      style: 'display: flex; flex-direction: column; gap: 10px;',
+    },
+    Dom.el('h3', { style: 'margin: 0; font-size: 14px; font-weight: 700;' }, OverviewWords.RADAR_HEADING),
+    MiniRadarSvg.render(view.radar, 240))
+
+    if (scored < total) {
+      block.appendChild(Dom.el('p', { class: 'tm-muted', style: 'margin: 0; font-size: 12px;' },
+        OverviewWords.axesScoredNote(scored, total)))
+    }
+    block.appendChild(Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('score') }, OverviewWords.RADAR_LINK))
+    return block
+  }
+
+  private static renderGoDeeper(): HTMLElement {
+    const grid = Dom.el('div', { class: 'tm-grid-5', style: 'margin-top: 12px;' })
+    for (const item of OverviewWords.DEEPER_LINKS) {
+      grid.appendChild(Dom.el('a', { href: item.href, style: 'text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 4px;' },
+        Dom.el('span', { style: 'font-size: 14px; font-weight: 600; color: var(--accent);' }, item.title),
+        Dom.el('span', { class: 'tm-muted', style: 'font-size: 12px;' }, item.subtitle)))
+    }
+    return Dom.el('section', {
+      'data-block-id': 'overview.deeper',
+      'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.deeper'],
+    },
+    Dom.el('h3', { style: 'margin: 0; font-size: 13px; font-weight: 700;' }, OverviewWords.DEEPER_HEADING),
+    grid)
+  }
+
+  private static buildMarkdown(view: OverviewViewData, ctx: PageContext): string {
+    const lines = [
+      `# ${ctx.data.caseName || 'Tracemill Report'}`,
+      '',
+      view.headline,
+      view.meta,
+      '',
+      '## Key numbers',
+      ...view.kpis.map((k) => `- ${k.label}: ${k.value} (${k.trend})`),
+      '',
+      '## Needs attention',
+      ...(view.needsAttention.length
+        ? view.needsAttention.map((m) => `- ${m.title}: ${m.detail} (${m.stat})`)
+        : ['None.']),
+    ]
+    return `${lines.join('\n')}\n`
+  }
+
+  private static copyWithFallback(text: string): void {
+    if (typeof navigator !== 'undefined' && navigator?.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      HeaderMenus.copy(text)
+      return
+    }
+    if (typeof document === 'undefined' || !document.body || typeof document.execCommand !== 'function') return
+    const ta = Dom.el('textarea', { readonly: '', style: 'position: fixed; left: -9999px;' }) as HTMLTextAreaElement
+    ta.value = text
+    document.body.appendChild(ta)
+    ta.select?.()
+    try {
+      document.execCommand('copy')
+    } catch {
+      /* ignore unavailable copy command */
+    }
+    ta.remove()
+  }
+}
