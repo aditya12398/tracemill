@@ -1,0 +1,13 @@
+import type { SessionRow } from './session-row'
+import type { TaskHistory } from './task-history'
+import type { TaskRow } from './task-row'
+
+export interface TaskStore extends TaskHistory {
+  /** replaces the session row and every task row of that session, in the caller's transaction or its own */
+  replaceSessionTasks(session: SessionRow, tasks: TaskRow[]): void
+  sessionRow(id: string): SessionRow | null
+  tasksOfSession(sessionId: string): TaskRow[]      // started ascending
+  countTasks(): number
+  /** sessions that have steps but no session row (an interrupted run), with their case name */
+  unindexedSessions(): { case_name: string; session_id: string }[]
+}

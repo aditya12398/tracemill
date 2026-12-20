@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { ForwardMigrator } from './forward-migrator'
 import { SqliteTrajectoryStore } from './sqlite-trajectory-store'
 import type { StepRow } from './step-row'
 
@@ -44,7 +45,7 @@ test('open on a new temp path creates the file with mode 0600, WAL file 0600, sc
   expect(statSync(path).mode & 0o777).toBe(0o600)
   s.upsertSteps([row('a')])
   if (existsSync(`${path}-wal`)) expect(statSync(`${path}-wal`).mode & 0o777).toBe(0o600)
-  expect(s.schemaVersion()).toBe(1)
+  expect(s.schemaVersion()).toBe(ForwardMigrator.latest())
 })
 
 test('upsert 3 rows in 2 sessions: counts and sorted ids', () => {
@@ -134,13 +135,13 @@ test('a database at user_version 99 makes open throw and leaves its bytes unchan
   expect(readFileSync(path).equals(before)).toBe(true)
 })
 
-test('readonly open of a version 1 database works, a write attempt throws', () => {
+test('readonly open of a current-version database works, a write attempt throws', () => {
   const path = join(dir, 'trajectories.db')
   opened(path).close()
   const ro = new SqliteTrajectoryStore()
   store = ro
   ro.open(path, { readonly: true })
-  expect(ro.schemaVersion()).toBe(1)
+  expect(ro.schemaVersion()).toBe(ForwardMigrator.latest())
   expect(() => ro.upsertSteps([row('x')])).toThrow()
 })
 

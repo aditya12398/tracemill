@@ -3,7 +3,11 @@ import { chmodSync, closeSync, existsSync, mkdirSync, openSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import { ForwardMigrator } from './forward-migrator'
+import { SessionTaskSql } from './session-task-sql'
+import type { SessionRow } from './session-row'
 import type { IngestCursor, StepRow } from './step-row'
+import type { FinishedTask, TaskFilter } from './task-history'
+import type { TaskRow } from './task-row'
 import type { TrajectoryStore } from './trajectory-store'
 
 /** the database holds prompts and commands: for its owner only */
@@ -34,12 +38,14 @@ const UPSERT_SQL =
 /** SQLite trajectory store: steps, their files and ingest cursors */
 export class SqliteTrajectoryStore implements TrajectoryStore {
   private db: Database | null = null
+  private tasks: SessionTaskSql | null = null
 
   open(path: string, options: { readonly?: boolean } = {}): void {
     try {
       if (options.readonly) {
         this.db = new Database(path, { readonly: true })
-        if (this.schemaVersion() < new ForwardMigrator().latest()) {
+        this.tasks = new SessionTaskSql(this.db)
+        if (this.schemaVersion() < ForwardMigrator.latest()) {
           throw new Error('database needs migration: run migrate')
         }
         return
@@ -47,6 +53,7 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
       mkdirSync(dirname(path), { recursive: true, mode: DIR_MODE })
       if (!existsSync(path)) closeSync(openSync(path, 'a', FILE_MODE))
       this.db = new Database(path, { create: true })
+      this.tasks = new SessionTaskSql(this.db)
       // migrate before switching to WAL: a newer database must stay byte-for-byte unchanged
       new ForwardMigrator().migrate(this.db)
       this.db.run('PRAGMA journal_mode = WAL')
@@ -63,6 +70,7 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
   close(): void {
     this.db?.close()
     this.db = null
+    this.tasks = null
   }
 
   schemaVersion(): number {
@@ -135,6 +143,19 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
 
   deleteCursors(): void {
     this.conn().run('DELETE FROM ingest_cursor')
+  }
+
+  replaceSessionTasks(session: SessionRow, tasks: TaskRow[]): void { this.sql().replaceSessionTasks(session, tasks) }
+  sessionRow(id: string): SessionRow | null { return this.sql().sessionRow(id) }
+  tasksOfSession(sessionId: string): TaskRow[] { return this.sql().tasksOfSession(sessionId) }
+  countTasks(): number { return this.sql().countTasks() }
+  unindexedSessions(): { case_name: string; session_id: string }[] { return this.sql().unindexedSessions() }
+  finishedTasks(filter?: TaskFilter): FinishedTask[] { return this.sql().finishedTasks(filter) }
+  countFinished(filter?: TaskFilter): number { return this.sql().countFinished(filter) }
+
+  private sql(): SessionTaskSql {
+    if (!this.tasks) throw new Error(NOT_OPEN)
+    return this.tasks
   }
 
   private conn(): Database {

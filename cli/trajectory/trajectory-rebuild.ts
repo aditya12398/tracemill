@@ -2,7 +2,7 @@ import type { CliEnv } from '../commands/cli-env'
 import { ConfigFile } from '../config-file'
 import { CountChecker } from './count-checker'
 import type { Ingestor } from './ingestor'
-import { JsonlIngestor } from './jsonl-ingestor'
+import { IngestorFactory } from './ingestor-factory'
 import { SqliteTrajectoryStore } from './sqlite-trajectory-store'
 
 const PROGRESS_MS = 1000
@@ -22,7 +22,7 @@ export class TrajectoryRebuild {
         env.err(DAMAGE_HINTS.some((h) => message.includes(h)) ? DAMAGED : message)
         return 1
       }
-      const run = ingestor ?? new JsonlIngestor(env.files, store, env.eventsRoot)
+      const run = ingestor ?? IngestorFactory.create(env, store)
       let last = -Infinity
       const report = await run.ingestAll((done, total) => {
         const t = env.now()
