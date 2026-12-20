@@ -187,7 +187,8 @@ export const register: Register = on => {
   })
 
   on('tool.run', async ($, e, next) => {
-    await quietly(async () => recorder.onToolRun(await $.clock.now(), e))
+    // the clock is read only for a call that was asked about: that is the only one a run time is kept for
+    if (recorder.awaitsRun(e.tool_use_id)) await quietly(async () => recorder.onToolRun(await $.clock.now(), e))
     return next(e)
   })
 
