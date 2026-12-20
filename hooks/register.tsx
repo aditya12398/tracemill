@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
+import { LogGuard } from './log-guard'
 import { ManifestStage } from './manifest-stage'
 import { HookRecorder, type RecorderHost } from './process-recorder'
 import { ConfigLoader } from './process/config'
@@ -180,6 +181,19 @@ export const register: Register = on => {
   })
 
   on('tool.call', async ($, e, next) => {
+    // the event log is append-only for the agent; a guard that fails must allow the call
+    let reason: string | null = null
+    try {
+      const home = (await $.env.get('HOME')) ?? ''
+      if (home !== '') reason = new LogGuard(home).check(e.tool, 'input' in e ? e.input : e)
+    } catch {
+      reason = null
+    }
+    if (reason !== null) {
+      const refusal = { deny: reason }
+      await quietly(async () => recorder.onToolCall(await $.clock.now(), e, refusal))
+      return refusal
+    }
     const ran = await next(e)
     await quietly(async () => recorder.onToolCall(await $.clock.now(), e, ran))
     const path = 'file_path' in e && typeof e.file_path === 'string' ? e.file_path : ''
