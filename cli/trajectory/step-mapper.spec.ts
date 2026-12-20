@@ -41,3 +41,24 @@ test('12 file paths keep the first 10', () => {
   const row = StepMapper.fromEvent(event({ file_paths: paths }), '/log/s1.jsonl', 0)
   expect(row.files).toEqual(paths.slice(0, 10))
 })
+
+const SK = 'sk-ant-api03-ABCDEFGHIJKLMNOPQRST'
+const GH = 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+
+test('secrets in raw_tool, command_head, file paths, model and agent_type are redacted', () => {
+  const row = StepMapper.fromEvent(
+    event({ raw_tool: SK, command_head: GH, file_paths: [`/a/${GH}.ts`], actor: { kind: 'agent', agent_type: SK, model: GH } }),
+    '/log/s1.jsonl', 0,
+  )
+  const text = JSON.stringify(row)
+  expect(text).not.toContain('ABCDEFGHIJKLMNOPQRST')
+  expect(text).not.toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
+  expect(row.tool).toContain('[redacted]')
+  expect(row.files[0]).toContain('[redacted]')
+})
+
+test('text fields are cut to 200 code points', () => {
+  const row = StepMapper.fromEvent(event({ command_head: 'x'.repeat(300), actor: { kind: 'agent', model: 'm'.repeat(250) } }), '/log/s1.jsonl', 0)
+  expect(row.cmd_head.length).toBe(200)
+  expect(row.model.length).toBe(200)
+})

@@ -248,3 +248,17 @@ test('when every file fails to read, the last error is thrown', async () => {
   await bad.write(LIVE, lines([ev(0)]))
   await expect(new JsonlIngestor(bad, store, ROOT).ingestAll()).rejects.toThrow('EIO')
 })
+
+test('secrets in an old log line (raw_tool, command_head, file path, model, agent_type) never reach the row', async () => {
+  const sk = 'sk-ant-api03-ABCDEFGHIJKLMNOPQRST'
+  const gh = 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+  // written as raw JSON: EventLine.serialize would redact these fields before they reach a file
+  const old = { ...ev(0), raw_tool: sk, command_head: gh, file_paths: [`/a/${gh}.ts`], actor: { kind: 'agent', agent_type: sk, model: gh } }
+  await files.write(LIVE, JSON.stringify(old) + '\n')
+  await ing.ingestAll()
+  const row = store.stepsBySession('s1')[0]!
+  const text = JSON.stringify(row)
+  expect(store.countSteps()).toBe(1)
+  expect(text).not.toContain('ABCDEFGHIJKLMNOPQRST')
+  expect(text).not.toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
+})
