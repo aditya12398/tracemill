@@ -14,6 +14,6 @@ export interface Evidence {
 
 export class EvidenceRefs {
   static fromSteps(steps: StepRow[], max = 20): EvidenceRef[] {
-    throw new Error('not implemented')
+    return steps.slice(0, max).map(s => ({ src_file: s.src_file, src_offset: s.src_offset, step_id: s.id }))
   }
 }
