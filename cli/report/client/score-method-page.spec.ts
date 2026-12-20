@@ -1,0 +1,142 @@
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+
+import { OldTabScan } from '../../evidence/old-tab-scan'
+import { AXIS_IDS, AXIS_LABELS } from '../../score/axis-id'
+import { FixedGradeRule } from '../../score/fixed-grade-rule'
+import { ModeWeightTable } from '../../score/mode-weight-table'
+import { TASK_MODES } from '../../score/task-mode'
+import { makeReportFixture } from '../fixtures/report-fixture'
+import type { ReportData } from '../report-data'
+import { DefaultPages } from './default-pages'
+import { ReportShell } from './report-shell'
+import { ScoreMethodText } from './score-method-text'
+import { ScorePage } from './score-page'
+import { ScoreBenchmarksPage } from './score-benchmarks-page'
+import { ScoreMethodPage } from './score-method-page'
+import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
+
+const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
+let saved: [unknown, unknown, unknown, unknown]
+let store: Map<string, string>
+
+const all = (root: FakeNode, pred: (n: FakeNode) => boolean): FakeNode[] => [
+  ...(pred(root) ? [root] : []),
+  ...root.children.flatMap((c) => all(c, pred)),
+]
+const serialize = (n: FakeNode): string => {
+  if (n.nodeName === '#text') return n.textContent
+  const attrs = Object.entries(n.attributes).map(([k, v]) => ` ${k}="${v.replace(/"/g, '&quot;')}"`).join('')
+  return `<${n.nodeName}${attrs}>${n.children.map(serialize).join('')}</${n.nodeName}>`
+}
+
+function makeRegistry(): DefaultPages {
+  return DefaultPages.create()
+    .register('score', 'score', ScorePage.render)
+    .register('score', 'benchmarks', ScoreBenchmarksPage.render)
+    .register('score', 'method', ScoreMethodPage.render)
+}
+
+function renderAt(hash: string, data: ReportData = makeReportFixture()): FakeNode {
+  g.location = { hash }
+  const root = (g.document as FakeDocument).createElement('div')
+  ReportShell.render(root as unknown as HTMLElement, data, makeRegistry())
+  return root
+}
+
+beforeEach(() => {
+  saved = [g.document, g.location, g.localStorage, g.window]
+  store = new Map()
+  const doc = new FakeDocument(['app'])
+  const docEl = new FakeNode('html')
+  ;(doc as unknown as { documentElement: FakeNode }).documentElement = docEl
+  g.document = doc
+  g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) } }
+  g.location = { hash: '#score/method' }
+  g.window = { onkeydown: null, onhashchange: null }
+})
+
+afterEach(() => {
+  ;[g.document, g.location, g.localStorage, g.window] = saved
+})
+
+describe('ScoreMethodPage', () => {
+  test('renders 4 steps, ModeWeightTable weights, FixedGradeRule cut-offs, self-preference note, and passes OldTabScan', () => {
+    const root = renderAt('#score/method')
+    const text = root.textContent
+    expect(text).toContain('How the score is worked out')
+    expect(text).toContain('The same way Google Lighthouse scores a web page: measure, compare, weight, add up.')
+    expect(text).toContain('Measure')
+    expect(text).toContain('Compare')
+    expect(text).toContain('Weight')
+    expect(text).toContain('Add up')
+    expect(text).toContain('Lighthouse (Google)')
+    expect(text).toContain('SPACE (Microsoft Research, GitHub)')
+    expect(text).toContain('DORA (Google)')
+    expect(text).toContain('Credit scores')
+    expect(text).toContain('Claude judging Claude')
+    expect(text).toContain('Open the rule list')
+    expect(all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#problems/rules').length).toBe(1)
+
+    // Verify weights match ModeWeightTable directly
+    const table = new ModeWeightTable()
+    const rows = all(root, (n) => n.nodeName === 'tr' && n.attributes['data-axis-row'] !== undefined)
+    expect(rows.length).toBe(AXIS_IDS.length)
+    for (const axis of AXIS_IDS) {
+      const row = rows.find((r) => r.attributes['data-axis-row'] === axis)!
+      expect(row).toBeDefined()
+      expect(row.textContent).toContain(AXIS_LABELS[axis])
+      const cells = all(row, (n) => n.nodeName === 'td')
+      TASK_MODES.forEach((mode, idx) => {
+        const expected = table.weights(mode)[axis]
+        const cellText = cells[idx]?.textContent
+        expect(cellText).toBe(expected === 0 ? 'not used' : `${expected}%`)
+      })
+    }
+
+    // Verify grade cut-offs align with FixedGradeRule
+    const rule = new FixedGradeRule()
+    expect(rule.grade(85, [60])).toBe('A')
+    expect(rule.grade(70, [50])).toBe('B')
+    expect(rule.grade(55, [0])).toBe('C')
+    expect(rule.grade(40, [0])).toBe('D')
+    expect(rule.grade(39, [0])).toBe('E')
+    expect(text).toContain('85 or more, and no area under 60')
+    expect(text).toContain('70 or more, and no area under 50')
+    expect(text).toContain('55 or more')
+    expect(text).toContain('40 or more')
+    expect(text).toContain('under 40')
+
+    expect(OldTabScan.find(serialize(root))).toEqual([])
+  })
+
+  test('Copy the method for an LLM matches ScoreMethodText.forLlm exactly (S-12)', () => {
+    const data = makeReportFixture()
+    const llmText = ScoreMethodText.forLlm(data)
+    expect(llmText).toContain('axis_i = curve(x_i, your 30-day history)')
+    expect(llmText).toContain('score = sum(w_i * axis_i) / sum(w_i)')
+    expect(llmText).toContain('Claude judging Claude')
+    expect(llmText).toContain('default-v1')
+
+    const root = renderAt('#score/method', data)
+    const cmdCode = all(root, (n) => n.attributes.class === 'tm-cmd-code')[0]
+    expect(cmdCode).toBeDefined()
+    expect(cmdCode.textContent).toBe(llmText)
+    const copyBtn = all(root, (n) => n.nodeName === 'button' && n.textContent === 'Copy the method for an LLM')[0]
+    expect(copyBtn).toBeDefined()
+    copyBtn.dispatch('click')
+    expect(copyBtn.textContent).toBe('Copied')
+  })
+
+  test('renders hostile judge label and curveVersion as literal text', () => {
+    const hostile = '<script>alert(1)</script><img src=x onerror=alert(1)>'
+    const base = makeReportFixture()
+    const data = makeReportFixture({
+      score: { ...base.score!, curveVersion: hostile },
+      judge: { ...base.judge, activeLabel: hostile },
+    })
+    const root = renderAt('#score/method', data)
+    expect(all(root, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
+    expect(all(root, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
+    expect(root.textContent).toContain(hostile)
+  })
+})
