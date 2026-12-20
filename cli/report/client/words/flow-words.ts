@@ -1,0 +1,155 @@
+import { Format } from '../../../viewer/client/format'
+import type { FlowMode } from '../work-flow-model'
+
+export const FLOW_STEP_ORDER = [
+  'You ask',
+  'Reads code',
+  'Plans',
+  'Edits code',
+  'Runs tests',
+  'Fixes',
+  'Commits',
+] as const
+
+export type FlowStepId = (typeof FLOW_STEP_ORDER)[number]
+
+export const FLOW_MODE_LABELS: Record<FlowMode, string> = {
+  main: 'Main path',
+  loops: 'With loops',
+  full: 'Full state graph ›',
+}
+
+export const FLOW_WORDS = {
+  start: 'Start',
+  end: 'End',
+  directionHint: 'Work flows from the top down.',
+  legendEdges: 'Solid line: what came next, thicker means more often.   Dashed red: Claude went back.',
+  legendBar: 'Bar on each box, share of time:',
+  levels: {
+    low: 'low',
+    middle: 'middle',
+    high: 'high',
+  },
+  panelTitle: 'What this diagram says',
+  pickBoxHint: 'Pick a box to see its detail: how often, how long, what failed.',
+  aboutFullTitle: 'About the full state graph',
+  aboutFullBody: "It shows every state Claude's work can be in, including handoffs to helper agents. Open it to study how the work is organised.",
+  openFullLink: 'Open the full state graph ›',
+  noLoopsHeadline: 'Work moved straight through with no repeated failure loops.',
+  noLoopsSubtitle: 'Each step moved forward in order without sending Claude back to repeat work.',
+  emptyHeadline: 'No work recorded yet.',
+  emptySubtitle: 'Record a session to see how work moves from start to finish.',
+  stepNotFound: 'Step not found in the selected sessions.',
+  calmCalloutTitle: 'Work stayed on the main path.',
+  calmCalloutDetail: 'No repeated failure loops or post-commit rework appeared in the selected sessions.',
+  calmCalloutLink: 'Browse all tasks ›',
+  loopBandLabel: 'The test loop',
+  loopCalloutTitle: 'Most of the time goes to one loop.',
+  loopCalloutLink: 'Show the loop ›',
+  fullGraphHeading: 'Full state-space transition summary',
+  fullGraphIntro: 'Every observed state and transition across the selected sessions, including helper-agent handoffs. This state-space view is only shown behind this toggle.',
+  fullGraphLimitation: 'Shown as a structured state-transition list because the interactive canvas graph viewer requires browser layout measurements.',
+  backToLoops: '‹ Back to With loops',
+  statesHeading: 'Observed states',
+  transitionsHeading: 'Top transitions',
+  helperBadge: 'helper',
+} as const
+
+export const DRAWER_WORDS = {
+  closeLabel: 'Close step detail',
+  events: 'Events',
+  averageTime: 'Average time',
+  tokensOut: 'Tokens out',
+  intentsTitle: 'What it was trying to do',
+  failedTitle: 'Failed or repeated',
+  pathsTitle: 'Paths through this step',
+  findingsTitle: 'Findings',
+  noIntents: 'No intent descriptions recorded for this step.',
+  noFailed: 'No failed or repeated events in this step.',
+  noPaths: 'No transitions recorded through this step.',
+  noFindings: 'No findings tied to this step.',
+  footerHint: 'Click another box to switch. Click the background to go back to the summary.',
+} as const
+
+export class FlowText {
+  static loopHeadline(hasTestLoop: boolean): string {
+    return hasTestLoop
+      ? 'Claude loses most of its time in a test, fix, test loop.'
+      : 'Work loops back before finishing.'
+  }
+
+  static loopSubtitle(dominantLabel: string, dominantPct: number): string {
+    return `${dominantLabel} takes ${dominantPct}% of the time. Each failure sends Claude back to editing.`
+  }
+
+  static loopBandShare(sharePct: number): string {
+    return `${sharePct}% of the time`
+  }
+
+  static stepMeta(count: number, avgMs: number): string {
+    const times = count === 1 ? '1 time' : `${Format.count(count)} times`
+    if (avgMs <= 0) return `${times} · instant`
+    return `${times} · about ${Format.duration(avgMs)} each`
+  }
+
+  static stepFailures(failed: number, loops: number): string {
+    const parts: string[] = []
+    if (failed > 0) parts.push(`${failed} failed`)
+    if (loops > 0) parts.push(`looped ${loops} ${loops === 1 ? 'time' : 'times'}`)
+    return parts.join(' · ')
+  }
+
+  static backArrow(count: number): string {
+    return `↑ ${count} ${count === 1 ? 'time' : 'times'}`
+  }
+
+  static loopCalloutDetail(loopSharePct: number, testsSharePct: number): string {
+    return `Editing, testing and fixing take ${loopSharePct}% of the time. Running tests alone takes ${testsSharePct}%.`
+  }
+
+  static failCalloutTitle(everyN: number): string {
+    return `Tests fail 1 run in ${Math.max(1, everyN)}, and Claude keeps going back to edit.`
+  }
+
+  static failCalloutDetail(failed: number, total: number, pct: number, editBack: number): string {
+    const base = `${failed} of ${total} runs failed (${pct}%).`
+    return editBack > 0 ? `${base} Claude edited again right after ${editBack} test runs.` : base
+  }
+
+  static failCalloutLink(failed: number): string {
+    return `Show the ${failed} ${failed === 1 ? 'failure' : 'failures'} ›`
+  }
+
+  static afterCommitTitle(count: number): string {
+    return `${count} ${count === 1 ? 'time' : 'times'} it went back to reading code after a commit.`
+  }
+
+  static afterCommitDetail(count: number): string {
+    return `A commit was not the end of the task. Check these ${count} for unfinished work.`
+  }
+
+  static afterCommitLink(count: number): string {
+    return `Show the ${count} ›`
+  }
+
+  static drawerSubline(count: number, failed: number, loops: number): string {
+    const pct = count > 0 ? Math.round((failed / count) * 100) : 0
+    return `${Format.count(count)} runs · ${failed} failed (${pct}%) · looped ${loops} ${loops === 1 ? 'time' : 'times'}`
+  }
+
+  static failedSectionTitle(failed: number): string {
+    return `${DRAWER_WORDS.failedTitle} (${failed})`
+  }
+
+  static showAllFailed(failed: number): string {
+    return `Show all ${failed} ›`
+  }
+
+  static openEventsLabel(count: number): string {
+    return `Open the ${Format.count(count)} events`
+  }
+
+  static avgTimeValue(avgMs: number): string {
+    return avgMs <= 0 ? 'instant' : Format.duration(avgMs)
+  }
+}
