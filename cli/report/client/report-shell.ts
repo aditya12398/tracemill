@@ -3,6 +3,7 @@ import { EventFilter } from '../../../hooks/process/analysis/event-filter'
 import { SessionList } from '../../viewer/client/session-list'
 import type { ReportData, ReportTab } from '../report-data'
 import { HeaderMenus } from './header-menus'
+import { HealthBanners } from './health-banners'
 import type { PageContext, PageRegistry } from './page-registry'
 import { ReportRouter } from './report-router'
 import { ReportState } from './report-state'
@@ -115,10 +116,7 @@ export class ReportShell {
     const content = Dom.el('main', { class: 'tm-content' })
     root.appendChild(content)
 
-    if (data.demo) {
-      content.appendChild(Dom.el('div', { class: 'tm-banner info', role: 'status' },
-        Dom.el('span', {}, Dom.el('strong', {}, 'Demo data · '), 'You are looking at a sample project. Nothing here is yours.')))
-    }
+    HealthBanners.render(content, data)
     if (data.truncated) {
       content.appendChild(Dom.el('div', { class: 'tm-banner', role: 'status' },
         `Showing the most recent ${data.truncated.shown} of ${data.truncated.total} events. The log is not changed.`))
