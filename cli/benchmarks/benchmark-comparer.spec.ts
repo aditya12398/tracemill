@@ -37,7 +37,7 @@ const ONE = fixture([pt({ id: 'swe-a', value: 45 })])
 
 function relationOf(value: number, point: BenchmarkPoint): string {
   const file = fixture([point])
-  const out = new BenchmarkComparer(file).compare([user({ value, kind })])
+  const out = new BenchmarkComparer(file).compare([user({ value })])
   return out[0].relation
 }
 
