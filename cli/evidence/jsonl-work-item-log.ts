@@ -1,6 +1,6 @@
 import type { FileStore } from '../../hooks/process/file-store'
 import { Redactor } from '../../hooks/process/redactor'
-import type { WorkItem, WorkItemLog } from './work-item-log'
+import type { WorkItem, WorkItemLog, WorkItemRequest } from './work-item-log'
 
 const MAX = 300
 
@@ -9,20 +9,39 @@ export class JsonlWorkItemLog implements WorkItemLog {
   constructor(private readonly files: FileStore, private readonly path: string, private readonly now: () => number) {}
 
   async open(kind: WorkItem['kind'], block: string, detail: string): Promise<WorkItem> {
-    const name = clean(block)
+    return (await this.openMany([{ kind, block, detail }]))[0]
+  }
+
+  async openMany(requests: WorkItemRequest[]): Promise<WorkItem[]> {
     const items = await this.list()
-    const found = items.find(i => i.status === 'open' && i.kind === kind && i.block === name)
-    if (found) return found
-    const item: WorkItem = {
-      id: `w${this.now().toString(36)}-${items.length + 1}`,
-      ts: this.now(),
-      kind,
-      block: name,
-      detail: clean(detail),
-      status: 'open',
+    const open = new Map<string, WorkItem>()
+    for (const item of items) if (item.status === 'open') open.set(keyOf(item.kind, item.block), item)
+    let count = items.length
+    const out: WorkItem[] = []
+    const lines: string[] = []
+    for (const request of requests) {
+      const block = clean(request.block)
+      const key = keyOf(request.kind, block)
+      const existing = open.get(key)
+      if (existing) {
+        out.push(existing)
+        continue
+      }
+      const item: WorkItem = {
+        id: `w${this.now().toString(36)}-${count + 1}`,
+        ts: this.now(),
+        kind: request.kind,
+        block,
+        detail: clean(request.detail),
+        status: 'open',
+      }
+      count += 1
+      open.set(key, item)
+      lines.push(JSON.stringify(item) + '\n')
+      out.push(item)
     }
-    await this.files.append(this.path, JSON.stringify(item) + '\n')
-    return item
+    if (lines.length > 0) await this.files.append(this.path, lines.join(''))
+    return out
   }
 
   async close(id: string): Promise<void> {
@@ -41,6 +60,10 @@ export class JsonlWorkItemLog implements WorkItemLog {
     }
     return [...latest.values()]
   }
+}
+
+function keyOf(kind: WorkItem['kind'], block: string): string {
+  return JSON.stringify([kind, block])
 }
 
 function clean(text: string): string {

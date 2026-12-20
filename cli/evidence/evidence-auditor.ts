@@ -1,6 +1,6 @@
 import type { AuditEntry, AuditStatus } from './audit-entry'
 import type { EvidenceBlock } from './evidence-block'
-import type { WorkItemLog } from './work-item-log'
+import type { WorkItemLog, WorkItemRequest } from './work-item-log'
 
 const MEANING = 'no one-line meaning'
 const MAX_MEANING = 140
@@ -11,13 +11,16 @@ export class EvidenceAuditor {
 
   async audit(blocks: EvidenceBlock[]): Promise<AuditEntry[]> {
     const entries: AuditEntry[] = []
+    const requests: WorkItemRequest[] = []
     for (const block of blocks) {
       const problems = EvidenceAuditor.check(block)
       const status = statusOf(problems)
-      if (status === 'no evidence yet') await this.log.open('no_evidence', block.name, problems.join('; '))
-      if (status === 'no meaning line') await this.log.open('no_meaning', block.name, MEANING)
+      if (status === 'no evidence yet') requests.push({ kind: 'no_evidence', block: block.name, detail: problems.join('; ') })
+      if (status === 'no meaning line') requests.push({ kind: 'no_meaning', block: block.name, detail: MEANING })
       entries.push({ name: block.name, status, visible: status === 'ok', problems })
     }
+    // logged before any entry is returned: a failed write rejects the whole audit
+    if (requests.length > 0) await this.log.openMany(requests)
     return entries
   }
 

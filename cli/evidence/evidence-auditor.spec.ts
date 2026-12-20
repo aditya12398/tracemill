@@ -121,9 +121,21 @@ describe('EvidenceAuditor.audit', () => {
     expect(items.map(i => i.kind)).toEqual(['no_evidence'])
   })
 
+  test('Huge: 10,000 failing blocks audit in under 2000 ms; a second audit adds nothing', async () => {
+    const { auditor, log } = setup()
+    const blocks: EvidenceBlock[] = Array.from({ length: 10_000 }, (_, i) => ({ name: `B${i}`, evidence: null }))
+    const started = Date.now()
+    await auditor.audit(blocks)
+    expect(Date.now() - started).toBeLessThan(2000)
+    expect((await log.list()).filter(i => i.status === 'open').length).toBe(10_000)
+    await auditor.audit(blocks)
+    expect((await log.list()).length).toBe(10_000)
+  }, 120_000)
+
   test('a work-item log that throws makes audit reject, never a fine entry', async () => {
     const broken: WorkItemLog = {
       open: async () => { throw new Error('disk full') },
+      openMany: async () => { throw new Error('disk full') },
       close: async () => {},
       list: async () => [],
     }
