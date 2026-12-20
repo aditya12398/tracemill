@@ -1,6 +1,8 @@
 import { EventLine } from './event'
 import type { ReadEvent, Tokens } from './event'
 import type { PromptTagger } from './prompt-tagger'
+import type { SignalNotes } from './signals/signal-notes'
+import type { SignalSetting } from './signals/signal-setting'
 import { TranscriptReader } from './transcript-reader'
 
 export interface AgentMeta { agentType: string; description: string; model: string }
@@ -12,6 +14,8 @@ export interface AgentRunOptions {
   spawnEventId: string
   tagger: PromptTagger
   intentMax: number
+  notes?: SignalNotes
+  signals?: SignalSetting
 }
 
 const zeros = (): Tokens => ({ input: 0, output: 0, cache_read: 0, cache_write: 0 })
@@ -33,6 +37,8 @@ export class AgentRunReader {
       intentMax: o.intentMax,
       sidechain: true,
       emitStart: false,
+      notes: o.notes,
+      signals: o.signals,
     })
   }
 
