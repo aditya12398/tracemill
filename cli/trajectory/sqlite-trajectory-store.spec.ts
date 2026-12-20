@@ -165,3 +165,10 @@ test('a text file that is not SQLite makes open throw with the trajectory store 
   try { store.open(path) } catch (e) { message = (e as Error).message }
   expect(message.startsWith('trajectory store:')).toBe(true)
 })
+
+test('sessionIds returns the distinct non-empty session ids, sorted; an empty store gives []', () => {
+  const s = opened()
+  expect(s.sessionIds()).toEqual([])
+  s.upsertSteps([row('a', { session_id: 's2' }), row('b', { session_id: 's1' }), row('c', { session_id: 's2' }), row('d', { session_id: '' })])
+  expect(s.sessionIds()).toEqual(['s1', 's2'])
+})

@@ -114,6 +114,10 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
     return (this.conn().query('SELECT COUNT(DISTINCT session_id) AS n FROM step').get() as { n: number }).n
   }
 
+  sessionIds(): string[] {
+    return (this.conn().query("SELECT DISTINCT session_id FROM step WHERE session_id <> '' ORDER BY session_id").all() as { session_id: string }[]).map((r) => r.session_id)
+  }
+
   stepIds(): string[] {
     return (this.conn().query('SELECT id FROM step ORDER BY id').all() as { id: string }[]).map((r) => r.id)
   }
