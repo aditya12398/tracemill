@@ -38,7 +38,7 @@ test('version string is deterministic and sensitive', () => {
   expect(a.version).toMatch(/^own-1:all:21:[0-9a-f]{8}$/)
   expect(a.version).toBe(b.version)
   const changed = samples(21)
-  changed.success[20] = 22
+  changed.success[10] = 12
   expect(new OwnHistoryCurve('all', changed, 21).version).not.toBe(a.version)
 })
 
