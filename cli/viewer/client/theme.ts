@@ -5,7 +5,7 @@
  */
 export class Theme {
   static readonly DARK = {
-    page: '#1f1c19', panel: '#27231f', ink: '#ede6d8', muted: '#a89d8e', hairline: '#3b352e', accent: '#8fb3de',
+    page: '#1f1c19', panel: '#27231f', ink: '#ede6d8', muted: '#a89e8e', hairline: '#3b352e', accent: '#8fb3de',
     node: '#322d26', edge: '#564d40', bad: '#e8705a', badFill: '#46271f', good: '#a9bf70', warn: '#ddaa48',
     selected: '#2f4b6e', onSelected: '#fffdf8',
   }

@@ -1,0 +1,43 @@
+import { describe, expect, test } from 'bun:test'
+
+import { ReportCommand } from './report-command'
+import { MemoryFileStore } from '../../hooks/process/fixtures/memory-file-store'
+import type { CliEnv } from './cli-env'
+
+function env(files: MemoryFileStore): { env: CliEnv; out: string[]; err: string[] } {
+  const out: string[] = []
+  const err: string[] = []
+  return {
+    env: {
+      pipelineDir: '/tmp/tm-pipe',
+      eventsRoot: '/tmp/tm-events',
+      out: (s) => out.push(s),
+      err: (s) => err.push(s),
+      files,
+      now: () => Date.UTC(2026, 11, 20),
+    },
+    out,
+    err,
+  }
+}
+
+describe('ReportCommand', () => {
+  test('--demo writes a self-contained five-tab report HTML', async () => {
+    const files = new MemoryFileStore()
+    const { env: e, out } = env(files)
+    const code = await ReportCommand.run(['--demo', '--out', '/tmp/r.html'], e)
+    expect(code).toBe(0)
+    expect(out.some((l) => l.includes('wrote /tmp/r.html'))).toBe(true)
+    const html = await files.read('/tmp/r.html')
+    expect(html).not.toBeNull()
+    expect(html!).toContain('Tracemill Report and Eval')
+  })
+
+  test('missing database without --demo exits 1 with plain message', async () => {
+    const files = new MemoryFileStore()
+    const { env: e, err } = env(files)
+    const code = await ReportCommand.run(['demo-shop', '--db', '/tmp/no-such.db'], e)
+    expect(code).toBe(1)
+    expect(err.join('\n')).toContain('migrate')
+  })
+})

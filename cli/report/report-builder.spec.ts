@@ -1,0 +1,48 @@
+import { describe, expect, test } from 'bun:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { ReportBuilder } from './report-builder'
+import { DemoData } from '../demo/demo-data'
+import { OldTabScan } from '../evidence/old-tab-scan'
+
+describe('ReportBuilder', () => {
+  test('builds one self-contained HTML file with strict CSP and escaped JSON', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tm-rb-'))
+    try {
+      const demo = DemoData.build()
+      const hostile = '</script><script>alert(1)</script>'
+      const html = await new ReportBuilder().build({
+        caseName: hostile,
+        periodLabel: 'last 30 days',
+        dbPath: join(dir, 'missing.db'),
+        events: demo.events,
+        config: demo.config,
+        dismissed: [],
+        sessionNames: demo.sessionNames,
+        sessionBranches: demo.sessionBranches,
+        generatedAt: Date.UTC(2026, 11, 20),
+        maxEvents: demo.config.scale.maxEvents,
+        cliPath: '/tmp/cli/main.ts',
+        eventsRoot: dir,
+        pipelineDir: dir,
+        demo: true,
+      })
+      expect(html).toContain('<title>Tracemill Report and Eval</title>')
+      expect(html).toMatch(/default-src 'none'; script-src 'sha256-[^']+'/)
+      expect(html).not.toContain('</script><script>alert(1)</script>')
+      expect(html).toContain('\\u003c/script>')
+      expect(html).not.toMatch(/\b(fetch|XMLHttpRequest|sendBeacon)\s*\(/)
+      expect(OldTabScan.find(html)).toEqual([])
+      expect(html.length).toBeLessThan(3_000_000)
+      const dataMatch = /<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(html)
+      expect(dataMatch).not.toBeNull()
+      const parsed = JSON.parse(dataMatch![1])
+      expect(parsed.dbStats).toBeNull()
+      expect(parsed.demo).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
