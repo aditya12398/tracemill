@@ -21,6 +21,8 @@ One event per step, appended to `~/.claude/pipeline/events/<project>/<session>.j
 - the description given to a shell command or an agent run, the reason a call was refused, and questions put to you with your choice, cut to 200 characters
 - commit subjects
 
+`judge-samples.json` holds up to 30 steps you marked for testing the AI check, with the project name, task prompt start and goal, each cut to 200 characters and redacted.
+
 ## Secrets
 
 Common shapes are replaced with `[redacted]` before anything is written: provider API keys and tokens, `Bearer` tokens, passwords in web addresses, values named like `API_KEY=` or `password:`, and private keys. Logs written by earlier versions are cleaned when read; the files on disk keep what they had.
