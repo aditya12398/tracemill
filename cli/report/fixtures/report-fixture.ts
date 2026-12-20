@@ -1,6 +1,6 @@
 import { DemoData } from '../../demo/demo-data'
 import { BenchmarkLoader } from '../../benchmarks/benchmark-loader'
-import { FAILURE_MODES } from '../../failure-modes/failure-mode-taxonomy'
+import { FailureModeTaxonomy } from '../../failure-modes/failure-mode-taxonomy'
 import type { ReportData } from '../report-data'
 
 export function makeReportFixture(overrides: Partial<ReportData> = {}): ReportData {
@@ -37,11 +37,11 @@ export function makeReportFixture(overrides: Partial<ReportData> = {}): ReportDa
   const sampleEv = demo.events.slice(0, 3).map((e) => ({
     id: e.id,
     time: new Date(e.ts).toISOString().slice(11, 19),
-    tool: e.tool ?? e.event_type,
-    target: e.files?.[0] ?? e.cmd_head ?? e.stage,
+    tool: (e as unknown as { tool?: string }).tool ?? e.event_type,
+    target: (e as unknown as { files?: string[]; cmd_head?: string }).files?.[0] ?? (e as unknown as { cmd_head?: string }).cmd_head ?? e.stage,
     outcome: e.outcome ?? 'ok',
   }))
-  const modes = FAILURE_MODES.slice(0, 3).map((m, idx) => ({
+  const modes = FailureModeTaxonomy.MODES.slice(0, 3).map((m, idx) => ({
     id: m.id,
     name: m.name,
     summary: m.rule,
