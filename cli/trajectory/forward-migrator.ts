@@ -6,12 +6,17 @@ import { SCHEMA_V2 } from './schema-v2'
 import { SCHEMA_V3 } from './schema-v3'
 import { SCHEMA_V4 } from '../score/schema-v4'
 import { SCHEMA_V5 } from '../score/schema-v5'
+import { SCHEMA_V7 } from './schema-v7'
 
 /** ordered schema versions: STEPS[n - 1] is the statements of version n */
-const STEPS: string[][] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5]
+const STEPS: string[][] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5,
+  [], // version 6: reserved for another task
+  SCHEMA_V7]
 
 /** applies the versions above the database's user_version, forward only */
 export class ForwardMigrator implements SchemaMigrator {
+  static readonly LATEST: number = STEPS.length
+
   static latest(): number {
     return STEPS.length
   }

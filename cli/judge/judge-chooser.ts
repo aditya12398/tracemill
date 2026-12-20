@@ -1,0 +1,73 @@
+import { JudgeSettingsReader, type JudgeSettings } from '../../hooks/process/settings/judge-settings'
+import { ClaudeCaller, type SpawnFn } from './claude-caller'
+import { ClaudeJudge } from './claude-judge'
+import { EndpointJudge } from './endpoint-judge'
+import { HostedJudge } from './hosted-judge'
+import type { JudgeAdapter } from './judge-adapter'
+import { JudgeText } from './judge-text'
+import { LocalModelFinder, type FoundModel } from './local-model-finder'
+import { LocalOpenAiJudge } from './local-openai-judge'
+import type { FetchFn } from './openai-caller'
+
+export interface JudgeChoice { judge: JudgeAdapter | null; reason: string; offer: FoundModel | null }
+
+const NO_CLAUDE = 'Claude is not available on this machine (the claude command was not found), so the AI check is off'
+
+/** Picks the judge from the settings. Checks only that one can be built; the first real call may still be unavailable. No silent fall-back to another judge. */
+export class JudgeChooser {
+  private readonly env: Record<string, string | undefined>
+  private readonly fetchFn: FetchFn | undefined
+  private readonly spawn: SpawnFn | undefined
+  private readonly claudeAvailable: () => Promise<boolean>
+  private readonly finder: LocalModelFinder
+
+  constructor(deps: {
+    env?: Record<string, string | undefined>; fetch?: FetchFn; spawn?: SpawnFn
+    claudeAvailable?: () => Promise<boolean>; finder?: LocalModelFinder
+  } = {}) {
+    this.env = deps.env ?? process.env
+    this.fetchFn = deps.fetch
+    this.spawn = deps.spawn
+    this.claudeAvailable = deps.claudeAvailable ?? (() => ClaudeCaller.available(this.spawn))
+    this.finder = deps.finder ?? new LocalModelFinder(deps.fetch)
+  }
+
+  async choose(settings: JudgeSettings, options: { offer?: boolean } = {}): Promise<JudgeChoice> {
+    const picked = await this.pick(settings)
+    const offer = options.offer === true && picked.judge?.kind !== 'local' && settings.kind !== 'local' ? await this.finder.find() : null
+    return { ...picked, offer }
+  }
+
+  private async pick(s: JudgeSettings): Promise<{ judge: JudgeAdapter | null; reason: string }> {
+    if (s.kind === null || s.kind === 'claude') {
+      if (!(await this.claudeAvailable())) return { judge: null, reason: NO_CLAUDE }
+      return { judge: new ClaudeJudge({ spawn: this.spawn }), reason: `${s.kind === null ? 'default' : 'configured'}: your Claude (Haiku)` }
+    }
+    try {
+      if (s.kind === 'local') return await this.local(s)
+      if (s.url === null) return { judge: null, reason: `no address is set for the ${s.kind} judge; set it with: config judge.url <address>` }
+      if (s.model === null) return { judge: null, reason: `no model is set for the ${s.kind} judge; set it with: config judge.model <name>` }
+      if (s.kind === 'hosted') {
+        const judge = new HostedJudge({ url: s.url, model: s.model, keyEnv: s.keyEnv ?? '', env: this.env, fetch: this.fetchFn })
+        return { judge, reason: `configured: ${judge.name}` }
+      }
+      const judge = new EndpointJudge({ url: s.url, model: s.model, keyEnv: s.keyEnv, env: this.env, fetch: this.fetchFn })
+      return { judge, reason: `configured: ${judge.name}` }
+    } catch (e) {
+      return { judge: null, reason: JudgeText.clean(e instanceof Error ? e.message : String(e)) }
+    }
+  }
+
+  private async local(s: JudgeSettings): Promise<{ judge: JudgeAdapter | null; reason: string }> {
+    let model = s.model
+    let url = s.url ?? JudgeSettingsReader.DEFAULT_LOCAL_URL
+    if (model === null) {
+      const found = await this.finder.find()
+      if (found === null) return { judge: null, reason: 'no Apache-2.0 judge model found on a local server (Ollama or LM Studio)' }
+      model = found.model
+      url = s.url ?? found.url
+    }
+    const judge = new LocalOpenAiJudge({ url, model, fetch: this.fetchFn })
+    return { judge, reason: `configured: ${judge.name}` }
+  }
+}
