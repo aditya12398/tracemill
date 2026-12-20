@@ -157,6 +157,8 @@ claude plugin test .    # plugin
 claude --plugin-dir .   # run from this folder
 ```
 
+CI runs the same two commands on every push.
+
 Windows is untested.
 
 ## Feedback
