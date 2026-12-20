@@ -195,8 +195,12 @@ export const register: Register = on => {
     // the event log is append-only for the agent; a guard that fails must allow the call
     let reason: string | null = null
     try {
-      const home = (await $.env.get('HOME')) ?? ''
-      if (home !== '') reason = new LogGuard(home).check(e.tool, 'input' in e ? e.input : e)
+      const input = 'input' in e ? e.input : e
+      // the home folder is only looked up for a call that names the log: most calls cost nothing here
+      if (LogGuard.mayTouch(e.tool, input)) {
+        const home = (await $.env.get('HOME')) ?? ''
+        if (home !== '') reason = new LogGuard(home).check(e.tool, input)
+      }
     } catch {
       reason = null
     }
