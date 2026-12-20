@@ -22,6 +22,11 @@ interface TestRow { session_id: string; task_id: string; tests_passed: number; t
 interface EvRow { id: string; session_id: string; task_id: string; event_type: string; outcome: string; failure_mode_id: string; perm_answer: string; tool: string; cmd_head: string; cmd_sub: string }
 interface SeqRow { id: string; session_id: string; task_id: string; tool: string; cmd_head: string; cmd_sub: string; outcome: string; files: string | null }
 
+const MODES: Record<string, TaskMode> = {
+  'Build features': 'build', 'Fix bugs': 'fix', Research: 'research', 'Set up and ops': 'ops',
+  build: 'build', fix: 'fix', research: 'research', ops: 'ops',
+}
+
 /** TaskFacts read from the trajectory database, read-only; bound parameters only */
 export class SqliteMeasureSource implements MeasureSource {
   private readonly db: Database
@@ -152,7 +157,7 @@ export class SqliteMeasureSource implements MeasureSource {
       const a = agg.get(k)
       const tr = tests.get(k)
       return {
-        taskId: r.id, sessionId: r.session_id, project: r.project, mode: r.mode as TaskMode, typeTag: r.type_tag,
+        taskId: r.id, sessionId: r.session_id, project: r.project, mode: MODES[r.mode] ?? 'build', typeTag: r.type_tag,
         started: r.started, ended: r.ended, finished: r.finished === 1, outcome: r.outcome as TaskFacts['outcome'],
         steps: r.step_count, failedSteps: r.failed_steps, repeatedSteps: repeated.get(k) ?? 0, unfocusedSteps: a?.unfocused ?? 0,
         tokens: r.tokens_in + r.tokens_out, durationMs: r.active_ms, corrections: r.corrections,

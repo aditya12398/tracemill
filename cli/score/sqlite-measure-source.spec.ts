@@ -125,3 +125,12 @@ test('evidence arrays stop at 20', () => {
   expect(t.evidence.failed[0]).toBe('f0')
   s.close()
 })
+
+test('task.mode written by the indexer as a label maps to the score mode', () => {
+  const rows: [string, string][] = [['Build features', 'build'], ['Fix bugs', 'fix'], ['Research', 'research'], ['Set up and ops', 'ops'], ['ops', 'ops'], ['whatever', 'build']]
+  rows.forEach(([label], i) => m.task({ session: `m${i}`, task: 'T', mode: label }))
+  const s = new SqliteMeasureSource(m.path)
+  rows.forEach(([, want], i) => expect(s.tasksInScope({ kind: 'session', id: `m${i}` })[0]!.mode).toBe(want))
+  expect(s.finishedTasks('fix').map((t) => t.taskId)).toEqual(['m1/T'])
+  s.close()
+})
