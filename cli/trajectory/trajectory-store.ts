@@ -10,6 +10,7 @@ export interface TrajectoryStore extends TaskStore, SignalQueries {
   upsertSteps(rows: StepRow[]): void
   countSteps(): number
   countSessions(): number                      // distinct session_id
+  sessionIds(): string[]                       // distinct non-empty session_id, sorted
   stepIds(): string[]                          // all ids, sorted (for restore checks)
   stepsBySession(sessionId: string): StepRow[] // ts ascending
   stepsByFile(path: string, limit: number): StepRow[]      // newest first
