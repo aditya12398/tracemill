@@ -13,8 +13,12 @@ function world(on: any, manifest: string) {
     [MANIFEST]: manifest,
   }
   const commands: string[] = []
+  const reached = { count: 0, homeFails: false }
   mock.clock(on)
-  on('env.get', () => ({ value: '/home/u' }))
+  on('env.get', () => {
+    if (reached.homeFails) throw new Error('boom')
+    return { value: '/home/u' }
+  })
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
   on('command.register', (_: unknown, e: { name: string }) => {
@@ -39,7 +43,11 @@ function world(on: any, manifest: string) {
   })
   on('fs.list', () => ({ value: [] }))
   on('process.run', () => ({ value: { exitCode: 0, stdout: '', stderr: '' } }))
-  on('tool.call', () => ({ result: {} }))
+  on('tool.call', (_: unknown, e: { tool: string }) => {
+    // the stage question also passes here: count only the edits under test
+    if (e.tool === 'Edit') reached.count++
+    return { result: {} }
+  })
   on('turn.complete', (_: unknown, e: { answer: string }) => ({ text: e.answer }))
   on('ui.render', { component: 'StatusLine' }, ($: any, e: any) => $.ui.resolve(e).Text({ children: e.props.text }))
   const moves = () =>
@@ -48,7 +56,12 @@ function world(on: any, manifest: string) {
       .flatMap(([, text]) => text.trim().split('\n').map((line) => JSON.parse(line)))
       .filter((event) => event.event_type === 'stage_move')
       .map((event) => event.stage)
-  return { files, commands, moves }
+  const frictions = () =>
+    Object.entries(files)
+      .filter(([path]) => path.includes('/events/'))
+      .flatMap(([, text]) => text.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)))
+      .filter((event) => event.event_type === 'friction')
+  return { files, commands, moves, reached, frictions }
 }
 
 test('only /process-view is registered', async ($, on) => {
@@ -76,4 +89,41 @@ test('the status row is left as it was', async ($, on) => {
   } as any)
   expect(await ui.find({ type: 'Text', text: /Requirements/ })).toBeUndefined()
   await ui.unmount()
+})
+
+const LOG = '/home/u/.claude/pipeline/events/app/sess1.jsonl'
+
+test('P-08: an agent edit of the event log is refused, not run, and logged once', async ($, on) => {
+  const w = world(on, 'Stage: Requirements')
+  await $.session.start(start)
+  const before = w.reached.count
+  const out = await $.tool.call({ tool: 'Edit', file_path: LOG, old_string: 'a', new_string: 'b' })
+  expect(out).toMatchObject({ deny: expect.stringContaining('append-only') })
+  expect(w.reached.count).toBe(before)
+  await $.turn.complete({ reason: 'answer', answer: 'ok', turnId: '1' })
+  const got = w.frictions().filter((f) => f.friction_kind === 'hook_block')
+  expect(got.length).toBe(1)
+  expect(got[0]).toMatchObject({ raw_tool: 'Edit' })
+})
+
+test('P-08: a normal call goes through and records no refusal', async ($, on) => {
+  const w = world(on, 'Stage: Requirements')
+  await $.session.start(start)
+  const before = w.reached.count
+  const out = await $.tool.call({ tool: 'Edit', file_path: '/work/app/x.ts', old_string: 'a', new_string: 'b' })
+  expect(out).toEqual({ result: {} })
+  expect(w.reached.count).toBe(before + 1)
+  await $.turn.complete({ reason: 'answer', answer: 'ok', turnId: '1' })
+  expect(w.frictions().length).toBe(0)
+})
+
+test('P-08: a guard that fails lets the call through', async ($, on) => {
+  const w = world(on, 'Stage: Requirements')
+  await $.session.start(start)
+  const before = w.reached.count
+  // the guard cannot learn the home folder: it must not block the call
+  w.reached.homeFails = true
+  const out = await $.tool.call({ tool: 'Edit', file_path: LOG, old_string: 'a', new_string: 'b' })
+  expect(out).toEqual({ result: {} })
+  expect(w.reached.count).toBe(before + 1)
 })

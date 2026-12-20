@@ -1,9 +1,18 @@
-import { posix } from 'node:path'
-
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
 const WRITERS = new Set(['rm', 'mv', 'cp', 'truncate', 'tee', 'dd', 'shred', 'ln', 'chmod', 'chown', 'rsync', 'install', 'python', 'python3', 'node', 'bun'])
 const OWN_COMMANDS = new Set(['view', 'flags', 'proposals', 'compare', 'export', 'totals', 'demo', 'migrate', 'restore', 'query', 'backfill'])
 const WRAPPERS = new Set(['sudo', 'env'])
+
+/** Collapses `.`, `..` and repeated slashes. A relative path resolves against `/`. (A hooks module cannot import node:path.) */
+function normalize(path: string): string {
+  const out: string[] = []
+  for (const part of path.split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') out.pop()
+    else out.push(part)
+  }
+  return `/${out.join('/')}`
+}
 
 /** Refuses agent calls that would change Tracemill's event logs. Reading stays allowed. A text check: see the gaps in the task 05 report. */
 export class LogGuard {
@@ -11,7 +20,7 @@ export class LogGuard {
   private readonly spellings: string[]
 
   constructor(home: string) {
-    this.root = posix.normalize(`${home}/.claude/pipeline/events`)
+    this.root = normalize(`${home}/.claude/pipeline/events`)
     this.spellings = [this.root, '~/.claude/pipeline/events', '$HOME/.claude/pipeline/events', '${HOME}/.claude/pipeline/events']
   }
 
@@ -21,7 +30,7 @@ export class LogGuard {
     const fields = input as Record<string, unknown>
     if (EDIT_TOOLS.has(tool)) {
       const path = typeof fields.file_path === 'string' ? fields.file_path : fields.notebook_path
-      if (typeof path !== 'string' || !this.inRoot(posix.resolve('/', path))) return null
+      if (typeof path !== 'string' || !this.inRoot(normalize(path))) return null
       return this.refusal(tool, path)
     }
     if (tool === 'Bash' && typeof fields.command === 'string') {
