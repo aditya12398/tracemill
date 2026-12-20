@@ -21,3 +21,6 @@ export interface HandCheckResult {
 export const SAMPLE_SIZE = 30
 export const MIN_PRECISION = 0.9
 export const MIN_WILSON_LOWER = 0.8
+
+/** detector names: lower case, digits, colon, underscore, dash; 1 to 40 chars */
+export const DETECTOR_NAME = /^[a-z0-9:_-]{1,40}$/
