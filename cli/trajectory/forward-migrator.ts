@@ -1,0 +1,26 @@
+import type { Database } from 'bun:sqlite'
+
+import type { SchemaMigrator } from './schema-migrator'
+import { SCHEMA_V1 } from './schema-v1'
+
+/** ordered schema versions: STEPS[n - 1] is the statements of version n */
+const STEPS: string[][] = [SCHEMA_V1]
+
+/** applies the versions above the database's user_version, forward only */
+export class ForwardMigrator implements SchemaMigrator {
+  latest(): number {
+    return STEPS.length
+  }
+
+  migrate(db: Database): number {
+    const current = (db.query('PRAGMA user_version').get() as { user_version: number }).user_version
+    if (current > STEPS.length) throw new Error(`database is from a newer Tracemill: v${current}`)
+    for (let version = current + 1; version <= STEPS.length; version++) {
+      db.transaction(() => {
+        for (const sql of STEPS[version - 1]) db.run(sql)
+        db.run(`PRAGMA user_version = ${version}`)
+      })()
+    }
+    return STEPS.length
+  }
+}
