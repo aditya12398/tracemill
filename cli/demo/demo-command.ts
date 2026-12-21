@@ -8,7 +8,7 @@ import { FailureModeAssigner } from '../failure-modes/failure-mode-assigner'
 import { NodeFileStore } from '../node-file-store'
 import { ReportBuilder } from '../report/report-builder'
 import type { ReportBuildInput } from '../report/report-data'
-import { ReportExporter } from '../report/report-exporter'
+import { ReportMarkdown } from '../report/report-markdown'
 import { JsonlIngestor } from '../trajectory/jsonl-ingestor'
 import { SessionTaskIndexer } from '../trajectory/session-task-indexer'
 import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
@@ -72,7 +72,8 @@ export class DemoCommand {
       await env.files.write(path, html)
       const data = await ReportBuilder.collect(input)
       const mdPath = ReportFile.path(path)
-      await ReportExporter.writeMarkdown(env, mdPath, data)
+      const md = ReportMarkdown.build(data).replaceAll(tmpDir, '/demo')
+      await env.files.write(mdPath, md)
 
       env.out(`wrote ${path}`)
       env.out(`${demo.events.length} events, all made up`)
