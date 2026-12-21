@@ -75,6 +75,9 @@ export class StepMapper {
       s.tests_passed = num(e.test_report.passed)
       s.tests_failed = num(e.test_report.failed)
       s.tests_skipped = num(e.test_report.skipped)
+    } else if (e.outcome?.tests_passed !== undefined || e.outcome?.tests_failed !== undefined) {
+      s.tests_passed = num(e.outcome.tests_passed)
+      s.tests_failed = num(e.outcome.tests_failed)
     }
     s.thinking_chars = num(e.thinking_chars)
     text('thinking', e.thinking)

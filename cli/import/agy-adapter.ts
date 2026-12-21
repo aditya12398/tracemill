@@ -2,6 +2,7 @@ import { EventLine } from '../../hooks/process/event'
 import type { Actor, ContextLossKind, Outcome, ReadEvent, Tokens } from '../../hooks/process/event'
 import type { PromptTagger } from '../../hooks/process/prompt-tagger'
 import { Redactor } from '../../hooks/process/redactor'
+import { TestCounter } from '../../hooks/process/test-counter'
 import type { Adapted, HarnessAdapter } from './harness-adapter'
 
 const LINE_MAX_BYTES = 2 * 1024 * 1024
@@ -35,6 +36,7 @@ interface RawToolCall {
 interface PendingCall {
   event: ReadEvent
   isGitCommit: boolean
+  isTestRun: boolean
   ts: number
   model?: string
 }
@@ -148,12 +150,12 @@ export class AgyAdapter implements HarnessAdapter {
             ...(agentLabel !== undefined ? { agent_id: agentLabel } : {}),
           }
           events.push(ev)
-          pending.push({ event: ev, isGitCommit: mapped.isGitCommit, ts, model })
+          pending.push({ event: ev, isGitCommit: mapped.isGitCommit, isTestRun: mapped.isTestRun, ts, model })
         }
       } else if (type === 'GENERIC') {
         const result = pending.shift()
         if (result) {
-          result.event.outcome = AgyAdapter.outcome(o)
+          result.event.outcome = AgyAdapter.outcome(o, result.isTestRun)
           result.event.duration_ms = Math.min(MAX_STEP_DURATION_MS, Math.max(0, ts - result.ts))
           if (result.isGitCommit && result.event.outcome.status === 'ok') {
             events.push({
@@ -251,12 +253,13 @@ export class AgyAdapter implements HarnessAdapter {
     filePaths: string[]
     intent: string
     isGitCommit: boolean
+    isTestRun: boolean
   } {
     if (name === 'call_mcp_tool') {
       const server = AgyAdapter.named(args.ServerName, TOOL) ? args.ServerName : ''
       const tool = AgyAdapter.named(args.ToolName, TOOL) ? args.ToolName : ''
       const mcp = server && tool ? `mcp__${server}__${tool}` : 'mcp'
-      return { rawTool: mcp, commandHead: '', commandSub: '', filePaths: [], intent: '', isGitCommit: false }
+      return { rawTool: mcp, commandHead: '', commandSub: '', filePaths: [], intent: '', isGitCommit: false, isTestRun: false }
     }
     const rawTool = TOOL_MAP.get(name) ?? (AgyAdapter.named(name, TOOL) ? name : 'other')
     const filePaths = AgyAdapter.paths(args.Path)
@@ -264,6 +267,7 @@ export class AgyAdapter implements HarnessAdapter {
     let commandSub = ''
     let intent = ''
     let isGitCommit = false
+    let isTestRun = false
 
     if (name === 'run_command') {
       const cmd = typeof args.CommandLine === 'string' ? args.CommandLine : ''
@@ -271,13 +275,14 @@ export class AgyAdapter implements HarnessAdapter {
         commandHead = AgyAdapter.clean(EventLine.commandHead(cmd))
         commandSub = AgyAdapter.clean(EventLine.commandSub(cmd))
         isGitCommit = /\bgit\s+commit\b/.test(cmd)
+        isTestRun = /\b(?:bun|npm|pnpm|yarn|npx)\s+test\b|\b(?:pytest|vitest|jest)\b|\b(?:go|cargo)\s+test\b/.test(cmd)
       }
       if (typeof args.toolSummary === 'string') intent = EventLine.cut(args.toolSummary, INTENT_MAX)
     } else if (name === 'invoke_subagent' && typeof args.Role === 'string') {
       intent = EventLine.cut(args.Role, INTENT_MAX)
     }
 
-    return { rawTool, commandHead, commandSub, filePaths, intent, isGitCommit }
+    return { rawTool, commandHead, commandSub, filePaths, intent, isGitCommit, isTestRun }
   }
 
   private static agentId(args: Record<string, unknown>): string | undefined {
@@ -286,11 +291,14 @@ export class AgyAdapter implements HarnessAdapter {
     return clean && Redactor.text(clean) === clean ? clean : undefined
   }
 
-  private static outcome(o: Record<string, unknown>): Outcome {
-    if (o.status === 'ERROR' || o.error !== undefined) return { status: 'fail' }
-    if (typeof o.exit_code === 'number') return { status: o.exit_code === 0 ? 'ok' : 'fail' }
-    if (o.status === 'DONE') return { status: 'ok' }
-    return { status: 'unknown' }
+  private static outcome(o: Record<string, unknown>, isTestRun: boolean): Outcome {
+    const counts = isTestRun && typeof o.content === 'string' ? TestCounter.count(o.content) : null
+    const extra = counts ? { tests_passed: counts.passed, tests_failed: counts.failed } : {}
+    if (counts && counts.failed > 0) return { status: 'fail', ...extra }
+    if (o.status === 'ERROR' || o.error !== undefined) return { status: 'fail', ...extra }
+    if (typeof o.exit_code === 'number') return { status: o.exit_code === 0 ? 'ok' : 'fail', ...extra }
+    if (o.status === 'DONE') return { status: 'ok', ...extra }
+    return { status: 'unknown', ...extra }
   }
 
   private static time(v: unknown): number | null {
@@ -315,7 +323,9 @@ export class AgyAdapter implements HarnessAdapter {
   }
 
   private static paths(v: unknown): string[] {
-    if (typeof v !== 'string' || v.trim() === '') return []
-    return [EventLine.cut(v, PATH_CHARS)].slice(0, PATH_MAX)
+    if (typeof v !== 'string') return []
+    const cleaned = v.trim().replace(/^["']+|["']+$/g, '')
+    if (cleaned === '') return []
+    return [EventLine.cut(cleaned, PATH_CHARS)].slice(0, PATH_MAX)
   }
 }

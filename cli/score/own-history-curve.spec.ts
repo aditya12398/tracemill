@@ -59,6 +59,14 @@ test('flat history maps the shared value to 70', () => {
   expect(c.map('success', 0.9)).toBe(70)
 })
 
+test('all-1.0 unit-bounded axis falls back to default anchors instead of crushing 0.83 to 0', () => {
+  const ones = Array.from({ length: 21 }, () => 1)
+  const c = new OwnHistoryCurve('research', samples(21, { success: ones, quality: ones }), 21)
+  expect(c.map('success', 0.833)).toBeGreaterThan(80)
+  expect(c.map('success', 1)).toBe(100)
+  expect(c.map('quality', 0.85)).toBeGreaterThan(75)
+})
+
 test('snapshot has six rows with n', () => {
   const rows = new OwnHistoryCurve('all', samples(21, { focus: [1, 2] }), 21).snapshot()
   expect(rows).toHaveLength(6)

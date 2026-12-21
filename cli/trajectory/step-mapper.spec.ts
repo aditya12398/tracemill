@@ -92,6 +92,12 @@ test('signalsOf: cache_hit true, false, absent give 1, 2, 0', () => {
   expect(StepMapper.signalsOf(event({ mcp_server: 'a' }))!.cache_hit).toBe(0)
 })
 
+test('signalsOf: falls back to outcome tests_passed/tests_failed when test_report is absent', () => {
+  const s = StepMapper.signalsOf(event({ outcome: { status: 'fail', tests_passed: 42, tests_failed: 1 } }))!
+  expect(s.tests_passed).toBe(42)
+  expect(s.tests_failed).toBe(1)
+})
+
 test('signalsOf: long names are cut to 100, content to 200 code points, bad numbers become 0, secrets go', () => {
   const s = StepMapper.signalsOf(event({
     mcp_server: 'm'.repeat(300), response_delay_ms: -5, thinking_chars: Number.NaN,

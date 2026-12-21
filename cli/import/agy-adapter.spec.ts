@@ -111,6 +111,27 @@ describe('AgyAdapter', () => {
     expect(events[0]!.actor.model).toBeUndefined()
   })
 
+  test('strips surrounding quotes from paths and parses test counts from test commands', () => {
+    const text = lines([
+      {
+        step_index: 0,
+        type: 'PLANNER_RESPONSE',
+        created_at: '2026-12-20T10:00:00Z',
+        model: 'gemini-helium-high',
+        tool_calls: [
+          { name: 'read_file', args: { Path: '"/home/user/AGENT.md"' } },
+          { name: 'run_command', args: { CommandLine: 'bun test cli/score' } },
+        ],
+      },
+      { step_index: 1, type: 'GENERIC', status: 'DONE', created_at: '2026-12-20T10:00:01Z', content: 'missing' },
+      { step_index: 2, type: 'GENERIC', status: 'DONE', exit_code: 0, created_at: '2026-12-20T10:00:02Z', content: ' 42 pass\n 1 fail\nRan 43 tests across 4 files. [1.2s]' },
+    ])
+    const events = new AgyAdapter(tagger, 'q1').read(text).sessions.get('agy-q1')!
+    expect(events.find((e) => e.raw_tool === 'Read')!.file_paths).toEqual(['/home/user/AGENT.md'])
+    const testEv = events.find((e) => e.raw_tool === 'Bash')!
+    expect(testEv.outcome).toEqual({ status: 'fail', tests_passed: 42, tests_failed: 1 })
+  })
+
   test('is deterministic so re-reading yields identical event ids', () => {
     const text = lines([
       { step_index: 0, type: 'USER_INPUT', created_at: '2026-12-20T10:00:00Z', content: 'hello' },

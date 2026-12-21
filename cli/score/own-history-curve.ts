@@ -9,7 +9,9 @@ import { MIN_AXIS_SAMPLE } from './score-limits'
 import type { CurveAnchorRow } from './score-store'
 import type { TaskMode } from './task-mode'
 
-/** the user's own anchors per axis; an axis with too few values keeps the shipped anchors */
+const UNIT_AXES = new Set<AxisId>(['success', 'reliability', 'focus', 'quality'])
+
+/** the user's own anchors per axis; an axis with too few values or zero variance at 1.0 keeps the shipped anchors */
 export class OwnHistoryCurve implements ReferenceCurve {
   readonly kind = 'own' as const
   readonly version: string
@@ -20,10 +22,16 @@ export class OwnHistoryCurve implements ReferenceCurve {
     for (const axis of AXIS_IDS) {
       const s = (samples[axis] ?? []).filter((v) => Number.isFinite(v)).sort((a, b) => a - b)
       this.counts.set(axis, s.length)
+      const p10 = s.length >= MIN_AXIS_SAMPLE ? Percentile.of(s, 0.1) : NaN
+      const p50 = s.length >= MIN_AXIS_SAMPLE ? Percentile.of(s, 0.5) : NaN
+      const p90 = s.length >= MIN_AXIS_SAMPLE ? Percentile.of(s, 0.9) : NaN
+      // A unit-bounded axis where every (or >=90%) sample hit 1.0 gives no variance to calibrate against;
+      // spreading [1, 1, 1] to [0.95, 1, 1.05] would crush an 83% scope score down to 0.
+      const flatCeiling = UNIT_AXES.has(axis) && p10 === 1 && p50 === 1 && p90 === 1
       this.anchors.set(
         axis,
-        s.length >= MIN_AXIS_SAMPLE
-          ? CurveShape.spread(Percentile.of(s, 0.1), Percentile.of(s, 0.5), Percentile.of(s, 0.9))
+        s.length >= MIN_AXIS_SAMPLE && !flatCeiling
+          ? CurveShape.spread(p10, p50, p90)
           : DefaultCurve.anchors(axis),
       )
     }

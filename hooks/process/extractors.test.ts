@@ -25,6 +25,11 @@ test('jest: failed and passed', () => {
   expect(TestCounter.count('Tests:       1 failed, 4 passed, 5 total')).toEqual({ passed: 4, failed: 1 })
 })
 
+test('bun test: summary block before Ran N tests', () => {
+  expect(TestCounter.count(' 42 pass\n 1 fail\n 120 expect() calls\nRan 43 tests across 4 files. [1.2s]')).toEqual({ passed: 42, failed: 1 })
+  expect(TestCounter.count(' 9 pass\n 0 fail\nRan 9 tests across 1 file. [80ms]')).toEqual({ passed: 9, failed: 0 })
+})
+
 test('test counter: no summary', () => {
   expect(TestCounter.count('compiled 12 files with no tests run')).toBeNull()
 })
