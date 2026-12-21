@@ -300,3 +300,20 @@ test('a slash command is a prompt that records its name, and a Skill call record
   expect(prompts[0].intent).toBe('/code-review')
   expect(events.find((e) => e.raw_tool === 'Skill')?.command_head).toBe('superpowers:brainstorming')
 })
+
+test('a commit inside a chained command (git add && git commit) emits a commit event', () => {
+  const text = new TranscriptFixture()
+    .assistant({ msgId: 'm1', ts: at(0), tools: [{ id: 'b1', name: 'Bash', input: { command: 'cd repo && git add -A && git commit -qm "msg"' } }] })
+    .toolResult({ id: 'b1', ts: at(1), content: '[fix/beta2 2bd1b9a] msg\n 3 files changed' })
+    .toString()
+  const commits = ofType(run(text), 'commit')
+  expect(commits.map((c) => c.commit_sha)).toEqual(['2bd1b9a'])
+})
+
+test('git add alone, with a commit-looking word in a message, is not a commit', () => {
+  const text = new TranscriptFixture()
+    .assistant({ msgId: 'm1', ts: at(0), tools: [{ id: 'b1', name: 'Bash', input: { command: 'git add notes-about-commit.md' } }] })
+    .toolResult({ id: 'b1', ts: at(1), content: '' })
+    .toString()
+  expect(ofType(run(text), 'commit').length).toBe(0)
+})

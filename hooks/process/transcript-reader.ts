@@ -303,9 +303,10 @@ export class TranscriptReader {
         })
       })
     }
-    if (p.name === 'Bash' && result && head === 'git' && sub === 'commit') {
+    // a commit is often one step of a chain: `git add -A && git commit -m ...`; the sha in git's own output confirms it
+    if (p.name === 'Bash' && result && ((head === 'git' && sub === 'commit') || /(?:^|[;&|(]\s*)(?:\w+=\S+\s+)*git\s+(?:-\S+\s+)*commit\b/.test(command ?? ''))) {
       const sha = CommitExtractor.sha(text)
-      if (sha) out.push({ ...this.event('commit', `${p.id}:commit`, ts, actor, intent), raw_tool: 'Bash', command_head: head, command_sub: sub, commit_sha: sha })
+      if (sha) out.push({ ...this.event('commit', `${p.id}:commit`, ts, actor, intent), raw_tool: 'Bash', command_head: 'git', command_sub: 'commit', commit_sha: sha })
     }
     const filePath = typeof input.file_path === 'string' ? input.file_path : ''
     if ((p.name === 'Write' || p.name === 'Edit') && HANDOFF.test(filePath.split('/').pop() ?? '')) {
