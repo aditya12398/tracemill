@@ -58,10 +58,20 @@ export class ReportShell {
     const prevScrollY = typeof window !== 'undefined' && typeof window.scrollY === 'number' ? window.scrollY : 0
     const normalizedHash = hash || '#overview'
     const sameRoute = state.lastHash === normalizedHash
+    const tabChanged = state.lastTab !== null && state.lastTab !== route.tab
     if (state.lastHash !== null && state.lastHash !== normalizedHash) {
-      state.prevHash = state.lastHash
+      state.openMenu = null
+      const top = state.historyStack[state.historyStack.length - 1]
+      if (top === normalizedHash) {
+        state.historyStack.pop()
+      } else {
+        state.historyStack.push(state.lastHash)
+        if (state.historyStack.length > 20) state.historyStack.shift()
+      }
+      state.prevHash = state.historyStack[state.historyStack.length - 1] ?? state.lastHash
     }
     state.lastHash = normalizedHash
+    state.lastTab = route.tab
 
     const navigate = (nextHash: string): void => {
       if (typeof location !== 'undefined') location.hash = nextHash
@@ -152,7 +162,10 @@ export class ReportShell {
         state.set({ sessions: ids })
         rerender()
       })
-      navBar.appendChild(Dom.el('div', { class: 'tm-sections', 'data-parent-tab': route.tab }, secLinks, secControls))
+      navBar.appendChild(Dom.el('div', {
+        class: tabChanged ? 'tm-sections animate' : 'tm-sections',
+        'data-parent-tab': route.tab,
+      }, secLinks, secControls))
     }
 
     root.appendChild(overlay)
@@ -162,17 +175,33 @@ export class ReportShell {
 
     const hideShellBack = route.tab === 'score' && (route.section === 'benchmarks' || route.section === 'method')
     if (route.tab !== 'overview' && !hideShellBack && data.events.length > 0) {
-      const backTarget = state.prevHash && state.prevHash !== normalizedHash ? state.prevHash : ReportRouter.link('overview')
+      const stackTop = state.historyStack[state.historyStack.length - 1]
+      const backTarget = stackTop && stackTop !== normalizedHash
+        ? stackTop
+        : (state.prevHash && state.prevHash !== normalizedHash ? state.prevHash : ReportRouter.link('overview'))
       const backRoute = ReportRouter.parse(backTarget)
+      const tabLabel = TOP_TABS.find((t) => t.id === backRoute.tab)?.label ?? 'Overview'
+      const sectionLabel = SECTIONS[backRoute.tab]?.find((s) => s.id === backRoute.section)?.label
       const backLabel = backRoute.tab === 'overview'
         ? '‹ Overview'
-        : `‹ Back to ${TOP_TABS.find((t) => t.id === backRoute.tab)?.label ?? 'Overview'}`
-      const backRow = Dom.el('div', { class: 'tm-back-bar' },
-        Dom.el('a', {
-          class: 'tm-back-link',
-          href: backTarget,
-          'data-control': 'back-link',
-        }, backLabel))
+        : sectionLabel
+          ? `‹ Back to ${tabLabel} · ${sectionLabel}`
+          : `‹ Back to ${tabLabel}`
+      const backLink = Dom.el('a', {
+        class: 'tm-back-link',
+        href: backTarget,
+        'data-control': 'back-link',
+      }, backLabel)
+      backLink.addEventListener('click', (ev) => {
+        ev.preventDefault()
+        if (state.historyStack.length > 0 && state.historyStack[state.historyStack.length - 1] === backTarget) {
+          state.historyStack.pop()
+          state.lastHash = backTarget
+          state.prevHash = state.historyStack[state.historyStack.length - 1] ?? null
+        }
+        navigate(backTarget)
+      })
+      const backRow = Dom.el('div', { class: 'tm-back-bar' }, backLink)
       content.appendChild(backRow)
     }
 

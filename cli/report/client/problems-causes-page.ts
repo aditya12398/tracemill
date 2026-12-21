@@ -137,7 +137,7 @@ export class ProblemsCausesPage {
       `${shown.length} of ${mode.count} shown · `,
       Dom.el('a', {
         class: 'tm-btn-link',
-        href: ReportRouter.link('work', 'tasks', undefined, { filter: mode.displayId }),
+        href: ReportRouter.link('work', 'tasks', undefined, { mode: mode.displayId }),
       }, W.openInTasks)))
 
     host.appendChild(Dom.el('hr', { class: 'tm-divider' }))

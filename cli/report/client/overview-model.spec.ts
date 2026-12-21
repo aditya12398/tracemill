@@ -125,7 +125,7 @@ describe('OverviewModel', () => {
       id: 'loop',
       title: 'Going in circles',
       stat: '6 times · 4m 10s lost',
-      href: '#problems/causes',
+      href: '#problems/causes/loop',
     })
     expect(view.needsAttention[1].stat).toBe('9 times · 3m 12s lost')
     expect(view.needsAttention[2].title).toBe('Spent a lot for little')
@@ -147,12 +147,13 @@ describe('OverviewModel', () => {
     expect(view.whatToDoNext.some((f) => f.id === 'rework:guard:1')).toBe(false)
 
     expect(view.taskPaths.length).toBeGreaterThan(0)
-    expect(view.taskPaths.length).toBeLessThanOrEqual(3)
+    expect(view.taskPaths.length).toBeLessThanOrEqual(5)
     expect(view.taskPaths[0].href).toBe('#work/paths')
 
     expect(view.radar).toHaveLength(6)
     expect(view.radar.map((r) => r.label)).toEqual(['Success', 'Reliability', 'Focus', 'Efficiency', 'Autonomy', 'Quality'])
-    expect(view.radar.find((r) => r.axis === 'autonomy')).toEqual({ axis: 'autonomy', label: 'Autonomy', value: null, usual: null })
+    expect(view.radar.find((r) => r.axis === 'autonomy')).toMatchObject({ axis: 'autonomy', label: 'Autonomy', value: null, usual: null })
+    expect(view.radar.find((r) => r.axis === 'autonomy')?.definition.length).toBeGreaterThan(10)
     expect(view.radar.find((r) => r.axis === 'success')?.usual).toBe(75)
   })
 

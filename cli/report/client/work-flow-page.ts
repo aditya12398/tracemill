@@ -657,9 +657,31 @@ export class WorkFlowPage {
       }, 'Open matching tasks ›'))
     }
 
+    let zoom = 1
+    const zoomLabel = Dom.el('span', { class: 'tm-zoom-label tm-mono' }, '100%')
+    const applyZoom = (): void => {
+      zoomLabel.textContent = `${Math.round(zoom * 100)}%`
+      const svg = canvas.querySelector?.('.graph-svg') as SVGElement | null
+      if (!svg) return
+      if (Math.abs(zoom - 1) < 0.01) {
+        canvas.removeAttribute('data-zoomed')
+        svg.removeAttribute('style')
+        return
+      }
+      const vb = svg.getAttribute('viewBox') ?? ''
+      const parts = vb.trim().split(/\s+/).map(Number)
+      if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+        canvas.setAttribute('data-zoomed', 'true')
+        const w = Math.round(parts[2] * zoom)
+        const h = Math.round(parts[3] * zoom)
+        svg.setAttribute('style', `width:${w}px;height:${h}px;max-width:none;max-height:none;`)
+      }
+    }
+
     const redraw = (): void => {
       canvas.setAttribute('data-graph-layout', graphState.layout)
       const model = new GraphView(graphState, viewerData).render(canvas)
+      applyZoom()
       if (graphState.selected) sideTab = 'inspector'
       renderSide(model)
     }
@@ -693,7 +715,26 @@ export class WorkFlowPage {
     controls.appendChild(makeGroup<Detail>('Detail', [['simple', 'Simple'], ['expanded', 'All groups'], ['all', 'Every step']], () => graphState.detail, (v) => graphState.set({ detail: v })))
     controls.appendChild(makeGroup<number>('Edges', [[0.05, 'Main paths'], [0, 'All edges']], () => graphState.minEdgeShare, (v) => graphState.set({ minEdgeShare: v })))
 
-    wrap.appendChild(Dom.el('div', { class: 'tm-full-graph-bar' }, controls))
+    const zoomOutBtn = Dom.el('button', { type: 'button', class: 'tm-btn-subtle', 'data-control': 'zoom-out', 'aria-label': 'Zoom out' }, '−')
+    zoomOutBtn.addEventListener('click', () => {
+      zoom = Math.max(0.5, Math.round((zoom - 0.25) * 100) / 100)
+      applyZoom()
+    })
+    const zoomResetBtn = Dom.el('button', { type: 'button', class: 'tm-btn-subtle', 'data-control': 'zoom-reset', 'aria-label': 'Reset zoom' }, zoomLabel)
+    zoomResetBtn.addEventListener('click', () => {
+      zoom = 1
+      applyZoom()
+    })
+    const zoomInBtn = Dom.el('button', { type: 'button', class: 'tm-btn-subtle', 'data-control': 'zoom-in', 'aria-label': 'Zoom in' }, '+')
+    zoomInBtn.addEventListener('click', () => {
+      zoom = Math.min(3, Math.round((zoom + 0.25) * 100) / 100)
+      applyZoom()
+    })
+    const zoomGroup = Dom.el('div', { class: 'tm-full-graph-group tm-zoom-group', role: 'group', 'aria-label': 'Graph zoom' },
+      Dom.el('span', { 'aria-hidden': 'true' }, 'Zoom'),
+      zoomOutBtn, zoomResetBtn, zoomInBtn)
+
+    wrap.appendChild(Dom.el('div', { class: 'tm-full-graph-bar' }, controls, zoomGroup))
     wrap.appendChild(Dom.el('div', { class: 'tm-full-graph-layout' }, canvas, side))
 
     wrap.appendChild(Dom.el('p', {

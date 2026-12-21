@@ -1,5 +1,6 @@
 import { Dom } from '../../viewer/client/dom'
 import { AXIS_IDS, AXIS_LABELS, type AxisId } from '../../score/axis-id'
+import { ModeWeightTable } from '../../score/mode-weight-table'
 import type { AxisScore, ScoreResult } from '../../score/score-result'
 import { MODE_LABELS, type TaskMode } from '../../score/task-mode'
 import { HoverNote } from './hover-note'
@@ -282,13 +283,30 @@ export class ScorePage {
       const next = (raw === 'auto' || raw === 'build' || raw === 'fix' || raw === 'research' || raw === 'ops')
         ? (raw as TaskMode | 'auto')
         : 'auto'
+      view.scope = 'project'
       ctx.state.set({ scoringMode: next })
       ctx.rerender()
     })
 
+    const effectiveMode = ctx.state.scoringMode === 'auto'
+      ? (score?.mode ?? 'build')
+      : ctx.state.scoringMode
+    const weights = new ModeWeightTable().weights(effectiveMode)
+    const topWeights = AXIS_IDS
+      .map((a) => ({ label: AXIS_LABELS[a], w: weights[a] }))
+      .filter((x) => x.w > 0)
+      .sort((a, b) => b.w - a.w)
+      .slice(0, 3)
+      .map((x) => `${x.label} ${x.w}%`)
+      .join(', ')
+    const modeHint = ctx.state.scoringMode === 'auto'
+      ? `Reweights the 6 areas by task type (currently ${MODE_LABELS[effectiveMode]}: ${topWeights}).`
+      : `Weighted for ${MODE_LABELS[effectiveMode]} (${topWeights}).`
+
     const modeWrap = Dom.el('div', { class: 'tm-score-mode-wrap' },
       Dom.el('span', { class: 'tm-score-note' }, 'Scoring mode'),
-      modeSelect)
+      modeSelect,
+      Dom.el('span', { class: 'tm-score-mode-hint' }, modeHint))
 
     const histBtn = Dom.el('button', {
       type: 'button',
@@ -342,24 +360,26 @@ export class ScorePage {
         trust: trustLabel,
         selected: axis === selectedAxis,
         note: ax?.dropped === 'not-in-mode' ? 'not used' : 'not enough data yet',
+        definition: SCORE_WORDS.axisSummary(axis),
       }
     })
 
     const hoverReadout = Dom.el('p', { class: 'tm-score-hover-readout', 'aria-live': 'polite' },
-      'Hover or click any area to inspect it.')
+      'Hover any area for its definition, or click to inspect.')
     const radarSvg = MiniRadarSvg.render(radarPoints, 320, onSelect, {
       detailed: true,
       onHover: (pt) => {
         if (!pt) {
-          hoverReadout.textContent = 'Hover or click any area to inspect it.'
+          hoverReadout.textContent = 'Hover any area for its definition, or click to inspect.'
           return
         }
+        const def = pt.definition ? ` — ${pt.definition}` : ''
         if (pt.value === null) {
-          hoverReadout.textContent = `${pt.label}: ${pt.note ?? 'not enough data yet'}`
+          hoverReadout.textContent = `${pt.label}: ${pt.note ?? 'not enough data yet'}${def}`
           return
         }
-        const delta = pt.usual !== null ? ` · usual ${Math.round(pt.usual)}` : ''
-        hoverReadout.textContent = `${pt.label}: ${Math.round(pt.value)}/100${delta}${pt.trust ? ` · ${pt.trust}` : ''}`
+        const delta = pt.usual !== null ? ` (usual ${Math.round(pt.usual)})` : ''
+        hoverReadout.textContent = `${pt.label} ${Math.round(pt.value)}/100${delta}${def}`
       },
     })
 

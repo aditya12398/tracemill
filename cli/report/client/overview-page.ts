@@ -228,13 +228,28 @@ export class OverviewPage {
   private static renderRadar(view: OverviewViewData): HTMLElement {
     const scored = view.radar.filter((a) => a.value !== null).length
     const total = view.radar.length
+    const hoverNote = Dom.el('p', {
+      class: 'tm-radar-hover-def',
+      'aria-live': 'polite',
+    }, 'Hover an area to see what it measures.')
+
     const block = Dom.el('aside', {
       'data-block-id': 'overview.radar',
       'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.radar'],
       class: 'tm-overview-radar',
     },
     Dom.el('h3', { style: 'margin: 0; font-size: 14px; font-weight: 700;' }, OverviewWords.RADAR_HEADING),
-    MiniRadarSvg.render(view.radar, 320))
+    MiniRadarSvg.render(view.radar, 380, undefined, {
+      onHover: (pt) => {
+        if (!pt) {
+          hoverNote.textContent = 'Hover an area to see what it measures.'
+          return
+        }
+        const scorePart = pt.value === null ? 'not enough data yet' : `${Math.round(pt.value)}/100`
+        hoverNote.textContent = `${pt.label} (${scorePart}): ${pt.definition ?? ''}`
+      },
+    }),
+    hoverNote)
 
     const footerRow = Dom.el('div', { class: 'tm-overview-radar-foot' })
     if (scored < total) {

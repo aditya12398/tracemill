@@ -9,6 +9,7 @@ export interface RadarPoint {
   trust?: string
   selected?: boolean
   note?: string
+  definition?: string
 }
 
 export interface RadarOptions {
@@ -96,9 +97,10 @@ export class MiniRadarSvg {
         class: onSelect ? 'tm-radar-dot clickable' : 'tm-radar-dot',
       })
       const dotTip = Dom.svg('title', {})
+      const defSuffix = a.definition ? ` — ${a.definition}` : ''
       const tipText = a.value === null
-        ? `${a.label}: ${a.note ?? 'not enough data yet'}`
-        : `${a.label}: ${Math.round(a.value)}/100${a.usual !== null ? ` (usual ${Math.round(a.usual)})` : ''}${a.trust ? ` · ${a.trust}` : ''}`
+        ? `${a.label}: ${a.note ?? 'not enough data yet'}${defSuffix}`
+        : `${a.label}: ${Math.round(a.value)}/100${a.usual !== null ? ` (usual ${Math.round(a.usual)})` : ''}${a.trust ? ` · ${a.trust}` : ''}${defSuffix}`
       dotTip.appendChild(document.createTextNode(tipText))
       dot.appendChild(dotTip)
       if (options?.onHover) {
@@ -118,22 +120,35 @@ export class MiniRadarSvg {
         : 'middle'
 
       if (!detailed) {
+        const g = Dom.svg('g', {
+          class: onSelect || options?.onHover ? 'tm-radar-label clickable' : 'tm-radar-label',
+        })
+        const labelTip = Dom.svg('title', {})
+        labelTip.appendChild(document.createTextNode(tipText))
+        g.appendChild(labelTip)
         const text = Dom.svg('text', {
           x: lx.toFixed(1),
           y: ly.toFixed(1),
           'text-anchor': 'middle',
           'dominant-baseline': 'middle',
           fill: a.value === null ? 'var(--muted)' : 'var(--ink)',
-          'font-size': size >= 280 ? '12' : '11',
-          class: onSelect ? 'tm-radar-label clickable' : 'tm-radar-label',
+          'font-size': size >= 280 ? '12.5' : '11',
         })
         text.appendChild(document.createTextNode(a.label))
-        if (onSelect) {
-          text.setAttribute('tabindex', '0')
-          text.setAttribute('role', 'button')
-          text.addEventListener('click', () => onSelect(a.axis))
+        g.appendChild(text)
+        if (options?.onHover) {
+          g.addEventListener('mouseenter', () => options.onHover?.(a))
+          g.addEventListener('mouseleave', () => options.onHover?.(null))
+          g.setAttribute('tabindex', '0')
+          g.addEventListener('focus', () => options.onHover?.(a))
+          g.addEventListener('blur', () => options.onHover?.(null))
         }
-        svg.appendChild(text)
+        if (onSelect) {
+          g.setAttribute('tabindex', '0')
+          g.setAttribute('role', 'button')
+          g.addEventListener('click', () => onSelect(a.axis))
+        }
+        svg.appendChild(g)
         return
       }
 

@@ -52,6 +52,17 @@ export class WorkTasksPage {
     let stepFilter = (query.step ?? '').trim().toLowerCase()
     let agentFilter = (query.agent ?? '').trim()
     let taskFilter = (query.task ?? '').trim()
+    let fileFilter = (query.file ?? '').trim()
+    let modeFilter = (query.mode ?? '').trim()
+    let idsFilter = new Set((query.ids ?? '').split(',').map((s) => s.trim()).filter(Boolean))
+
+    // If ?filter=<failureModeId> was passed, treat it as a failure-mode filter automatically
+    if (!modeFilter && query.filter) {
+      const candidate = query.filter.trim()
+      if (ctx.data.failureModes.some((m) => m.id === candidate)) modeFilter = candidate
+    }
+    const modeObj = modeFilter ? ctx.data.failureModes.find((m) => m.id === modeFilter) ?? null : null
+    const modeEventIds = new Set((modeObj?.sampleEvents ?? []).map((ev) => ev.id))
 
     const openKeys = new Set<string>()
     if (taskFilter) {
@@ -103,13 +114,39 @@ export class WorkTasksPage {
       }
     }
 
+    const eventMatchesMode = (e: ProcessEvent): boolean => {
+      if (!modeFilter) return true
+      if (modeEventIds.size > 0) return modeEventIds.has(e.id)
+      if (modeFilter === 'permission_denial') return e.friction_kind === 'permission_denial'
+      if (modeFilter === 'hook_block') return e.friction_kind === 'hook_block'
+      if (modeFilter === 'tool_error') return e.friction_kind === 'tool_error' || e.outcome.status === 'fail'
+      if (modeFilter === 'syntax_edit') return e.outcome.status === 'fail' || e.raw_tool === 'Edit' || e.raw_tool === 'Write'
+      if (modeFilter === 'wrong_file') return e.event_type === 'context_loss' || e.outcome.status === 'fail'
+      if (modeFilter === 'cost') return (e.tokens?.output ?? 0) > 0 && e.event_type === 'model_turn'
+      if (modeFilter === 'rework') return e.event_type === 'stage_move' || e.friction_kind === 'retry'
+      return false
+    }
+
     const matchesTask = (task: TaskGroup): boolean => {
+      if (idsFilter.size > 0) {
+        return task.events.some((e) => idsFilter.has(e.id))
+      }
       if (taskFilter && task.key !== taskFilter && task.taskId !== taskFilter) return false
+      if (fileFilter && !task.events.some((e) => e.file_paths.includes(fileFilter))) return false
       if (agentFilter && !task.events.some((e) => e.actor.agent_id === agentFilter || e.agent_id === agentFilter)) return false
       if (stepFilter && !task.events.some((e) => {
         const mapped = mapper.map(e)
-        return mapped.group.toLowerCase() === stepFilter || mapped.step.toLowerCase() === stepFilter
+        const g = mapped.group.toLowerCase()
+        const s = mapped.step.toLowerCase()
+        return g === stepFilter || s === stepFilter || `${g}s` === stepFilter || stepFilter.replace(/s\b/, '') === g
       })) return false
+      if (modeFilter) {
+        if (modeFilter === 'loop') {
+          if (!loopTaskKeys.has(task.key) && !task.events.some((e) => modeEventIds.has(e.id))) return false
+        } else if (!task.events.some(eventMatchesMode)) {
+          return false
+        }
+      }
 
       if (activeFilter === 'loop') {
         if (!loopTaskKeys.has(task.key)) return false
@@ -139,6 +176,9 @@ export class WorkTasksPage {
       stepFilter = ''
       agentFilter = ''
       taskFilter = ''
+      fileFilter = ''
+      modeFilter = ''
+      idsFilter = new Set()
       updatePills()
       drawList()
     }
@@ -146,14 +186,20 @@ export class WorkTasksPage {
     const drawContext = (matchedCount: number): void => {
       Dom.clear(contextBar)
       const parts: string[] = []
-      if (activeFilter === 'loop') parts.push('Tasks with loops (repeated edit → test cycles)')
-      else if (activeFilter === 'after-commit') parts.push('Tasks with edits or failures after a commit')
-      else if (activeFilter === 'friction') parts.push('Tasks that hit friction, blocks, or errors')
-      else if (activeFilter === 'failed') parts.push('Tasks with failed tool calls or tests')
-      else if (activeFilter === 'correction') parts.push('Tasks where you corrected Claude')
-      if (stepFilter) parts.push(`Step: ${stepFilter}`)
-      if (agentFilter) parts.push(`Helper: ${agentFilter}`)
-      if (taskFilter) parts.push(`Task: ${taskFilter}`)
+      if (idsFilter.size > 0) {
+        parts.push(`${idsFilter.size} referenced ${idsFilter.size === 1 ? 'event' : 'events'}`)
+      } else {
+        if (modeFilter) parts.push(modeObj ? `${modeObj.name} (${modeObj.count} times)` : `Cause: ${modeFilter}`)
+        if (fileFilter) parts.push(`File: ${fileFilter}`)
+        if (activeFilter === 'loop') parts.push('Tasks with loops (repeated edit → test cycles)')
+        else if (activeFilter === 'after-commit') parts.push('Tasks with edits or failures after a commit')
+        else if (activeFilter === 'friction') parts.push('Tasks that hit friction, blocks, or errors')
+        else if (activeFilter === 'failed') parts.push('Tasks with failed tool calls or tests')
+        else if (activeFilter === 'correction') parts.push('Tasks where you corrected Claude')
+        if (stepFilter) parts.push(`Step: ${stepFilter}`)
+        if (agentFilter) parts.push(`Helper: ${agentFilter}`)
+        if (taskFilter) parts.push(`Task: ${taskFilter}`)
+      }
       if (parts.length === 0) {
         contextBar.setAttribute('hidden', '')
         return
@@ -169,7 +215,7 @@ export class WorkTasksPage {
     const drawList = (): void => {
       Dom.clear(list)
       const matched = tasks.filter(matchesTask)
-      const hasFocusedFilter = activeFilter !== 'all' || Boolean(stepFilter || agentFilter || taskFilter)
+      const hasFocusedFilter = activeFilter !== 'all' || Boolean(stepFilter || agentFilter || taskFilter || fileFilter || modeFilter || idsFilter.size > 0)
       drawContext(matched.length)
       if (matched.length === 0) {
         const clearBtn = Dom.el('button', {
@@ -184,10 +230,31 @@ export class WorkTasksPage {
         return
       }
       if (hasFocusedFilter) {
-        for (const task of matched.slice(0, 5)) openKeys.add(task.key)
+        for (const task of matched.slice(0, 8)) openKeys.add(task.key)
       }
+      const focusMatcher = hasFocusedFilter
+        ? (e: ProcessEvent): boolean => {
+            if (idsFilter.size > 0) return idsFilter.has(e.id)
+            if (fileFilter) return e.file_paths.includes(fileFilter)
+            if (modeFilter) return modeFilter === 'loop' ? (e.outcome.status === 'fail' || e.friction_kind !== undefined || modeEventIds.has(e.id)) : eventMatchesMode(e)
+            if (stepFilter) {
+              const mapped = mapper.map(e)
+              if (mapped.group.toLowerCase() === stepFilter || mapped.step.toLowerCase() === stepFilter) {
+                return activeFilter === 'failed' ? e.outcome.status === 'fail' : true
+              }
+              return false
+            }
+            if (activeFilter === 'failed') return e.outcome.status === 'fail'
+            if (activeFilter === 'friction') return e.event_type === 'friction' || e.friction_kind !== undefined
+            if (activeFilter === 'correction') return e.event_type === 'user_prompt' && e.prompt_tag === 'correction'
+            if (activeFilter === 'loop' || activeFilter === 'after-commit') {
+              return e.outcome.status === 'fail' || e.friction_kind !== undefined || e.event_type === 'commit'
+            }
+            return true
+          }
+        : null
       for (const task of matched) {
-        list.appendChild(WorkTasksPage.renderTaskRow(task, mapper, openKeys, showAllEventsFor, hasFocusedFilter ? activeFilter : null, stepFilter))
+        list.appendChild(WorkTasksPage.renderTaskRow(task, mapper, openKeys, showAllEventsFor, focusMatcher))
       }
     }
 
@@ -206,8 +273,7 @@ export class WorkTasksPage {
     mapper: ActivityMapper,
     openKeys: Set<string>,
     showAllEventsFor: Set<string>,
-    focusedFilter: FilterId | null,
-    stepFilter: string,
+    focusMatcher: ((e: ProcessEvent) => boolean) | null,
   ): HTMLElement {
     const glyph = Dom.el('span', { class: 'tm-task-glyph' })
     const headChildren: (Node | string)[] = [
@@ -234,20 +300,6 @@ export class WorkTasksPage {
 
     const body = Dom.el('div', { class: 'tm-task-events' })
 
-    const isRelevantEvent = (e: ProcessEvent): boolean => {
-      if (stepFilter) {
-        const mapped = mapper.map(e)
-        if (mapped.group.toLowerCase() === stepFilter || mapped.step.toLowerCase() === stepFilter) return true
-      }
-      if (focusedFilter === 'failed') return e.outcome.status === 'fail'
-      if (focusedFilter === 'friction') return e.event_type === 'friction' || e.friction_kind !== undefined
-      if (focusedFilter === 'correction') return e.event_type === 'user_prompt' && e.prompt_tag === 'correction'
-      if (focusedFilter === 'loop' || focusedFilter === 'after-commit') {
-        return e.outcome.status === 'fail' || e.friction_kind !== undefined || e.event_type === 'commit'
-      }
-      return true
-    }
-
     const sync = (): void => {
       const open = openKeys.has(task.key)
       toggle.setAttribute('aria-expanded', String(open))
@@ -255,13 +307,13 @@ export class WorkTasksPage {
       Dom.clear(body)
       if (!open) return
 
-      const focused = focusedFilter !== null || stepFilter !== ''
+      const focused = focusMatcher !== null
       const showAll = !focused || showAllEventsFor.has(task.key) || task.events.length <= 6
-      const relevant = focused ? task.events.filter(isRelevantEvent) : task.events
+      const relevant = focused ? task.events.filter(focusMatcher) : task.events
       const shownEvents = showAll ? task.events : (relevant.length > 0 ? relevant : task.events.slice(0, 6))
 
       for (const e of shownEvents) {
-        const highlighted = focused && isRelevantEvent(e)
+        const highlighted = focused && focusMatcher(e)
         body.appendChild(WorkTasksPage.renderEventRow(e, mapper, highlighted))
       }
 
