@@ -410,7 +410,7 @@ export class GraphView {
     const maxEdgeMs = Math.max(0, ...graph.edges.map((e) => e.meanMs))
     const bottom = Math.max(0, ...layout.nodes.map((n) => n.y + n.h))
     const height = folded ? layout.height : bottom + LEGEND_BOTTOM
-    const svg = Dom.svg('svg', { class: 'graph-svg', width: String(layout.width), height: String(height), viewBox: `0 0 ${layout.width} ${height}`, preserveAspectRatio: 'xMidYMin meet' })
+    const svg = Dom.svg('svg', { class: 'graph-svg', width: '100%', height: '100%', viewBox: `0 0 ${layout.width} ${height}`, preserveAspectRatio: 'xMidYMin meet' })
     svg.appendChild(GraphView.defs())
     svg.addEventListener('click', () => this.state.set({ selected: null, selectedVariant: null }))
     const path = this.state.selectedVariant
