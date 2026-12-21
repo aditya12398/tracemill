@@ -1,7 +1,7 @@
 import type { FilterSpec } from '../../../hooks/process/analysis/event-filter'
 import type { TaskMode } from '../../score/task-mode'
 
-export type ReportMenu = 'sessions' | 'filters' | 'export' | 'settings' | 'search' | 'mode' | null
+export type ReportMenu = 'sessions' | 'filters' | 'export' | 'settings' | 'search' | 'mode' | 'demo' | null
 export type ReportPeriod = '30d' | 'all' | '7d'
 
 export interface ReportStatePatch {

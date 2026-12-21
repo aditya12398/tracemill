@@ -46,7 +46,9 @@ export class Theme {
     const vars = [
       ['--page', d.page], ['--panel', d.panel], ['--ink', d.ink], ['--muted', d.muted], ['--hairline', d.hairline],
       ['--border', `1px solid ${d.hairline}`], ['--accent', d.accent], ['--fail', d.bad], ['--success', d.good],
-      ['--warning', d.warn], ['--node-outline', d.edge], ['--problem', d.bad], ['--focus', d.accent],
+      ['--warning', d.warn], ['--node-outline', d.edge], ['--node-fill', d.node], ['--node-stroke', d.edge],
+      ['--bad-fill', d.badFill], ['--asagi', '#8fb8b0'], ['--yamabuki', '#e3a72f'], ['--end-pill', '#9a8f80'],
+      ['--loop-band', 'rgba(180, 118, 92, 0.14)'], ['--problem', d.bad], ['--focus', d.accent],
       ['--warn', d.warn], ['--good', d.good], ['--bad', d.bad], ['--shadow', 'rgba(0, 0, 0, .5)'],
     ].map(([name, value]) => `${name}: ${value};`).join(' ')
     const drawn = Object.entries(Theme.SWAP).flatMap(([light, dark]) => [

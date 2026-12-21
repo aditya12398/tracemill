@@ -11,6 +11,13 @@ export const STYLE = `
   --success: #6F8240;
   --warning: #B3841F;
   --node-outline: #CDBFA3;
+  --node-fill: #EFE7D5;
+  --node-stroke: #CDBFA3;
+  --bad-fill: #F3DAD0;
+  --asagi: #8FB8B0;
+  --yamabuki: #E3A72F;
+  --end-pill: #9A8F80;
+  --loop-band: rgba(200, 67, 43, 0.08);
   --problem: #C8432B;
   --focus: #2F4B6E;
   --warn: #B3841F;

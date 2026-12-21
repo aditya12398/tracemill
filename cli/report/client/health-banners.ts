@@ -3,15 +3,35 @@ import type { ReportData } from '../report-data'
 import { CopyCommandBox } from './copy-command-box'
 import { HEALTH_BANNER_WORDS } from './words/first-run-words'
 
+export interface HealthBannerOptions {
+  showDemo?: boolean
+  onDismissDemo?: () => void
+}
+
 /** Top-strip health and status banners from Penpot board 16 (demo, importing, logUnreadable, recorderOff, logGap). */
 export class HealthBanners {
-  static render(host: HTMLElement, data: ReportData): void {
-    if (data.demo) {
+  static render(host: HTMLElement, data: ReportData, options?: HealthBannerOptions): void {
+    const showDemo = options?.showDemo ?? true
+    if (data.demo && showDemo) {
       const w = HEALTH_BANNER_WORDS.demo
+      const actionItems: HTMLElement[] = [
+        Dom.el('span', { class: 'tm-muted' }, w.hint),
+        CopyCommandBox.render(w.command),
+      ]
+      if (options?.onDismissDemo) {
+        const dismissBtn = Dom.el('button', {
+          type: 'button',
+          class: 'tm-btn-link',
+          'data-control': 'dismiss-demo-banner',
+          'aria-label': 'Dismiss demo notice',
+        }, 'Dismiss')
+        dismissBtn.addEventListener('click', () => options.onDismissDemo?.())
+        actionItems.push(dismissBtn)
+      }
       host.appendChild(
         Dom.el(
           'div',
-          { class: 'tm-banner info', role: 'status', 'data-health-banner': 'demo' },
+          { class: 'tm-banner info tm-banner-demo', role: 'status', 'data-health-banner': 'demo' },
           Dom.el(
             'div',
             { class: 'tm-banner-text' },
@@ -19,12 +39,7 @@ export class HealthBanners {
             Dom.el('strong', {}, `${w.title} · `),
             w.body,
           ),
-          Dom.el(
-            'div',
-            { class: 'tm-banner-action' },
-            Dom.el('span', { class: 'tm-muted' }, w.hint),
-            CopyCommandBox.render(w.command),
-          ),
+          Dom.el('div', { class: 'tm-banner-action' }, ...actionItems),
         ),
       )
     }

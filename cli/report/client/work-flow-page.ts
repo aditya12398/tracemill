@@ -1,10 +1,12 @@
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
+import { GraphView, type ViewerData } from '../../viewer/client/graph-view'
+import { ViewState, type Detail, type Layout } from '../../viewer/client/state'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { StepDetailDrawer } from './step-detail-drawer'
 import { FLOW_MODE_LABELS, FLOW_WORDS, FlowText } from './words/flow-words'
-import { WorkFlowModel, type FlowMode, type FlowStepSummary, type WorkFlowData } from './work-flow-model'
+import { WorkFlowModel, type FlowMode, type WorkFlowData } from './work-flow-model'
 
 const BOX_X = 240
 const BOX_W = 280
@@ -20,6 +22,7 @@ const MAX_FULL_TRANSITIONS = 60
 
 interface FlowUiState {
   mode: FlowMode
+  graphState: ViewState
 }
 
 /** Work → Flow page matching Penpot boards 07, 12, and 28. */
@@ -27,8 +30,15 @@ export class WorkFlowPage {
   private static readonly uiStates = new WeakMap<object, FlowUiState>()
 
   static render(host: HTMLElement, ctx: PageContext): void {
-    const ui = WorkFlowPage.uiStates.get(ctx.state) ?? { mode: 'loops' }
-    WorkFlowPage.uiStates.set(ctx.state, ui)
+    let ui = WorkFlowPage.uiStates.get(ctx.state)
+    if (!ui) {
+      const graphState = new ViewState()
+      graphState.layout = 'folded'
+      graphState.detail = 'expanded'
+      graphState.minEdgeShare = 0.05
+      ui = { mode: 'loops', graphState }
+      WorkFlowPage.uiStates.set(ctx.state, ui)
+    }
 
     const data = WorkFlowModel.build(ctx.events, ctx.data.config)
     const requestedStepId = ctx.route.section === 'step' ? ctx.route.id : undefined
@@ -90,7 +100,7 @@ export class WorkFlowPage {
     page.appendChild(headerRow)
 
     if (ui.mode === 'full') {
-      page.appendChild(WorkFlowPage.renderFullGraph(data, () => setMode('loops')))
+      page.appendChild(WorkFlowPage.renderFullGraph(data, ui.graphState, ctx, () => setMode('loops')))
       host.appendChild(page)
       return
     }
@@ -197,9 +207,8 @@ export class WorkFlowPage {
           y: String(bandTop),
           width: String(BOX_W + 36),
           height: String(bandH),
-          rx: '6',
-          fill: 'var(--bad)',
-          'fill-opacity': '0.12',
+          rx: '8',
+          fill: 'var(--loop-band)',
           'data-role': 'loop-band',
         }))
         const bandMidY = bandTop + bandH / 2
@@ -247,7 +256,7 @@ export class WorkFlowPage {
       const y = pos.get(step.id)!
       const isSelected = step.id === selectedId
       const isProblem = step.failed > 0 || step.level === 'high'
-      const barFill = step.level === 'high' ? 'var(--bad)' : step.level === 'middle' ? 'var(--warn)' : 'var(--good)'
+      const barFill = step.level === 'high' ? 'var(--bad)' : step.level === 'middle' ? 'var(--yamabuki)' : 'var(--asagi)'
       const g = Dom.svg('g', {
         class: isSelected ? 'tm-flow-node selected' : 'tm-flow-node',
         'data-step-id': step.id,
@@ -266,30 +275,18 @@ export class WorkFlowPage {
         y: String(y),
         width: String(BOX_W),
         height: String(BOX_H),
-        rx: '3',
-        fill: isSelected ? 'var(--accent)' : 'var(--panel)',
-        stroke: isSelected ? 'var(--accent)' : isProblem ? 'var(--bad)' : 'var(--hairline)',
+        rx: '6',
+        fill: isSelected ? 'var(--accent)' : isProblem ? 'var(--bad-fill)' : 'var(--node-fill)',
+        stroke: isSelected ? 'var(--accent)' : isProblem ? 'var(--bad)' : 'var(--node-stroke)',
         'stroke-width': isSelected ? '2' : '1',
       }))
 
-      if (!isSelected && isProblem) {
-        g.appendChild(Dom.svg('rect', {
-          x: String(BOX_X),
-          y: String(y),
-          width: String(BOX_W),
-          height: String(BOX_H),
-          rx: '3',
-          fill: 'var(--bad)',
-          'fill-opacity': '0.1',
-          'pointer-events': 'none',
-        }))
-      }
-
       g.appendChild(Dom.svg('rect', {
         x: String(BOX_X),
-        y: String(y),
+        y: String(y + 1),
         width: '4',
-        height: String(BOX_H),
+        height: String(BOX_H - 2),
+        rx: '2',
         fill: isSelected ? 'var(--page)' : barFill,
       }))
 
@@ -330,7 +327,7 @@ export class WorkFlowPage {
     }
 
     // End pill
-    svg.appendChild(WorkFlowPage.pill(cx - 60, endY, 120, START_H, FLOW_WORDS.end, 'var(--muted)'))
+    svg.appendChild(WorkFlowPage.pill(cx - 60, endY, 120, START_H, FLOW_WORDS.end, 'var(--end-pill)'))
 
     // Dashed red back-arrows (ONLY in With loops mode)
     if (mode === 'loops') {
@@ -429,12 +426,12 @@ export class WorkFlowPage {
       y1: String(y1),
       x2: String(cx),
       y2: String(lineEnd),
-      stroke: 'var(--good)',
+      stroke: 'var(--asagi)',
       'stroke-width': String(width),
     }))
     svg.appendChild(Dom.svg('polygon', {
       points: `${cx - 5},${lineEnd} ${cx + 5},${lineEnd} ${cx},${y2}`,
-      fill: 'var(--good)',
+      fill: 'var(--asagi)',
     }))
   }
 
@@ -476,8 +473,8 @@ export class WorkFlowPage {
     Dom.el('div', {}, FLOW_WORDS.legendEdges),
     Dom.el('div', { style: 'display: flex; flex-wrap: wrap; align-items: center;' },
       FLOW_WORDS.legendBar,
-      dot('var(--good)', FLOW_WORDS.levels.low),
-      dot('var(--warn)', FLOW_WORDS.levels.middle),
+      dot('var(--asagi)', FLOW_WORDS.levels.low),
+      dot('var(--yamabuki)', FLOW_WORDS.levels.middle),
       dot('var(--bad)', FLOW_WORDS.levels.high)))
   }
 
@@ -540,17 +537,16 @@ export class WorkFlowPage {
     return panel
   }
 
-  private static renderFullGraph(data: WorkFlowData, onBack: () => void): HTMLElement {
+  private static renderFullGraph(data: WorkFlowData, graphState: ViewState, ctx: PageContext, onBack: () => void): HTMLElement {
     const wrap = Dom.el('section', {
+      class: 'tm-full-graph',
       'data-evidence-meaning': 'full-state-graph',
-      style: 'background: var(--panel); border: 1px solid var(--hairline); border-radius: 6px; padding: 20px; display: flex; flex-direction: column; gap: 14px;',
     })
 
     const backBtn = Dom.el('button', {
       type: 'button',
       class: 'tm-btn-subtle',
       'data-flow-mode': 'loops',
-      style: 'background: transparent; border: 1px solid var(--hairline); color: var(--accent); padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;',
     }, FLOW_WORDS.backToLoops)
     backBtn.addEventListener('click', onBack)
 
@@ -561,30 +557,103 @@ export class WorkFlowPage {
     backBtn))
 
     wrap.appendChild(Dom.el('p', {
-      style: 'margin: 0; font-size: 13px; color: var(--ink);',
+      style: 'margin: 0; font-size: 13px; color: var(--muted);',
     }, FLOW_WORDS.fullGraphIntro))
 
-    wrap.appendChild(Dom.el('p', {
-      class: 'tm-banner info',
-      role: 'status',
-      style: 'margin: 0; font-size: 12px; color: var(--muted);',
-    }, FLOW_WORDS.fullGraphLimitation))
+    const canvas = Dom.el('div', { class: 'tm-full-graph-canvas' })
+    const side = Dom.el('aside', { class: 'tm-full-graph-node-panel' })
+    const controls = Dom.el('div', { class: 'tm-full-graph-controls' })
+
+    const viewerData: ViewerData = {
+      events: ctx.events,
+      log: ctx.data.events,
+      config: ctx.data.config,
+      dismissed: ctx.data.dismissed,
+      applied: ctx.data.applied,
+      sessionNames: ctx.data.sessionNames,
+      sessionBranches: ctx.data.sessionBranches,
+      caseName: ctx.data.caseName,
+    }
+
+    const redraw = (): void => {
+      const model = new GraphView(graphState, viewerData).render(canvas)
+      Dom.clear(side)
+      const picked = graphState.selected ? model.graph.nodes.find((n) => n.id === graphState.selected) : null
+      if (!picked) {
+        side.appendChild(Dom.el('strong', { style: 'font-size: 14px; color: var(--ink);' }, 'Pick a state'))
+        side.appendChild(Dom.el('p', { style: 'margin: 0; font-size: 12px; color: var(--muted);' },
+          'Select any node in the graph to inspect its event count, duration, failures, and loops.'))
+        const { states, transitions, prunedCount } = data.stateSummary
+        side.appendChild(Dom.el('div', { class: 'tm-event-kv' },
+          Dom.el('span', { class: 'tm-event-k' }, 'States'),
+          Dom.el('span', { class: 'tm-event-v tm-mono' }, Format.count(states.length)),
+          Dom.el('span', { class: 'tm-event-k' }, 'Transitions'),
+          Dom.el('span', { class: 'tm-event-v tm-mono' }, Format.count(transitions.length)),
+          Dom.el('span', { class: 'tm-event-k' }, 'Pruned'),
+          Dom.el('span', { class: 'tm-event-v tm-mono' }, Format.count(prunedCount))))
+        return
+      }
+      const label = GraphView.name(picked.label)
+      side.appendChild(Dom.el('strong', { style: 'font-size: 15px; color: var(--ink);' }, label))
+      side.appendChild(Dom.el('div', { class: 'tm-event-kv' },
+        Dom.el('span', { class: 'tm-event-k' }, 'Events'),
+        Dom.el('span', { class: 'tm-event-v tm-mono' }, Format.count(picked.count)),
+        Dom.el('span', { class: 'tm-event-k' }, 'Mean time'),
+        Dom.el('span', { class: 'tm-event-v tm-mono' }, Format.duration(picked.meanMs)),
+        Dom.el('span', { class: 'tm-event-k' }, 'Failed'),
+        Dom.el('span', { class: picked.failed > 0 ? 'tm-event-v tm-mono tm-bad' : 'tm-event-v tm-mono' }, String(picked.failed)),
+        Dom.el('span', { class: 'tm-event-k' }, 'Loops'),
+        Dom.el('span', { class: picked.loops > 0 ? 'tm-event-v tm-mono tm-bad' : 'tm-event-v tm-mono' }, String(picked.loops))))
+      const members = model.members.get(picked.id) ?? []
+      if (members.length > 0) {
+        side.appendChild(Dom.el('div', { style: 'font-size: 12px; color: var(--muted);' },
+          `Steps: ${members.join(', ')}`))
+      }
+      side.appendChild(Dom.el('a', {
+        class: 'tm-btn-link',
+        href: ReportRouter.link('work', 'tasks', undefined, { step: label }),
+      }, 'Open matching tasks ›'))
+    }
+
+    graphState.clearListeners()
+    graphState.on(redraw)
+
+    const makeGroup = <T extends string | number>(
+      groupLabel: string,
+      options: Array<[T, string]>,
+      current: () => T,
+      apply: (val: T) => void,
+    ): HTMLElement => {
+      const wrapGroup = Dom.el('div', { class: 'tm-full-graph-group' }, Dom.el('span', {}, groupLabel))
+      const btns = options.map(([val, label]) => {
+        const btn = Dom.el('button', {
+          type: 'button',
+          class: current() === val ? 'tm-btn-subtle active' : 'tm-btn-subtle',
+        }, label)
+        btn.addEventListener('click', () => {
+          apply(val)
+          for (const [b, v] of btns) b.setAttribute('class', current() === v ? 'tm-btn-subtle active' : 'tm-btn-subtle')
+        })
+        wrapGroup.appendChild(btn)
+        return [btn, val] as const
+      })
+      return wrapGroup
+    }
+
+    controls.appendChild(makeGroup<Layout>('Layout', [['folded', 'Folded'], ['flat', 'Flat'], ['flow', 'Classic flow']], () => graphState.layout, (v) => graphState.set({ layout: v })))
+    controls.appendChild(makeGroup<Detail>('Detail', [['simple', 'Simple'], ['expanded', 'All groups'], ['all', 'Every step']], () => graphState.detail, (v) => graphState.set({ detail: v })))
+    controls.appendChild(makeGroup<number>('Edges', [[0.05, 'Main paths'], [0, 'All edges']], () => graphState.minEdgeShare, (v) => graphState.set({ minEdgeShare: v })))
+
+    wrap.appendChild(Dom.el('div', { class: 'tm-full-graph-bar' }, controls))
+    wrap.appendChild(Dom.el('div', { class: 'tm-full-graph-layout' }, canvas, side))
 
     const { states, transitions, prunedCount, minEdgeShare } = data.stateSummary
-    const helperCount = states.filter((s) => s.helper).length
-
-    wrap.appendChild(Dom.el('div', {
-      style: 'display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 8px 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline);',
-    },
-    WorkFlowPage.summaryStat(Format.count(states.length), 'States'),
-    WorkFlowPage.summaryStat(Format.count(transitions.length), 'Shown transitions'),
-    WorkFlowPage.summaryStat(Format.count(prunedCount), `Pruned (<${Math.round(minEdgeShare * 100)}%)`),
-    WorkFlowPage.summaryStat(Format.count(helperCount), 'Helper states')))
+    const summaryDetails = Dom.el('details', { class: 'tm-details' },
+      Dom.el('summary', {}, `${FLOW_WORDS.statesHeading} & ${FLOW_WORDS.transitionsHeading.toLowerCase()} (${states.length} states, ${transitions.length} shown, ${prunedCount} pruned <${Math.round(minEdgeShare * 100)}%)`))
 
     const lists = Dom.el('div', {
-      style: 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px;',
+      style: 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding-top: 12px;',
     })
-
     const stateList = Dom.el('div', { style: 'display: flex; flex-direction: column; gap: 6px;' },
       Dom.el('h4', { style: 'margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--ink);' }, FLOW_WORDS.statesHeading))
     for (const s of states.slice(0, MAX_FULL_STATES)) {
@@ -592,9 +661,8 @@ export class WorkFlowPage {
         style: 'display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--hairline); font-size: 12px;',
       },
       Dom.el('span', { style: 'color: var(--ink);' }, s.helper ? `${s.label} (${FLOW_WORDS.helperBadge})` : s.label),
-      Dom.el('span', { style: 'color: var(--muted);' }, String(s.count))))
+      Dom.el('span', { class: 'tm-mono', style: 'color: var(--muted);' }, String(s.count))))
     }
-
     const transList = Dom.el('div', { style: 'display: flex; flex-direction: column; gap: 6px;' },
       Dom.el('h4', { style: 'margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--ink);' }, FLOW_WORDS.transitionsHeading))
     for (const t of transitions.slice(0, MAX_FULL_TRANSITIONS)) {
@@ -602,19 +670,18 @@ export class WorkFlowPage {
         style: 'display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--hairline); font-size: 12px;',
       },
       Dom.el('span', { style: 'color: var(--ink);' }, `${t.from} → ${t.to}`),
-      Dom.el('span', { style: 'color: var(--muted); white-space: nowrap;' }, `${t.count} (${Math.round(t.share * 100)}%)`)))
+      Dom.el('span', { class: 'tm-mono', style: 'color: var(--muted); white-space: nowrap;' }, `${t.count} (${Math.round(t.share * 100)}%)`)))
     }
-
     lists.appendChild(stateList)
     lists.appendChild(transList)
-    wrap.appendChild(lists)
+    summaryDetails.appendChild(lists)
+    wrap.appendChild(summaryDetails)
 
+    wrap.appendChild(Dom.el('p', {
+      style: 'margin: 0; font-size: 12px; color: var(--muted);',
+    }, FLOW_WORDS.fullGraphLimitation))
+
+    redraw()
     return wrap
-  }
-
-  private static summaryStat(value: string, label: string): HTMLElement {
-    return Dom.el('div', { style: 'display: flex; flex-direction: column; gap: 2px;' },
-      Dom.el('span', { style: 'font-size: 18px; font-weight: 700; color: var(--ink);' }, value),
-      Dom.el('span', { style: 'font-size: 11px; color: var(--muted);' }, label))
   }
 }
