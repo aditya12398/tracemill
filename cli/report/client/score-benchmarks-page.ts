@@ -1,5 +1,6 @@
 import { Dom } from '../../viewer/client/dom'
 import type { BenchmarkInfo, BenchmarkPoint } from '../../benchmarks/benchmark-types'
+import { BenchmarkMetrics } from './benchmark-metrics'
 import { CopyCommandBox } from './copy-command-box'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
@@ -117,7 +118,7 @@ export class ScoreBenchmarksPage {
           Dom.el('div', {}, `${point.subject}: ${valueStr}`))
         if (point.demo) resultCell.appendChild(Dom.el('span', { class: 'tm-warn' }, 'demo values'))
 
-        const yourResult = ScoreBenchmarksPage.yourResultFor(info.id, ctx)
+        const yourMetric = BenchmarkMetrics.forBenchmark(info.id, ctx.events, ctx.data.config)
         const interpret = BENCHMARK_INTERPRET[info.id] ?? 'Read side by side with your own week-over-week trend.'
 
         tbody.appendChild(Dom.el('tr', {},
@@ -126,8 +127,8 @@ export class ScoreBenchmarksPage {
           metricCell,
           resultCell,
           Dom.el('td', {},
-            Dom.el('div', { style: 'font-weight: 600; color: var(--accent);' }, yourResult),
-            Dom.el('div', { class: 'tm-score-note' }, 'from your own work')),
+            Dom.el('div', { class: 'tm-mono', style: 'font-weight: 600; color: var(--accent);' }, yourMetric.headline),
+            Dom.el('div', { class: 'tm-score-note' }, yourMetric.detail)),
           Dom.el('td', { class: 'tm-muted', style: 'font-size: 12.5px; max-width: 240px;' }, interpret)))
       }
     }
@@ -139,28 +140,8 @@ export class ScoreBenchmarksPage {
           Dom.el('th', {}, 'Public benchmark'),
           Dom.el('th', {}, 'What the public test measures'),
           Dom.el('th', {}, 'Public model result'),
-          Dom.el('th', {}, 'Your own work (different test)'),
+          Dom.el('th', {}, 'Your own work (same unit)'),
           Dom.el('th', {}, 'How to interpret'))),
       tbody)
-  }
-
-  private static yourResultFor(benchmarkId: string, ctx: PageContext): string {
-    const score = ctx.data.score
-    if (!score) return 'Not enough data yet'
-    const findRaw = (axis: string) => score.axes.find((a) => a.axis === axis)
-    if (benchmarkId === 'swe-bench-verified') {
-      const s = findRaw('success')
-      return s?.raw !== null && s?.raw !== undefined ? `${Math.round(s.raw * 100)}% of your tasks passed` : 'Not enough data yet'
-    }
-    if (benchmarkId === 'tau-bench') {
-      const r = findRaw('reliability')
-      return r?.raw !== null && r?.raw !== undefined ? `${Math.round(r.raw * 100)}% reliable across tries` : 'Not enough data yet'
-    }
-    if (benchmarkId === 'terminal-bench-2') {
-      const s = findRaw('success')
-      return s?.score !== null && s?.score !== undefined ? `Success ${Math.round(s.score)} out of 100` : 'Not enough data yet'
-    }
-    const a = findRaw('autonomy')
-    return a?.score !== null && a?.score !== undefined ? `Autonomy ${Math.round(a.score)} out of 100` : 'Not enough data yet'
   }
 }

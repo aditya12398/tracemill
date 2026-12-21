@@ -58,33 +58,33 @@ export const BENCHMARK_AREA: Record<string, string> = {
 export const BENCHMARK_GUIDE_STEPS: Array<{ num: string; title: string; body: string }> = [
   {
     num: '1',
-    title: 'They are different tests',
-    body: 'Public numbers come from a fixed lab exam. Your numbers come from your own tasks — different size, repo, and tools. Do not read 91% vs 40% as beating the lab score.',
+    title: 'Same unit, different test difficulty',
+    body: 'Every row uses the same unit (% to %, minutes to minutes), but public benchmarks run fixed hard lab exams while your numbers come from everyday repo work. Higher on your own repo does not mean beating the lab score.',
   },
   {
     num: '2',
-    title: 'Use the gap to inspect your setup',
-    body: 'A strong model with frequent loops or low reliability on your tasks usually points to your harness (CLAUDE.md, hooks, tests, or prompts) rather than the model itself.',
+    title: 'Compare against the model baseline',
+    body: 'Demo placeholder rows here are not real Haiku/Sonnet results. Once real published scores are filled in, a gap on your tasks usually points to your harness (CLAUDE.md, hooks, tests, or prompts).',
   },
   {
     num: '3',
-    title: 'Judge changes by your own trend',
-    body: 'Treat the public column as a rough reference only. After editing a hook or rule, compare your own score week over week to see if work actually got smoother.',
+    title: 'Track your own trend over time',
+    body: 'To measure a real improvement, compare your own week-over-week % and minutes after changing a hook or rule — that is a fair playing field.',
   },
 ]
 
 export const BENCHMARK_INTERPRET: Record<string, string> = {
-  'swe-bench-verified': 'Whether tasks pass their checks. Compare against your own usual week, not raw lab %.',
-  'tau-bench': 'Whether it gets things right consistently across repeated tries — not just once by luck.',
-  'terminal-bench-2': 'How smoothly shell/CLI tasks finish end to end. Your score is 0–100 (70 ≈ your usual).',
-  'metr-time-horizon': 'How long a task runs alone before needing help. Low Autonomy points to frequent prompts or blocks.',
+  'swe-bench-verified': 'Both in %. Counts tasks that ended committed without correction. Compare week over week on your repo.',
+  'tau-bench': 'Both in %. Tool-call success rate is a single-run proxy; true tau-bench requires repeating the same task k times.',
+  'terminal-bench-2': 'Both in %. Counts shell (Bash) commands that exited cleanly on your own CLI work.',
+  'metr-time-horizon': 'Both in minutes. Your longest active stretch between prompts (idle gaps removed) vs METR’s human-time horizon.',
 }
 
 export const BENCHMARK_SHORT_INTERPRET: Record<string, string> = {
-  'swe-bench-verified': 'Did tasks pass checks? Not a direct % match to lab tasks.',
-  'tau-bench': 'Consistent across retries, not one lucky run.',
-  'terminal-bench-2': '0–100 vs your usual (70 ≈ normal).',
-  'metr-time-horizon': 'How long runs go without stopping for you.',
+  'swe-bench-verified': 'Same unit (%), own committed tasks.',
+  'tau-bench': 'Same unit (%), single-run proxy.',
+  'terminal-bench-2': 'Same unit (%), Bash pass rate.',
+  'metr-time-horizon': 'Same unit (min), active run between prompts.',
 }
 
 export const SCORE_WORDS = {

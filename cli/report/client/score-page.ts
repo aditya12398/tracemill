@@ -4,6 +4,7 @@ import { AXIS_IDS, AXIS_LABELS, type AxisId } from '../../score/axis-id'
 import { ModeWeightTable } from '../../score/mode-weight-table'
 import type { AxisScore, ScoreResult } from '../../score/score-result'
 import { MODE_LABELS, type TaskMode } from '../../score/task-mode'
+import { BenchmarkMetrics } from './benchmark-metrics'
 import { HoverNote } from './hover-note'
 import { MiniRadarSvg, type RadarPoint } from './mini-radar-svg'
 import type { PageContext } from './page-registry'
@@ -524,7 +525,7 @@ export class ScorePage {
     col.appendChild(Dom.el('div', { class: 'tm-score-center-bar' }, modeWrap, viewSwitch))
 
     if (view.centerView === 'benchmarks') {
-      col.appendChild(ScorePage.buildInlineBenchmarks(ctx, score))
+      col.appendChild(ScorePage.buildInlineBenchmarks(ctx))
       return col
     }
 
@@ -629,11 +630,11 @@ export class ScorePage {
     return col
   }
 
-  private static buildInlineBenchmarks(ctx: PageContext, score: ScoreResult | null): HTMLElement {
+  private static buildInlineBenchmarks(ctx: PageContext): HTMLElement {
     const wrap = Dom.el('div', { class: 'tm-score-inline-bench' })
     wrap.appendChild(Dom.el('p', { class: 'tm-score-note' },
       Dom.el('strong', { style: 'color: var(--ink);' }, 'How to read this: '),
-      'Do not compare the two percentages directly — public tests are a fixed lab exam, while your number comes from your own tasks. Use the public row as a rough reference and track your own score week over week.'))
+      'Same unit on both sides (% to %, minutes to minutes), but public tests are fixed hard lab exams while your numbers come from everyday work. Track your own week-over-week trend.'))
 
     if (!ctx.data.benchmarks || ctx.data.benchmarks.benchmarks.length === 0) {
       wrap.appendChild(Dom.el('p', { class: 'tm-empty-note' }, 'No benchmark reference data bundled.'))
@@ -644,18 +645,20 @@ export class ScorePage {
         if (!pt) continue
         const publicVal = pt.kind === 'minutes' ? `${pt.value} min` : `${pt.value}%`
         const area = BENCHMARK_AREA[info.id] ?? 'Other'
-        const yourMetric = ScorePage.yourMetricSummary(info.id, score)
+        const yourMetric = BenchmarkMetrics.forBenchmark(info.id, ctx.events, ctx.data.config)
         const hint = BENCHMARK_SHORT_INTERPRET[info.id] ?? ''
         tbody.appendChild(Dom.el('tr', {},
           Dom.el('td', {}, Dom.el('strong', {}, info.name), Dom.el('div', { class: 'tm-score-note' }, area)),
           Dom.el('td', { class: 'tm-mono' }, publicVal, Dom.el('div', { class: 'tm-score-note' }, pt.subject)),
-          Dom.el('td', {}, Dom.el('div', {}, yourMetric), ...(hint ? [Dom.el('div', { class: 'tm-score-note' }, hint)] : []))))
+          Dom.el('td', {},
+            Dom.el('div', { class: 'tm-mono', style: 'font-weight: 600;' }, yourMetric.headline),
+            ...(hint ? [Dom.el('div', { class: 'tm-score-note' }, hint)] : []))))
       }
       wrap.appendChild(Dom.el('table', { class: 'tm-table' },
         Dom.el('thead', {}, Dom.el('tr', {},
           Dom.el('th', {}, 'Public test'),
           Dom.el('th', {}, 'Model result'),
-          Dom.el('th', {}, 'Your own work'))),
+          Dom.el('th', {}, 'Your own work (same unit)'))),
         tbody))
       if (ctx.data.benchmarks.points.some((p) => p.demo)) {
         wrap.appendChild(Dom.el('p', { class: 'tm-score-note' },
@@ -666,25 +669,6 @@ export class ScorePage {
     wrap.appendChild(Dom.el('p', { class: 'tm-score-inline-bench-foot' },
       Dom.el('a', { href: ReportRouter.link('score', 'benchmarks'), class: 'tm-btn-link' }, 'Open full guide & benchmark details ›')))
     return wrap
-  }
-
-  private static yourMetricSummary(benchmarkId: string, score: ScoreResult | null): string {
-    if (!score) return 'Not enough data yet'
-    const find = (axis: AxisId) => score.axes.find((a) => a.axis === axis)
-    if (benchmarkId === 'swe-bench-verified') {
-      const s = find('success')
-      return s?.raw !== null && s?.raw !== undefined ? `${Math.round(s.raw * 100)}% of your tasks passed` : 'Not enough data yet'
-    }
-    if (benchmarkId === 'tau-bench') {
-      const r = find('reliability')
-      return r?.raw !== null && r?.raw !== undefined ? `${Math.round(r.raw * 100)}% reliable on your tasks` : 'Not enough data yet'
-    }
-    if (benchmarkId === 'terminal-bench-2') {
-      const s = find('success')
-      return s?.score !== null && s?.score !== undefined ? `Success ${Math.round(s.score)}/100 (own work)` : 'Not enough data yet'
-    }
-    const a = find('autonomy')
-    return a?.score !== null && a?.score !== undefined ? `Autonomy ${Math.round(a.score)}/100` : 'Not enough data yet'
   }
 
   private static buildDetailColumn(
