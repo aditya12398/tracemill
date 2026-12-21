@@ -1,10 +1,16 @@
 # Privacy
 
-Your logs stay on your machine. Tracemill makes at most one network call, and only if you agree to it.
+Your logs stay on your machine. The only network calls Tracemill can make are the AI check to the judge you choose (default: your own Claude) and one optional setup call on first use.
 
 ## The one setup call
 
-On first use Tracemill asks whether Claude Haiku may read your instruction files to learn how you name the stages of your work. If you say yes, these are sent once to the Anthropic API through your Claude Code session: the project's `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md` and `PROJECT_MANIFEST.md`, your `~/.claude/CLAUDE.md`, and your `~/.claude/skills/*/SKILL.md` (at most 8 KB per file and 60 KB in all). No logs, prompts or code are sent. If you say no, nothing is sent.
+On first use Tracemill asks whether Claude Haiku may read your instruction files to learn how you name the stages of your work. If you say yes, these files are sent once to the Anthropic API through your Claude Code session:
+
+- project `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md` and `PROJECT_MANIFEST.md`
+- your `~/.claude/CLAUDE.md`
+- your `~/.claude/skills/*/SKILL.md`
+
+Limits: at most 8 KB per file and 60 KB in all. No logs, prompts or code are sent. If you say no, nothing is sent.
 
 ## What is recorded
 
@@ -12,54 +18,73 @@ One event per step, appended to `~/.claude/pipeline/events/<project>/<session>.j
 
 - tool name and the first word of a shell command (`pytest`, `git`)
 - file paths, at most 10 per event
-- outcome, token counts, duration and timestamp
+- outcome, token counts, cache hits, response delay, duration and timestamp
 - agent type, model and task name
-- stage moves, commits, decisions and context losses
+- stage moves, commits, decisions, interruptions and context losses
+- permission prompts and answers, hook decisions and MCP call names
 - names of the slash commands and skills used
 - prompt text, cut to 200 characters
 - the model's reply, cut to 200 characters, when the reply used no tool
-- the description given to a shell command or an agent run, the reason a call was refused, and questions put to you with your choice, cut to 200 characters
+- shell/agent description, refusal reason, and questions put to you with your choice, cut to 200 characters
 - commit subjects
+- thinking text only when you explicitly turn on content capture (`signals.content` / `signals.thinking`)
 
-`judge-samples.json` holds up to 30 steps you marked for testing the AI check, with the project name, task prompt start and goal, each cut to 200 characters and redacted.
+## The trajectory database
+
+Tracemill keeps a derived index of your event logs at `~/.claude/pipeline/trajectories.db` (with SQLite `-wal` and `-shm` files beside it). It holds the same redacted fields as the logs plus the file path and offset of each step.
+
+- Permissions: mode 0600 (readable by your user only), matching the logs.
+- Size: roughly 66 MB per million steps.
+- Rebuildable: delete it and run `bun cli/main.ts restore` to rebuild it from the event logs.
+
+## The AI check
+
+The AI check asks a judge whether a step served the task's goal. It runs only on steps of tasks that were flagged, never on every event. Each step's text is cut to 200 characters and redacted before it leaves.
+
+| Judge | What is sent | Where it goes | When |
+|---|---|---|---|
+| Your Claude (default, Haiku) | Redacted step text (200 chars), tool/command head, outcome, stage, up to 10 paths, task goal, fixed rubric | Anthropic via your local `claude -p` on your Claude plan | Flagged tasks during report builds |
+| Local open model | Same redacted fields and rubric | A server on your own machine (Ollama or LM Studio) | Only when you select `judge local` (never switched silently) |
+| Hosted judge | Same redacted fields and rubric | The vendor HTTPS address you configure | Only after terminal setup with `--confirm-send-data` |
+| Your own endpoint | Same redacted fields and rubric | The address you configure | Only after terminal setup with `--confirm-send-data` |
+
+API keys for hosted judges or custom endpoints are read from the environment variable you name (`config judge.keyEnv`). Keys are never written to `process-config.json`, logs, or reports.
+
+Results (yes, no or unsure, plus a short reason) are cached in `trajectories.db` per step and judge version. A token budget applies per build (default 100,000; `config judge.budgetTokens`) and is shown on the Score page. With no working judge, the AI-judged parts are left out.
+
+## Errors and notices
+
+When an import or AI check fails, Tracemill appends one redacted line to `~/.claude/pipeline/errors.log` (mode 0600, rotated to `errors.log.1` at 1 MB) and updates `~/.claude/pipeline/notice.json`. A short notice appears on the report page and in the status line. Nothing in `errors.log` is sent anywhere.
+
+## Marked steps
+
+`bun cli/main.ts judge mark` stores up to 30 marked steps once, globally, in `~/.claude/pipeline/judge-samples.json`. Each entry holds the project title and the start of the task prompt and goal (cut to 200 characters and redacted). Marked steps are not deleted by `forget`.
 
 ## Secrets
 
-Common shapes are replaced with `[redacted]` before anything is written: provider API keys and tokens, `Bearer` tokens, passwords in web addresses, values named like `API_KEY=` or `password:`, and private keys. Logs written by earlier versions are cleaned when read; the files on disk keep what they had.
+Common shapes are replaced with `[redacted]` before anything is written: provider API keys and tokens, `Bearer` tokens, passwords in web addresses, values named like `API_KEY=` or `password:`, and private keys. Logs written by earlier versions are cleaned when read.
 
 It does not catch every secret. A password written in a sentence, or a token with no known shape, is stored as typed. Read a page or report before you share it.
 
 ## What is not recorded
 
-File contents and command output. The viewer renders prompt text as text, never as HTML.
+File contents and command output. The report renders prompt text as text, never as HTML.
 
 ## Session titles and branches
 
-When it builds the viewer, Tracemill reads each session's title and git branch from your Claude Code transcripts and puts them in the HTML file. Both can describe your work, so check them before sharing the file. The event log does not store them.
+When building the report, Tracemill reads each session's title and git branch from your Claude Code transcripts and embeds them in the HTML file. Both can describe your work, so check them before sharing the file. The event log does not store them.
 
 ## The written report
 
-Beside each page, Tracemill writes a Markdown report of the same data (`<project>.md`), and the page can copy or download it. It holds prompt text, commands, file paths and session names. It stays on your machine unless you share it or paste it into a model.
+Beside each page, Tracemill writes a Markdown report (`<project>.md`), and the page can copy or download it. It holds prompt text, commands, file paths and session names. It stays on your machine unless you share it or paste it into a model.
 
 ## Exports
 
 The CSV and XES downloads hold times, steps, stages, outcomes and who acted, with no prompts or commands. `export --with-text` adds them.
 
-## The AI check
-
-An optional check asks a model whether a step served the task's goal. It looks only at steps of tasks that were flagged, never at everything.
-
-What is sent for each step: the tool, the first words of the command, the outcome, the stage, up to 10 file paths and the task goal. Each is cut to 200 characters with secrets replaced first. File contents are never sent.
-
-Through whom: your own Claude (Haiku, through the `claude` command and your plan) by default. A local model (Ollama or LM Studio, Apache-2.0 models only) only if you set it. A hosted service or your own endpoint only if you set it and pass `--confirm-send-data`; those leave this machine.
-
-Answers (yes, no or unsure, with a short reason) are cached in the local trajectory database, so a step is judged once per rubric version. Each build has a token budget (default 100,000; `config judge.budgetTokens`); when it is used up the check stops and the report says so.
-
-A key for a hosted service or endpoint is read from an environment variable whose name you give (`config judge.keyEnv`). The key itself is never stored, logged or written to a file.
-
 ## Past sessions at install
 
-Only if you answer yes (Enter means yes; with no terminal it means no), the installer reads your Claude Code transcripts under `~/.claude/projects`, and the git history and `PROJECT_MANIFEST.md` of the folders those sessions ran in. What it keeps is cut and redacted like recorded events, in the same place. Delete a project's folder under `~/.claude/pipeline/events/` to remove it.
+Only if you answer yes (Enter means yes; with no terminal it means no), the installer reads your Claude Code transcripts under `~/.claude/projects`, and the git history and `PROJECT_MANIFEST.md` of those folders. What it keeps is cut and redacted like recorded events.
 
 ## Imported logs
 
@@ -67,20 +92,29 @@ Only if you answer yes (Enter means yes; with no terminal it means no), the inst
 
 ## Saved groups
 
-Groups of sessions you save in the viewer are kept in your browser's local storage, not in a file. Clearing browser data removes them.
+Groups of sessions and the theme choice you save in the report are kept in your browser's local storage, not in a file. Clearing browser data removes them.
+
+## Backups and restore
+
+`bun cli/main.ts migrate` copies your event logs to `~/.claude/pipeline/backups/` before building `trajectories.db`. `bun cli/main.ts restore` rebuilds `trajectories.db` from the current logs; `restore --logs <backupDir> --force` replaces the event logs from a backup after taking another backup first.
 
 ## Where it lives
 
-In your home folder, outside your repositories. Old logs rotate at 50 MB, keeping five. The logs, pages and reports are readable by your user account only (on Linux and macOS).
+Everything lives in `~/.claude/pipeline/`, outside your repositories. Old event logs rotate at 50 MB, keeping five. Logs, `trajectories.db`, `errors.log`, pages and reports are mode 0600 (readable by your user account only on Linux and macOS).
 
 The event log is append-only for the agent: Tracemill refuses agent edits, writes and deletes there. This does not stop you from editing your own files.
-
-Settings that would send data off this machine can only be applied in a terminal with `--confirm-send-data`; the key is read from an environment variable and is never stored.
 
 `query` answers carry metadata only; prompt text and thinking are included only when content capture is on.
 
 ## Delete it
 
-Remove `~/.claude/pipeline/events/<project>/`. Nothing else holds the data. `npx tracemill uninstall` leaves logs in place.
+Run `bun cli/main.ts forget <case>` to preview what will be deleted (event folder, database rows and reports). Add `--yes` to delete them.
 
-Source for what is captured: `hooks/process/`.
+- Backups in `~/.claude/pipeline/backups/` are separate copies and stay until you delete them by hand.
+- Marked steps in `judge-samples.json` are kept for testing judges across projects.
+- Browser local storage (saved groups, theme choice) stays in your browser.
+- `npx tracemill uninstall` leaves logs in place.
+
+Windows is untested; nothing here is claimed to work there.
+
+Source for what is captured and stored: `hooks/process/`, `cli/trajectory/`, and `cli/judge/`.

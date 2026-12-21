@@ -6,7 +6,8 @@ Optional. Create `~/.claude/pipeline/process-config.json` with only the keys you
 {
   "viewer": { "autoBuild": true, "openOnStart": false },
   "thresholds": { "idleMs": 600000, "awayMs": 3600000, "loopCount": 3, "loopFailures": 2, "costTokens": 50000, "costMs": 900000, "too_few": 5, "stallCalls": 25 },
-  "judge": { "kind": "claude" },
+  "judge": { "kind": "claude", "budgetTokens": 100000 },
+  "signals": { "permissions": true, "hooks": true, "mcp": true, "cache": true, "timing": true, "git": true, "tests": true, "content": false, "thinking": false },
   "allowedSkips": ["Beta", "Release"],
   "allowedLoops": [["Test loop", "Approvals"]],
   "stages": {
@@ -17,81 +18,103 @@ Optional. Create `~/.claude/pipeline/process-config.json` with only the keys you
 }
 ```
 
+## Config keys
+
+The first 15 keys can be updated with `tracemill config <key> <value>` or `/tracemill <key> <value>`. Writes are atomic (mode 0600, previous file kept as `process-config.json.bak`) and take effect at once (judge settings apply on the next build). Other keys are edited by hand. A key with the wrong type falls back to its default.
+
 | Key | Default | Effect |
 |---|---|---|
-| `viewer.autoBuild` | `true` | Rebuild the viewer at session start and end. `false` builds only with `/process-view`. |
-| `viewer.openOnStart` | `false` | Also open the viewer in the browser at session start. |
-| `thresholds.idleMs` | 10 min | Gap that counts as an idle or user wait. |
-| `thresholds.awayMs` | 1 hour | A longer gap means you had left, and is not counted as a wait. |
-| `thresholds.loopCount` | 3 | Runs of the same step in one task before it can be a loop. |
-| `thresholds.loopFailures` | 2 | How many of those runs must fail. `0` counts every repeat. |
-| `thresholds.costTokens` | 50,000 | Token limit for a high-cost flag. |
-| `thresholds.costMs` | 15 min | Time limit for a high-cost flag. |
-| `thresholds.too_few` | 5 | Fewer tasks than this shows as "too few" in comparisons. |
-| `thresholds.stallCalls` | 25 | Tool calls with no edit, commit or passing test before an Off track flag. |
+| `judge` | `claude` | Judge backend: `claude`, `local`, `hosted`, or `endpoint`. Hosted and endpoint are terminal-only with `--confirm-send-data`. |
+| `judge.budgetTokens` | `100000` | Most tokens the AI check judge may use per build (whole number, 0 to 10,000,000). |
+| `judge.keyEnv` | none | Name of the environment variable holding the judge API key (capitals, digits and `_`, starting with a capital). Key value is never stored. |
+| `judge.model` | none | Optional judge model name (letters, digits and `. _ : / -`). |
+| `judge.url` | none | Judge endpoint URL (`https://...`, or `http://` for localhost only). Non-local URLs require `--confirm-send-data`. |
+| `thresholds.awayMs` | `3600000` (1 hour) | Gap in ms that means you had left; not counted as a wait (1,000 to 864,000,000). |
+| `thresholds.costMs` | `900000` (15 min) | Time limit in ms for a high-cost finding (1,000 to 864,000,000). |
+| `thresholds.costTokens` | `50000` | Token limit for a high-cost finding (1 to 1,000,000,000). |
+| `thresholds.idleMs` | `600000` (10 min) | Gap in ms that counts as an idle or user wait (1,000 to 864,000,000). |
+| `thresholds.loopCount` | `3` | Runs of the same step in one task before it can be a loop (1 to 1,000). |
+| `thresholds.loopFailures` | `2` | How many of those runs must fail; `0` counts every repeat (0 to 1,000). |
+| `thresholds.stallCalls` | `25` | Tool calls with no edit, commit or passing test before an Off track finding (1 to 10,000). |
+| `thresholds.too_few` | `5` | Fewer tasks than this shows as "too few" in comparisons (1 to 1,000). |
+| `viewer.autoBuild` | `true` | Rebuild the report at session start and end. `false` builds only with `/process-view`. |
+| `viewer.openOnStart` | `false` | Also open the report in the browser at session start. |
 | `stageOrder` | SoftDev stages | Expected order of stages. |
-| `allowedSkips` | Beta, Release | Stages that may be skipped without a flag. |
-| `allowedLoops` | Test loop → Approvals | Moves back that are not deviations. |
+| `allowedSkips` | `["Beta", "Release"]` | Stages that may be skipped without a finding. |
+| `allowedLoops` | `[["Test loop", "Approvals"]]` | Moves back that are not deviations. |
 | `stages` | asked once | How stages are named. Delete the key to be asked again. |
 | `stages.tracker` | none | A file in your project; the last line starting with `prefix` names the current stage. |
 | `stages.commands` | none | Command or skill name to the stage it starts, used when stages are inferred. |
-| `rules.off` | none | Built-in checks to switch off: `test-before-commit`, `read-before-edit`, `stop-after-two-failures`. |
-| `rules.custom` | none | Your own checks, such as `{ "name": "Look before commit", "before": "Commit", "needs": "Read code" }`. `before` and `needs` are step groups. |
-| `warnings` | true | A notice on screen when a step of the current task keeps failing. |
+| `rules.off` | none | Built-in rules to switch off: `test-before-commit`, `read-before-edit`, `stop-after-two-failures`. |
+| `rules.custom` | none | Your own rules, such as `{ "name": "Look before commit", "before": "Commit", "needs": "Read code" }`. |
+| `warnings` | `true` | A notice on screen when a step of the current task keeps failing. |
 | `mapping` | built in | Rules that turn tool calls into named steps such as "Run tests". |
+| `signals` | metadata on, text off | Booleans: `permissions`, `hooks`, `mcp`, `cache`, `timing`, `git`, `tests` (on), `content`, `thinking` (off). |
+| `rotation` | 50 MB, keep 5 | Log rotation (`maxBytes`, `keep`). |
+| `scale` | `200000` | `maxEvents` loaded into a single report HTML file before taking a recent subset. |
+| `tagger` | built in | Regex patterns for `approval` and `correction` prompts. |
+| `intentMax` | `200` | Maximum characters kept for prompt and intent text fields. |
 
-A key with the wrong type falls back to its default.
+Three settings send data off this machine: `judge hosted`, `judge endpoint`, and a `judge.url` that is not localhost. They print what is sent and where, and apply only in a terminal with `--confirm-send-data`.
 
 ## Commands
 
+Registered inside Claude Code by `hooks/register.tsx`:
+
 | Command | What it does |
 |---|---|
-| `/process-view` | Build the viewer for the current project and open it. |
+| `/process-view` | Build the report for the current project and open it. |
 | `/process-view <project>` | Same, for another project. |
+| `/tracemill` | Print help and list every writable setting. |
+| `/tracemill <setting> <value>` | Change one allowed setting (same rules as `config`). |
+| `/tracemill judge claude` | Use your own Claude (Haiku, headless `claude -p`). |
+| `/tracemill judge local` | Use a local open model (Ollama or LM Studio; optional `--model NAME`). |
+| `/tracemill judge hosted` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
+| `/tracemill judge endpoint` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
 
-A session is filed under the name of the folder it started in, or of the project a `PROJECT_MANIFEST.md` edit moved it to. The viewer and `/process-view` use the same name.
+Passing `--confirm-send-data` to `/tracemill` is always refused; settings that send data off your machine must be run in a terminal.
+
+A session is filed under the name of the folder it started in, or of the project a `PROJECT_MANIFEST.md` edit moved it to. The report and `/process-view` use the same name.
 
 ## CLI
 
-Run from the plugin folder (`~/.claude/pipeline-plugin` after `npx tracemill`).
+Run from the plugin folder (`~/.claude/pipeline-plugin` after `npx tracemill`) or a clone. Every command matches `USAGE` in `cli/main.ts`:
 
 ```
-bun cli/main.ts view <case> [--compare <case2>]   # write the viewer and <case>.md
-bun cli/main.ts demo                              # the same from made-up data
-bun cli/main.ts flags <case>                      # list findings
-bun cli/main.ts proposals <case>                  # list proposals
-bun cli/main.ts proposals applied <id> --on <date> # record one you applied by hand
-bun cli/main.ts export <case> --format xes|csv    # for process-mining tools; --with-text adds prompts and commands
-bun cli/main.ts compare <caseA> <caseB>           # compare two cases
-bun cli/main.ts compare <case> --by model         # by problem type; also harness, branch, run
-bun cli/main.ts import <file> --case <name>       # a log from another harness
-bun cli/main.ts backfill <projectFolder>          # import past transcripts
-bun cli/main.ts query score [--scope session|project|week] [--project P] [--session S] [--limit N] [--json]   # scores
-bun cli/main.ts query failures [--project P] [--session S] [--file F] [--mode M] [--limit N] [--json]         # failure modes
-bun cli/main.ts query hotspots [--project P] [--file F] [--window all|30d] [--limit N] [--json]               # trouble files
-bun cli/main.ts query steps [--project P] [--session S] [--file F] [--mode M] [--limit N] [--json]            # steps, newest first
+bun cli/main.ts backfill <projectFolder> [--out <eventsRoot>] [--until <ISO time>]       # import past transcripts for one project
+bun cli/main.ts backfill --recent <days> [--max <n>]                                     # import recent projects (default max 10)
+bun cli/main.ts totals --root <eventsRoot> --case <name> [--until <ISO time>]            # summarize event totals as JSON
+bun cli/main.ts view <case> [--root <eventsRoot>] [--out <file>] [--compare <case2>]     # write the HTML report and <case>.md
+bun cli/main.ts report [<case>] [--root <eventsRoot>] [--db <path>] [--out <file>] [--demo]  # build report from logs or db
+bun cli/main.ts demo [--out <file>]                                                      # build report from made-up data
+bun cli/main.ts flags <case> [--root <eventsRoot>]                                       # list findings
+bun cli/main.ts proposals <case> [--root <eventsRoot>]                                   # list drafted rule proposals
+bun cli/main.ts proposals applied <id> --on <date> [--case <case>]                       # record a proposal applied by hand
+bun cli/main.ts import <file> --case <name> [--root <eventsRoot>]                        # import a log from another harness
+bun cli/main.ts export <case> --format csv|xes [--with-text] [--out <file>]              # export CSV or XES (--with-text adds prompts)
+bun cli/main.ts compare <caseA> <caseB> [--root <eventsRoot>]                            # compare two cases by stage
+bun cli/main.ts compare <case> --by harness|model|branch|run [--sides a,b] [--only dim=value] [--format md|csv|json] [--root <eventsRoot>]  # compare by problem type
+bun cli/main.ts apply <proposal id> --text "<text>" [--case <case>] [--root <eventsRoot>]  # append an approved proposal to CLAUDE.md
+bun cli/main.ts migrate [--root <eventsRoot>]                                            # back up logs and build trajectories.db
+bun cli/main.ts restore [--logs <backupDir>] [--force] [--root <eventsRoot>]             # rebuild db (or restore logs first with --logs)
+bun cli/main.ts hotspots <case> [--root <eventsRoot>] [--window all|30d] [--limit <n>] [--format text|json] [--check stability] [--db <path>]  # rank trouble files
+bun cli/main.ts samples [--count <n>] [--seed <n>] [--root <eventsRoot>]                 # verify stored steps against event logs
+bun cli/main.ts handcheck draw <detector> --outputs <file> [--out <file>]                # draw a 30-sample set for hand-checking
+bun cli/main.ts handcheck run <detector> [--set <file>] [--outputs <file>]               # score a detector on a marked set
+bun cli/main.ts handcheck status                                                         # print hand-check pass/fail status
+bun cli/main.ts handcheck experiments                                                    # list recorded hand-check experiments
+bun cli/main.ts fix <option-id> accept|edit|reject [--text "<text>"] [--note "<text>"]   # record your decision on a fix option
+bun cli/main.ts fix outcomes                                                             # list recorded fix decisions
+bun cli/main.ts config [<key> [<value>] [--key-env NAME] [--model NAME] [--confirm-send-data]]  # show or update allowed config keys
+bun cli/main.ts statuscache <case> [--root <eventsRoot>] [--db <path>]                   # refresh the file the status line reads
+bun cli/main.ts baselines [--root <eventsRoot>]                                          # store claim baselines
+bun cli/main.ts judge mark                                                               # mark 30 steps for testing judges
+bun cli/main.ts judge test                                                               # test the active judge on marked steps
+bun cli/main.ts judge show                                                               # show active judge and tested scores
+bun cli/main.ts query score|failures|hotspots|steps [--project P] [--session S] [--file F] [--mode M] [--scope session|project|week] [--window all|30d] [--limit N] [--json] [--refresh] [--root <eventsRoot>]  # read-only database queries
+bun cli/main.ts doctor [--root <eventsRoot>] [--json]                                    # check hooks, bun, database and permissions
+bun cli/main.ts forget <case> [--yes] [--root <eventsRoot>]                              # preview or delete one project
+bun cli/main.ts ingest [--wait] [--root <eventsRoot>]                                    # import event logs into trajectories.db
 ```
 
-Query commands are read-only and run in their own process; they never change a setting or touch a session. Each row carries the log file and offset it came from. The first query builds the database from your logs; `--refresh` reads new log lines first.
-
-## Settings commands
-
-Some settings can be changed with a command instead of by hand. In a terminal: `bun <plugin folder>/cli/main.ts config <key> <value>`. In Claude Code: `/tracemill <key> <value>`. `config` alone lists every key; `config <key>` shows one. Only the keys below are writable; everything else stays hand-edited. Other keys in the file are kept, and the previous file is kept as `process-config.json.bak`.
-
-| Key | Value |
-|---|---|
-| `judge` | `claude`, `local [--model NAME]`, `hosted <https address> --key-env NAME`, `endpoint <address> [--key-env NAME] [--model NAME]` |
-| `judge.url` | `https://...`, or `http://` for localhost only |
-| `judge.keyEnv` | name of an environment variable |
-| `judge.model` | letters, digits and `. _ : / -` |
-| `judge.budgetTokens` | whole number 0 to 10000000 |
-| `thresholds.idleMs`, `thresholds.awayMs`, `thresholds.costMs` | whole number 1000 to 864000000 |
-| `thresholds.loopCount`, `thresholds.too_few` | whole number 1 to 1000 |
-| `thresholds.loopFailures` | whole number 0 to 1000 |
-| `thresholds.costTokens` | whole number 1 to 1000000000 |
-| `thresholds.stallCalls` | whole number 1 to 10000 |
-| `viewer.autoBuild`, `viewer.openOnStart` | `true` or `false` |
-
-Three settings send data off this machine: `judge hosted`, `judge endpoint` and a `judge.url` that is not localhost. They print what is sent and where, and are applied only in a terminal with `--confirm-send-data`. `/tracemill` never applies them; it answers with the terminal command.
-
-Keys are never stored. Put the key in an environment variable (for example `TRACEMILL_JUDGE_KEY`) and give its name with `--key-env`. The name must be capitals, digits and `_`, and start with a capital letter.
+Query commands are read-only and run in their own process; they never change a setting or touch a session. Each row carries the log file and offset it came from. The first query builds `trajectories.db` from your logs; `--refresh` reads new log lines first.

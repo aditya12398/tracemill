@@ -1,24 +1,24 @@
 <h1 align="center">Tracemill</h1>
 
-<p align="center"><b>Local telemetry for coding harnesses.</b></p>
+<p align="center"><b>Local telemetry and evaluation for coding harnesses.</b></p>
 
-<p align="center">Tracemill keeps a log of every command, edit and test run in your Claude Code sessions and draws it as a process graph.<br>
-Where the same trouble keeps coming back, it drafts a line for your <code>CLAUDE.md</code>.</p>
+<p align="center">Tracemill logs every command, edit and test run in your Claude Code sessions, scores how the work went,<br>
+and lets you see where time goes, why, what to change, and whether it helped.</p>
 
 <p align="center">
 <a href="https://www.npmjs.com/package/tracemill"><img src="https://img.shields.io/npm/v/tracemill" alt="npm"></a>
 <a href="LICENSE"><img src="https://img.shields.io/github/license/ytann/tracemill" alt="License"></a>
 </p>
 
-<p align="center"><a href="https://ytann.github.io/tracemill/"><b>Try the live demo →</b></a></p>
+<p align="center"><a href="https://ytann.github.io/tracemill/demo/"><b>Try the live demo →</b></a><br><sub>(URL pending GitHub Pages enablement; locally, run <code>bun cli/main.ts demo</code>.)</sub></p>
 
-<p align="center"><a href="https://ytann.github.io/tracemill/"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png" alt="Tracemill overview: active time, where it went, and what needs attention" width="100%"></a></p>
+<p align="center"><a href="https://ytann.github.io/tracemill/demo/"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png" alt="Tracemill Overview: score headline, five headline numbers, what needs attention, and area radar" width="100%"></a></p>
 
 ```
 npx tracemill
 ```
 
-Live recording works with Claude Code. Logs from other tools can be [imported](docs/import-format.md). The logs are files in `~/.claude/pipeline` and are not uploaded anywhere. Recording and viewing them do not call a model, so they cost no tokens.
+Live recording works with Claude Code. Logs from other tools can be [imported](docs/import-format.md). Logs stay in `~/.claude/pipeline` on your machine. Recording and viewing them call no model and cost 0 tokens.
 
 ## An example
 
@@ -26,41 +26,42 @@ In the demo project `pytest` failed 6 times across 3 sessions. Tracemill drafted
 
 > In the demo-shop project, `pytest` keeps failing. When it does, show the error and fix the cause before running it again.
 
-You can edit it, approve it or dismiss it. Once approved, Tracemill goes on counting that failure in later sessions, so you can see whether the line helped (it says so when there are too few sessions to tell).
+You can edit it, accept it or reject it. Once approved, Tracemill keeps counting that failure in later sessions, so you can see whether the line helped (it says so when there are too few sessions to tell).
 
 ## Features
 
-- Flags loops, long stretches with no edit or passing test, and trouble after a context compaction or a subagent's answer.
-- Flags a test that was changed right after it failed.
-- Compares models, branches or single runs by type of task (bugfix, feature, refactor, tests, docs, ops).
-- Shows whether your corrections, loops and rework are going down over time.
+- Scores each session and project from 0 to 100 with a grade (A–E) across six areas: Success, Reliability, Focus, Efficiency, Autonomy and Quality.
+- Groups repeated failures into causes with a step-by-step why chain and ranked fixes (tool or hook, planned guard, or a `CLAUDE.md` line).
+- Ranks the files that cause the most trouble per touch across your sessions.
+- Stores steps in a local SQLite trajectory database you can search with `query`.
+- Compares models, harnesses, branches or single runs by type of task, and shows whether mistakes are going down.
 
 <table>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/proposals.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/proposals.png" alt="Proposals" width="100%"></a><br><b>Proposals</b><br>Guardrails to approve or dismiss.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flags.png" alt="Flags" width="100%"></a><br><b>Flags</b><br>Every finding, with its events one click away.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png" alt="Overview" width="100%"></a><br><b>Overview</b><br>Score headline, headline counts, and what needs attention.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/score.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/score.png" alt="Score" width="100%"></a><br><b>Score</b><br>Grade, six areas, trust labels, and active judge.</td>
 </tr>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/graph.png" alt="Graph" width="100%"></a><br><b>Graph</b><br>Your steps from Start to End, and where they loop.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/compare.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/compare.png" alt="Compare" width="100%"></a><br><b>Compare</b><br>Setups by problem type, or two runs by stage.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flow.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flow.png" alt="Flow" width="100%"></a><br><b>Flow</b><br>Your steps from Start to End, and where they loop.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/causes.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/causes.png" alt="Causes and fixes" width="100%"></a><br><b>Causes and fixes</b><br>Why failures repeat and ranked fixes to try.</td>
 </tr>
 </table>
 
 <details>
-<summary><b>More screens:</b> Timeline, Variants, Checks, Agent runs, Usage, dark theme</summary>
+<summary><b>More screens:</b> Files, Setups, AI check judge, Agent access, dark theme</summary>
 
 <table>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/timeline.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/timeline.png" alt="Timeline" width="100%"></a><br><b>Timeline</b><br>Every task in order; open one for its events.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/variants.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/variants.png" alt="Variants" width="100%"></a><br><b>Variants</b><br>The distinct paths tasks took.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/files.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/files.png" alt="Files" width="100%"></a><br><b>Files</b><br>Files ranked by trouble per touch.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/setups.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/setups.png" alt="Setups" width="100%"></a><br><b>Setups</b><br>Compare models, harnesses, branches, or runs.</td>
 </tr>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/checks.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/checks.png" alt="Checks" width="100%"></a><br><b>Checks</b><br>Did the work follow your own rules?</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agents.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agents.png" alt="Agent runs" width="100%"></a><br><b>Agent runs</b><br>Cost and span of each subagent.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/judge.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/judge.png" alt="AI check judge" width="100%"></a><br><b>AI check judge</b><br>Active judge, cost, and tested result on 30 samples.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agent-access.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agent-access.png" alt="Agent access and trajectories" width="100%"></a><br><b>Agent access</b><br>Local trajectory database and read-only queries.</td>
 </tr>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/usage.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/usage.png" alt="Usage" width="100%"></a><br><b>Usage</b><br>Where calls, tokens and time went.</td>
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/dark.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/dark.png" alt="Dark theme" width="100%"></a><br><b>Dark theme</b><br>Follows your system, or switch it.</td>
+<td width="50%"></td>
 </tr>
 </table>
 
@@ -74,7 +75,11 @@ Screenshots use made-up data. [Reading each tab](docs/guide.md) explains what to
 npx tracemill
 ```
 
-The installer offers to read your past Claude Code sessions (projects used in the last 30 days, at most 10) and builds a page from one, so there is something to look at right away. It reads them on your machine and sends nothing. Then start a new Claude Code session. The first one says that recording is on and how to open the graph. Needs Node 18+ and Claude Code. Recording works with just those. Seeing the graph also needs [bun](https://bun.sh), however you installed, because your machine builds the page. If bun is missing, `npx tracemill` asks before adding it with `npm install -g bun`.
+The installer offers to read your past Claude Code sessions (projects used in the last 30 days, at most 10) and builds a page from one right away. It reads them on your machine and sends nothing.
+
+Then start a new Claude Code session. The first one tells you recording is on and how to open the report.
+
+Needs Node 18+ and Claude Code. Recording works with just those. Seeing the page also needs [bun](https://bun.sh), because your machine builds the report. If bun is missing, `npx tracemill` asks before adding it with `npm install -g bun`.
 
 <details>
 <summary>Install from inside Claude Code instead</summary>
@@ -87,17 +92,25 @@ The installer offers to read your past Claude Code sessions (projects used in th
 
 ## Tokens and network
 
-Recording your sessions and building the graph run on your machine and never call a model. The one exception is optional: on first use Tracemill asks whether Claude Haiku may read your instruction files once, to learn what your stages are called. `/process-view` prints to your screen only (Claude Code 2.1.326 or later). If you add a proposed guardrail to `CLAUDE.md`, Claude reads that line like any other.
+Recording your sessions and viewing the report use 0 tokens and call no model.
+
+Two features can call a model:
+
+- **The AI check** (on by default with your own Claude Haiku, run only for flagged tasks). It sends redacted step text cut to 200 characters to your own Claude session via `claude -p`, within a token budget shown on the Score page (default 100,000 tokens per build).
+  You can switch to a local model (Ollama or LM Studio) or opt into a hosted judge or your own endpoint from a terminal with `--confirm-send-data`.
+- **The one optional setup call**: on first use, Tracemill asks whether Claude Haiku may read your instruction files once to learn your stage names.
+
+`/process-view` and `/tracemill` print to your screen only (Claude Code 2.1.326 or later). Apart from the AI check you choose and the optional setup call, Tracemill makes no other network calls.
 
 ## Update
 
-Tracemill does not check for updates on its own. Apart from the one optional setup call above, it makes no network calls.
+Tracemill does not check for updates on its own.
 
 ```
 npx tracemill@latest update
 ```
 
-Start a new session afterwards. Your logs and config are kept.
+Start a new session afterwards. Your logs and config are kept. Run `bun cli/main.ts migrate` once if the report says the trajectory database is missing or old.
 
 If you installed from the marketplace:
 
@@ -114,59 +127,75 @@ To get these automatically, run `/plugin`, open Marketplaces, select `pipeline` 
 npx tracemill uninstall
 ```
 
-Logs in `~/.claude/pipeline` stay until you delete them.
+Logs in `~/.claude/pipeline` stay until you delete them. To remove one project's logs, database rows and reports, run `bun cli/main.ts forget <case> --yes` (see [privacy.md](docs/privacy.md)).
 
 ## Use
 
 Every session is recorded. At session start and end, Tracemill rebuilds a single HTML file at `~/.claude/pipeline/viewer/<project>.html`. Bookmark it and refresh.
 
-To open it now, run `/process-view` in a session. `/process-view <project>` opens another project.
+In a Claude Code session:
 
-The Overview's **Copy for an LLM** button, and the `.md` file written beside the page, give the same report as plain text to paste into a model: totals, stages, what needs attention, corrections, failed steps, every task, and suggested guardrails, with event numbers that match the page. It includes your prompt text, so read it before you share it.
+- `/process-view` builds and opens the report for this project. `/process-view <project>` opens another project.
+- `/tracemill <setting> <value>` changes a safe setting (for example `/tracemill judge claude`). Settings that send data off this machine are terminal-only with `--confirm-send-data`.
 
-To try it with made-up data, from a clone of this repository: `bun cli/main.ts demo`.
+The Overview's **Copy for an LLM** button, and the `.md` file beside the page, give the same report as plain text. Read it before you share it, because it includes your prompt text.
 
-Settings and data commands (from a clone, `bun cli/main.ts <command>`):
+To try the report with made-up data from a clone of this repo:
 
-- `/tracemill <setting> <value>` in a session, or `config <setting> <value>` in a terminal, changes a setting such as the AI check judge. Settings that would send data off your machine need the terminal and `--confirm-send-data`.
-- `migrate` builds the local trajectory database from your event logs after taking a backup; `restore` rebuilds it (`restore --logs <backup>` puts the logs back).
-- `hotspots <project>` ranks the files where trouble keeps happening; `samples` checks stored steps against the logs; `fix` records whether you accepted a suggested fix; `handcheck` measures how accurate a detector is on 30 hand-checked samples.
-- `query score|failures|hotspots|steps` answers read-only questions from the database (`--json` for scripts and agents); content such as prompt text shows only when `signals.content` is on. `baselines` stores the claim baselines; `judge mark|test|show` marks 30 steps and tests the AI check against them; `statuscache <project>` refreshes the file the status line reads.
+```
+bun cli/main.ts demo
+```
 
-Signals (`signals` in `process-config.json`): counts, names and times are recorded by default; free-text signals (rule text, hook reasons, thinking) are off until you turn them on.
+CLI commands (from the plugin folder or a clone, `bun cli/main.ts <command>`; full list in [configuration.md](docs/configuration.md)):
+
+- `view`, `report`, `demo`: build the HTML report and Markdown summary.
+- `config`: view or change allowed settings atomically (`.bak` kept).
+- `query`: read-only answers (`score`, `failures`, `hotspots`, `steps`) from the local database.
+- `migrate`, `restore`, `ingest`: back up logs, build or rebuild the trajectory database, and run background import.
+- `forget`: preview and delete one project's logs, database rows and reports (`--yes` to confirm).
+- `judge`: mark 30 steps (`mark`), test the active judge (`test`), or print judge status (`show`).
+- `doctor`: check recorder health, bun, database and permissions.
+- `flags`, `proposals`, `apply`, `hotspots`, `fix`: list findings, inspect or apply rule proposals, rank trouble files, and record fix outcomes.
+- `compare`, `export`, `import`, `backfill`, `totals`: compare setups/runs, export CSV/XES, import other logs or past transcripts, and print event totals.
+- `samples`, `handcheck`, `baselines`, `statuscache`: check stored steps against logs, run 30-sample detector checks, store claim baselines, and refresh the status line cache.
+
+Signals (`signals` in `process-config.json`): counts, names and times are on by default; free-text signals (`content`, `thinking`) are off until you turn them on.
 
 ## Compared with `/insights`
 
-`/insights` is built into Claude Code. It has a model write a report on your habits and friction across all your projects. Tracemill keeps a record of one project: what was run, in what order and how it ended. The record helps when you come back weeks later and want to know why something works the way it does. The two answer different questions and you can use both.
+`/insights` is built into Claude Code. It has a model write a report on your habits and friction across all your projects. Tracemill keeps a record of one project: what was run, in what order and how it ended. The two answer different questions and you can use both.
 
 | You want to know | `/insights` | Tracemill |
 |---|---|---|
 | How you tend to work, and what to try | Yes | No |
+| A score for how a session went | No | Yes, with its method shown |
 | What happened while one feature was built | A summary at most | Pick the sessions on its git branch: every step, in order |
 | Why something was flagged | The report's own prose | The events behind it, one click away |
 | Whether a new rule in `CLAUDE.md` helped | Not measured | Counts before and after, for rules drafted from findings |
 | Which model does better on bugfixes | No | Side by side, with small samples marked |
 | A log for an audit or a process-mining tool | No | CSV and XES export |
-| Cost in tokens | Uses them | None to record or view |
+| Cost in tokens | Uses them | 0 to record or view (optional AI check budget shown on Score) |
 
-The limits: it records from the day you install it (older sessions can be [imported](docs/guide.md) from the transcripts Claude Code still has), it stores no file contents or command output, and each person's log stays on their own machine. There is no team view yet.
+The limits: it records from the day you install it (older sessions can be [imported](docs/guide.md) from Claude Code transcripts), it stores no file contents or command output, and each person's log stays on their own machine. There is no team view yet.
 
 ## Docs
 
 - [Guide](docs/guide.md): what each tab tells you, and a review routine.
-- [Configuration](docs/configuration.md): thresholds, autostart, step mapping, CLI.
-- [Privacy](docs/privacy.md): what is recorded, where, and how to delete it.
+- [Configuration](docs/configuration.md): config keys, slash commands, CLI reference.
+- [Privacy](docs/privacy.md): what is recorded, AI check, trajectory database, how to delete it.
 - [Import format](docs/import-format.md): bring in logs from another harness.
 
 ## Development
 
 ```
-bun test cli            # viewer and CLI
-claude plugin test .    # plugin
-claude --plugin-dir .   # run from this folder
+bun test cli                          # viewer, report and CLI
+TRACEMILL_SCALE=1 bun test cli/scale  # scale suite (or: npm run test:scale)
+TRACEMILL_SCREENS=1 bun test cli/screens  # screenshot pixel baselines
+claude plugin test .                  # plugin
+claude --plugin-dir .                 # run from this folder
 ```
 
-CI runs the same two commands on every push.
+CI runs the unit and plugin suites on every push.
 
 Windows is untested.
 

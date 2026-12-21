@@ -1,60 +1,200 @@
 # Guide
 
-Each tab answers one question. To follow along, build the demo (four sessions of a made-up shop) with `bun cli/main.ts demo`.
+Each tab answers one question. To follow along, build the demo (four to six sessions of a made-up shop) with `bun cli/main.ts demo`.
+
+The header shows the report title, your project, the time period, the **Search**, **Export** and **Settings** menus, and the **Dark** switch. The page only shows things: it never edits your config or calls a model. Whenever a setting or check needs a command, the page shows it with a copy button.
+
+## If you used 0.8.0
+
+Nothing was dropped. Old tabs moved under the five new tabs:
+
+| 0.8.0 name | Where it is now |
+|---|---|
+| Overview | Overview |
+| Graph | Work → Flow |
+| Timeline | Work → Tasks |
+| Variants | Work → Paths |
+| Agent runs | Work → Helpers |
+| Flags | Problems → All findings |
+| Checks | Problems → Rules |
+| Proposals | Problems → Causes and fixes |
+| Compare | Compare → Setups and Compare → Runs |
+| Usage | Compare → Cost |
 
 ## Overview: what happened, and what next?
 
-The page opens here: one sentence, the numbers behind it, time by stage, what needs attention, what to do next, and the path each session took. Underlined numbers and each item lead to the detail.
+What this tells you: your overall score, the main issue holding it back, and where to look next.
 
-**Are mistakes going down?** At the bottom, the older half of your tasks is set against the newer half: corrections, loops and rework per task (rework is left out when no stages were recorded). It says up or down only when the counts differ by 3 or more, and needs 5 tasks in each half. Open **By problem type** for each kind of work. It is a hint from a small sample, not proof.
+The page opens with one headline sentence and your score out of 100. Five numbers sit below it; click any underlined number to open the steps behind it.
 
-**Copy for an LLM** and **Download .md** give the report as text. Paste it into a model and ask where work was done twice, what you had to correct, or what rule would have prevented it. It includes your prompt text and file names.
+Below the numbers, the left column has four tabs:
 
-## Filters
+- **Needs attention**: top recurring failure modes ordered by lost time.
+- **Time by stage**: how active time split across stages, leaving out long idle gaps.
+- **What to do next**: highest-ranked fixes drawn from your recorded failures.
+- **Task paths**: the most common stage paths tasks took.
 
-**Filters** narrows every tab except Compare: by stage, actor or outcome, or to the tasks that had a correction, a failure, a commit, an agent and so on. Each active filter shows as a chip; click it to remove it. **Reset all** clears them.
+On the right, the small **Score by area** radar shows your six areas side by side. At the bottom, **Go deeper** links directly to Score, All findings, Causes and fixes, Files and Tasks.
 
-The **Dark** / **Light** switch is in the header. Until you use it, the page follows your system.
+**Are mistakes going down?** Where history allows, the older half of your tasks is set against the newer half: corrections, loops and rework per task (rework is left out when no stages were recorded). It says up or down only when the counts differ by 3 or more, and needs 5 tasks in each half. It is a hint from a small sample, not proof.
 
-## Sessions
+**Copy for an LLM** and **Download .md** give the report as plain text. **CSV** and **XES** export the raw events. Paste the text report into a model to ask where work was done twice, what you had to correct, or what rule would help. It includes your prompt text and file names.
 
-A project's sessions are on one page. With two or more, the **Sessions** control lists them by git branch or day. Tick the ones that made up a piece of work and choose **Show as one process**: every tab except Compare then shows only those. **Save as group** keeps the selection under a name, in your browser only, and Compare can set a group or a branch against another.
+## Score
 
-## Stages
+What this tells you: how well your sessions went across six areas, how the score is built, and how it sits beside public figures.
 
-On first use Tracemill asks once whether it may read your instruction files to learn how you work. Stages then come from, in order:
+### Score
 
-1. `stages` in your config: your own stage file, or commands that start a stage.
-2. A SoftDev `PROJECT_MANIFEST.md`.
-3. Otherwise they are inferred from what happened: **Explore** (reading and searching before any change), **Plan** (questions, plan mode, plan files), **Build** (edits), **Test** (test runs and browser checks), **Fix** (edits while tests fail) and **Ship** (commits and pushes).
+Shows your composite score from 0 to 100 and a grade from A to E. Six areas make up the score:
 
-Inferred stages are a guess. They work on logs you already have, and they never raise rework or stage deviation flags.
+- **Success**: share of tasks finished cleanly and verified by checks or tests.
+- **Reliability**: how often tool calls and repeated runs succeed without surprises.
+- **Focus**: how tightly steps stayed on the task goal without loops or redone work.
+- **Efficiency**: time and token use compared with your usual pace.
+- **Autonomy**: how long runs moved smoothly before needing a prompt or reply.
+- **Quality**: code and output quality across recorded edits and checks.
 
-## Graph: where does the work go?
+Each task is matched to a mode (**Build features**, **Fix bugs**, **Research**, or **Set up and ops**), and you can pick one to view its weights.
 
-Boxes are steps such as Read code, Edit code and Run tests, read from **Start** down to **End**. Solid lines go on to a later step; dashed lines go back. Width is how often, colour is the time between, `✕` counts failures and a red box mostly fails. Click a step for its numbers and events; click the background to clear. **View** changes the layout (Flow, Folded, Flat), detail and which paths are drawn.
+Every area carries a trust word:
 
-Look for:
+- **Counted**: straight from your recorded steps. Nothing is guessed.
+- **Checked**: a rule verified by hand on 30 cases (29 were right).
+- **AI-judged**: an AI reads the step and answers. The active judge and its tested result appear under AI-judged areas.
 
-- A thick loop between Edit code and Run tests: a fix and retry cycle.
-- A red Run tests box: tests fail more than they pass.
-- A thick line into Friction: permission denials and tool errors are costing hops.
+If you have fewer than 20 finished tasks across your projects, the page shows **Early estimate**: a normal score needs 20 finished tasks, so it uses typical values until you record more. A scope with fewer than 5 tasks shows **Small sample**. Click any area to filter the findings behind it.
 
-## Timeline: what happened, in order?
+### Benchmarks
 
-One line per task: its prompt, what happened in it, and how many events. Open a line for the events, open an event for its detail. Search covers prompts, commands and files. Times are UTC.
+What this tells you: public figures from shared evals beside your own areas.
 
-## Variants: which paths do tasks take?
+Shows figures such as SWE-bench Verified, tau-bench, Terminal-Bench 2.0 and METR time horizon with their source, metric and date. Placeholder rows are labelled as demo until checked against the source. Nothing is fetched while you work; the data ships with each release.
 
-Each task is a path through the steps. Variants groups matching paths with a count and mean time. It first compares key steps only, changing, testing and committing, so `Change, Test, Commit` is the clean path. "Detailed" compares every step instead, leaving out stage changes, and there "Show this path on the graph" draws the selected path. In both, back-to-back repeats, of one step or of a round such as edit then test, count once. Each row quotes a task that took the path and opens to all of them, and "Went round again" counts the tasks that tested again.
+A public score depends on the harness around the model, so a vendor's number is not yours. Treat these as rough signposts, not predictions.
 
-Each task also ends one of four ways, the first that applies: corrected (you put it right), left failing (a test or the last step failed), committed, or no signal. A path shows its share of each once 10 tasks have taken it.
+### Method
 
-## Flags: what wastes time?
+What this tells you: how the score is put together, in plain steps.
 
-Each finding names the session, time and prompt of the task it happened in, and lists what was done as timed steps.
+The same way Google Lighthouse scores a web page:
 
-| Flag | Meaning |
+1. **Measure**: count what happened (loops, failures, tokens, tests).
+2. **Compare**: set each number against your own usual, so 100 is your best and 0 is your worst.
+3. **Weight**: six areas, weighted by the kind of work.
+4. **Add up**: combine the areas into one score out of 100.
+
+#### Reading the method in detail
+
+Weights by mode (each column sums to 100%; an unused area drops out and the rest scale up):
+
+| Area | Build features | Fix bugs | Research | Set up and ops |
+|---|---|---|---|---|
+| Success | 20% | 30% | 25% | 30% |
+| Reliability | 10% | 10% | 10% | 30% |
+| Focus | 15% | 25% | 20% | 10% |
+| Efficiency | 15% | 10% | 25% | 10% |
+| Autonomy | 10% | 5% | 20% | 10% |
+| Quality | 30% | 20% | not used | 10% |
+
+Grades are fixed rules, not ranked against other people:
+
+| Grade | Rule |
+|---|---|
+| A | 85 or more, and no area under 60 |
+| B | 70 or more, and no area under 50 |
+| C | 55 or more |
+| D | 40 or more |
+| E | under 40 |
+
+**Self-preference note**: Claude judging Claude carries a self-preference risk, because a model family can rate its own work more kindly. Next to each judge you see its tested result on 30 steps you marked (`tracemill judge mark` and `tracemill judge test`), and you can switch to a local open model or another judge in Settings.
+
+Use **Copy the method for an LLM** to paste the full rules, weights and active judge into any model. For the statistical terms behind the curves and checks, see [Reading the page in detail](#reading-the-page-in-detail).
+
+## Work
+
+What this tells you: what happened in your sessions, how steps connected, which paths tasks took, and what helper agents did.
+
+### Flow
+
+What this tells you: where your time goes from Start to End, and where work loops back.
+
+The top headline names the main pattern (for example, a test, fix, test loop). Boxes are steps such as Reads code, Edits code, Runs tests and Commits, read from top down. Solid lines show what came next (thicker means more often); dashed red lines show where Claude went back.
+
+A shaded **loop band** highlights the repeat cycle and numbered callouts point to the biggest losses. Switch between:
+
+- **Main path**: the clean forward route.
+- **With loops**: adds the return arrows and failure counts.
+- **Detailed view**: every observed state and transition, including helper-agent handoffs (see [Reading the page in detail](#reading-the-page-in-detail)).
+
+Click any box to open its step detail panel with four sections:
+
+1. **What it was trying to do**: intent descriptions recorded for that step.
+2. **Failed or repeated**: failures and loops tied to that step.
+3. **Paths through this step**: incoming and outgoing transitions.
+4. **Findings**: findings linked to this step.
+
+Click another box to switch, or click the background to return to the summary.
+
+### Tasks
+
+What this tells you: every task and every event in order.
+
+One line per task shows its prompt, what happened in it, and how many events it holds. Filter pills narrow to Prompts, Corrections, Failures, Commits, Decisions, Agents or Context loss. Search covers prompts, files and commands.
+
+Open a task for its events, and open an event for every recorded field: when and where, who, what, why, result and cost. Context loss events show as a visible break in the trace. Times are UTC.
+
+### Paths
+
+What this tells you: the distinct paths tasks took, and how each path ended.
+
+A task starts at your prompt and ends at the next one. **Key steps** compares changing, testing and committing only, so `Change, Test, Commit` is the clean path. **Detailed** compares every step instead, leaving out stage changes and back-to-back repeats.
+
+Each row quotes a task that took the path, counts how many took it, shows mean time, and counts **Went round again** (tasks that tested again). Each task ends one of four ways: corrected, left failing, committed, or no signal. Rows with fewer than 10 tasks show "too few to judge". Open a row to link straight to its tasks.
+
+### Helpers
+
+What this tells you: what subagents ran, what they cost, and what they returned.
+
+Lists each helper agent run with its task, type, model, span, call count, output tokens, new input tokens and cache read tokens. Top counts show total runs, agent output tokens, share of all output, summed time and the heaviest agent type. Open a run to jump to its events.
+
+## Problems
+
+What this tells you: why failures repeat, every finding and its proof, which files give trouble, and whether work followed your rules.
+
+### Causes and fixes
+
+What this tells you: each repeated failure mode, a short chain explaining why, and ranked fixes you can try.
+
+Pick a failure mode on the left rail to see what happened, sample events, and a five-step why chain (what broke, direct cause, root cause, why it repeats, what would stop it). Writing the chain uses a rule template and costs 0 tokens.
+
+Fixes are ranked most reliable first:
+
+1. **Tool or hook**: always runs, no model call.
+2. **Guard**: strict live check (shown as planned for wave 2).
+3. **A `CLAUDE.md` line**: works only when Claude remembers it.
+
+You can accept, edit or reject a fix with `tracemill fix`. Rejecting is recorded so Tracemill stops suggesting it. Nothing is written to `CLAUDE.md` or skills until you approve.
+
+When a `CLAUDE.md` line is drafted automatically:
+
+| Drafted when | What it says |
+|---|---|
+| A command fails 3 times or more | Names the command |
+| You corrected Claude with a lasting wish ("never", "don't", "instead") | Your own words, to edit into a rule |
+| A file is read 5 times or more across 2 sessions, and never edited | Names the file |
+| A step keeps failing, a task costs much with nothing to show, or a stage is skipped | Says when to stop and check |
+| Off track or Rough handoff in 2 tasks or more | Says to stop and re-plan, fix code before the test, or check state after a handoff |
+
+Once a rule drafted from a finding is applied, the page compares how often that finding turned up before and since, per 100 tasks, when both sides have at least 10 tasks. Other things change too, so read it as a hint.
+
+### All findings
+
+What this tells you: every finding detected by a rule, with the recorded events behind it.
+
+Each row names the session, time, prompt, tool, command and why it was flagged. Use the category buttons to filter by one kind.
+
+| Finding | Meaning |
 |---|---|
 | Idle wait | A long gap between two steps with nothing running. |
 | User wait | A long gap before you answered a question. |
@@ -65,80 +205,170 @@ Each finding names the session, time and prompt of the task it happened in, and 
 | Rough handoff | A failed step, a correction, or files read again within 5 tool calls of a compaction or an agent's answer. |
 | Stage deviation | A stage skipped, or a move back that is not on your allowed list. |
 | Context break | A compaction, handoff or restart. |
+| Permission denial | A tool call refused before it ran. |
+| Hook block | A configured hook stopped a call before it ran. |
+| Tool error | A tool ran and returned an error. |
 
-Problems come first and time away last; the buttons above the list show one kind at a time. Hover a link to see what the event was. The headline total is flagged time: it includes user waits and counts overlapping time once.
+Click any row to open **Why is this here?**, which shows what it is, how it was computed, and the events behind it.
 
-## Checks: did the work follow your rules?
+### Files
 
-Three rules are built in: test before commit, read a file before editing it, and stop after two failures. Each shows how often it held and which tasks broke it. Switch them off or add your own under `rules` in the config.
+What this tells you: which files show up in trouble most often per touch.
 
-While you work, a notice appears when a step fails twice running, or keeps going round. Only you see it: nothing is sent to the model, so it costs no tokens. `"warnings": false` turns it off.
+Switch between **All history** and **Last 30 days**. Files are ranked by trouble events per touch, built from six signals: loops, reworked edits, failed tests, tool errors, your corrections naming the file, and reverts.
 
-## Agent runs: what do agents cost?
+Each signal counts equally for now. A file with fewer than 3 sessions or 5 touches is marked **Low confidence** and shown without a rank. Click any number to open the events behind it. Files reads paths from tool events; it never reads your source code.
 
-Each subagent run with its task, type, model, span, calls and tokens, on one timeline. Use it to see how much output comes from agents and which type is heaviest.
+### Rules
 
-## Usage: where did calls, tokens and time go?
+What this tells you: whether work followed your own rules, and the status of live guards.
 
-One breakdown at a time, by activity, stage, agent type or model, longest first.
+Three rules are built in: test before commit, read a file before editing it, and stop after two failures. Each shows how often it held and which tasks broke it. Switch them off or add your own under `rules` in `~/.claude/pipeline/process-config.json`.
 
-## Compare: which setup did better, and did the change help?
+While you work, a notice appears when a step fails twice running or keeps going round. Only you see it: nothing is sent to the model, so it costs 0 tokens. Set `"warnings": false` to turn it off.
 
-**By problem type** opens first. Choose what to compare (harness, model, branch, saved group or run) and, if you like, narrow it with **Only**. Each type of work (bugfix, feature, refactor, test, docs, ops, general) gets a row per side: tasks, how many finished, loops, rework and detours per task, and steps to finish. A detour is a loop or a return to a stage, counted once when a task has both. A side with fewer than 5 tasks in a type shows "too few". Click a side to see its tasks and why each got its type.
+The **Guards** section lists planned live checks (experimental, wave 2). Each starts in Warn mode, and only a rule proven on your logs can Block.
+
+## Compare
+
+What this tells you: which setup did better by type of work, how two runs differ by stage, and where calls, tokens and time went.
+
+### Setups
+
+What this tells you: how two models, harnesses, branches, saved groups or runs compare on the same kinds of work.
+
+Choose what to compare and optionally narrow it with **Only**. Each kind of work (bugfix, feature, refactor, test, docs, ops, general) gets a row per side: tasks, finished count, finish rate, loops, rework and detours per task, and steps to finish.
+
+A detour is a loop or a return to a stage, counted once when a task has both. A side with fewer than 5 tasks in a type shows "too few". Click a side to see its tasks and why each got its type.
 
 - A task counts as finished when it ended with a commit or a passing test run after its last failure, and you did not correct it.
-- The type comes from fixed word and file rules, not a model, so read the reasons before trusting a row. Much lands in **general**.
+- The type comes from fixed word and file rules, not a model, so read the reasons before trusting a row.
 - Imported logs carry no git branch.
 
-**By stage** picks two runs, from one project or two, and compares time, output tokens, loops, agent runs and rework.
-
-The same figures on the command line, as Markdown, CSV or JSON:
+Command line:
 
 ```
 bun cli/main.ts compare <case> --by model [--sides a,b] [--only branch=main] [--format md|csv|json]
 ```
 
-To compare two projects, build with `--compare`:
+### Runs
+
+What this tells you: side-by-side active time, output tokens, loops and rework by stage for two runs.
+
+Pick side A and side B from the same project or compare two projects. Each pair shows A over B, with a shorter bar for lower cost or loops. Open **Exact figures** for the full table.
+
+Command line:
 
 ```
 bun cli/main.ts view <case> --compare <case2>
 ```
 
-## Proposals: what should change?
+### Cost
 
-Each repeated pattern gets a drafted guardrail line and the measurement behind it. Open one, then edit it, dismiss it, or approve it. Nothing is written to `CLAUDE.md` or skills until you approve.
+What this tells you: where calls, tokens and time went across the chosen sessions.
 
-| Drafted when | What it says |
-|---|---|
-| A command fails 3 times or more | Names the command |
-| You told Claude it got something wrong, with a lasting wish ("never", "don't", "instead") | Your own words, to edit into a rule. It guesses which messages are rules, so read each one |
-| A file is read 5 times or more across 2 sessions, and never edited | Names the file |
-| A step keeps failing, a task costs much with nothing to show, or a stage is skipped | Says when to stop and check |
-| Off track or Rough handoff in 2 tasks or more | Says to stop and re-plan, to fix the code before the test, or to check the state after a handoff |
+View one breakdown at a time: **By activity**, **By stage**, **By agent type**, or **By model**, ordered longest first.
 
-Waiting is shown as a finding but drafts no rule.
+## Settings
 
-Once a rule drafted from a finding is applied, the tab shows how often that finding turned up before and since, per 100 tasks, when both sides have at least 10 tasks. Other things change between the two periods too, so read it as a hint. Rules about a command, a file or your own words are not counted yet.
+What this tells you: which AI check judge is active, your thresholds, what is recorded and sent, and where your trajectory database lives.
+
+Every Settings page is read-only. To change a value, copy the shown command (`tracemill config <key> <value>` in a terminal, or `/tracemill <key> <value>` inside Claude Code). See [configuration.md](configuration.md) for every key.
+
+### AI check judge
+
+Shows the judge in use: **Your Claude** (Haiku, headless `claude -p`, default), a **Local open model** (Ollama or LM Studio, offered when found and never switched silently), a **Hosted decision judge**, or **Your own endpoint**.
+
+Each row shows its licence, where it runs, rough cost, and tested result on 30 steps you marked (`bun cli/main.ts judge mark`, then `judge test`). Hosted judges and your own endpoint are opt-in and only run from a terminal with `--confirm-send-data`. API keys come from a named environment variable and are never stored.
+
+### Thresholds
+
+Shows each threshold used to raise findings, its current value, its default, and the command to change or reset it.
+
+### Privacy and data
+
+Summarises what is recorded, what is not recorded, where logs live, and what can leave your machine. Shows the commands to export data or delete one project with `tracemill forget <case> --yes`. See [privacy.md](privacy.md) for the full list.
+
+### Agent access and trajectories
+
+Shows where the local trajectory database lives (`~/.claude/pipeline/trajectories.db`), its size, what it holds, and whether 0.8.0 logs were imported with a backup taken first.
+
+Read-only queries you can run from a terminal or script:
+
+```
+bun cli/main.ts query score --scope project --limit 5
+bun cli/main.ts query failures --project demo-shop --limit 10
+bun cli/main.ts query hotspots --project demo-shop --window 30d
+bun cli/main.ts query steps --session demo-1 --limit 10 --json
+```
+
+Example text output from `query hotspots`:
+
+```
+hotspots: 2 shown of 2
+  1. src/cart/total.ts  score 0.50  6 touches  3 trouble
+  2. src/server/api.ts  score 0.25  4 touches  1 trouble
+```
+
+An MCP server giving coding agents the same four read-only queries (`claude mcp add tracemill -- tracemill mcp`) is planned for wave 2.
+
+## Filters, Sessions and saved groups
+
+What this tells you: how to narrow any report tab (except Compare) to the exact work you care about.
+
+On the section line, **Filters** opens a pop-over to narrow by stage, actor, outcome, or tasks with a correction, failure, commit or agent. Active filters show as chips; click one to remove it or click **Reset all**.
+
+**Sessions** lists a project's sessions by git branch or day. Tick the ones that made up a piece of work and choose **Show as one process**. **Save as group** stores the selection in your browser only, so Compare can set a group or branch against another. Press **Escape** to close any pop-over or menu.
+
+## Stages
+
+On first use Tracemill asks once whether it may read your instruction files to learn how you name your stages. Stages then come from, in order:
+
+1. `stages` in your config: your own stage file, or commands that start a stage.
+2. A SoftDev `PROJECT_MANIFEST.md`.
+3. Otherwise they are inferred from what happened: **Explore**, **Plan**, **Build**, **Test**, **Fix** and **Ship**.
+
+Inferred stages are a guess. They work on logs you already have, and they never raise rework or stage deviation flags.
+
+## First run
+
+When a project has no recorded events yet, the page explains what to do next: start a Claude Code session in the project folder, work as usual, and refresh after your first session.
+
+To look around right away, the page lists three commands:
+
+```
+bun cli/main.ts demo                          # made-up data
+bun cli/main.ts backfill .                    # past sessions on this machine
+bun cli/main.ts import <file> --case <name>   # log from another tool
+```
 
 ## A review routine
 
-1. Work normally for a few days.
-2. Open the viewer. Read **What needs attention** on the Overview.
-3. Open each flag's events. Decide if it is a real problem or how that task goes.
-4. Approve proposals for the real ones.
-5. A week later, use Compare to check the new run against the old one.
+1. After updating from 0.8.0, run `bun cli/main.ts migrate` once so logs are backed up and the trajectory database is built.
+2. Work normally for a few days.
+3. Open the report. Read the **Overview** headline and **Needs attention**.
+4. Open **Problems → Causes and fixes**. Check the events behind each finding and accept, edit or reject the fixes.
+5. A week later, check **Score** and **Compare** to see if the change helped.
 
-To see history from before you installed, say yes when the installer offers it, or import old transcripts yourself:
+To bring in history from before you installed:
 
 ```
 bun cli/main.ts backfill --recent 30          # projects used in the last 30 days, at most 10
 bun cli/main.ts backfill <projectFolder>      # one project
 ```
 
-A session counts for the folder it started in, or that folder's git repository. If you usually start Claude Code in a parent folder, its sessions are imported under that folder's name.
-
 Logs from another harness come in through one format, described in [import-format.md](import-format.md):
 
 ```
 bun cli/main.ts import <file> --case <name>
 ```
+
+## Reading the page in detail
+
+This section explains the statistical and graph terms used under the hood and in **For nerds and LLMs** on the Method page:
+
+- **Reference curve**: maps each raw measurement to 0–100. Under 20 finished tasks, Tracemill uses shipped default anchor points (p10, p50, p90 percentiles). With 20 or more finished tasks (and at least 5 values for an area), it builds a curve from your own 30-day history.
+- **Percentile**: the value below which a given share of your past tasks fall (for example, p50 is your median).
+- **Wilson 95% lower bound**: a conservative lower bound on a rule's pass rate. A rule scoring 29/30 right has a Wilson 95% lower bound of 83%.
+- **Precision**: among items a rule or judge flagged, the share that were actually right on your 30 hand-checked samples.
+- **Full state graph**: the third toggle on Work → Flow. It shows every observed state-space node and transition, including helper-agent handoffs.
