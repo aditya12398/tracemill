@@ -29,7 +29,7 @@ export const FIRST_RUN_WORDS = {
     'Overview: your score and what to fix first',
     'Score: how it is worked out',
     'Work: the flow of a task, step by step',
-    'Problems: causes, findings and rules',
+    'Diagnostics: causes, findings and rules',
     'Compare: setups and runs',
   ],
   footer:

@@ -52,18 +52,18 @@ export class ProblemsFilesPage {
         draw()
       })
 
-      body.appendChild(Dom.el('div', { class: 'tm-files-header' },
+      const headerBlock = Dom.el('div', { class: 'tm-files-header' },
         Dom.el('div', {},
           Dom.el('h2', { class: 'tm-page-h' }, headline),
           Dom.el('p', { class: 'tm-page-sub' }, `${W.sub} Repo ${ctx.data.caseName}.`)),
-        Dom.el('div', { class: 'tm-pill-row', role: 'group', 'aria-label': 'Time window' }, allBtn, d30Btn)))
+        Dom.el('div', { class: 'tm-pill-row', role: 'group', 'aria-label': 'Time window' }, allBtn, d30Btn))
 
-      if (report.signalsMissing.length > 0) {
-        body.appendChild(Dom.el('div', { class: 'tm-banner', role: 'status' },
-          `Not enough signal data for: ${report.signalsMissing.join(', ')}.`))
-      }
+      const bannerNode = report.signalsMissing.length > 0
+        ? Dom.el('div', { class: 'tm-banner', role: 'status' },
+          `Not enough signal data for: ${report.signalsMissing.join(', ')}.`)
+        : null
 
-      body.appendChild(Dom.el('div', { class: 'tm-kpi-row tm-files-kpis' },
+      const kpiStrip = Dom.el('div', { class: 'tm-kpi-row tm-files-kpis' },
         Dom.el('div', { class: 'tm-kpi' },
           Dom.el('span', { class: 'tm-kpi-val' }, top ? String(top.troubleEvents) : '0'),
           Dom.el('span', { class: 'tm-kpi-lbl' }, 'trouble events, top file')),
@@ -75,11 +75,13 @@ export class ProblemsFilesPage {
           Dom.el('span', { class: 'tm-kpi-lbl' }, 'trouble per touch, top file')),
         Dom.el('div', { class: 'tm-kpi' },
           Dom.el('span', { class: 'tm-kpi-val' }, `${reliable.length} of ${files.length}`),
-          Dom.el('span', { class: 'tm-kpi-lbl' }, 'files rated reliable'))))
-
-      body.appendChild(Dom.el('p', { class: 'tm-pop-note' }, W.clickHint))
+          Dom.el('span', { class: 'tm-kpi-lbl' }, 'files rated reliable')))
 
       if (files.length === 0) {
+        body.appendChild(headerBlock)
+        if (bannerNode) body.appendChild(bannerNode)
+        body.appendChild(kpiStrip)
+        body.appendChild(Dom.el('p', { class: 'tm-pop-note' }, W.clickHint))
         body.appendChild(Dom.el('p', { class: 'tm-empty-note' }, W.emptyRanked))
         return
       }
@@ -117,6 +119,10 @@ export class ProblemsFilesPage {
       }
 
       const tableWrap = Dom.el('div', { class: 'tm-files-table-wrap' },
+        headerBlock,
+        ...(bannerNode ? [bannerNode] : []),
+        kpiStrip,
+        Dom.el('p', { class: 'tm-pop-note', style: 'margin: 0 0 10px;' }, W.clickHint),
         Dom.el('h3', { class: 'tm-pop-title' }, 'Files, most trouble per touch first'),
         Dom.el('table', { class: 'tm-table' },
           Dom.el('thead', {}, Dom.el('tr', {},
@@ -134,7 +140,7 @@ export class ProblemsFilesPage {
           Dom.el('span', { class: 'tm-muted' }, Dom.el('span', { class: 'tm-dot warn' }), W.midLegend)))
 
       const side = ProblemsFilesPage.renderBreakdown(activeFile)
-      body.appendChild(Dom.el('div', { class: 'tm-grid-2 tm-files-layout' }, tableWrap, side))
+      body.appendChild(Dom.el('div', { class: 'tm-files-layout' }, tableWrap, side))
     }
 
     draw()
@@ -178,7 +184,7 @@ export class ProblemsFilesPage {
     rows.appendChild(ProblemsFilesPage.signalRow('Test outcome', `last: ${b.testOutcome.last}`, 0, maxCount, b.testOutcome.evidence))
     rows.appendChild(ProblemsFilesPage.signalRow('Edit churn', `${b.edits.churn} beyond first`, b.edits.churn, maxCount, b.edits.evidence))
 
-    return Dom.el('aside', { class: 'tm-file-breakdown' },
+    return Dom.el('aside', { class: 'tm-file-breakdown tm-sticky-panel' },
       Dom.el('h3', { class: 'tm-page-h tm-mono' }, file.path),
       Dom.el('p', { class: 'tm-page-sub' },
         `${file.troubleEvents} trouble events in ${file.touches} touches, across ${file.sessions} ${file.sessions === 1 ? 'session' : 'sessions'}.`),

@@ -28,18 +28,40 @@ export class HeaderMenus {
     host.appendChild(ReportThemeSwitch.button())
   }
 
-  renderSectionButtons(host: HTMLElement, overlay: HTMLElement, rows: SessionRow[], chosen: string[], onSessions: (ids: string[]) => void): void {
-    const label = chosen.length ? `${chosen.length} of ${rows.length} ▾` : `All ${rows.length} ▾`
-    const sessionsBtn = this.menuButton(`Sessions ${label}`, 'sessions', overlay, (p) => {
-      p.setAttribute('class', 'tm-popover tm-popover-wide')
+  renderSectionButtons(host: HTMLElement, _overlay: HTMLElement, rows: SessionRow[], chosen: string[], onSessions: (ids: string[]) => void): void {
+    const sessionsWrap = this.anchoredMenu('Sessions ▾', 'sessions', 'tm-popover tm-popover-wide tm-popover-left', (p) => {
       new ReportSessionPicker(rows, chosen, this.data.caseName, this.state, (ids) => {
         this.state.set({ openMenu: null })
         onSessions(ids)
       }).render(p)
     })
-    const filtersBtn = this.menuButton('Filters ▾', 'filters', overlay, (p) => this.drawFilters(p))
-    host.appendChild(sessionsBtn)
-    host.appendChild(filtersBtn)
+    const filtersWrap = this.anchoredMenu('Filters ▾', 'filters', 'tm-popover tm-popover-left', (p) => this.drawFilters(p))
+    host.appendChild(sessionsWrap)
+    host.appendChild(filtersWrap)
+  }
+
+  private anchoredMenu(text: string, id: Exclude<ReportMenu, null>, panelClass: string, draw: (panel: HTMLElement) => void): HTMLElement {
+    const anchor = Dom.el('div', { class: 'tm-menu-anchor' })
+    const btn = Dom.el('button', {
+      type: 'button',
+      class: 'tm-hdr-btn',
+      'data-control': id,
+      'aria-expanded': String(this.state.openMenu === id),
+      'aria-haspopup': 'true',
+    }, text)
+    const panel = Dom.el('div', { class: panelClass, role: 'dialog', 'data-menu': id })
+    if (this.state.openMenu === id) draw(panel)
+    else panel.setAttribute('hidden', '')
+    panel.addEventListener('click', (e: Event) => e?.stopPropagation?.())
+    btn.addEventListener('click', (e: Event) => {
+      e?.stopPropagation?.()
+      const next = this.state.openMenu === id ? null : id
+      this.state.set({ openMenu: next })
+      this.onRerender()
+    })
+    anchor.appendChild(btn)
+    anchor.appendChild(panel)
+    return anchor
   }
 
   private menuButton(text: string, id: Exclude<ReportMenu, null>, overlay: HTMLElement, draw: (panel: HTMLElement) => void): HTMLElement {

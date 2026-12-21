@@ -264,7 +264,12 @@ export class ProblemsFindingsPage {
     }
     host.appendChild(evList)
     host.appendChild(Dom.el('p', { class: 'tm-pop-note' },
-      Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'tasks') }, W.openInTasks)))
+      Dom.el('a', {
+        class: 'tm-btn-link',
+        href: row.eventIds.length > 0
+          ? ReportRouter.link('work', 'tasks', undefined, { ids: row.eventIds.join(',') })
+          : ReportRouter.link('work', 'tasks'),
+      }, W.openInTasks)))
   }
 
   private static renderAudit(audit: { shown: number; total: number; missing: string[] }): HTMLElement {

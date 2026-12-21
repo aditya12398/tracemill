@@ -74,7 +74,7 @@ describe('WorkFlowModel', () => {
     const data = WorkFlowModel.build(events, demo.config)
     expect(data.callouts.length).toBe(3)
     expect(data.callouts[0].href).toBe('#work/tasks?filter=loop')
-    expect(data.callouts[1].href).toBe('#work/tasks?filter=failed')
+    expect(data.callouts[1].href).toBe('#work/tasks?filter=failed&ids=s1%3Ae-3')
     expect(data.callouts[2].href).toBe('#work/tasks?filter=after-commit')
     expect(data.callouts[2].title).toContain('1 time')
   })

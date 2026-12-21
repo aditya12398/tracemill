@@ -55,6 +55,38 @@ export const BENCHMARK_AREA: Record<string, string> = {
   'metr-time-horizon': 'Autonomy',
 }
 
+export const BENCHMARK_GUIDE_STEPS: Array<{ num: string; title: string; body: string }> = [
+  {
+    num: '1',
+    title: 'Different test difficulty',
+    body: 'Public benchmarks run fixed hard lab exams while your numbers come from everyday repo work. Higher on your own repo does not mean beating the lab score.',
+  },
+  {
+    num: '2',
+    title: 'Compare against the model baseline',
+    body: 'Demo placeholder rows here are not real Haiku/Sonnet results. Once real published scores are filled in, a gap on your tasks usually points to your harness (CLAUDE.md, hooks, tests, or prompts).',
+  },
+  {
+    num: '3',
+    title: 'Track your own trend over time',
+    body: 'To measure a real improvement, compare your own week-over-week % and minutes after changing a hook or rule — that is a fair playing field.',
+  },
+]
+
+export const BENCHMARK_INTERPRET: Record<string, string> = {
+  'swe-bench-verified': 'Both in %. Counts tasks that ended committed without correction. Compare week over week on your repo.',
+  'tau-bench': 'Both in %. Tool-call success rate is a single-run proxy; true tau-bench requires repeating the same task k times.',
+  'terminal-bench-2': 'Both in %. Counts shell (Bash) commands that exited cleanly on your own CLI work.',
+  'metr-time-horizon': 'Both in minutes. Your longest active stretch between prompts (idle gaps removed) vs METR’s human-time horizon.',
+}
+
+export const BENCHMARK_SHORT_INTERPRET: Record<string, string> = {
+  'swe-bench-verified': 'Share of your own tasks that ended committed.',
+  'tau-bench': 'Single-run tool success rate.',
+  'terminal-bench-2': 'Bash command pass rate on your CLI work.',
+  'metr-time-horizon': 'Longest active run between prompts.',
+}
+
 export const SCORE_WORDS = {
   earlyEstimateTitle: 'Early estimate',
   smallSampleTitle: 'Small sample',

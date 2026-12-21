@@ -28,7 +28,7 @@ export class OverviewPage {
     OverviewPage.renderLeftColumn(leftCol, view, active, ctx)
 
     const rightCol = OverviewPage.renderRadar(view)
-    host.appendChild(Dom.el('div', { class: 'tm-grid-2', style: 'margin-top: 4px;' }, leftCol, rightCol))
+    host.appendChild(Dom.el('div', { class: 'tm-grid-2 tm-overview-split', style: 'margin-top: 4px;' }, leftCol, rightCol))
 
     host.appendChild(Dom.el('hr', { class: 'tm-divider' }))
     host.appendChild(OverviewPage.renderGoDeeper())
@@ -94,10 +94,6 @@ export class OverviewPage {
   private static renderLeftColumn(host: HTMLElement, view: OverviewViewData, active: OverviewSubTab, ctx: PageContext): void {
     Dom.clear(host)
 
-    const tabCounts: Partial<Record<OverviewSubTab, number>> = {
-      attention: view.needsAttention.length,
-      next: view.whatToDoNext.length,
-    }
     const tabBar = Dom.el('div', {
       role: 'tablist',
       'aria-label': 'Overview details',
@@ -105,15 +101,13 @@ export class OverviewPage {
     })
     for (const def of OverviewWords.SUB_TABS) {
       const isSelected = active === def.id
-      const count = tabCounts[def.id]
-      const label = count !== undefined && count > 0 ? `${def.label}  ${count}` : def.label
       const btn = Dom.el('button', {
         type: 'button',
         role: 'tab',
         'data-subtab': def.id,
         'aria-selected': String(isSelected),
         class: isSelected ? 'tm-pop-tab active' : 'tm-pop-tab',
-      }, label)
+      }, def.label)
       btn.addEventListener('click', () => {
         OverviewPage.activeTabs.set(ctx.state, def.id)
         OverviewPage.renderLeftColumn(host, view, def.id, ctx)
@@ -147,15 +141,13 @@ export class OverviewPage {
         const isWarn = WARN_MODES.has(item.id)
         const dotCls = isWarn ? 'tm-dot warn' : 'tm-dot bad'
         const titleCls = isWarn ? 'tm-warn' : 'tm-bad'
-        block.appendChild(Dom.el('div', {
-          style: 'display: grid; grid-template-columns: minmax(140px, 1.1fr) minmax(0, 2fr) auto auto; gap: 12px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--hairline); font-size: 13px;',
-        },
-        Dom.el('span', { class: titleCls, style: 'font-weight: 600;' },
-          Dom.el('span', { class: dotCls, 'aria-hidden': 'true' }),
-          item.title),
-        Dom.el('span', {}, item.detail),
-        Dom.el('span', { class: 'tm-muted', style: 'font-size: 12px; white-space: nowrap;' }, item.stat),
-        Dom.el('a', { class: 'tm-btn-link', href: item.href, style: 'font-weight: 600; white-space: nowrap;' }, 'Fix it ›')))
+        block.appendChild(Dom.el('div', { class: 'tm-attn-row' },
+          Dom.el('span', { class: `${titleCls} tm-attn-tag` },
+            Dom.el('span', { class: dotCls, 'aria-hidden': 'true' }),
+            item.title),
+          Dom.el('span', { class: 'tm-attn-detail' }, item.detail),
+          Dom.el('span', { class: 'tm-muted tm-attn-stat' }, item.stat),
+          Dom.el('a', { class: 'tm-btn-link tm-attn-action', href: item.href }, 'Fix it ›')))
       }
     }
     block.appendChild(Dom.el('div', { style: 'padding-top: 14px;' },
@@ -236,19 +228,36 @@ export class OverviewPage {
   private static renderRadar(view: OverviewViewData): HTMLElement {
     const scored = view.radar.filter((a) => a.value !== null).length
     const total = view.radar.length
+    const hoverNote = Dom.el('p', {
+      class: 'tm-radar-hover-def',
+      'aria-live': 'polite',
+    }, 'Hover an area to see what it measures.')
+
     const block = Dom.el('aside', {
       'data-block-id': 'overview.radar',
       'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.radar'],
-      style: 'display: flex; flex-direction: column; gap: 10px;',
+      class: 'tm-overview-radar',
     },
     Dom.el('h3', { style: 'margin: 0; font-size: 14px; font-weight: 700;' }, OverviewWords.RADAR_HEADING),
-    MiniRadarSvg.render(view.radar, 240))
+    MiniRadarSvg.render(view.radar, 380, undefined, {
+      onHover: (pt) => {
+        if (!pt) {
+          hoverNote.textContent = 'Hover an area to see what it measures.'
+          return
+        }
+        const scorePart = pt.value === null ? 'not enough data yet' : `${Math.round(pt.value)}/100`
+        hoverNote.textContent = `${pt.label} (${scorePart}): ${pt.definition ?? ''}`
+      },
+    }),
+    hoverNote)
 
+    const footerRow = Dom.el('div', { class: 'tm-overview-radar-foot' })
     if (scored < total) {
-      block.appendChild(Dom.el('p', { class: 'tm-muted', style: 'margin: 0; font-size: 12px;' },
+      footerRow.appendChild(Dom.el('p', { class: 'tm-muted', style: 'margin: 0; font-size: 12px;' },
         OverviewWords.axesScoredNote(scored, total)))
     }
-    block.appendChild(Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('score') }, OverviewWords.RADAR_LINK))
+    footerRow.appendChild(Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('score') }, OverviewWords.RADAR_LINK))
+    block.appendChild(footerRow)
     return block
   }
 

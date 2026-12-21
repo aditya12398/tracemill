@@ -1,10 +1,11 @@
 import { Dom } from '../../viewer/client/dom'
 import type { BenchmarkInfo, BenchmarkPoint } from '../../benchmarks/benchmark-types'
+import { BenchmarkMetrics } from './benchmark-metrics'
 import { CopyCommandBox } from './copy-command-box'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { ScoreMethodText } from './score-method-text'
-import { BENCHMARK_AREA, BENCHMARK_CAVEATS, SCORE_WORDS } from './words/score-words'
+import { BENCHMARK_AREA, BENCHMARK_CAVEATS, BENCHMARK_GUIDE_STEPS, BENCHMARK_INTERPRET, SCORE_WORDS } from './words/score-words'
 
 /** Benchmarks comparison page matching Penpot board 05 (`#score/benchmarks`). */
 export class ScoreBenchmarksPage {
@@ -17,11 +18,20 @@ export class ScoreBenchmarksPage {
 
     host.appendChild(ScoreBenchmarksPage.buildSummaryRow(ctx))
     host.appendChild(Dom.el('hr', { class: 'tm-divider' }))
+    host.appendChild(ScoreBenchmarksPage.buildHowToRead())
+    host.appendChild(Dom.el('hr', { class: 'tm-divider' }))
 
     if (!ctx.data.benchmarks) {
       host.appendChild(Dom.el('div', { class: 'tm-banner', role: 'status' },
         'Benchmark file is missing. Rebuild after restoring cli/benchmarks/benchmarks.json.'))
     } else {
+      if (ctx.data.benchmarks.points.some((p) => p.demo)) {
+        host.appendChild(Dom.el('p', { class: 'tm-banner info', role: 'status' },
+          Dom.el('span', {},
+            Dom.el('span', { class: 'tm-dot warn', 'aria-hidden': 'true' }),
+            Dom.el('strong', {}, 'Demo placeholder numbers: '),
+            '“Demo point A” and “Demo point B” are made-up layout examples, not real vendor benchmark results.')))
+      }
       host.appendChild(ScoreBenchmarksPage.buildTable(ctx.data.benchmarks.benchmarks, ctx.data.benchmarks.points, ctx))
       if (ctx.data.benchmarks.points.some((p) => p.demo)) {
         host.appendChild(Dom.el('p', { class: 'tm-muted' }, 'Public results here are demo values.'))
@@ -45,6 +55,20 @@ export class ScoreBenchmarksPage {
     bottom.appendChild(caveats)
     bottom.appendChild(judgeBox)
     host.appendChild(bottom)
+  }
+
+  private static buildHowToRead(): HTMLElement {
+    const grid = Dom.el('div', { class: 'tm-grid-3' })
+    for (const step of BENCHMARK_GUIDE_STEPS) {
+      grid.appendChild(Dom.el('div', { class: 'tm-bench-step' },
+        Dom.el('div', { class: 'tm-bench-step-head' },
+          Dom.el('span', { class: 'tm-first-step-num' }, step.num),
+          Dom.el('strong', {}, step.title)),
+        Dom.el('p', { class: 'tm-muted', style: 'margin: 4px 0 0; font-size: 12.5px; line-height: 1.45;' }, step.body)))
+    }
+    return Dom.el('section', { class: 'tm-bench-guide', 'aria-label': 'How to read this comparison' },
+      Dom.el('h3', { class: 'tm-pop-title' }, 'How to read and interpret this'),
+      grid)
   }
 
   private static buildSummaryRow(ctx: PageContext): HTMLElement {
@@ -94,14 +118,18 @@ export class ScoreBenchmarksPage {
           Dom.el('div', {}, `${point.subject}: ${valueStr}`))
         if (point.demo) resultCell.appendChild(Dom.el('span', { class: 'tm-warn' }, 'demo values'))
 
-        const yourResult = ScoreBenchmarksPage.yourResultFor(info.id, ctx)
+        const yourMetric = BenchmarkMetrics.forBenchmark(info.id, ctx.events, ctx.data.config)
+        const interpret = BENCHMARK_INTERPRET[info.id] ?? 'Read side by side with your own week-over-week trend.'
 
         tbody.appendChild(Dom.el('tr', {},
           Dom.el('td', {}, area),
           Dom.el('td', {}, sourceNode),
           metricCell,
           resultCell,
-          Dom.el('td', {}, yourResult)))
+          Dom.el('td', {},
+            Dom.el('div', { class: 'tm-mono', style: 'font-weight: 600; color: var(--accent);' }, yourMetric.headline),
+            Dom.el('div', { class: 'tm-score-note' }, yourMetric.detail)),
+          Dom.el('td', { class: 'tm-muted', style: 'font-size: 12.5px; max-width: 240px;' }, interpret)))
       }
     }
 
@@ -110,29 +138,10 @@ export class ScoreBenchmarksPage {
         Dom.el('tr', {},
           Dom.el('th', {}, 'Area'),
           Dom.el('th', {}, 'Public benchmark'),
-          Dom.el('th', {}, 'What it measures'),
-          Dom.el('th', {}, 'Public result'),
-          Dom.el('th', {}, 'Your result'))),
+          Dom.el('th', {}, 'What the public test measures'),
+          Dom.el('th', {}, 'Public model result'),
+          Dom.el('th', {}, 'Your own work'),
+          Dom.el('th', {}, 'How to interpret'))),
       tbody)
-  }
-
-  private static yourResultFor(benchmarkId: string, ctx: PageContext): string {
-    const score = ctx.data.score
-    if (!score) return 'Not enough data yet'
-    const findRaw = (axis: string) => score.axes.find((a) => a.axis === axis)
-    if (benchmarkId === 'swe-bench-verified') {
-      const s = findRaw('success')
-      return s?.raw !== null && s?.raw !== undefined ? `${Math.round(s.raw * 100)}% success` : 'Not enough data yet'
-    }
-    if (benchmarkId === 'tau-bench') {
-      const r = findRaw('reliability')
-      return r?.raw !== null && r?.raw !== undefined ? `${Math.round(r.raw * 100)}% reliability` : 'Not enough data yet'
-    }
-    if (benchmarkId === 'terminal-bench-2') {
-      const s = findRaw('success')
-      return s?.score !== null && s?.score !== undefined ? `Success score ${Math.round(s.score)}` : 'Not enough data yet'
-    }
-    const a = findRaw('autonomy')
-    return a?.score !== null && a?.score !== undefined ? `Autonomy score ${Math.round(a.score)}` : 'not enough data yet'
   }
 }

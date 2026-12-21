@@ -300,12 +300,15 @@ export class WorkFlowModel {
     if (testsStep && testsStep.failed > 0) {
       const everyN = Math.max(1, Math.round(testsStep.count / testsStep.failed))
       const pct = Math.round((testsStep.failed / testsStep.count) * 100)
+      const failIds = testsStep.failedItems.map((f) => f.id).join(',')
       out.push({
         num: out.length + 1,
         title: FlowText.failCalloutTitle(everyN),
         detail: FlowText.failCalloutDetail(testsStep.failed, testsStep.count, pct, editBack),
         linkLabel: FlowText.failCalloutLink(testsStep.failed),
-        href: '#work/tasks?filter=failed',
+        href: failIds
+          ? `#work/tasks?filter=failed&ids=${encodeURIComponent(failIds)}`
+          : '#work/tasks?filter=failed',
       })
     }
 

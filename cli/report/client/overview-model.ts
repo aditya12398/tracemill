@@ -5,6 +5,7 @@ import { Format } from '../../viewer/client/format'
 import type { FailureModeSummary, ReportData } from '../report-data'
 import { ReportRouter } from './report-router'
 import { OverviewWords } from './words/overview-words'
+import { SCORE_WORDS } from './words/score-words'
 
 export interface UsualBaseline {
   score?: number | null
@@ -32,12 +33,12 @@ export interface OverviewViewData {
   timeByStage: Array<{ stage: string; ms: number; share: number }>
   whatToDoNext: Array<{ id: string; title: string; summary: string; href: string }>
   taskPaths: Array<{ path: string; count: number; href: string }>
-  radar: Array<{ axis: AxisId; label: string; value: number | null; usual: number | null }>
+  radar: Array<{ axis: AxisId; label: string; value: number | null; usual: number | null; definition: string }>
 }
 
-const TOP_ATTENTION = 3
-const TOP_NEXT = 3
-const TOP_PATHS = 3
+const TOP_ATTENTION = 6
+const TOP_NEXT = 5
+const TOP_PATHS = 5
 
 /** View-model builder for the Overview landing page. Pure computation, no DOM or network access. */
 export class OverviewModel {
@@ -127,7 +128,7 @@ export class OverviewModel {
       title: OverviewWords.modeName(m.id, m.name),
       detail: m.summary,
       stat: OverviewModel.formatModeStat(m, tokens),
-      href: ReportRouter.link('problems', 'causes'),
+      href: ReportRouter.link('problems', 'causes', m.id),
     }))
 
     const totalFindings = data.failures.total > 0
@@ -145,6 +146,7 @@ export class OverviewModel {
         label: AXIS_LABELS[axis],
         value: found && found.score !== null ? found.score : null,
         usual: usualBaseline?.axes?.[axis] ?? null,
+        definition: SCORE_WORDS.axisSummary(axis),
       }
     })
 

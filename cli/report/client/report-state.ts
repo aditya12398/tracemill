@@ -26,6 +26,10 @@ export class ReportState {
   searchQuery = ''
   sessionsTab: 'sessions' | 'saved' = 'sessions'
   flowMode: 'main' | 'loops' | 'full' = 'loops'
+  lastHash: string | null = null
+  prevHash: string | null = null
+  lastTab: string | null = null
+  historyStack: string[] = []
   private readonly listeners: Array<() => void> = []
 
   on(fn: () => void): void {

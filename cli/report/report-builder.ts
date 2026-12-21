@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto'
 import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ActivityMapper } from '../../hooks/process/activity-map'
+import { TraceBuilder } from '../../hooks/process/analysis/trace-builder'
+import { Variants } from '../../hooks/process/analysis/variants'
 import { BenchmarkLoader } from '../benchmarks/benchmark-loader'
 import { FailureModeTaxonomy } from '../failure-modes/failure-mode-taxonomy'
 import { RankedFixCatalogue } from '../fixes/ranked-fix-catalogue'
@@ -10,6 +13,7 @@ import { SqliteHotspotSource } from '../hotspots/sqlite-hotspot-source'
 import { QueryServiceFactory } from '../query/query-service-factory'
 import { ReadOnlyDatabase } from '../query/read-only-database'
 import type { QueryAnswer } from '../query/query-types'
+import type { MeasureSource } from '../score/measure-source'
 import { ScopeMeasurer } from '../score/scope-measurer'
 import type { ScoreResult } from '../score/score-result'
 import { ScoreRunner } from '../score/score-runner'
@@ -19,6 +23,7 @@ import { TASK_MODES, type TaskMode } from '../score/task-mode'
 import { WeekKey } from '../score/week-key'
 import type { StepRow } from '../trajectory/step-row'
 import { EventCodec, type Packed } from '../viewer/client/event-codec'
+import { Format } from '../viewer/client/format'
 import { STYLE } from '../viewer/client/style'
 import { Theme } from '../viewer/client/theme'
 import { TemplateWhy } from '../why/template-why'
@@ -133,7 +138,7 @@ export class ReportBuilder {
     let dbStats: ReportDbStats | null = null
     let score: ScoreResult | null = null
     const scoresByMode: Record<TaskMode, ScoreResult | null> = { build: null, fix: null, research: null, ops: null }
-    const scoresByScope: { session: Record<string, ScoreResult | null>; week: Record<string, ScoreResult | null> } = { session: {}, week: {} }
+    const scoresByScope: ReportData['scoresByScope'] = { session: {}, week: {}, project: {}, path: {}, task: {} }
     let usualScore: number | null = null
     let failureModes: FailureModeSummary[] = []
     const evidenceRefs = new Set<string>()
@@ -187,11 +192,14 @@ export class ReportBuilder {
             for (const r of m.evidenceRefs ?? []) evidenceRefs.add(r)
           }
 
-          const scored = ReportBuilder.collectScores(input.dbPath, input.caseName, events, input.generatedAt, resolveRef)
+          const scored = ReportBuilder.collectScores(input.dbPath, input.caseName, events, input.config, input.generatedAt, resolveRef)
           score = scored.score
           for (const m of TASK_MODES) scoresByMode[m] = scored.scoresByMode[m]
           scoresByScope.session = scored.scoresByScope.session
           scoresByScope.week = scored.scoresByScope.week
+          scoresByScope.project = scored.scoresByScope.project
+          scoresByScope.path = scored.scoresByScope.path
+          scoresByScope.task = scored.scoresByScope.task
           usualScore = scored.usualScore
           for (const r of scored.evidenceRefs) evidenceRefs.add(r)
 
@@ -272,17 +280,18 @@ export class ReportBuilder {
     dbPath: string,
     caseName: string,
     events: ReportBuildInput['events'],
+    config: ReportBuildInput['config'],
     now: number,
     resolveRef: (stepId: string) => string | null,
   ): {
     score: ScoreResult | null
     scoresByMode: Record<TaskMode, ScoreResult | null>
-    scoresByScope: { session: Record<string, ScoreResult | null>; week: Record<string, ScoreResult | null> }
+    scoresByScope: ReportData['scoresByScope']
     usualScore: number | null
     evidenceRefs: string[]
   } {
     const scoresByMode: Record<TaskMode, ScoreResult | null> = { build: null, fix: null, research: null, ops: null }
-    const scoresByScope: { session: Record<string, ScoreResult | null>; week: Record<string, ScoreResult | null> } = { session: {}, week: {} }
+    const scoresByScope: ReportData['scoresByScope'] = { session: {}, week: {}, project: {}, path: {}, task: {} }
     const evidenceRefs: string[] = []
     const source = new SqliteMeasureSource(dbPath)
     try {
@@ -322,6 +331,12 @@ export class ReportBuilder {
         }
       }
 
+      const projectIds = [...new Set([caseName, ...source.finishedTasks().map((t) => t.project).filter(Boolean)])]
+      for (const pid of projectIds) {
+        const res = pid === caseName ? score : runner.run({ kind: 'project', id: pid })
+        if (scoresByScope.project) scoresByScope.project[pid] = res
+      }
+
       const sessionIds = [...new Set(events.map((e) => e.session_id))]
       for (const sid of sessionIds) {
         const sTasks = source.tasksInScope({ kind: 'session', id: sid })
@@ -337,6 +352,34 @@ export class ReportBuilder {
           scoresByScope.week[wid] = res
           if (res.composite !== null) weekComposites.push(res.composite)
         }
+      }
+
+      const recentTasks = [...projectTasks].sort((a, b) => b.started - a.started).slice(0, 100)
+      for (const t of recentTasks) {
+        if (scoresByScope.task) scoresByScope.task[t.taskId] = runner.run({ kind: 'task', id: t.taskId })
+      }
+
+      const mapper = ActivityMapper.shared(config.mapping)
+      const traces = TraceBuilder.build(events, 'task')
+      const variants = Variants.key(traces, mapper)
+      const taskById = new Map(projectTasks.map((t) => [t.taskId, t]))
+      for (const v of variants) {
+        const subset = v.traceIds.flatMap((id) => {
+          const found = taskById.get(id)
+          return found ? [found] : []
+        })
+        if (subset.length === 0) continue
+        const label = v.path.length > 0 ? v.path.map((s) => Format.step(s)).join(' → ') : 'No change, test or commit'
+        const subsetSource: MeasureSource = {
+          tasksInScope: () => subset,
+          finishedTasks: (mode) => source.finishedTasks(mode),
+          context: () => source.context(),
+        }
+        const subsetRunner = new ScoreRunner(subsetSource, ScopeMeasurer.standard(subsetSource, handcheck, goals).measures, new InMemoryScoreStore(), {
+          smallSampleBelow: 5,
+          now: () => now,
+        })
+        if (scoresByScope.path) scoresByScope.path[label] = subsetRunner.run({ kind: 'project', id: label })
       }
 
       const usualScore = weekComposites.length > 0

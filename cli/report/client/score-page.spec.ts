@@ -140,12 +140,13 @@ describe('ScorePage', () => {
     expect(text).toContain('not used')
   })
 
-  test('renders Against your history and Against public benchmarks switch (S-11)', () => {
+  test('switches inline between Against your history and Against public benchmarks (S-11)', () => {
     const root = renderAt('#score')
     expect(root.textContent).toContain('Against your history')
-    const benchLink = all(root, (n) => n.nodeName === 'a' && n.textContent === 'Against public benchmarks')[0]
-    expect(benchLink).toBeDefined()
-    expect(benchLink.attributes.href).toBe('#score/benchmarks')
+    const benchTab = all(root, (n) => n.nodeName === 'button' && n.textContent === 'Against public benchmarks')[0]
+    expect(benchTab).toBeDefined()
+    benchTab.dispatch('click')
+    expect(all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#score/benchmarks').length).toBeGreaterThan(0)
   })
 
   test('scope switch toggles between Session, Project, and Week scores', () => {
