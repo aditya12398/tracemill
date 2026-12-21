@@ -72,12 +72,12 @@ test('16: judge test stores 27 of 30 and show prints it', async () => {
   await mark(30)
   const judge = new FakeJudge('fj', 'Fake Judge', right(27))
   expect(await JudgeCommand.run(['test'], env(), { chooser: chooserOf(judge) })).toBe(0)
-  expect(text()).toContain('Judge Fake Judge: 27 of 30 right on the steps you marked (rubric v1). Tokens used: 150.')
+  expect(text()).toContain('Judge Fake Judge: 27 of 30 right on the steps you marked (rubric v2). Tokens used: 150.')
   expect(text()).toContain('wrong: id27')
   expect(row('fj')).toMatchObject({ tested_right: 27, tested_of: 30 })
   out.length = 0
   expect(await JudgeCommand.run(['show'], env(), { chooser: chooserOf(judge) })).toBe(0)
-  expect(text()).toContain('Tested: 27 of 30 steps you marked (rubric v1)')
+  expect(text()).toContain('Tested: 27 of 30 steps you marked (rubric v2)')
   expect(text()).toContain('Judge: Fake Judge (test)')
   expect(text()).toContain('Runs: your Claude')
   expect(text()).toContain('Licence: Test licence')
@@ -101,7 +101,7 @@ test('17: show says Not tested yet: no database, untested, rubric changed', asyn
   db.close()
   out.length = 0
   await JudgeCommand.run(['show'], env(), { chooser: chooserOf(judge) })
-  expect(text()).toContain('Not tested yet (the rubric changed from v0 to v1; run judge test)')
+  expect(text()).toContain('Not tested yet (the rubric changed from v0 to v2; run judge test)')
   out.length = 0
   await JudgeCommand.run(['show'], env(), { chooser: chooserOf(null, 'nothing here') })
   expect(text()).toContain('Judge: none (nothing here). The AI-judged parts of the score are left out.')

@@ -1,7 +1,10 @@
 import type { StepRow } from '../trajectory/step-row'
 
 export type JudgeVerdict = 'yes' | 'no' | 'unsure'
-export type JudgeStep = Pick<StepRow, 'id' | 'stage' | 'tool' | 'cmd_head' | 'cmd_sub' | 'outcome' | 'files'>
+export type JudgeStep = Pick<StepRow, 'id' | 'stage' | 'tool' | 'cmd_head' | 'cmd_sub' | 'outcome' | 'files'> & {
+  /** what the rules already know about the step; absent when unknown */
+  context?: { taskType?: string; failureMode?: string; friction?: string; failedInTask?: number; stepsInTask?: number }
+}
 export interface JudgeResult { verdict: JudgeVerdict; reason: string; tokens: number }
 
 export interface JudgeAdapter {

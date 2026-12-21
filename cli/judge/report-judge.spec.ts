@@ -13,11 +13,11 @@ import { ReportJudge } from './report-judge'
 function db(): string {
   const path = join(mkdtempSync(join(tmpdir(), 'tm-rj-')), 't.db')
   const d = new Database(path)
-  d.run('CREATE TABLE task (session_id, task_id, prompt_head)')
-  d.run('CREATE TABLE step (id, case_name, session_id, task_id, ts, stage, tool, cmd_head, cmd_sub, outcome)')
+  d.run('CREATE TABLE task (session_id, task_id, prompt_head, type_tag, step_count, failed_steps)')
+  d.run('CREATE TABLE step (id, case_name, session_id, task_id, ts, stage, tool, cmd_head, cmd_sub, outcome, failure_mode_id, friction_kind)')
   d.run('CREATE TABLE step_file (step_id, path)')
-  for (let i = 0; i < 8; i++) d.run(`INSERT INTO step VALUES ('s${i}','p','a','1',${i},'Edit','Edit','','','ok')`)
-  d.run("INSERT INTO step VALUES ('x','other','b','1',9,'Edit','Edit','','','ok')")
+  for (let i = 0; i < 8; i++) d.run(`INSERT INTO step VALUES ('s${i}','p','a','1',${i},'Edit','Edit','','','ok','','')`)
+  d.run("INSERT INTO step VALUES ('x','other','b','1',9,'Edit','Edit','','','ok','','')")
   d.close()
   return path
 }
