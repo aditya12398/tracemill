@@ -7,11 +7,11 @@ export interface JudgeResult { verdict: JudgeVerdict; reason: string; tokens: nu
 export interface JudgeAdapter {
   /** stable, stored in the database */
   readonly id: string
-  readonly kind: 'claude' | 'local' | 'hosted' | 'endpoint'
+  readonly kind: 'claude' | 'agy' | 'local' | 'hosted' | 'endpoint'
   /** for people, e.g. 'Claude Haiku (your Claude)' */
   readonly name: string
   readonly licence: string
-  readonly runsWhere: 'this machine' | 'your Claude' | 'off this machine'
+  readonly runsWhere: 'this machine' | 'your Claude' | 'your agy' | 'off this machine'
   /** throws JudgeUnavailable when the judge cannot be reached at all */
   judge(step: JudgeStep, goal: string): Promise<JudgeResult>
 }

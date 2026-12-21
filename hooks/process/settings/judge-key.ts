@@ -2,13 +2,14 @@ import type { ConfigKey, ConfigOptions, ConfigPlan, ConfigSet } from './config-k
 import { ConfigError } from './config-error'
 import { JudgeKeyEnvKey } from './judge-key-env-key'
 import { JudgeModelKey } from './judge-model-key'
+import { AGY_DEFAULT_MODEL, HOSTED_JUDGE_PRESETS } from './judge-presets'
 import { JudgeUrlKey } from './judge-url-key'
 import { LocalModelAllowlist } from './local-model-allowlist'
 import { UrlPolicy } from './url-policy'
 
 export class JudgeKey implements ConfigKey {
   readonly name = 'judge'
-  readonly help = 'who judges steps: claude | local [--model NAME] | hosted <https address> --key-env NAME | endpoint <address> [--key-env NAME] [--model NAME]'
+  readonly help = 'who judges steps: claude | agy [--model NAME] | gemini [--model NAME] [--key-env NAME] | deepseek [--model NAME] [--key-env NAME] | local [--model NAME] | hosted <https address> --key-env NAME | endpoint <address> [--key-env NAME] [--model NAME]'
 
   plan(args: string[], options: ConfigOptions): ConfigPlan {
     const kind = args[0]
@@ -17,6 +18,36 @@ export class JudgeKey implements ConfigKey {
         if (args.length !== 1) throw new ConfigError('judge claude takes no values')
         if (options.keyEnv !== undefined || options.model !== undefined) throw new ConfigError('judge claude takes no options')
         return JudgeKey.done(kind, [])
+      case 'agy': {
+        if (args.length !== 1) throw new ConfigError('judge agy takes no values')
+        if (options.keyEnv !== undefined) throw new ConfigError('judge agy takes only --model')
+        const sets: ConfigSet[] = []
+        if (options.model !== undefined) {
+          sets.push({ path: ['judge', 'model'], value: JudgeModelKey.check(options.model) })
+        }
+        return {
+          sets: [{ path: ['judge', 'kind'], value: 'agy' }, ...sets],
+          send: null,
+          summary: `judge = agy (${options.model ?? AGY_DEFAULT_MODEL})`,
+        }
+      }
+      case 'gemini':
+      case 'deepseek': {
+        if (args.length !== 1) throw new ConfigError(`judge ${kind} takes no address; use judge hosted for custom endpoints`)
+        const preset = HOSTED_JUDGE_PRESETS[kind]
+        const keyEnv = JudgeKeyEnvKey.check(options.keyEnv ?? preset.defaultKeyEnv)
+        const model = JudgeModelKey.check(options.model ?? preset.defaultModel)
+        return {
+          sets: [
+            { path: ['judge', 'kind'], value: 'hosted' },
+            { path: ['judge', 'url'], value: preset.url },
+            { path: ['judge', 'keyEnv'], value: keyEnv },
+            { path: ['judge', 'model'], value: model },
+          ],
+          send: JudgeUrlKey.sendNotice(preset.url, keyEnv),
+          summary: `judge = hosted (${preset.label}: ${model})`,
+        }
+      }
       case 'local': {
         if (args.length !== 1) throw new ConfigError('judge local takes no address; use judge endpoint for that')
         if (options.keyEnv !== undefined) throw new ConfigError('judge local takes only --model')
@@ -34,7 +65,7 @@ export class JudgeKey implements ConfigKey {
       case 'endpoint':
         return JudgeKey.remote(kind, args, options)
       default:
-        throw new ConfigError('judge needs one of: claude, local, hosted, endpoint')
+        throw new ConfigError('judge needs one of: claude, agy, gemini, deepseek, local, hosted, endpoint')
     }
   }
 

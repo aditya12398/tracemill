@@ -1,4 +1,6 @@
 import { JudgeSettingsReader, type JudgeSettings } from '../../hooks/process/settings/judge-settings'
+import { AgyCaller } from './agy-caller'
+import { AgyJudge } from './agy-judge'
 import { ClaudeCaller, type SpawnFn } from './claude-caller'
 import { ClaudeJudge } from './claude-judge'
 import { EndpointJudge } from './endpoint-judge'
@@ -12,6 +14,7 @@ import type { FetchFn } from './openai-caller'
 export interface JudgeChoice { judge: JudgeAdapter | null; reason: string; offer: FoundModel | null }
 
 const NO_CLAUDE = 'Claude is not available on this machine (the claude command was not found), so the AI check is off'
+const NO_AGY = 'agy is not available on this machine (the agy command was not found), so the AI check is off'
 
 /** Picks the judge from the settings. Checks only that one can be built; the first real call may still be unavailable. No silent fall-back to another judge. */
 export class JudgeChooser {
@@ -19,16 +22,18 @@ export class JudgeChooser {
   private readonly fetchFn: FetchFn | undefined
   private readonly spawn: SpawnFn | undefined
   private readonly claudeAvailable: () => Promise<boolean>
+  private readonly agyAvailable: () => Promise<boolean>
   private readonly finder: LocalModelFinder
 
   constructor(deps: {
     env?: Record<string, string | undefined>; fetch?: FetchFn; spawn?: SpawnFn
-    claudeAvailable?: () => Promise<boolean>; finder?: LocalModelFinder
+    claudeAvailable?: () => Promise<boolean>; agyAvailable?: () => Promise<boolean>; finder?: LocalModelFinder
   } = {}) {
     this.env = deps.env ?? process.env
     this.fetchFn = deps.fetch
     this.spawn = deps.spawn
     this.claudeAvailable = deps.claudeAvailable ?? (() => ClaudeCaller.available(this.spawn))
+    this.agyAvailable = deps.agyAvailable ?? (() => AgyCaller.available(this.spawn))
     this.finder = deps.finder ?? new LocalModelFinder(deps.fetch)
   }
 
@@ -42,6 +47,11 @@ export class JudgeChooser {
     if (s.kind === null || s.kind === 'claude') {
       if (!(await this.claudeAvailable())) return { judge: null, reason: NO_CLAUDE }
       return { judge: new ClaudeJudge({ spawn: this.spawn }), reason: `${s.kind === null ? 'default' : 'configured'}: your Claude (Haiku)` }
+    }
+    if (s.kind === 'agy') {
+      if (!(await this.agyAvailable())) return { judge: null, reason: NO_AGY }
+      const judge = new AgyJudge({ model: s.model ?? undefined, spawn: this.spawn })
+      return { judge, reason: `configured: ${judge.name}` }
     }
     try {
       if (s.kind === 'local') return await this.local(s)

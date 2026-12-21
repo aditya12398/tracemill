@@ -82,7 +82,23 @@ Then start a new Claude Code session. The first one tells you recording is on an
 
 Needs Node 18+ and Claude Code (CLI or VS Code extension). Recording works with just those. Seeing the page also needs [bun](https://bun.sh), because your machine builds the report. If bun is missing, `npx tracemill` asks before adding it with `npm install -g bun`.
 
-If you use the Claude Code VS Code extension without `claude` on your `PATH`, `npx tracemill` looks inside common editor extension folders (`.vscode`, `.vscode-insiders`, `.vscode-oss`, `.cursor`, `.windsurf`), or you can set `CLAUDE_BIN=/path/to/claude`. Using **agy CLI**? Import recent sessions with `bun cli/main.ts import-agy --recent 30` (read-only on `~/.gemini/antigravity-cli`).
+If you use the Claude Code VS Code extension without `claude` on your `PATH`, `npx tracemill` looks inside common editor extension folders (`.vscode`, `.vscode-insiders`, `.vscode-oss`, `.cursor`, `.windsurf`), or you can set `CLAUDE_BIN=/path/to/claude`.
+
+### Using agy CLI (Antigravity)
+
+Import your recent `agy` CLI sessions, build `trajectories.db`, and generate the report in one command (read-only on `~/.gemini/antigravity-cli`):
+
+```
+bun cli/main.ts import-agy --recent 30 --build
+```
+
+To import a single transcript file:
+
+```
+bun cli/main.ts import-agy <transcript.jsonl> --case <project> --build
+```
+
+Re-running is safe: already-imported events are skipped automatically.
 
 <details>
 <summary>Install from inside Claude Code instead</summary>
@@ -100,7 +116,17 @@ Recording your sessions and viewing the report use 0 tokens and call no model.
 Two features can call a model:
 
 - **The AI check** (on by default with your own Claude Haiku, run only for flagged tasks). It sends redacted step text cut to 200 characters to your own Claude session via `claude -p`, within a token budget shown on the Score page (default 100,000 tokens per build).
-  You can switch to a local model (Ollama or LM Studio) or opt into a hosted judge or your own endpoint from a terminal with `--confirm-send-data`.
+  Switch to a matching fast default for another harness or provider with one command:
+
+| Harness / Provider | Command | Default fast model | Where it runs |
+| --- | --- | --- | --- |
+| Claude Code (CLI / VS Code) | `config judge claude` *(default)* | `haiku` | Your Claude (`claude -p`) |
+| Antigravity (`agy` CLI) | `config judge agy` | `gemini-hydrogen-low` | Your `agy` (`agy -p`) |
+| Gemini API | `config judge gemini --confirm-send-data` | `gemini-2.5-flash` | Off-machine (`GEMINI_API_KEY`) |
+| DeepSeek API | `config judge deepseek --confirm-send-data` | `deepseek-chat` (`--model deepseek-flash`) | Off-machine (`DEEPSEEK_API_KEY`) |
+| Local open model | `config judge local` | Selene Mini 8B / Flow Judge 3.8B | This machine (Ollama / LM Studio) |
+
+  You can override any preset model with `--model <name>` or point at any OpenAI-compatible server with `config judge hosted` / `endpoint` (off-machine options always require `--confirm-send-data` in a terminal).
 - **The one optional setup call**: on first use, Tracemill asks whether Claude Haiku may read your instruction files once to learn your stage names.
 
 `/process-view` and `/tracemill` print to your screen only (Claude Code 2.1.326 or later). Apart from the AI check you choose and the optional setup call, Tracemill makes no other network calls.

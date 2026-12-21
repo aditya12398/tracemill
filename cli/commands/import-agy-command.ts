@@ -13,11 +13,13 @@ import { AgyAdapter } from '../import/agy-adapter'
 import { CaseData } from './case-data'
 import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
+import { MigrateCommand } from './migrate-command'
+import { ReportCommand } from './report-command'
 
 const USAGE = [
   'usage:',
-  '  import-agy <transcript.jsonl> --case <name> [--root <eventsRoot>]',
-  '  import-agy --recent <days> [--max <n>] [--agy-dir <path>] [--root <eventsRoot>]',
+  '  import-agy <transcript.jsonl> --case <name> [--root <eventsRoot>] [--build]',
+  '  import-agy --recent <days> [--max <n>] [--agy-dir <path>] [--root <eventsRoot>] [--build]',
 ].join('\n')
 const CASE = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/
 const DAY = 86_400_000
@@ -39,14 +41,16 @@ interface FoundSession {
 /** Imports Antigravity (`agy`) CLI transcript.jsonl logs into a Tracemill case. Read-only on agy files. */
 export class ImportAgyCommand {
   static async run(args: string[], env: CliEnv): Promise<number> {
-    const a = new CliArgs(args)
-    if (a.flag('--recent') !== undefined || args.includes('--recent')) {
-      return ImportAgyCommand.runRecent(a, env)
+    const build = args.includes('--build')
+    const filtered = args.filter((arg) => arg !== '--build')
+    const a = new CliArgs(filtered)
+    if (a.flag('--recent') !== undefined || filtered.includes('--recent')) {
+      return ImportAgyCommand.runRecent(a, env, build)
     }
-    return ImportAgyCommand.runSingle(a, env)
+    return ImportAgyCommand.runSingle(a, env, build)
   }
 
-  private static async runSingle(a: CliArgs, env: CliEnv): Promise<number> {
+  private static async runSingle(a: CliArgs, env: CliEnv, build: boolean): Promise<number> {
     const [file] = a.positional
     const name = a.flag('--case')
     if (file === undefined || a.positional.length !== 1 || name === undefined || !CASE.test(name)) {
@@ -68,11 +72,13 @@ export class ImportAgyCommand {
     }
     env.out(`imported ${res.imported} events from ${res.sessions} sessions into ${name}; ${res.skipped} lines skipped`)
     if (res.already > 0) env.out(`${res.already} events were already there`)
+    if (build) return ImportAgyCommand.buildReport(name, root, env)
     env.out(`next: bun cli/main.ts migrate --root ${root} && bun cli/main.ts report ${name} --root ${root}`)
+    env.out('tip: add --build to run migrate and report automatically, or switch judge with: bun cli/main.ts config judge agy')
     return 0
   }
 
-  private static async runRecent(a: CliArgs, env: CliEnv): Promise<number> {
+  private static async runRecent(a: CliArgs, env: CliEnv, build: boolean): Promise<number> {
     const recentRaw = a.flag('--recent')
     const days = Number(recentRaw)
     const max = Number(a.flag('--max') ?? DEFAULT_MAX)
@@ -122,8 +128,18 @@ export class ImportAgyCommand {
         topCount = score
       }
     }
-    if (topCase) env.out(`next: bun cli/main.ts migrate --root ${root} && bun cli/main.ts report ${topCase} --root ${root}`)
+    if (topCase) {
+      if (build) return ImportAgyCommand.buildReport(topCase, root, env)
+      env.out(`next: bun cli/main.ts migrate --root ${root} && bun cli/main.ts report ${topCase} --root ${root}`)
+      env.out('tip: add --build to run migrate and report automatically, or switch judge with: bun cli/main.ts config judge agy')
+    }
     return 0
+  }
+
+  private static async buildReport(caseName: string, root: string, env: CliEnv): Promise<number> {
+    const migrateCode = await MigrateCommand.run(['--root', root], env)
+    if (migrateCode !== 0) return migrateCode
+    return ReportCommand.run([caseName, '--root', root], env)
   }
 
   private static async importFile(

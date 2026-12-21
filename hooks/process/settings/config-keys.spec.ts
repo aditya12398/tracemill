@@ -34,9 +34,26 @@ test('whole numbers and booleans', () => {
 })
 
 test('judge plans and what leaves the machine', () => {
-  for (const [args, opts] of [[['claude'], {}], [['local'], {}], [['local'], { model: 'Selene-1-Mini-Llama-3.1-8B' }]] as const) {
+  for (const [args, opts] of [[['claude'], {}], [['agy'], {}], [['agy'], { model: 'gemini-hydrogen-low' }], [['local'], {}], [['local'], { model: 'Selene-1-Mini-Llama-3.1-8B' }]] as const) {
     expect(plan('judge', [...args], opts).send).toBeNull()
   }
+  expect(plan('judge', ['agy']).summary).toBe('judge = agy (gemini-hydrogen-low)')
+  const gemini = plan('judge', ['gemini'])
+  expect(gemini.sets).toEqual([
+    { path: ['judge', 'kind'], value: 'hosted' },
+    { path: ['judge', 'url'], value: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+    { path: ['judge', 'keyEnv'], value: 'GEMINI_API_KEY' },
+    { path: ['judge', 'model'], value: 'gemini-2.5-flash' },
+  ])
+  expect(gemini.send).not.toBeNull()
+  const deepseek = plan('judge', ['deepseek'], { model: 'deepseek-flash' })
+  expect(deepseek.sets).toEqual([
+    { path: ['judge', 'kind'], value: 'hosted' },
+    { path: ['judge', 'url'], value: 'https://api.deepseek.com/v1' },
+    { path: ['judge', 'keyEnv'], value: 'DEEPSEEK_API_KEY' },
+    { path: ['judge', 'model'], value: 'deepseek-flash' },
+  ])
+  expect(deepseek.send).not.toBeNull()
   expect(plan('judge', ['local'], { model: 'Selene-1-Mini-Llama-3.1-8B' }).sets.map((s) => s.path.join('.'))).toEqual(['judge.kind', 'judge.model'])
   const hosted = plan('judge', ['hosted', URL1], { keyEnv: 'X_KEY' })
   expect(hosted.send!.where).toContain('https://x.example/v1')
@@ -49,7 +66,7 @@ test('judge plans and what leaves the machine', () => {
   expect(() => plan('judge', ['hosted', URL1])).toThrow('judge hosted needs --key-env NAME: the environment variable that holds your key')
   expect(() => plan('judge', ['claude'], { model: 'x' })).toThrow('judge claude takes no options')
   expect(() => plan('judge', ['local'], { model: 'llama3' })).toThrow('llama3 is not on the list of Apache-2.0 judge models (Selene Mini 8B, Flow Judge 3.8B)')
-  expect(() => plan('judge', [])).toThrow('judge needs one of: claude, local, hosted, endpoint')
+  expect(() => plan('judge', [])).toThrow('judge needs one of: claude, agy, gemini, deepseek, local, hosted, endpoint')
   expect(() => plan('judge', ['bogus'])).toThrow('judge needs one of')
   expect(plan('judge.url', ['http://localhost:1/v1']).send).toBeNull()
   expect(plan('judge.url', ['https://x.example/v1']).send).not.toBeNull()
