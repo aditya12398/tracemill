@@ -98,8 +98,10 @@ describe('OverviewModel', () => {
       axes: { success: 75, focus: 60 },
     })
 
+    const expectedSessions = new Set(base.events.map((e) => e.session_id)).size
+    const expectedTasks = new Set(base.events.map((e) => `${e.session_id}/${e.task_id}`)).size
     expect(view.headline).toBe('Your harness scores 72 out of 100, up 6. Going in circles is what holds it back most.')
-    expect(view.meta).toBe('demo-shop · last 30 days · 11 tasks in 4 sessions')
+    expect(view.meta).toBe(`demo-shop · last 30 days · ${expectedTasks} tasks in ${expectedSessions} sessions`)
 
     expect(view.kpis.map((k) => k.id)).toEqual(['score', 'tasks', 'corrections', 'failed', 'tokens'])
     expect(view.kpis.map((k) => k.href)).toEqual([
@@ -111,7 +113,7 @@ describe('OverviewModel', () => {
     ])
 
     expect(view.kpis[0]).toMatchObject({ value: '72', label: 'harness score', trend: '▲ 6 above your usual', tone: 'good' })
-    expect(view.kpis[1]).toMatchObject({ value: '11', label: 'tasks finished', trend: 'in 4 sessions', tone: 'neutral' })
+    expect(view.kpis[1]).toMatchObject({ value: String(expectedTasks), label: 'tasks finished', trend: `in ${expectedSessions} sessions`, tone: 'neutral' })
     expect(view.kpis[2]).toMatchObject({ value: '3', label: 'corrections', trend: '2 fewer than usual', tone: 'good' })
     expect(view.kpis[3].label).toBe('steps failed')
     expect(view.kpis[3].trend).toContain('points up')
