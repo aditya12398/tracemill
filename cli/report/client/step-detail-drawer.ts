@@ -24,7 +24,7 @@ export class StepDetailDrawer {
       const panel = Dom.el('aside', {
         class: 'tm-step-drawer',
         'data-evidence-meaning': 'step-detail-drawer',
-        style: 'background: var(--panel); border-left: 1px solid var(--hairline); padding: 16px 20px; color: var(--ink); display: flex; flex-direction: column; gap: 14px;',
+        style: 'background: transparent; border-left: 1px solid var(--hairline); padding: 4px 0 4px 24px; color: var(--ink); display: flex; flex-direction: column; gap: 14px;',
       })
 
       // Header
