@@ -47,6 +47,7 @@ export class ReportMarkdown {
       if (data.judge.answers) { const x = data.judge.answers; out.push(`- AI check: ${x.yes + x.no + x.unsure} steps judged (${x.yes} yes, ${x.no} no, ${x.unsure} unsure)${data.judge.notice ? '. ' + data.judge.notice : ''}`) }
       out.push(`- Confidence: ${s.confidence} (${flags})`)
       out.push(`- Finished tasks: ${s.counts.finishedTotal} (in scope: ${s.counts.inScope})`)
+      if (data.scopeTasks !== undefined) out.push(`- Scored on ${s.counts.inScope} of ${data.scopeTasks} tasks in this project. Only tasks that reached a finish stage count; the rest are left out, so read the score as an early estimate when this is small.`)
       if (data.usualScore !== null) {
         const delta = rounded - Math.round(data.usualScore)
         const sign = delta > 0 ? '+' : ''
@@ -105,6 +106,7 @@ export class ReportMarkdown {
             const tag = opt.planned ? ' [planned]' : ''
             const target = opt.target ? ` (${opt.target})` : ''
             out.push(`  - **${opt.title}**${tag}${target}: ${opt.summary}`)
+            if (opt.copy_text) out.push(`    Wording: "${opt.copy_text}"`)
           }
         }
         if (m.sampleEvents.length > 0) {
@@ -193,7 +195,8 @@ export class ReportMarkdown {
     for (const m of data.failureModes) {
       for (const r of m.evidenceRefs ?? []) if (r.includes('@')) refSet.add(r)
     }
-    const refs = [...refSet]
+    const allRefs = [...refSet]
+    const refs = allRefs.slice(0, 10)
     out.push(`Audit: ${data.evidenceAudit.shown} of ${data.evidenceAudit.total} blocks backed by evidence.`)
     if (refs.length === 0) {
       out.push('No file offset evidence references recorded.')

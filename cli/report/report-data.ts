@@ -133,4 +133,6 @@ export interface ReportData {
   evidenceAudit: { shown: number; total: number; missing: string[] }
   evidenceRefs?: string[]
   contentOn: boolean
+  /** all tasks of the project, finished or not */
+  scopeTasks?: number
 }

@@ -140,6 +140,7 @@ export class ReportBuilder {
     let hotspots = { all: emptyHotspot('all'), d30: emptyHotspot('30d') }
     let dbStats: ReportDbStats | null = null
     let score: ScoreResult | null = null
+    let projectTaskCount = 0
     const scoresByMode: Record<TaskMode, ScoreResult | null> = { build: null, fix: null, research: null, ops: null }
     const scoresByScope: ReportData['scoresByScope'] = { session: {}, week: {}, project: {}, path: {}, task: {} }
     let usualScore: number | null = null
@@ -201,6 +202,7 @@ export class ReportBuilder {
 
           const scored = ReportBuilder.collectScores(input.dbPath, input.caseName, events, input.config, input.generatedAt, resolveRef, judged?.judgeId ?? null)
           score = scored.score
+          projectTaskCount = scored.taskCount
           for (const m of TASK_MODES) scoresByMode[m] = scored.scoresByMode[m]
           scoresByScope.session = scored.scoresByScope.session
           scoresByScope.week = scored.scoresByScope.week
@@ -282,6 +284,7 @@ export class ReportBuilder {
       evidenceAudit,
       evidenceRefs: [...evidenceRefs],
       contentOn: input.config.signals?.content === true,
+      scopeTasks: score === null ? undefined : projectTaskCount,
     }
   }
 
@@ -299,6 +302,7 @@ export class ReportBuilder {
     scoresByScope: ReportData['scoresByScope']
     usualScore: number | null
     evidenceRefs: string[]
+    taskCount: number
   } {
     const scoresByMode: Record<TaskMode, ScoreResult | null> = { build: null, fix: null, research: null, ops: null }
     const scoresByScope: ReportData['scoresByScope'] = { session: {}, week: {}, project: {}, path: {}, task: {} }
@@ -308,7 +312,7 @@ export class ReportBuilder {
     try {
       const projectScope = { kind: 'project' as const, id: caseName }
       const projectTasks = source.tasksInScope(projectScope)
-      if (projectTasks.length === 0) return { score: null, scoresByMode, scoresByScope, usualScore: null, evidenceRefs }
+      if (projectTasks.length === 0) return { score: null, scoresByMode, scoresByScope, usualScore: null, evidenceRefs, taskCount: 0 }
 
       const handcheck = { passed: () => true }
       goals = judgeId === null
@@ -399,7 +403,7 @@ export class ReportBuilder {
         ? Math.round((weekComposites.reduce((a, b) => a + b, 0) / weekComposites.length) * 10) / 10
         : score.composite
 
-      return { score, scoresByMode, scoresByScope, usualScore, evidenceRefs }
+      return { score, scoresByMode, scoresByScope, usualScore, evidenceRefs, taskCount: projectTasks.length }
     } finally {
       source.close()
       goals?.close()

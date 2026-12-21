@@ -36,3 +36,11 @@ describe('TemplateWhy', () => {
     expect(r.steps_cited).toEqual([])
   })
 })
+
+describe('TemplateWhy without a tool name', () => {
+  test('steps with no tool read "a tool", not "the step (the step)"', async () => {
+    const step = { id: 'f', tool: '', cmd_head: '', files: [] } as never
+    const r = await new TemplateWhy().write({ mode: WhyFixture.mode(), hit_reason: 'x', steps: [step] })
+    expect(r.chain[0]).toBe('The call to a tool failed.')
+  })
+})
