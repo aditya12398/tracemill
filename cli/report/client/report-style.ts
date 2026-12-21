@@ -94,6 +94,20 @@ export const REPORT_STYLE = `
 .tm-pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
 .tm-details { border-bottom: 1px solid var(--hairline); padding: 8px 0; }
 .tm-details summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--ink); }
+.tm-causes-layout { grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 40px; }
+.tm-causes-rail { display: flex; flex-direction: column; }
+.tm-causes-list { display: flex; flex-direction: column; border-top: 1px solid var(--hairline); margin-top: 8px; }
+.tm-cause-item { appearance: none; display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 6px; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; color: var(--ink); font: 500 13px "IBM Plex Sans", system-ui, sans-serif; text-align: left; cursor: pointer; }
+.tm-cause-item:hover { background: var(--panel); }
+.tm-cause-item.active { background: var(--panel); color: var(--accent); font-weight: 700; }
+.tm-cause-name { flex: 1 1 auto; min-width: 0; }
+.tm-cause-count { flex: 0 0 auto; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; }
+.tm-cause-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tm-cause-events { display: flex; flex-direction: column; border-top: 1px solid var(--hairline); }
+.tm-cause-events > div, .tm-cause-event { display: flex; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--hairline); font-size: 13px; }
+.tm-subtabs { display: flex; align-items: center; gap: 20px; border-bottom: 1px solid var(--hairline); margin-bottom: 16px; }
+.tm-subtab { appearance: none; background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 10px 0; font: 500 13px "IBM Plex Sans", system-ui, sans-serif; color: var(--muted); cursor: pointer; }
+.tm-subtab.active { color: var(--accent); font-weight: 700; border-bottom-color: var(--accent); }
 @media (max-width: 960px) {
   .tm-top, .tm-sections, .tm-content { padding-left: 16px; padding-right: 16px; }
   .tm-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
