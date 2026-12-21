@@ -117,10 +117,13 @@ export class GraphView {
     return Math.max(ROWS.min, Math.floor((pane - ROWS.top - ROWS.room) / ROWS.pitch))
   }
 
-  /** The folded layout's pane: its client size, or 1010 by 700 when it is not laid out (tests). */
+  /** The folded layout's pane: its client size bounded safely so tall layouts cannot inflate folded sizing. */
   static pane(into: HTMLElement): { w: number; h: number } {
     const el = into as unknown as { clientWidth?: number; clientHeight?: number }
-    return { w: el.clientWidth ? el.clientWidth - PANE_PAD : ROWS.width, h: el.clientHeight ? el.clientHeight - PANE_PAD - LEGEND_H : ROWS.height }
+    const w = el.clientWidth ? el.clientWidth - PANE_PAD : ROWS.width
+    const rawH = el.clientHeight ? el.clientHeight - PANE_PAD - LEGEND_H : ROWS.height
+    const h = Math.max(400, Math.min(rawH, ROWS.height))
+    return { w: Math.max(400, w), h }
   }
 
   static model(state: ViewState, data: ViewerData): ViewModel {
@@ -407,7 +410,7 @@ export class GraphView {
     const maxEdgeMs = Math.max(0, ...graph.edges.map((e) => e.meanMs))
     const bottom = Math.max(0, ...layout.nodes.map((n) => n.y + n.h))
     const height = folded ? layout.height : bottom + LEGEND_BOTTOM
-    const svg = Dom.svg('svg', { class: 'graph-svg', width: '100%', height: '100%', viewBox: `0 0 ${layout.width} ${height}`, preserveAspectRatio: 'xMidYMin meet' })
+    const svg = Dom.svg('svg', { class: 'graph-svg', width: String(layout.width), height: String(height), viewBox: `0 0 ${layout.width} ${height}`, preserveAspectRatio: 'xMidYMin meet' })
     svg.appendChild(GraphView.defs())
     svg.addEventListener('click', () => this.state.set({ selected: null, selectedVariant: null }))
     const path = this.state.selectedVariant

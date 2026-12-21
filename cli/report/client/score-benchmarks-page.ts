@@ -101,7 +101,9 @@ export class ScoreBenchmarksPage {
           Dom.el('td', {}, sourceNode),
           metricCell,
           resultCell,
-          Dom.el('td', {}, yourResult)))
+          Dom.el('td', {},
+            Dom.el('div', { style: 'font-weight: 600; color: var(--accent);' }, yourResult),
+            Dom.el('div', { class: 'tm-score-note' }, 'from your own work'))))
       }
     }
 
@@ -110,9 +112,9 @@ export class ScoreBenchmarksPage {
         Dom.el('tr', {},
           Dom.el('th', {}, 'Area'),
           Dom.el('th', {}, 'Public benchmark'),
-          Dom.el('th', {}, 'What it measures'),
-          Dom.el('th', {}, 'Public result'),
-          Dom.el('th', {}, 'Your result'))),
+          Dom.el('th', {}, 'What the public test measures'),
+          Dom.el('th', {}, 'Public model result'),
+          Dom.el('th', {}, 'Your own work (different test)'))),
       tbody)
   }
 
@@ -122,17 +124,17 @@ export class ScoreBenchmarksPage {
     const findRaw = (axis: string) => score.axes.find((a) => a.axis === axis)
     if (benchmarkId === 'swe-bench-verified') {
       const s = findRaw('success')
-      return s?.raw !== null && s?.raw !== undefined ? `${Math.round(s.raw * 100)}% success` : 'Not enough data yet'
+      return s?.raw !== null && s?.raw !== undefined ? `${Math.round(s.raw * 100)}% of your tasks passed` : 'Not enough data yet'
     }
     if (benchmarkId === 'tau-bench') {
       const r = findRaw('reliability')
-      return r?.raw !== null && r?.raw !== undefined ? `${Math.round(r.raw * 100)}% reliability` : 'Not enough data yet'
+      return r?.raw !== null && r?.raw !== undefined ? `${Math.round(r.raw * 100)}% reliable across tries` : 'Not enough data yet'
     }
     if (benchmarkId === 'terminal-bench-2') {
       const s = findRaw('success')
-      return s?.score !== null && s?.score !== undefined ? `Success score ${Math.round(s.score)}` : 'Not enough data yet'
+      return s?.score !== null && s?.score !== undefined ? `Success ${Math.round(s.score)} out of 100` : 'Not enough data yet'
     }
     const a = findRaw('autonomy')
-    return a?.score !== null && a?.score !== undefined ? `Autonomy score ${Math.round(a.score)}` : 'not enough data yet'
+    return a?.score !== null && a?.score !== undefined ? `Autonomy ${Math.round(a.score)} out of 100` : 'Not enough data yet'
   }
 }

@@ -100,8 +100,10 @@ export class WorkFlowPage {
     page.appendChild(headerRow)
 
     if (ui.mode === 'full') {
-      page.appendChild(WorkFlowPage.renderFullGraph(data, ui.graphState, ctx, () => setMode('loops')))
+      const { element, draw } = WorkFlowPage.renderFullGraph(data, ui.graphState, ctx, () => setMode('loops'))
+      page.appendChild(element)
       host.appendChild(page)
+      draw()
       return
     }
 
@@ -122,8 +124,8 @@ export class WorkFlowPage {
     leftCol.appendChild(WorkFlowPage.renderLegend())
     bodyGrid.appendChild(leftCol)
 
-    // Right column: StepDetailDrawer OR What this diagram says
-    const rightCol = Dom.el('div', { style: 'min-width: 0;' })
+    // Right column: sticky StepDetailDrawer OR What this diagram says
+    const rightCol = Dom.el('div', { class: 'tm-sticky-panel', style: 'min-width: 0;' })
     if (selectedStep) {
       StepDetailDrawer.render(rightCol, selectedStep, () => {
         ctx.navigate(ReportRouter.link('work', 'flow'))
@@ -526,7 +528,12 @@ export class WorkFlowPage {
     return panel
   }
 
-  private static renderFullGraph(data: WorkFlowData, graphState: ViewState, ctx: PageContext, onBack: () => void): HTMLElement {
+  private static renderFullGraph(
+    data: WorkFlowData,
+    graphState: ViewState,
+    ctx: PageContext,
+    onBack: () => void,
+  ): { element: HTMLElement; draw: () => void } {
     const wrap = Dom.el('section', {
       class: 'tm-full-graph',
       'data-evidence-meaning': 'full-state-graph',
@@ -550,8 +557,9 @@ export class WorkFlowPage {
     }, FLOW_WORDS.fullGraphIntro))
 
     const canvas = Dom.el('div', { class: 'tm-full-graph-canvas' })
-    const side = Dom.el('aside', { class: 'tm-full-graph-node-panel' })
+    const side = Dom.el('aside', { class: 'tm-full-graph-node-panel tm-sticky-panel' })
     const controls = Dom.el('div', { class: 'tm-full-graph-controls' })
+    let sideTab: 'inspector' | 'summary' = 'inspector'
 
     const viewerData: ViewerData = {
       events: ctx.events,
@@ -564,15 +572,60 @@ export class WorkFlowPage {
       caseName: ctx.data.caseName,
     }
 
-    const redraw = (): void => {
-      const model = new GraphView(graphState, viewerData).render(canvas)
+    const { states, transitions, prunedCount, minEdgeShare } = data.stateSummary
+
+    const renderSide = (model: ReturnType<GraphView['render']>): void => {
       Dom.clear(side)
+      const tabBar = Dom.el('div', { class: 'tm-full-graph-side-tabs', role: 'tablist' })
+      const inspBtn = Dom.el('button', {
+        type: 'button',
+        role: 'tab',
+        'aria-selected': String(sideTab === 'inspector'),
+        class: sideTab === 'inspector' ? 'tm-pop-tab active' : 'tm-pop-tab',
+      }, 'Node detail')
+      inspBtn.addEventListener('click', () => {
+        sideTab = 'inspector'
+        renderSide(model)
+      })
+      const sumBtn = Dom.el('button', {
+        type: 'button',
+        role: 'tab',
+        'aria-selected': String(sideTab === 'summary'),
+        class: sideTab === 'summary' ? 'tm-pop-tab active' : 'tm-pop-tab',
+      }, `States (${states.length})`)
+      sumBtn.addEventListener('click', () => {
+        sideTab = 'summary'
+        renderSide(model)
+      })
+      tabBar.appendChild(inspBtn)
+      tabBar.appendChild(sumBtn)
+      side.appendChild(tabBar)
+
+      if (sideTab === 'summary') {
+        const scrollBox = Dom.el('div', { class: 'tm-full-graph-scroll-box' })
+        scrollBox.appendChild(Dom.el('p', { class: 'tm-score-note', style: 'margin: 0 0 8px;' },
+          `${states.length} states, ${transitions.length} shown, ${prunedCount} pruned <${Math.round(minEdgeShare * 100)}%.`))
+        scrollBox.appendChild(Dom.el('h4', { class: 'tm-side-subhead' }, FLOW_WORDS.statesHeading))
+        for (const s of states.slice(0, MAX_FULL_STATES)) {
+          scrollBox.appendChild(Dom.el('div', { class: 'tm-side-list-row' },
+            Dom.el('span', { style: 'color: var(--ink);' }, s.helper ? `${s.label} (${FLOW_WORDS.helperBadge})` : s.label),
+            Dom.el('span', { class: 'tm-mono tm-muted' }, String(s.count))))
+        }
+        scrollBox.appendChild(Dom.el('h4', { class: 'tm-side-subhead', style: 'margin-top: 12px;' }, FLOW_WORDS.transitionsHeading))
+        for (const t of transitions.slice(0, MAX_FULL_TRANSITIONS)) {
+          scrollBox.appendChild(Dom.el('div', { class: 'tm-side-list-row' },
+            Dom.el('span', { style: 'color: var(--ink);' }, `${t.from} → ${t.to}`),
+            Dom.el('span', { class: 'tm-mono tm-muted', style: 'white-space: nowrap;' }, `${t.count} (${Math.round(t.share * 100)}%)`)))
+        }
+        side.appendChild(scrollBox)
+        return
+      }
+
       const picked = graphState.selected ? model.graph.nodes.find((n) => n.id === graphState.selected) : null
       if (!picked) {
         side.appendChild(Dom.el('strong', { style: 'font-size: 14px; color: var(--ink);' }, 'Pick a state'))
         side.appendChild(Dom.el('p', { style: 'margin: 0; font-size: 12px; color: var(--muted);' },
           'Select any node in the graph to inspect its event count, duration, failures, and loops.'))
-        const { states, transitions, prunedCount } = data.stateSummary
         side.appendChild(Dom.el('div', { class: 'tm-event-kv' },
           Dom.el('span', { class: 'tm-event-k' }, 'States'),
           Dom.el('span', { class: 'tm-event-v tm-mono' }, Format.count(states.length)),
@@ -602,6 +655,13 @@ export class WorkFlowPage {
         class: 'tm-btn-link',
         href: ReportRouter.link('work', 'tasks', undefined, { step: label }),
       }, 'Open matching tasks ›'))
+    }
+
+    const redraw = (): void => {
+      canvas.setAttribute('data-graph-layout', graphState.layout)
+      const model = new GraphView(graphState, viewerData).render(canvas)
+      if (graphState.selected) sideTab = 'inspector'
+      renderSide(model)
     }
 
     graphState.clearListeners()
@@ -636,41 +696,10 @@ export class WorkFlowPage {
     wrap.appendChild(Dom.el('div', { class: 'tm-full-graph-bar' }, controls))
     wrap.appendChild(Dom.el('div', { class: 'tm-full-graph-layout' }, canvas, side))
 
-    const { states, transitions, prunedCount, minEdgeShare } = data.stateSummary
-    const summaryDetails = Dom.el('details', { class: 'tm-details' },
-      Dom.el('summary', {}, `${FLOW_WORDS.statesHeading} & ${FLOW_WORDS.transitionsHeading.toLowerCase()} (${states.length} states, ${transitions.length} shown, ${prunedCount} pruned <${Math.round(minEdgeShare * 100)}%)`))
-
-    const lists = Dom.el('div', {
-      style: 'display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding-top: 12px;',
-    })
-    const stateList = Dom.el('div', { style: 'display: flex; flex-direction: column; gap: 6px;' },
-      Dom.el('h4', { style: 'margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--ink);' }, FLOW_WORDS.statesHeading))
-    for (const s of states.slice(0, MAX_FULL_STATES)) {
-      stateList.appendChild(Dom.el('div', {
-        style: 'display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--hairline); font-size: 12px;',
-      },
-      Dom.el('span', { style: 'color: var(--ink);' }, s.helper ? `${s.label} (${FLOW_WORDS.helperBadge})` : s.label),
-      Dom.el('span', { class: 'tm-mono', style: 'color: var(--muted);' }, String(s.count))))
-    }
-    const transList = Dom.el('div', { style: 'display: flex; flex-direction: column; gap: 6px;' },
-      Dom.el('h4', { style: 'margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--ink);' }, FLOW_WORDS.transitionsHeading))
-    for (const t of transitions.slice(0, MAX_FULL_TRANSITIONS)) {
-      transList.appendChild(Dom.el('div', {
-        style: 'display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--hairline); font-size: 12px;',
-      },
-      Dom.el('span', { style: 'color: var(--ink);' }, `${t.from} → ${t.to}`),
-      Dom.el('span', { class: 'tm-mono', style: 'color: var(--muted); white-space: nowrap;' }, `${t.count} (${Math.round(t.share * 100)}%)`)))
-    }
-    lists.appendChild(stateList)
-    lists.appendChild(transList)
-    summaryDetails.appendChild(lists)
-    wrap.appendChild(summaryDetails)
-
     wrap.appendChild(Dom.el('p', {
       style: 'margin: 0; font-size: 12px; color: var(--muted);',
     }, FLOW_WORDS.fullGraphLimitation))
 
-    redraw()
-    return wrap
+    return { element: wrap, draw: redraw }
   }
 }

@@ -16,7 +16,7 @@ const TOP_TABS: Array<{ id: ReportTab; label: string; section?: string }> = [
   { id: 'overview', label: 'Overview' },
   { id: 'score', label: 'Score', section: 'score' },
   { id: 'work', label: 'Work', section: 'flow' },
-  { id: 'problems', label: 'Problems', section: 'causes' },
+  { id: 'problems', label: 'Diagnostics', section: 'causes' },
   { id: 'compare', label: 'Compare', section: 'setups' },
 ]
 
@@ -55,6 +55,14 @@ export class ReportShell {
     ReportShell.states.set(root, state)
     state.clearListeners()
 
+    const prevScrollY = typeof window !== 'undefined' && typeof window.scrollY === 'number' ? window.scrollY : 0
+    const normalizedHash = hash || '#overview'
+    const sameRoute = state.lastHash === normalizedHash
+    if (state.lastHash !== null && state.lastHash !== normalizedHash) {
+      state.prevHash = state.lastHash
+    }
+    state.lastHash = normalizedHash
+
     const navigate = (nextHash: string): void => {
       if (typeof location !== 'undefined') location.hash = nextHash
       ReportShell.render(root, data, registry)
@@ -88,7 +96,9 @@ export class ReportShell {
     }
 
     const hdrControls = Dom.el('div', { class: 'tm-hdr-controls' })
-    const header = Dom.el('header', { class: 'tm-top' }, brand, tabsNav, hdrControls)
+    const topBrandRow = Dom.el('div', { class: 'tm-top-brand' }, brand, hdrControls)
+    const navBar = Dom.el('div', { class: 'tm-nav-bar' }, tabsNav)
+    const header = Dom.el('header', { class: 'tm-top' }, topBrandRow, navBar)
     root.appendChild(header)
 
     const overlay = Dom.el('div', { class: 'tm-overlay' })
@@ -142,13 +152,29 @@ export class ReportShell {
         state.set({ sessions: ids })
         rerender()
       })
-      root.appendChild(Dom.el('div', { class: 'tm-sections' }, secLinks, secControls))
+      navBar.appendChild(Dom.el('div', { class: 'tm-sections', 'data-parent-tab': route.tab }, secLinks, secControls))
     }
 
     root.appendChild(overlay)
 
     const content = Dom.el('main', { class: 'tm-content' })
     root.appendChild(content)
+
+    const hideShellBack = route.tab === 'score' && (route.section === 'benchmarks' || route.section === 'method')
+    if (route.tab !== 'overview' && !hideShellBack && data.events.length > 0) {
+      const backTarget = state.prevHash && state.prevHash !== normalizedHash ? state.prevHash : ReportRouter.link('overview')
+      const backRoute = ReportRouter.parse(backTarget)
+      const backLabel = backRoute.tab === 'overview'
+        ? '‹ Overview'
+        : `‹ Back to ${TOP_TABS.find((t) => t.id === backRoute.tab)?.label ?? 'Overview'}`
+      const backRow = Dom.el('div', { class: 'tm-back-bar' },
+        Dom.el('a', {
+          class: 'tm-back-link',
+          href: backTarget,
+          'data-control': 'back-link',
+        }, backLabel))
+      content.appendChild(backRow)
+    }
 
     const demoDismissed = ReportShell.isDemoDismissed()
     const showDemoBanner = Boolean(data.demo && route.tab === 'overview' && !demoDismissed)
@@ -195,6 +221,10 @@ export class ReportShell {
     const renderer = registry?.get(route.tab, route.section)
     if (renderer) renderer(pageHost, ctx)
     else pageHost.appendChild(Dom.el('p', { class: 'tm-placeholder' }, `${route.tab} · ${route.section}`))
+
+    if (sameRoute && prevScrollY > 0 && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo(0, prevScrollY)
+    }
   }
 
   private static isDemoDismissed(): boolean {

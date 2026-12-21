@@ -90,8 +90,10 @@ export class WorkTasksPage {
     searchInput.value = searchQuery
 
     const topBar = Dom.el('div', { class: 'tm-tasks-toolbar' }, pillRow, searchInput)
+    const contextBar = Dom.el('div', { class: 'tm-tasks-context' })
     const list = Dom.el('div', { class: 'tm-tasks-list' })
     const footer = Dom.el('p', { class: 'tm-tasks-footer tm-muted' }, WORK_WORDS.tasks.footerHint)
+    const showAllEventsFor = new Set<string>()
 
     const updatePills = (): void => {
       for (const [id, btn] of pillButtons) {
@@ -141,9 +143,34 @@ export class WorkTasksPage {
       drawList()
     }
 
+    const drawContext = (matchedCount: number): void => {
+      Dom.clear(contextBar)
+      const parts: string[] = []
+      if (activeFilter === 'loop') parts.push('Tasks with loops (repeated edit → test cycles)')
+      else if (activeFilter === 'after-commit') parts.push('Tasks with edits or failures after a commit')
+      else if (activeFilter === 'friction') parts.push('Tasks that hit friction, blocks, or errors')
+      else if (activeFilter === 'failed') parts.push('Tasks with failed tool calls or tests')
+      else if (activeFilter === 'correction') parts.push('Tasks where you corrected Claude')
+      if (stepFilter) parts.push(`Step: ${stepFilter}`)
+      if (agentFilter) parts.push(`Helper: ${agentFilter}`)
+      if (taskFilter) parts.push(`Task: ${taskFilter}`)
+      if (parts.length === 0) {
+        contextBar.setAttribute('hidden', '')
+        return
+      }
+      contextBar.removeAttribute('hidden')
+      const clearBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link', 'data-control': 'clear-context' }, 'Clear filter')
+      clearBtn.addEventListener('click', clearFilters)
+      contextBar.appendChild(Dom.el('span', { class: 'tm-dot accent', 'aria-hidden': 'true' }))
+      contextBar.appendChild(Dom.el('span', {}, `Showing ${matchedCount} ${matchedCount === 1 ? 'task' : 'tasks'} — ${parts.join(' · ')}. Relevant steps are highlighted below.`))
+      contextBar.appendChild(clearBtn)
+    }
+
     const drawList = (): void => {
       Dom.clear(list)
       const matched = tasks.filter(matchesTask)
+      const hasFocusedFilter = activeFilter !== 'all' || Boolean(stepFilter || agentFilter || taskFilter)
+      drawContext(matched.length)
       if (matched.length === 0) {
         const clearBtn = Dom.el('button', {
           type: 'button',
@@ -156,8 +183,11 @@ export class WorkTasksPage {
           clearBtn))
         return
       }
+      if (hasFocusedFilter) {
+        for (const task of matched.slice(0, 5)) openKeys.add(task.key)
+      }
       for (const task of matched) {
-        list.appendChild(WorkTasksPage.renderTaskRow(task, mapper, openKeys))
+        list.appendChild(WorkTasksPage.renderTaskRow(task, mapper, openKeys, showAllEventsFor, hasFocusedFilter ? activeFilter : null, stepFilter))
       }
     }
 
@@ -168,10 +198,17 @@ export class WorkTasksPage {
 
     updatePills()
     drawList()
-    host.appendChild(Dom.el('section', { class: 'tm-work-tasks' }, topBar, list, footer))
+    host.appendChild(Dom.el('section', { class: 'tm-work-tasks' }, topBar, contextBar, list, footer))
   }
 
-  private static renderTaskRow(task: TaskGroup, mapper: ActivityMapper, openKeys: Set<string>): HTMLElement {
+  private static renderTaskRow(
+    task: TaskGroup,
+    mapper: ActivityMapper,
+    openKeys: Set<string>,
+    showAllEventsFor: Set<string>,
+    focusedFilter: FilterId | null,
+    stepFilter: string,
+  ): HTMLElement {
     const glyph = Dom.el('span', { class: 'tm-task-glyph' })
     const headChildren: (Node | string)[] = [
       glyph,
@@ -197,14 +234,45 @@ export class WorkTasksPage {
 
     const body = Dom.el('div', { class: 'tm-task-events' })
 
+    const isRelevantEvent = (e: ProcessEvent): boolean => {
+      if (stepFilter) {
+        const mapped = mapper.map(e)
+        if (mapped.group.toLowerCase() === stepFilter || mapped.step.toLowerCase() === stepFilter) return true
+      }
+      if (focusedFilter === 'failed') return e.outcome.status === 'fail'
+      if (focusedFilter === 'friction') return e.event_type === 'friction' || e.friction_kind !== undefined
+      if (focusedFilter === 'correction') return e.event_type === 'user_prompt' && e.prompt_tag === 'correction'
+      if (focusedFilter === 'loop' || focusedFilter === 'after-commit') {
+        return e.outcome.status === 'fail' || e.friction_kind !== undefined || e.event_type === 'commit'
+      }
+      return true
+    }
+
     const sync = (): void => {
       const open = openKeys.has(task.key)
       toggle.setAttribute('aria-expanded', String(open))
       glyph.textContent = open ? '▾' : '▸'
       Dom.clear(body)
       if (!open) return
-      for (const e of task.events) {
-        body.appendChild(WorkTasksPage.renderEventRow(e, mapper))
+
+      const focused = focusedFilter !== null || stepFilter !== ''
+      const showAll = !focused || showAllEventsFor.has(task.key) || task.events.length <= 6
+      const relevant = focused ? task.events.filter(isRelevantEvent) : task.events
+      const shownEvents = showAll ? task.events : (relevant.length > 0 ? relevant : task.events.slice(0, 6))
+
+      for (const e of shownEvents) {
+        const highlighted = focused && isRelevantEvent(e)
+        body.appendChild(WorkTasksPage.renderEventRow(e, mapper, highlighted))
+      }
+
+      if (focused && shownEvents.length < task.events.length) {
+        const moreBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link tm-task-more' },
+          `Show all ${task.events.length} steps in this task`)
+        moreBtn.addEventListener('click', () => {
+          showAllEventsFor.add(task.key)
+          sync()
+        })
+        body.appendChild(moreBtn)
       }
     }
 
@@ -217,7 +285,7 @@ export class WorkTasksPage {
     return Dom.el('div', { class: 'tm-task-row', 'data-task': task.key }, toggle, body)
   }
 
-  private static renderEventRow(e: ProcessEvent, mapper: ActivityMapper): HTMLElement {
+  private static renderEventRow(e: ProcessEvent, mapper: ActivityMapper, highlighted = false): HTMLElement {
     const mapped = mapper.map(e)
     const time = new Date(e.ts).toISOString().slice(11, 19)
     const cmd = [e.command_head, e.command_sub].filter(Boolean).join(' ')
@@ -231,7 +299,7 @@ export class WorkTasksPage {
           : ''
     const statusCls = status === 'fail' ? 'tm-ev-status tm-bad' : status === 'ok' ? 'tm-ev-status tm-good' : 'tm-ev-status tm-warn'
     return Dom.el('a', {
-      class: 'tm-task-event',
+      class: highlighted ? 'tm-task-event highlighted' : 'tm-task-event',
       href: ReportRouter.link('work', 'event', e.id),
     },
     Dom.el('span', { class: 'tm-ev-time tm-mono tm-muted' }, time),

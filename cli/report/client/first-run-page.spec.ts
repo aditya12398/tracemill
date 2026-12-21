@@ -130,7 +130,7 @@ describe('FirstRunPage', () => {
     expect(text).toContain('Overview: your score and what to fix first')
     expect(text).toContain('Score: how it is worked out')
     expect(text).toContain('Work: the flow of a task, step by step')
-    expect(text).toContain('Problems: causes, findings and rules')
+    expect(text).toContain('Diagnostics: causes, findings and rules')
     expect(text).toContain('Compare: setups and runs')
 
     expect(text).toContain(
