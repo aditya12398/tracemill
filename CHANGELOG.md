@@ -4,7 +4,10 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 
 ## 0.9.0-beta.2
 
-- The AI check now runs on every report build and its answers are cached. It stops starting new calls after 20 seconds or at the token budget, and later builds continue.
+- The AI check runs in the background after every report build (`judge run <project>`, one at a time per project) and the report reads its cached answers, so builds stay fast and the next report is fuller. Judge rubric v2 reads step context and answers "unsure" far less.
+- The score now covers real work (3 or more steps), not only tasks that ended in a commit or passing tests. A task with no result to check is left out of Success instead of scoring 0.
+- Commits inside chained commands (`git add -A && git commit`) are now recorded, so tasks end as committed. Sessions recorded before this update need a re-sync to show their commits.
+- Failure modes follow the current rules after `migrate`; loop evidence is the failing repeats and cost evidence the costliest events.
 - agy is used only after `config judge agy --confirm-send-data`. Anyone who set it on beta.1 must run that again.
 - VS Code users: the judge finds Claude inside the editor extension. The agy default model is `gemini-4-hydrogen-low`.
 
