@@ -13,7 +13,7 @@ export class QueryBootstrap {
     private readonly files: FileStore,
     private readonly eventsRoot: string,
     private readonly dbPath: string,
-    private readonly assigner?: { assignAll(ids: string[]): unknown },
+    private readonly assigner?: { assignAll(ids: string[], options?: { fresh?: boolean }): unknown },
   ) {}
 
   async ensure(options: { refresh: boolean }, onProgress: (done: number, total: number) => void): Promise<{ built: boolean }> {
@@ -25,7 +25,7 @@ export class QueryBootstrap {
       await IngestorFactory.create(env, store).ingestAll((done, total) => onProgress(done, total))
       // the same step migrate takes: without it no step carries a failure mode and the report has none
       const { config } = await ConfigFile.load(this.files, `${env.pipelineDir}/process-config.json`)
-      ;(this.assigner ?? new FailureModeAssigner(store, config)).assignAll(store.sessionIds())
+      ;(this.assigner ?? new FailureModeAssigner(store, config)).assignAll(store.sessionIds(), { fresh: true })
     } finally {
       store.close()
     }

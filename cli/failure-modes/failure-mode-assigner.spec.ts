@@ -80,6 +80,16 @@ describe('FailureModeAssigner', () => {
     expect(db().stepsBySession('s1').find((r) => r.id === rows[0].id)!.failure_mode_id).toBe('rework')
   })
 
+  test('fresh: a stale mark the rules no longer give is cleared, and the right mark is set', () => {
+    const rows = mixedSession('s1')
+    const stale = { ...StepFixture.row({ session_id: 's1' }), failure_mode_id: 'loop' }
+    db().upsertSteps([...rows, stale])
+    new FailureModeAssigner(db()).assignAll(['s1'], { fresh: true })
+    const after = db().stepsBySession('s1')
+    expect(after.find((r) => r.id === stale.id)!.failure_mode_id).toBe('')
+    expect(after.some((r) => r.failure_mode_id === 'loop')).toBe(true)
+  })
+
   test('assignAll sums the sessions; an unknown session gives zeros', () => {
     db().upsertSteps([...[1, 2, 3, 4].map(() => bunFail('s1')), ...[1, 2, 3].map(() => StepFixture.row({ session_id: 's2' }))])
     const report = new FailureModeAssigner(db()).assignAll(['s1', 's2', 'nope'])

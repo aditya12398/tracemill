@@ -14,7 +14,7 @@ const DAMAGE_HINTS = ['not a database', 'malformed', 'disk image', 'encrypted']
 /** the ingest and count check that migrate and restore share */
 export class TrajectoryRebuild {
   /** opens the database, ingests every log, checks the counts; returns the exit code */
-  static async run(env: CliEnv, ingestor?: Ingestor, assigner?: { assignAll(ids: string[]): AssignReport }): Promise<number> {
+  static async run(env: CliEnv, ingestor?: Ingestor, assigner?: { assignAll(ids: string[], options?: { fresh?: boolean }): AssignReport }): Promise<number> {
     const store = new SqliteTrajectoryStore()
     try {
       try {
@@ -41,7 +41,7 @@ export class TrajectoryRebuild {
         env.out('MISMATCH')
         return 1
       }
-      const marks = (assigner ?? new FailureModeAssigner(store, config)).assignAll(store.sessionIds())
+      const marks = (assigner ?? new FailureModeAssigner(store, config)).assignAll(store.sessionIds(), { fresh: true })
       env.out(`failure modes: ${marks.assigned} steps marked in ${marks.sessions} sessions`)
       env.out('done')
       return 0
