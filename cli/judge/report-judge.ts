@@ -15,6 +15,7 @@ export interface ReportJudgeOutcome {
   kind: JudgeAdapter['kind'] | null
   name: string | null
   tokensUsed: number
+  answers: { yes: number; no: number; unsure: number }
   notice: string | null
 }
 
@@ -35,7 +36,7 @@ export class ReportJudge implements ReportJudging {
 
   async run(dbPath: string, caseName: string, settings: JudgeSettings): Promise<ReportJudgeOutcome> {
     const env = this.deps.env ?? process.env
-    const off = (notice: string | null): ReportJudgeOutcome => ({ judgeId: null, kind: null, name: null, tokensUsed: 0, notice })
+    const off = (notice: string | null): ReportJudgeOutcome => ({ judgeId: null, kind: null, name: null, tokensUsed: 0, answers: { yes: 0, no: 0, unsure: 0 }, notice })
     if (env[JUDGE_ENV_FLAG] !== undefined) return off(null)
     try {
       const choice = await (this.deps.chooser ?? new JudgeChooser()).choose(settings)
@@ -47,7 +48,9 @@ export class ReportJudge implements ReportJudging {
         const end = now() + TIME_LIMIT_MS
         const runner = new BudgetedJudgeRunner(judge, store, settings.budgetTokens, undefined, () => now() >= end)
         const report = await runner.run(new ProjectJudgeJobs(dbPath).jobs(caseName))
-        return { judgeId: judge.id, kind: judge.kind, name: judge.name, tokensUsed: report.tokensUsed, notice: report.notice }
+        const answers = { yes: 0, no: 0, unsure: 0 }
+        for (const v of report.results.values()) answers[v.verdict]++
+        return { judgeId: judge.id, kind: judge.kind, name: judge.name, tokensUsed: report.tokensUsed, answers, notice: report.notice }
       } finally {
         store.close()
       }

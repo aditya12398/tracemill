@@ -27,7 +27,7 @@ export class SettingsJudgePage {
     const statusLine = Dom.el('p', { class: 'tm-banner info', role: 'status' },
       Dom.el('span', {},
         Dom.el('strong', {}, `Using now: ${judge.activeLabel}. `),
-        localStatus, judge.notice ? ` ${judge.notice}` : ''))
+        localStatus, judge.answers ? ` Last build judged ${judge.answers.yes + judge.answers.no + judge.answers.unsure} steps (${judge.answers.yes} yes, ${judge.answers.no} no, ${judge.answers.unsure} unsure).` : '', judge.notice ? ` ${judge.notice}` : ''))
 
     const thead = Dom.el('thead', {},
       Dom.el('tr', {}, ...W.columns.map((col) => Dom.el('th', { scope: 'col' }, col))))

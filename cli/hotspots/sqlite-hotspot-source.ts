@@ -1,3 +1,4 @@
+import { PathNormalizer } from './path-normalizer'
 import { Database } from 'bun:sqlite'
 
 import { TestStep } from '../trajectory/test-step'
@@ -23,6 +24,7 @@ interface Q3Row {
 export class SqliteHotspotSource implements HotspotSource {
   private readonly db: Database
   private readonly hasPrompt: boolean
+  private paths = new PathNormalizer('')
 
   constructor(dbPath: string) {
     this.db = new Database(dbPath, { readonly: true })
@@ -47,6 +49,7 @@ export class SqliteHotspotSource implements HotspotSource {
 
   tallies(caseName: string, sinceTs: number | null): SessionTally[] {
     const sessions = new Map<string, SessionTally>()
+    this.paths = new PathNormalizer(caseName)
     const params: (string | number)[] = sinceTs === null ? [caseName] : [caseName, sinceTs]
     const where = `s.case_name = ?${sinceTs === null ? '' : ' AND s.ts >= ?'}`
     this.touches(sessions, where, params)
@@ -65,6 +68,8 @@ export class SqliteHotspotSource implements HotspotSource {
       )
       .all(...params) as { session_id: string; path: string; n: number; ms: number; tok: number; edits: number }[]
     for (const r of rows) {
+      const path = this.paths.norm(r.path)
+      if (path === null) continue
       let session = sessions.get(r.session_id)
       if (!session) sessions.set(r.session_id, (session = { sessionId: r.session_id, files: new Map() }))
       const t = TallyFactory.tally()
@@ -73,7 +78,14 @@ export class SqliteHotspotSource implements HotspotSource {
       t.tokens = r.tok
       t.breakdown.edits.total = r.edits
       t.breakdown.edits.churn = Math.max(0, r.edits - 1)
-      session.files.set(r.path, t)
+      const old = session.files.get(path)
+      if (old) {
+        old.touches += t.touches
+        old.ms += t.ms
+        old.tokens += t.tokens
+        old.breakdown.edits.total += t.breakdown.edits.total
+        old.breakdown.edits.churn = Math.max(0, old.breakdown.edits.total - 1)
+      } else session.files.set(path, t)
     }
   }
 
@@ -87,7 +99,8 @@ export class SqliteHotspotSource implements HotspotSource {
       "OR (s.tool = 'Bash' AND s.cmd_head = 'git' AND s.cmd_sub IN ('revert', 'restore'))) ORDER BY s.ts, s.id",
     )
     for (const r of query.iterate(...params) as IterableIterator<Q2Row>) {
-      const tally = sessions.get(r.session_id)?.files.get(r.path)
+      const path = this.paths.norm(r.path)
+      const tally = path === null ? undefined : sessions.get(r.session_id)?.files.get(path)
       if (!tally) continue
       const isTest = TestStep.isTest(r.cmd_head, r.cmd_sub)
       const b = tally.breakdown
@@ -139,7 +152,7 @@ export class SqliteHotspotSource implements HotspotSource {
 
   private handle(session: SessionTally, rows: Q3Row[], pending: Set<string>): Set<string> {
     const first = rows[0]!
-    const paths = rows.map((r) => r.path).filter((p): p is string => p !== null)
+    const paths = rows.map((r) => (r.path === null ? null : this.paths.norm(r.path))).filter((p): p is string => p !== null)
     if (this.hasPrompt && first.prompt_tag === 'correction') {
       this.credit(session, first)
       return pending

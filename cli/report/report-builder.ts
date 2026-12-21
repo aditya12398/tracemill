@@ -241,6 +241,7 @@ export class ReportBuilder {
       active: judged?.kind ?? 'claude',
       activeLabel: judged === null ? 'Your Claude (Haiku)' : judged.name ?? 'Off',
       notice: judged?.notice ?? null,
+      answers: judged?.answers,
       localFound: null,
       tokensUsed: judged?.tokensUsed ?? 0,
       rows: [

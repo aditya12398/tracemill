@@ -56,6 +56,7 @@ export interface JudgeStatusSnapshot {
   tokensUsed: number
   /** why the AI check is off or incomplete; null when it ran fully */
   notice?: string | null
+  answers?: { yes: number; no: number; unsure: number }
 }
 
 export interface ReportHealth {

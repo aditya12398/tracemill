@@ -32,14 +32,14 @@ const settings = JudgeSettingsReader.from(undefined)
 const make = (env: Record<string, string> = {}) =>
   new ReportJudge({ env, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: store })
 
-test('takes the newest 5 steps of each task of this project only', () => {
-  expect(new ProjectJudgeJobs(db()).jobs('p').map((j) => j.step.id)).toEqual(['s7', 's6', 's5', 's4', 's3'])
+test('takes the newest 8 steps of each task of this project only', () => {
+  expect(new ProjectJudgeJobs(db()).jobs('p').map((j) => j.step.id)).toEqual(['s7', 's6', 's5', 's4', 's3', 's2', 's1', 's0'])
 })
 
 test('judges the jobs and reports who judged', async () => {
   calls.length = 0
   const out = await make().run(db(), 'p', settings)
-  expect([calls.length, out.judgeId, out.tokensUsed, out.notice]).toEqual([5, 'fake', 50, null])
+  expect([calls.length, out.judgeId, out.tokensUsed, out.notice]).toEqual([8, 'fake', 80, null])
 })
 
 test('never judges from inside a judge call', async () => {

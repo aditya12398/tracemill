@@ -44,6 +44,7 @@ export class ReportMarkdown {
       out.push(`- Grade: ${s.grade ?? '—'}`)
       out.push(`- Mode: ${s.mode}`)
       out.push(`- Judge: ${data.judge.activeLabel || data.judge.active}`)
+      if (data.judge.answers) { const x = data.judge.answers; out.push(`- AI check: ${x.yes + x.no + x.unsure} steps judged (${x.yes} yes, ${x.no} no, ${x.unsure} unsure)${data.judge.notice ? '. ' + data.judge.notice : ''}`) }
       out.push(`- Confidence: ${s.confidence} (${flags})`)
       out.push(`- Finished tasks: ${s.counts.finishedTotal} (in scope: ${s.counts.inScope})`)
       if (data.usualScore !== null) {
@@ -55,6 +56,7 @@ export class ReportMarkdown {
     } else {
       out.push('Not enough data yet.')
       out.push(`- Judge: ${data.judge.activeLabel || data.judge.active}`)
+      if (data.judge.answers) { const x = data.judge.answers; out.push(`- AI check: ${x.yes + x.no + x.unsure} steps judged (${x.yes} yes, ${x.no} no, ${x.unsure} unsure)${data.judge.notice ? '. ' + data.judge.notice : ''}`) }
     }
     out.push('')
 
@@ -68,7 +70,7 @@ export class ReportMarkdown {
         if (!a) continue
         const raw = a.raw === null ? '—' : a.raw.toFixed(2)
         const score = a.score === null ? `dropped (${a.dropped ?? 'no-data'})` : String(Math.round(a.score))
-        const weight = `${Math.round(a.weight * 100)}%`
+        const weight = `${Math.round(a.weight)}%`
         const refs = a.evidenceRefs.length > 0 ? `${a.evidenceRefs.length} refs` : '—'
         out.push(`| ${AXIS_LABELS[axisId]} | ${raw} | ${score} | ${weight} | ${a.trust} | ${refs} |`)
       }

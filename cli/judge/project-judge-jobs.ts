@@ -4,7 +4,7 @@ import type { JudgeJob } from './judge-runner'
 import { JudgeText } from './judge-text'
 
 const MAX = 200
-const PER_TASK = 5
+const PER_TASK = 8
 
 interface Row { id: string; session_id: string; task_id: string; stage: string; tool: string; cmd_head: string; cmd_sub: string; outcome: string }
 
