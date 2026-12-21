@@ -256,7 +256,6 @@ export class WorkFlowPage {
       const y = pos.get(step.id)!
       const isSelected = step.id === selectedId
       const isProblem = step.failed > 0 || step.level === 'high'
-      const barFill = step.level === 'high' ? 'var(--bad)' : step.level === 'middle' ? 'var(--yamabuki)' : 'var(--asagi)'
       const g = Dom.svg('g', {
         class: isSelected ? 'tm-flow-node selected' : 'tm-flow-node',
         'data-step-id': step.id,
@@ -279,15 +278,6 @@ export class WorkFlowPage {
         fill: isSelected ? 'var(--accent)' : isProblem ? 'var(--bad-fill)' : 'var(--node-fill)',
         stroke: isSelected ? 'var(--accent)' : isProblem ? 'var(--bad)' : 'var(--node-stroke)',
         'stroke-width': isSelected ? '2' : '1',
-      }))
-
-      g.appendChild(Dom.svg('rect', {
-        x: String(BOX_X),
-        y: String(y + 1),
-        width: '4',
-        height: String(BOX_H - 2),
-        rx: '2',
-        fill: isSelected ? 'var(--page)' : barFill,
       }))
 
       const title = Dom.svg('text', {
@@ -473,15 +463,14 @@ export class WorkFlowPage {
     Dom.el('div', {}, FLOW_WORDS.legendEdges),
     Dom.el('div', { style: 'display: flex; flex-wrap: wrap; align-items: center;' },
       FLOW_WORDS.legendBar,
-      dot('var(--asagi)', FLOW_WORDS.levels.low),
-      dot('var(--yamabuki)', FLOW_WORDS.levels.middle),
+      dot('var(--node-stroke)', FLOW_WORDS.levels.low),
       dot('var(--bad)', FLOW_WORDS.levels.high)))
   }
 
   private static renderSummaryPanel(data: WorkFlowData, stepNotFound: boolean, onOpenFull: () => void): HTMLElement {
     const panel = Dom.el('aside', {
       'data-evidence-meaning': 'flow-summary-panel',
-      style: 'background: var(--panel); border-left: 1px solid var(--hairline); padding: 16px 20px; display: flex; flex-direction: column; gap: 14px;',
+      style: 'background: transparent; border-left: 1px solid var(--hairline); padding: 4px 0 4px 24px; display: flex; flex-direction: column; gap: 14px;',
     })
 
     if (stepNotFound) {
