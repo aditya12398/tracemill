@@ -34,10 +34,10 @@ test('whole numbers and booleans', () => {
 })
 
 test('judge plans and what leaves the machine', () => {
-  for (const [args, opts] of [[['claude'], {}], [['agy'], {}], [['agy'], { model: 'gemini-hydrogen-low' }], [['local'], {}], [['local'], { model: 'Selene-1-Mini-Llama-3.1-8B' }]] as const) {
+  for (const [args, opts] of [[['claude'], {}], [['agy'], {}], [['agy'], { model: 'gemini-4-hydrogen-low' }], [['local'], {}], [['local'], { model: 'Selene-1-Mini-Llama-3.1-8B' }]] as const) {
     expect(plan('judge', [...args], opts).send).toBeNull()
   }
-  expect(plan('judge', ['agy']).summary).toBe('judge = agy (gemini-hydrogen-low)')
+  expect(plan('judge', ['agy']).summary).toBe('judge = agy (gemini-4-hydrogen-low)')
   const gemini = plan('judge', ['gemini'])
   expect(gemini.sets).toEqual([
     { path: ['judge', 'kind'], value: 'hosted' },

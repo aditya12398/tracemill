@@ -1,3 +1,4 @@
+import { ClaudeBinary } from './claude-binary'
 import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,7 +21,7 @@ export class ClaudeCaller implements ModelCaller {
   private readonly cwd: string
 
   constructor(options: { bin?: string; spawn?: SpawnFn; timeoutMs?: number; cwd?: string } = {}) {
-    this.bin = options.bin ?? 'claude'
+    this.bin = options.bin ?? new ClaudeBinary().path()
     this.spawn = options.spawn ?? Bun.spawn
     this.timeoutMs = options.timeoutMs ?? 60000
     this.cwd = options.cwd ?? join(tmpdir(), 'tracemill-judge')
@@ -28,7 +29,7 @@ export class ClaudeCaller implements ModelCaller {
 
   static async available(spawn: SpawnFn = Bun.spawn): Promise<boolean> {
     try {
-      const proc = spawn(['claude', '--version'], { stdout: 'ignore', stderr: 'ignore', stdin: 'ignore' })
+      const proc = spawn([new ClaudeBinary().path(), '--version'], { stdout: 'ignore', stderr: 'ignore', stdin: 'ignore' })
       let timer: ReturnType<typeof setTimeout> | undefined
       const slow = new Promise<number>((resolve) => { timer = setTimeout(() => resolve(-1), 5000) })
       const code = await Promise.race([proc.exited, slow])

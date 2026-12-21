@@ -122,7 +122,7 @@ Two features can call a model:
 | Harness / Provider | Command | Default fast model | Where it runs |
 | --- | --- | --- | --- |
 | Claude Code (CLI / VS Code) | `config judge claude` *(default)* | `haiku` | Your Claude (`claude -p`) |
-| Antigravity (`agy` CLI) | `config judge agy` | `gemini-hydrogen-low` | Your `agy` (`agy -p`) |
+| Antigravity (`agy` CLI) | `config judge agy` | `gemini-4-hydrogen-low` | Your `agy` (`agy -p`) |
 | Gemini API | `config judge gemini --confirm-send-data` | `gemini-2.5-flash` | Off-machine (`GEMINI_API_KEY`) |
 | DeepSeek API | `config judge deepseek --confirm-send-data` | `deepseek-chat` (`--model deepseek-flash`) | Off-machine (`DEEPSEEK_API_KEY`) |
 | Local open model | `config judge local` | Selene Mini 8B / Flow Judge 3.8B | This machine (Ollama / LM Studio) |

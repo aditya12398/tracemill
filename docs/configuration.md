@@ -57,7 +57,7 @@ The first 15 keys can be updated with `tracemill config <key> <value>` or `/trac
 
 Three settings send data off this machine: `judge hosted` (including `gemini` and `deepseek` presets), `judge endpoint`, and a `judge.url` that is not localhost. They print what is sent and where, and apply only in a terminal with `--confirm-send-data`.
 
-Default fast models per harness/provider: `claude` uses `haiku` (`claude -p`), `agy` uses `gemini-hydrogen-low` (`agy -p`), `gemini` uses `gemini-2.5-flash` (`GEMINI_API_KEY`), `deepseek` uses `deepseek-chat` (`DEEPSEEK_API_KEY`; override with `--model deepseek-flash`), and `local` uses an allowlisted Apache-2.0 model on Ollama or LM Studio.
+Default fast models per harness/provider: `claude` uses `haiku` (`claude -p`), `agy` uses `gemini-4-hydrogen-low` (`agy -p`), `gemini` uses `gemini-2.5-flash` (`GEMINI_API_KEY`), `deepseek` uses `deepseek-chat` (`DEEPSEEK_API_KEY`; override with `--model deepseek-flash`), and `local` uses an allowlisted Apache-2.0 model on Ollama or LM Studio.
 
 ## Commands
 
@@ -70,7 +70,7 @@ Registered inside Claude Code by `hooks/register.tsx`:
 | `/tracemill` | Print help and list every writable setting. |
 | `/tracemill <setting> <value>` | Change one allowed setting (same rules as `config`). |
 | `/tracemill judge claude` | Use your own Claude (Haiku, headless `claude -p`). |
-| `/tracemill judge agy` | Use your own Antigravity CLI (`gemini-hydrogen-low`, headless `agy -p`). |
+| `/tracemill judge agy` | Use your own Antigravity CLI (`gemini-4-hydrogen-low`, headless `agy -p`). |
 | `/tracemill judge local` | Use a local open model (Ollama or LM Studio; optional `--model NAME`). |
 | `/tracemill judge gemini` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
 | `/tracemill judge deepseek` | Refused in chat: prints the terminal command with `--confirm-send-data`. |

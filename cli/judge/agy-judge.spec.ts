@@ -9,7 +9,7 @@ import { JudgeChooser } from './judge-chooser'
 const step = { id: 's1', stage: 'Build', tool: 'Bash', cmd_head: 'bun', cmd_sub: 'test', outcome: 'ok' as const, files: [] }
 
 describe('AgyCaller & AgyJudge', () => {
-  test('defaults to gemini-hydrogen-low, passes prompt on stdin, and parses JSON result', async () => {
+  test('defaults to gemini-4-hydrogen-low, passes prompt on stdin, and parses JSON result', async () => {
     let seenArgv: string[] = []
     let seenStdin = ''
     const spawn = ((argv: string[], opts: { stdin: Blob }) => {
@@ -25,7 +25,7 @@ describe('AgyCaller & AgyJudge', () => {
 
     const judge = new AgyJudge({ spawn })
     expect([judge.id, judge.kind, judge.name, judge.runsWhere]).toEqual([
-      'agy:gemini-hydrogen-low',
+      'agy:gemini-4-hydrogen-low',
       'agy',
       'Gemini Hydrogen (your agy)',
       'your agy',
@@ -34,7 +34,7 @@ describe('AgyCaller & AgyJudge', () => {
     expect(res.verdict).toBe('yes')
     expect(res.tokens).toBe(50)
     expect(seenArgv).toContain('-p')
-    expect(seenArgv).toContain('gemini-hydrogen-low')
+    expect(seenArgv).toContain('gemini-4-hydrogen-low')
     expect(seenArgv).toContain('--disable-slash-commands')
     expect(seenArgv).toContain('--no-server')
     expect(seenArgv.join(' ')).not.toContain('fix login test')

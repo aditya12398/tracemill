@@ -6,7 +6,7 @@ export interface HostedJudgePreset {
   label: string
 }
 
-export const AGY_DEFAULT_MODEL = 'gemini-hydrogen-low'
+export const AGY_DEFAULT_MODEL = 'gemini-4-hydrogen-low'
 
 export const HOSTED_JUDGE_PRESETS: Record<'gemini' | 'deepseek', HostedJudgePreset> = {
   gemini: {

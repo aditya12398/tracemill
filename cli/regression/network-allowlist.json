@@ -118,5 +118,15 @@
     "file": "cli/report/client/words/score-words.ts",
     "pattern": "https://",
     "reason": "URL scheme validation/text constant only; no network call."
+  },
+  {
+    "file": "hooks/process/settings/judge-presets.ts",
+    "pattern": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "reason": "Opt-in hosted judge preset; sends data only after --confirm-send-data"
+  },
+  {
+    "file": "hooks/process/settings/judge-presets.ts",
+    "pattern": "https://api.deepseek.com/v1",
+    "reason": "Opt-in hosted judge preset; sends data only after --confirm-send-data"
   }
 ]
