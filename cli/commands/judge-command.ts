@@ -129,7 +129,7 @@ export class JudgeCommand {
     return 0
   }
 
-  private static async settings(env: CliEnv): Promise<JudgeSettings> {
+  static async settings(env: CliEnv): Promise<JudgeSettings> {
     try {
       const text = await env.files.read(`${env.pipelineDir}/process-config.json`)
       if (text !== null) {

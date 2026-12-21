@@ -24,7 +24,7 @@ The first 15 keys can be updated with `tracemill config <key> <value>` or `/trac
 
 | Key | Default | Effect |
 |---|---|---|
-| `judge` | `claude` | Judge backend: `claude`, `agy`, `gemini`, `deepseek`, `local`, `hosted`, or `endpoint`. Off-machine options (`gemini`, `deepseek`, `hosted`, `endpoint`) are terminal-only with `--confirm-send-data`. |
+| `judge` | `claude` | Judge backend: `claude`, `agy`, `gemini`, `deepseek`, `local`, `hosted`, or `endpoint`. Off-machine options (`agy`, `gemini`, `deepseek`, `hosted`, `endpoint`) are terminal-only with `--confirm-send-data`. |
 | `judge.budgetTokens` | `100000` | Most tokens the AI check judge may use per build (whole number, 0 to 10,000,000). |
 | `judge.keyEnv` | none | Name of the environment variable holding the judge API key (capitals, digits and `_`, starting with a capital). Key value is never stored. |
 | `judge.model` | none | Optional judge model name (letters, digits and `. _ : / -`). |
@@ -70,7 +70,7 @@ Registered inside Claude Code by `hooks/register.tsx`:
 | `/tracemill` | Print help and list every writable setting. |
 | `/tracemill <setting> <value>` | Change one allowed setting (same rules as `config`). |
 | `/tracemill judge claude` | Use your own Claude (Haiku, headless `claude -p`). |
-| `/tracemill judge agy` | Use your own Antigravity CLI (`gemini-4-hydrogen-low`, headless `agy -p`). |
+| `config judge agy --confirm-send-data` | Terminal only. Use your own Antigravity CLI (`gemini-4-hydrogen-low`); steps go to Google. |
 | `/tracemill judge local` | Use a local open model (Ollama or LM Studio; optional `--model NAME`). |
 | `/tracemill judge gemini` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
 | `/tracemill judge deepseek` | Refused in chat: prints the terminal command with `--confirm-send-data`. |

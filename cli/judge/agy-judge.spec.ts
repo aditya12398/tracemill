@@ -65,11 +65,11 @@ describe('AgyCaller & AgyJudge', () => {
   })
 
   test('JudgeChooser picks AgyJudge only when kind is agy', async () => {
-    const picked = await new JudgeChooser({ agyAvailable: async () => true }).choose(JudgeSettingsReader.from({ kind: 'agy', model: 'gemini-hydrogen-medium' }))
+    const picked = await new JudgeChooser({ agyAvailable: async () => true }).choose(JudgeSettingsReader.from({ kind: 'agy', sendConsent: 'agy', model: 'gemini-hydrogen-medium' }))
     expect(picked.judge).toBeInstanceOf(AgyJudge)
     expect(picked.judge?.id).toBe('agy:gemini-hydrogen-medium')
 
-    const missing = await new JudgeChooser({ agyAvailable: async () => false }).choose(JudgeSettingsReader.from({ kind: 'agy' }))
+    const missing = await new JudgeChooser({ agyAvailable: async () => false }).choose(JudgeSettingsReader.from({ kind: 'agy', sendConsent: 'agy' }))
     expect(missing.judge).toBeNull()
     expect(missing.reason).toContain('agy command')
   })

@@ -2,6 +2,10 @@
 
 Your logs stay on your machine. The only network calls Tracemill can make are the AI check to the judge you choose (default: your own Claude) and one optional setup call on first use.
 
+## AI check
+
+Every report build sends a short description of recent steps (stage, tool, command head, file paths, outcome, goal) to your own Claude. Nothing goes to Google through agy unless you run `config judge agy --confirm-send-data`.
+
 ## The one setup call
 
 On first use Tracemill asks whether Claude Haiku may read your instruction files to learn how you name the stages of your work. If you say yes, these files are sent once to the Anthropic API through your Claude Code session:

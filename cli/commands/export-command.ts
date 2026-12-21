@@ -65,6 +65,7 @@ export class ExportCommand {
       cliPath: join(import.meta.dir, '..', 'main.ts'),
       eventsRoot: env.eventsRoot,
       pipelineDir: env.pipelineDir,
+      judgeRun: env.judgeRun,
     }
     if (format === 'html') {
       await ReportExporter.writeHtml(env, path, input)

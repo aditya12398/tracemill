@@ -74,6 +74,7 @@ export class ReportCommand {
       cliPath,
       eventsRoot: env.eventsRoot,
       pipelineDir: env.pipelineDir,
+      judgeRun: env.judgeRun,
     })
     await env.files.write(path, html)
     env.out(`wrote ${path}`)

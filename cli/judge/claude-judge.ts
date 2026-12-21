@@ -6,7 +6,9 @@ import { RubricJudge } from './rubric-judge'
 export class ClaudeJudge implements JudgeAdapter {
   readonly id = 'claude-haiku'
   readonly kind = 'claude'
-  readonly name = 'Claude Haiku (your Claude)'
+  readonly name = process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL
+    ? `${process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL} (your Claude)`
+    : 'Claude Haiku (your Claude)'
   readonly licence = 'Anthropic terms (your plan)'
   readonly runsWhere = 'your Claude'
   private readonly rubric: RubricJudge

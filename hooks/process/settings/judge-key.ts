@@ -26,8 +26,8 @@ export class JudgeKey implements ConfigKey {
           sets.push({ path: ['judge', 'model'], value: JudgeModelKey.check(options.model) })
         }
         return {
-          sets: [{ path: ['judge', 'kind'], value: 'agy' }, ...sets],
-          send: null,
+          sets: [{ path: ['judge', 'kind'], value: 'agy' }, { path: ['judge', 'sendConsent'], value: 'agy' }, ...sets],
+          send: 'Your recorded steps (tool, command head, file paths, goal) will go to Google through your agy.',
           summary: `judge = agy (${options.model ?? AGY_DEFAULT_MODEL})`,
         }
       }

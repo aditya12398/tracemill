@@ -2,6 +2,12 @@
 
 All notable changes to Tracemill are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 0.9.0-beta.2
+
+- The AI check now runs on every report build and its answers are cached. It stops starting new calls after 20 seconds or at the token budget, and later builds continue.
+- agy is used only after `config judge agy --confirm-send-data`. Anyone who set it on beta.1 must run that again.
+- VS Code users: the judge finds Claude inside the editor extension. The agy default model is `gemini-4-hydrogen-low`.
+
 ## [0.9.0-beta.1] - 2026-12-21
 
 ### Added

@@ -52,7 +52,7 @@ export class AgyCaller implements ModelCaller {
     const payload = `${JudgeRubric.SYSTEM}\n\n${prompt}`
     let proc: ReturnType<SpawnFn>
     try {
-      proc = this.spawn(argv, { stdin: new Blob([payload]), stdout: 'pipe', stderr: 'pipe', cwd: this.cwd, env: process.env })
+      proc = this.spawn(argv, { stdin: new Blob([payload]), stdout: 'pipe', stderr: 'pipe', cwd: this.cwd, env: { ...process.env, TRACEMILL_JUDGE: '1' } })
     } catch (e) {
       if ((e as { code?: string }).code === 'ENOENT') throw new JudgeUnavailable('the agy command was not found on this machine')
       throw new JudgeUnavailable(`agy could not be started: ${JudgeText.clean(e instanceof Error ? e.message : String(e))}`)

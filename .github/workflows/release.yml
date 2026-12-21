@@ -35,6 +35,6 @@ jobs:
       - name: Verify tarball contents
         run: npm pack --dry-run
       - name: Publish to npm with provenance
-        run: npm publish --provenance --access public
+        run: npm publish --provenance --access public --tag ${{ contains(github.ref_name, '-') && 'beta' || 'latest' }}
         # env:
         #   NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

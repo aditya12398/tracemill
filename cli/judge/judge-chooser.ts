@@ -13,7 +13,7 @@ import type { FetchFn } from './openai-caller'
 
 export interface JudgeChoice { judge: JudgeAdapter | null; reason: string; offer: FoundModel | null }
 
-const NO_CLAUDE = 'Claude is not available on this machine (the claude command was not found), so the AI check is off'
+const NO_CLAUDE = 'Claude is not available on this machine (the claude command was not found), so the AI check is off (agy users can allow it with: config judge agy --confirm-send-data)'
 const NO_AGY = 'agy is not available on this machine (the agy command was not found), so the AI check is off'
 
 /** Picks the judge from the settings. Checks only that one can be built; the first real call may still be unavailable. No silent fall-back to another judge. */
@@ -49,6 +49,7 @@ export class JudgeChooser {
       return { judge: new ClaudeJudge({ spawn: this.spawn }), reason: `${s.kind === null ? 'default' : 'configured'}: your Claude (Haiku)` }
     }
     if (s.kind === 'agy') {
+      if (s.agyConsent !== true) return { judge: null, reason: 'agy sends your steps to Google; to allow it run: config judge agy --confirm-send-data' }
       if (!(await this.agyAvailable())) return { judge: null, reason: NO_AGY }
       const judge = new AgyJudge({ model: s.model ?? undefined, spawn: this.spawn })
       return { judge, reason: `configured: ${judge.name}` }

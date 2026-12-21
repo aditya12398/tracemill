@@ -1,6 +1,6 @@
 {
   "name": "tracemill",
-  "version": "0.9.0-beta.1",
+  "version": "0.9.0-beta.2",
   "description": "Local telemetry for coding harnesses. Records Claude Code sessions and draws them as a process graph.",
   "license": "MIT",
   "bin": {

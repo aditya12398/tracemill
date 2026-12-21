@@ -18,6 +18,9 @@ import { ScopeMeasurer } from '../score/scope-measurer'
 import type { ScoreResult } from '../score/score-result'
 import { ScoreRunner } from '../score/score-runner'
 import type { CurveAnchorRow, ScoreStore } from '../score/score-store'
+import { JudgeRubric } from '../judge/judge-rubric'
+import type { GoalCheckSource } from '../score/goal-check-source'
+import { SqliteGoalCheckSource } from '../score/sqlite-goal-check-source'
 import { SqliteMeasureSource } from '../score/sqlite-measure-source'
 import { TASK_MODES, type TaskMode } from '../score/task-mode'
 import { WeekKey } from '../score/week-key'
@@ -144,6 +147,10 @@ export class ReportBuilder {
     const evidenceRefs = new Set<string>()
     let evidenceAudit: ReportData['evidenceAudit'] = { shown: 0, total: 0, missing: [] }
 
+    const judged = input.judgeRun !== undefined && input.dbPath && existsSync(input.dbPath)
+      ? await input.judgeRun(input.dbPath, input.caseName)
+      : null
+
     if (input.dbPath && existsSync(input.dbPath)) {
       try {
         const sizeBytes = statSync(input.dbPath).size
@@ -192,7 +199,7 @@ export class ReportBuilder {
             for (const r of m.evidenceRefs ?? []) evidenceRefs.add(r)
           }
 
-          const scored = ReportBuilder.collectScores(input.dbPath, input.caseName, events, input.config, input.generatedAt, resolveRef)
+          const scored = ReportBuilder.collectScores(input.dbPath, input.caseName, events, input.config, input.generatedAt, resolveRef, judged?.judgeId ?? null)
           score = scored.score
           for (const m of TASK_MODES) scoresByMode[m] = scored.scoresByMode[m]
           scoresByScope.session = scored.scoresByScope.session
@@ -231,13 +238,14 @@ export class ReportBuilder {
 
     const loaded = new BenchmarkLoader().load()
     const judge: JudgeStatusSnapshot = {
-      active: 'claude',
-      activeLabel: 'Your Claude (Haiku)',
+      active: judged?.kind ?? 'claude',
+      activeLabel: judged === null ? 'Your Claude (Haiku)' : judged.name ?? 'Off',
+      notice: judged?.notice ?? null,
       localFound: null,
-      tokensUsed: 0,
+      tokensUsed: judged?.tokensUsed ?? 0,
       rows: [
         { id: 'local', name: 'Local open model', subtitle: 'Selene Mini 8B or Flow Judge 3.8B, through Ollama or LM Studio', licence: 'Apache-2.0', runsWhere: 'Your machine. Nothing leaves it.', cost: 'Free. Slower.', testedRight: null, testedOf: 30 },
-        { id: 'claude', name: 'Your Claude', subtitle: 'Haiku by default, Sonnet to explain', licence: 'Your Claude plan', runsWhere: 'Your steps go to Anthropic, as in normal use.', cost: 'About 14k tokens per 4 sessions.', testedRight: null, testedOf: 30 },
+        { id: 'claude', name: 'Your Claude', subtitle: 'Haiku by default', licence: 'Your Claude plan', runsWhere: 'Your steps go to Anthropic, as in normal use.', cost: 'About 14k tokens per 4 sessions.', testedRight: null, testedOf: 30 },
         { id: 'hosted', name: 'Hosted decision judge', subtitle: 'JEV or another vendor judge, with your own key', licence: 'Vendor terms', runsWhere: 'Step text goes to the vendor. Opt in.', cost: 'Vendor price. Fast.', testedRight: null, testedOf: 30 },
         { id: 'endpoint', name: 'Your own endpoint', subtitle: 'Any OpenAI-compatible server', licence: 'Your choice', runsWhere: 'Where you point it.', cost: 'Yours.', testedRight: null, testedOf: 30 },
       ],
@@ -283,6 +291,7 @@ export class ReportBuilder {
     config: ReportBuildInput['config'],
     now: number,
     resolveRef: (stepId: string) => string | null,
+    judgeId: string | null,
   ): {
     score: ScoreResult | null
     scoresByMode: Record<TaskMode, ScoreResult | null>
@@ -294,13 +303,16 @@ export class ReportBuilder {
     const scoresByScope: ReportData['scoresByScope'] = { session: {}, week: {}, project: {}, path: {}, task: {} }
     const evidenceRefs: string[] = []
     const source = new SqliteMeasureSource(dbPath)
+    let goals: (GoalCheckSource & { close(): void }) | undefined
     try {
       const projectScope = { kind: 'project' as const, id: caseName }
       const projectTasks = source.tasksInScope(projectScope)
       if (projectTasks.length === 0) return { score: null, scoresByMode, scoresByScope, usualScore: null, evidenceRefs }
 
       const handcheck = { passed: () => true }
-      const goals = { judgeId: () => null, verdictsFor: () => null }
+      goals = judgeId === null
+        ? { judgeId: () => null, verdictsFor: () => null, close: () => {} }
+        : new SqliteGoalCheckSource(dbPath, judgeId, JudgeRubric.VERSION)
       const store = new InMemoryScoreStore()
       const runner = new ScoreRunner(source, ScopeMeasurer.standard(source, handcheck, goals).measures, store, {
         smallSampleBelow: 5,
@@ -389,6 +401,7 @@ export class ReportBuilder {
       return { score, scoresByMode, scoresByScope, usualScore, evidenceRefs }
     } finally {
       source.close()
+      goals?.close()
     }
   }
 

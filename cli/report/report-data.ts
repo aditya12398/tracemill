@@ -1,3 +1,4 @@
+import type { ReportJudgeOutcome } from '../judge/report-judge'
 import type { AppliedRule } from '../../hooks/process/analysis/rule-effect'
 import type { ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
@@ -53,6 +54,8 @@ export interface JudgeStatusSnapshot {
   localFound: string | null
   rows: JudgeDisplayRow[]
   tokensUsed: number
+  /** why the AI check is off or incomplete; null when it ran fully */
+  notice?: string | null
 }
 
 export interface ReportHealth {
@@ -72,6 +75,8 @@ export interface ReportDbStats {
 }
 
 export interface ReportBuildInput {
+  /** runs the AI check before scoring; absent in tests and the demo, which never call a model */
+  judgeRun?: (dbPath: string, caseName: string) => Promise<ReportJudgeOutcome>
   caseName: string
   periodLabel: string
   dbPath: string

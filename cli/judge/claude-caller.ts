@@ -49,7 +49,7 @@ export class ClaudeCaller implements ModelCaller {
     ]
     let proc: ReturnType<SpawnFn>
     try {
-      proc = this.spawn(argv, { stdin: new Blob([prompt]), stdout: 'pipe', stderr: 'pipe', cwd: this.cwd, env: process.env })
+      proc = this.spawn(argv, { stdin: new Blob([prompt]), stdout: 'pipe', stderr: 'pipe', cwd: this.cwd, env: { ...process.env, TRACEMILL_JUDGE: '1' } })
     } catch (e) {
       if ((e as { code?: string }).code === 'ENOENT') throw new JudgeUnavailable('the claude command was not found on this machine')
       throw new JudgeUnavailable(`claude could not be started: ${JudgeText.clean(e instanceof Error ? e.message : String(e))}`)

@@ -22,6 +22,7 @@ import { RestoreCommand } from './commands/restore-command'
 import { SamplesCommand } from './commands/samples-command'
 import { ProposalsCommand } from './commands/proposals-command'
 import { ViewCommand } from './commands/view-command'
+import { ReportJudge } from './judge/report-judge'
 import { ReportCommand } from './commands/report-command'
 import { StatusCacheCommand } from './commands/status-cache-command'
 import { BaselinesCommand } from './commands/baselines-command'
@@ -159,6 +160,7 @@ function viewerEnv(args: string[]): CliEnv {
     sessionNames: (ids) => new SessionNames(`${home}/.claude/projects`).read(ids),
     sessionBranches: (ids) => new SessionNames(`${home}/.claude/projects`).branches(ids),
     readLine: readStdinLine,
+    judgeRun: async (dbPath, caseName) => new ReportJudge().run(dbPath, caseName, await JudgeCommand.settings({ pipelineDir, files: new NodeFileStore() } as CliEnv)),
   }
 }
 

@@ -9,7 +9,7 @@ export interface JudgeRunReport {
   skipped: number
   tokensUsed: number
   budget: number
-  stopped: 'none' | 'budget' | 'unavailable'
+  stopped: 'none' | 'budget' | 'time' | 'unavailable'
   /** plain text for the report and the terminal; null when nothing to say */
   notice: string | null
 }

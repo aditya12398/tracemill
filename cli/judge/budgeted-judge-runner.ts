@@ -13,6 +13,7 @@ export class BudgetedJudgeRunner implements JudgeRunner {
     private readonly store: JudgeStore,
     private readonly budgetTokens: number,
     private readonly rubricVersion: number = JudgeRubric.VERSION,
+    private readonly outOfTime: () => boolean = () => false,
   ) {}
 
   async run(jobs: JudgeJob[]): Promise<JudgeRunReport> {
@@ -32,6 +33,11 @@ export class BudgetedJudgeRunner implements JudgeRunner {
       if (hit !== null) {
         results.set(step.id, { verdict: hit.verdict, reason: hit.reason, tokens: hit.tokens })
         report.cached++
+        continue
+      }
+      if (this.outOfTime()) {
+        report.skipped++
+        report.stopped = 'time'
         continue
       }
       if (report.tokensUsed >= this.budgetTokens) {
@@ -68,6 +74,7 @@ export class BudgetedJudgeRunner implements JudgeRunner {
 
   private notice(r: JudgeRunReport, unavailable: string): string | null {
     if (r.stopped === 'unavailable') return `AI check is off: ${unavailable}. The rest of the report is unchanged.`
+    if (r.stopped === 'time') return `AI check ran out of time for this build: ${r.skipped} steps are left for the next build.`
     if (r.stopped === 'budget') {
       return `AI check stopped: this build's budget of ${r.budget} tokens is used up. ${r.skipped} steps were not judged, so the AI-judged parts of the score leave them out. Raise it with: config judge.budgetTokens <number>.`
     }

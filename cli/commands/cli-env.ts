@@ -1,3 +1,4 @@
+import type { ReportJudgeOutcome } from '../judge/report-judge'
 import type { FileStore } from '../../hooks/process/file-store'
 
 export interface CliEnv {
@@ -13,4 +14,6 @@ export interface CliEnv {
   sessionBranches?: (ids: string[]) => Promise<Record<string, string>>
   /** One line of input; null at EOF. Absent means no interactive input. */
   readLine?: () => Promise<string | null>
+  /** the AI check run on every report build */
+  judgeRun?: (dbPath: string, caseName: string) => Promise<ReportJudgeOutcome>
 }

@@ -87,6 +87,7 @@ export class ViewCommand {
       cliPath,
       eventsRoot: env.eventsRoot,
       pipelineDir: env.pipelineDir,
+      judgeRun: env.judgeRun,
     }
     await ReportExporter.writeHtml(env, path, input)
     env.out(`wrote ${path}`)

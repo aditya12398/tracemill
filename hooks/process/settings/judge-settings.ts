@@ -10,6 +10,8 @@ export interface JudgeSettings {
   keyEnv: string | null
   model: string | null
   budgetTokens: number
+  /** the user agreed to send steps through their agy to Google; off unless set */
+  agyConsent?: boolean
 }
 
 /** Reads the `judge` block of the config file. Never throws; anything wrong falls back. */
@@ -27,6 +29,7 @@ export class JudgeSettingsReader {
       url: typeof o.url === 'string' ? JudgeSettingsReader.url(o.url) : null,
       keyEnv: typeof o.keyEnv === 'string' && JudgeKeyEnvKey.isValid(o.keyEnv) ? o.keyEnv : null,
       model,
+      agyConsent: o.sendConsent === 'agy',
       budgetTokens: typeof b === 'number' && Number.isInteger(b) && b >= 0 && b <= 10000000 ? b : JudgeSettingsReader.DEFAULT_BUDGET,
     }
   }
