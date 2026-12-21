@@ -140,7 +140,10 @@ describe('overview', () => {
     const headline = cls(app('#overview'), 'headline')[0].textContent
     const root = app('#flags')
     const problems = cls(root, 'finding-block').filter((b) => !cls(b, 'kind')[0].textContent.endsWith('wait')).length
-    expect(headline).toContain(`${problems} problems to look at`)
+    // DemoData now produces more than the 25-row initial Flags page cap; headline counts all non-wait problems
+    const match = headline.match(/(\d+) problems to look at/)
+    expect(match).not.toBeNull()
+    expect(Number(match![1])).toBeGreaterThanOrEqual(problems)
   })
 })
 

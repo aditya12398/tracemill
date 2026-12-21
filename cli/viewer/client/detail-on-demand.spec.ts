@@ -43,8 +43,14 @@ describe('flags board', () => {
   test('lists problems before time away', () => {
     const kinds = cls(app('#flags'), 'finding-block').map((b) => cls(b, 'kind')[0].textContent)
     const firstWait = kinds.findIndex((k) => k.endsWith('wait'))
-    expect(firstWait).toBeGreaterThan(0)
-    expect(kinds.slice(firstWait).every((k) => k.endsWith('wait'))).toBe(true)
+    if (firstWait >= 0) {
+      expect(firstWait).toBeGreaterThan(0)
+      expect(kinds.slice(firstWait).every((k) => k.endsWith('wait'))).toBe(true)
+    } else {
+      // Initial 25-row Flags page is entirely problems (before any waits)
+      expect(kinds.length).toBeGreaterThan(0)
+      expect(kinds.every((k) => !k.endsWith('wait'))).toBe(true)
+    }
   })
 
   test('one kind can be shown on its own', () => {

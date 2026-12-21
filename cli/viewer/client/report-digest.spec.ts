@@ -14,10 +14,10 @@ describe('report summary', () => {
   const s = ReportSummary.of(demo)
 
   test('counts what a reader asks first', () => {
-    expect(s.sessions).toBe(4)
-    expect(s.tasks).toBe(11)
+    expect(s.sessions).toBe(6)
+    expect(s.tasks).toBe(26)
     expect(s.corrections.length).toBe(3)
-    expect(s.commits).toBe(6)
+    expect(s.commits).toBe(23)
     expect(s.failed).toBeGreaterThan(0)
     expect(s.failed).toBeLessThan(s.toolCalls)
   })
@@ -73,7 +73,7 @@ describe('report digest', () => {
   })
 
   test('says when it covers only part of the log', () => {
-    expect(ReportDigest.markdown({ ...demo, log: demo.events, events: demo.events.slice(0, 20) })).toContain('Filtered: 20 of 140 events.')
+    expect(ReportDigest.markdown({ ...demo, log: demo.events, events: demo.events.slice(0, 20) })).toContain(`Filtered: 20 of ${demo.events.length} events.`)
   })
 
   test('stays small for a long log', () => {

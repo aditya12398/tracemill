@@ -38,7 +38,7 @@ describe('overview', () => {
 
   test('opens with one sentence and the numbers behind it', () => {
     const root = app()
-    expect(cls(root, 'headline')[0].textContent).toContain('11 tasks over 4 sessions')
+    expect(cls(root, 'headline')[0].textContent).toContain('26 tasks over 6 sessions')
     expect(cls(root, 'figure').map((f) => cls(f, 'figure-label')[0].textContent)).toEqual(['active', 'prompts', 'corrections', 'commits', 'steps failed', 'output tokens'])
   })
 
@@ -48,7 +48,7 @@ describe('overview', () => {
     expect(cls(root, 'stage-row').length).toBeGreaterThan(3)
     expect(cls(root, 'attention').length).toBeGreaterThan(0)
     expect(cls(root, 'attention').length).toBeLessThanOrEqual(5)
-    expect(cls(root, 'journey').length).toBe(4)
+    expect(cls(root, 'journey').length).toBe(6)
   })
 
   test('an item needing attention leads to that finding on the Flags tab', () => {
