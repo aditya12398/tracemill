@@ -141,15 +141,18 @@ export class ReportShell {
       }
     })
 
+    const pageHost = Dom.el('div', { class: 'tm-page-host' })
+    content.appendChild(pageHost)
+
     if (data.events.length === 0 && route.tab !== 'settings') {
-      if (registry?.firstRun) registry.firstRun(content, ctx)
-      else content.appendChild(Dom.el('p', { class: 'tm-placeholder' }, 'Nothing recorded for this project yet'))
+      if (registry?.firstRun) registry.firstRun(pageHost, ctx)
+      else pageHost.appendChild(Dom.el('p', { class: 'tm-placeholder' }, 'Nothing recorded for this project yet'))
       return
     }
 
     const renderer = registry?.get(route.tab, route.section)
-    if (renderer) renderer(content, ctx)
-    else content.appendChild(Dom.el('p', { class: 'tm-placeholder' }, `${route.tab} · ${route.section}`))
+    if (renderer) renderer(pageHost, ctx)
+    else pageHost.appendChild(Dom.el('p', { class: 'tm-placeholder' }, `${route.tab} · ${route.section}`))
   }
 
   private static effectiveSection(tab: ReportTab, section: string): string {
