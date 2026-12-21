@@ -9,7 +9,10 @@ export interface TaskFacts {
   typeTag: string
   started: number
   ended: number
+  /** the task counts toward the score: it reached a verified end, or it was real work (3+ steps) */
   finished: boolean
+  /** reached a verified end (commit, or tests passing after the last failure); absent means yes */
+  verified?: boolean
   outcome: 'corrected' | 'failing' | 'committed' | 'none'
   /** task.step_count */
   steps: number

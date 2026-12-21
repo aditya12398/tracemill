@@ -12,6 +12,9 @@ const MAX_EVIDENCE = 20
 const WEEK_MS = 7 * 86_400_000
 const SEP = '\u001f'
 
+/** a task with fewer tool calls than this is a question, not work, and is not scored */
+const MIN_REAL_STEPS = 3
+
 interface TaskRow {
   id: string; session_id: string; task_id: string; project: string; type_tag: string; mode: string; outcome: string
   started: number; ended: number; finished: number; step_count: number; failed_steps: number; tokens_in: number; tokens_out: number
@@ -159,7 +162,7 @@ export class SqliteMeasureSource implements MeasureSource {
       const tr = tests.get(k)
       return {
         taskId: r.id, sessionId: r.session_id, project: r.project, mode: MODES[r.mode] ?? 'build', typeTag: r.type_tag,
-        started: r.started, ended: r.ended, finished: r.finished === 1, outcome: r.outcome as TaskFacts['outcome'],
+        started: r.started, ended: r.ended, finished: r.finished === 1 || r.step_count >= MIN_REAL_STEPS, verified: r.finished === 1, outcome: r.outcome as TaskFacts['outcome'],
         steps: r.step_count, failedSteps: r.failed_steps, repeatedSteps: repeated.get(k) ?? 0, unfocusedSteps: a?.unfocused ?? 0,
         tokens: r.tokens_in + r.tokens_out, durationMs: r.active_ms, corrections: r.corrections,
         permissionPrompts: a?.perm ?? 0, questions: a?.questions ?? 0, reverts: a?.reverts ?? 0,

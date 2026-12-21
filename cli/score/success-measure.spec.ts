@@ -37,3 +37,9 @@ test('empty and all-unfinished input give null raw, not enough', () => {
     expect(m.measure(input, ctx)).toEqual({ axis: 'success', raw: null, n: 0, trust: 'counted', evidenceRefs: [], enough: false, judgeId: null })
   }
 })
+
+test('work with no result to check (not verified, nothing committed) is left out, not scored 0', () => {
+  expect(m.taskValue(task({ outcome: 'none', verified: false }), ctx)).toBeNull()
+  expect(m.taskValue(task({ outcome: 'failing', verified: false }), ctx)).toBe(0)
+  expect(m.taskValue(task({ outcome: 'committed', verified: false }), ctx)).toBe(1)
+})

@@ -134,3 +134,12 @@ test('task.mode written by the indexer as a label maps to the score mode', () =>
   expect(s.finishedTasks('fix').map((t) => t.taskId)).toEqual(['m1/T'])
   s.close()
 })
+
+test('real work (3+ steps) counts even when it did not finish; a question does not', () => {
+  m.task({ session: 'sd', task: 'T-1', project: 'p3', mode: 'research', outcome: 'none', finished: 0, started: MON + 10, ended: MON + 20, steps: 5 })
+  m.task({ session: 'sd', task: 'T-2', project: 'p3', mode: 'research', outcome: 'none', finished: 0, started: MON + 30, ended: MON + 40, steps: 1 })
+  const src = new SqliteMeasureSource(m.path)
+  const tasks = src.tasksInScope({ kind: 'project', id: 'p3' })
+  expect(tasks.map((t) => [t.finished, t.verified])).toEqual([[true, false], [false, false]])
+  src.close()
+})
