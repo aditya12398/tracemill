@@ -133,7 +133,7 @@ export class ReportBuilder {
     let dbStats: ReportDbStats | null = null
     let score: ScoreResult | null = null
     const scoresByMode: Record<TaskMode, ScoreResult | null> = { build: null, fix: null, research: null, ops: null }
-    const scoresByScope: { session: Record<string, ScoreResult | null>; week: Record<string, ScoreResult | null> } = { session: {}, week: {} }
+    const scoresByScope: ReportData['scoresByScope'] = { session: {}, week: {}, project: {}, task: {} }
     let usualScore: number | null = null
     let failureModes: FailureModeSummary[] = []
     const evidenceRefs = new Set<string>()
@@ -192,6 +192,8 @@ export class ReportBuilder {
           for (const m of TASK_MODES) scoresByMode[m] = scored.scoresByMode[m]
           scoresByScope.session = scored.scoresByScope.session
           scoresByScope.week = scored.scoresByScope.week
+          scoresByScope.project = scored.scoresByScope.project
+          scoresByScope.task = scored.scoresByScope.task
           usualScore = scored.usualScore
           for (const r of scored.evidenceRefs) evidenceRefs.add(r)
 
@@ -277,12 +279,12 @@ export class ReportBuilder {
   ): {
     score: ScoreResult | null
     scoresByMode: Record<TaskMode, ScoreResult | null>
-    scoresByScope: { session: Record<string, ScoreResult | null>; week: Record<string, ScoreResult | null> }
+    scoresByScope: ReportData['scoresByScope']
     usualScore: number | null
     evidenceRefs: string[]
   } {
     const scoresByMode: Record<TaskMode, ScoreResult | null> = { build: null, fix: null, research: null, ops: null }
-    const scoresByScope: { session: Record<string, ScoreResult | null>; week: Record<string, ScoreResult | null> } = { session: {}, week: {} }
+    const scoresByScope: ReportData['scoresByScope'] = { session: {}, week: {}, project: {}, task: {} }
     const evidenceRefs: string[] = []
     const source = new SqliteMeasureSource(dbPath)
     try {
@@ -322,6 +324,12 @@ export class ReportBuilder {
         }
       }
 
+      const projectIds = [...new Set([caseName, ...source.finishedTasks().map((t) => t.project).filter(Boolean)])]
+      for (const pid of projectIds) {
+        const res = pid === caseName ? score : runner.run({ kind: 'project', id: pid })
+        if (scoresByScope.project) scoresByScope.project[pid] = res
+      }
+
       const sessionIds = [...new Set(events.map((e) => e.session_id))]
       for (const sid of sessionIds) {
         const sTasks = source.tasksInScope({ kind: 'session', id: sid })
@@ -337,6 +345,11 @@ export class ReportBuilder {
           scoresByScope.week[wid] = res
           if (res.composite !== null) weekComposites.push(res.composite)
         }
+      }
+
+      const recentTasks = [...projectTasks].sort((a, b) => b.started - a.started).slice(0, 100)
+      for (const t of recentTasks) {
+        if (scoresByScope.task) scoresByScope.task[t.taskId] = runner.run({ kind: 'task', id: t.taskId })
       }
 
       const usualScore = weekComposites.length > 0

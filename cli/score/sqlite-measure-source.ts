@@ -72,6 +72,7 @@ export class SqliteMeasureSource implements MeasureSource {
   private scopeWhere(scope: Scope): { sql: string; params: (string | number)[] } | null {
     if (scope.kind === 'session') return { sql: 't.session_id = ?', params: [scope.id] }
     if (scope.kind === 'project') return { sql: 's.project = ?', params: [scope.id] }
+    if (scope.kind === 'task') return { sql: 't.id = ?', params: [scope.id] }
     const start = WeekKey.start(scope.id)
     if (start === null) return null
     return { sql: 'COALESCE(NULLIF(t.ended, 0), t.started) >= ? AND COALESCE(NULLIF(t.ended, 0), t.started) < ?', params: [start, start + WEEK_MS] }

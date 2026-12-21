@@ -108,7 +108,12 @@ export interface ReportData {
   truncated: { shown: number; total: number } | null
   score: ScoreResult | null
   scoresByMode: Record<TaskMode, ScoreResult | null>
-  scoresByScope: { session: Record<string, ScoreResult | null>; week: Record<string, ScoreResult | null> }
+  scoresByScope: {
+    session: Record<string, ScoreResult | null>
+    week: Record<string, ScoreResult | null>
+    project?: Record<string, ScoreResult | null>
+    task?: Record<string, ScoreResult | null>
+  }
   usualScore: number | null
   hotspots: { all: HotspotReport; d30: HotspotReport }
   failures: QueryAnswer

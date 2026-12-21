@@ -1,4 +1,5 @@
 import { Dom } from '../../viewer/client/dom'
+import { TaskTags } from '../../../hooks/process/analysis/task-tags'
 import { AXIS_IDS, AXIS_LABELS, type AxisId } from '../../score/axis-id'
 import { ModeWeightTable } from '../../score/mode-weight-table'
 import type { AxisScore, ScoreResult } from '../../score/score-result'
@@ -9,14 +10,16 @@ import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { BENCHMARK_AREA, SCORING_MODE_OPTIONS, SCORE_WORDS } from './words/score-words'
 
-type ScoreScopeKind = 'session' | 'project' | 'week'
+type ScoreScopeKind = 'session' | 'project' | 'week' | 'task'
 type ScoreCenterView = 'history' | 'benchmarks'
 
 interface ScoreViewState {
   scope: ScoreScopeKind
   centerView: ScoreCenterView
+  selectedProjectId: string | null
   selectedSessionId: string | null
   selectedWeekKey: string | null
+  selectedTaskId: string | null
   selectedAxis: AxisId | null
   showAxisTable: boolean
 }
@@ -27,9 +30,13 @@ export class ScorePage {
 
   static render(host: HTMLElement, ctx: PageContext): void {
     const view = ScorePage.stateFor(ctx)
+    const projectMap = ScorePage.projectMap(ctx)
+    const projectKeys = Object.keys(projectMap)
     const sessionKeys = Object.keys(ctx.data.scoresByScope.session)
     const weekKeys = Object.keys(ctx.data.scoresByScope.week)
-    const activeScore = ScorePage.activeScore(ctx, view, sessionKeys, weekKeys)
+    const taskMap = ctx.data.scoresByScope.task ?? {}
+    const taskKeys = Object.keys(taskMap)
+    const activeScore = ScorePage.activeScore(ctx, view, projectMap, projectKeys, sessionKeys, weekKeys, taskMap, taskKeys)
     const roughJudge = SCORE_WORDS.isJudgeRough(ctx.data.judge)
     const judgeOff = activeScore !== null && activeScore.judgeId === ''
 
@@ -44,10 +51,16 @@ export class ScorePage {
     }
 
     const layout = Dom.el('div', { class: 'tm-score-layout' })
-    layout.appendChild(ScorePage.buildSummaryColumn(ctx, view, activeScore, sessionKeys, weekKeys, judgeOff))
+    layout.appendChild(ScorePage.buildSummaryColumn(ctx, view, activeScore, projectMap, projectKeys, sessionKeys, weekKeys, taskMap, taskKeys, judgeOff))
     layout.appendChild(ScorePage.buildRadarColumn(ctx, view, activeScore, roughJudge, selectAxis))
     layout.appendChild(ScorePage.buildDetailColumn(ctx, activeScore, selectedAxis, roughJudge, judgeOff, selectAxis))
     host.appendChild(layout)
+  }
+
+  private static projectMap(ctx: PageContext): Record<string, ScoreResult | null> {
+    const raw = ctx.data.scoresByScope.project
+    if (raw && Object.keys(raw).length > 0) return raw
+    return ctx.data.caseName ? { [ctx.data.caseName]: ctx.data.score } : {}
   }
 
   private static stateFor(ctx: PageContext): ScoreViewState {
@@ -56,8 +69,10 @@ export class ScorePage {
       s = {
         scope: 'project',
         centerView: 'history',
+        selectedProjectId: null,
         selectedSessionId: null,
         selectedWeekKey: null,
+        selectedTaskId: null,
         selectedAxis: null,
         showAxisTable: false,
       }
@@ -69,8 +84,12 @@ export class ScorePage {
   private static activeScore(
     ctx: PageContext,
     view: ScoreViewState,
+    projectMap: Record<string, ScoreResult | null>,
+    projectKeys: string[],
     sessionKeys: string[],
     weekKeys: string[],
+    taskMap: Record<string, ScoreResult | null>,
+    taskKeys: string[],
   ): ScoreResult | null {
     if (view.scope === 'session') {
       const id = view.selectedSessionId && view.selectedSessionId in ctx.data.scoresByScope.session
@@ -84,8 +103,19 @@ export class ScorePage {
         : weekKeys[0]
       return key ? (ctx.data.scoresByScope.week[key] ?? null) : null
     }
-    if (ctx.state.scoringMode === 'auto') return ctx.data.score
-    return ctx.data.scoresByMode[ctx.state.scoringMode] ?? null
+    if (view.scope === 'task') {
+      const key = view.selectedTaskId && view.selectedTaskId in taskMap
+        ? view.selectedTaskId
+        : taskKeys[0]
+      return key ? (taskMap[key] ?? null) : null
+    }
+    if (ctx.state.scoringMode !== 'auto') {
+      return ctx.data.scoresByMode[ctx.state.scoringMode] ?? null
+    }
+    if (view.selectedProjectId && view.selectedProjectId in projectMap) {
+      return projectMap[view.selectedProjectId] ?? null
+    }
+    return ctx.data.score ?? (projectKeys[0] ? projectMap[projectKeys[0]] ?? null : null)
   }
 
   private static toneClass(value: number | null): string {
@@ -99,12 +129,23 @@ export class ScorePage {
     ctx: PageContext,
     view: ScoreViewState,
     score: ScoreResult | null,
+    projectMap: Record<string, ScoreResult | null>,
+    projectKeys: string[],
     sessionKeys: string[],
     weekKeys: string[],
+    taskMap: Record<string, ScoreResult | null>,
+    taskKeys: string[],
     judgeOff: boolean,
   ): HTMLElement {
     const col = Dom.el('section', { class: 'tm-score-summary' })
-    col.appendChild(Dom.el('h2', { class: 'tm-score-heading' }, 'Harness score'))
+    const scopeTitle = view.scope === 'project'
+      ? (view.selectedProjectId ? `Project · ${view.selectedProjectId}` : 'Harness score (overall)')
+      : view.scope === 'session'
+        ? 'Session harness score'
+        : view.scope === 'week'
+          ? 'Weekly harness score'
+          : 'Task harness score'
+    col.appendChild(Dom.el('h2', { class: 'tm-score-heading' }, scopeTitle))
 
     const compositeText = score && score.composite !== null ? String(Math.round(score.composite)) : '—'
     const heroRow = Dom.el('div', { class: 'tm-score-hero' },
@@ -156,9 +197,10 @@ export class ScorePage {
     // Scope switcher (underline tabs, fixed container below so layout never shifts)
     const scopeBar = Dom.el('div', { class: 'tm-score-scope-tabs', role: 'tablist', 'aria-label': 'Score scope' })
     for (const s of [
-      { id: 'session' as const, label: 'Session' },
       { id: 'project' as const, label: 'Project' },
+      { id: 'session' as const, label: 'Session' },
       { id: 'week' as const, label: 'Week' },
+      { id: 'task' as const, label: 'Task' },
     ]) {
       const active = view.scope === s.id
       const btn = Dom.el('button', {
@@ -176,11 +218,26 @@ export class ScorePage {
     }
     col.appendChild(scopeBar)
 
-    const listCaption = view.scope === 'week'
-      ? 'Weekly composite scores'
-      : 'Session scores (click to inspect)'
+    const listCaption = view.scope === 'project'
+      ? 'Project scores (click to inspect)'
+      : view.scope === 'week'
+        ? 'Weekly composite scores'
+        : view.scope === 'task'
+          ? 'Task scores (single-task view)'
+          : 'Session scores (click to inspect)'
     col.appendChild(Dom.el('span', { class: 'tm-score-list-caption' }, listCaption))
-    col.appendChild(ScorePage.buildScopeList(ctx, view, sessionKeys, weekKeys))
+    col.appendChild(ScorePage.buildScopeList(ctx, view, projectMap, projectKeys, sessionKeys, weekKeys, taskMap, taskKeys))
+
+    if (view.scope === 'task') {
+      const activeTask = view.selectedTaskId && view.selectedTaskId in taskMap ? view.selectedTaskId : taskKeys[0]
+      if (activeTask) {
+        col.appendChild(Dom.el('p', { class: 'tm-score-note', style: 'margin-top: 4px;' },
+          Dom.el('a', {
+            class: 'tm-btn-link',
+            href: ReportRouter.link('work', 'tasks', undefined, { task: activeTask }),
+          }, 'Open selected task ›')))
+      }
+    }
 
     col.appendChild(Dom.el('p', { class: 'tm-score-export' }, 'Export report: ',
       Dom.el('a', { href: ReportRouter.link('score', 'method'), class: 'tm-btn-link' }, '.md'),
@@ -203,10 +260,41 @@ export class ScorePage {
   private static buildScopeList(
     ctx: PageContext,
     view: ScoreViewState,
+    projectMap: Record<string, ScoreResult | null>,
+    projectKeys: string[],
     sessionKeys: string[],
     weekKeys: string[],
+    taskMap: Record<string, ScoreResult | null>,
+    taskKeys: string[],
   ): HTMLElement {
     const list = Dom.el('div', { class: 'tm-score-scope-list' })
+    if (view.scope === 'project') {
+      if (projectKeys.length === 0) {
+        list.appendChild(Dom.el('p', { class: 'tm-empty-note' }, 'No project scores yet.'))
+        return list
+      }
+      for (const pid of projectKeys) {
+        const sc = projectMap[pid]
+        const val = sc?.composite !== null && sc?.composite !== undefined ? Math.round(sc.composite) : null
+        const active = (view.selectedProjectId ?? projectKeys[0]) === pid
+        const btn = Dom.el('button', {
+          type: 'button',
+          class: active ? 'tm-score-scope-row active' : 'tm-score-scope-row',
+          'data-project-id': pid,
+        },
+        Dom.el('span', { class: 'tm-score-scope-name', title: pid }, pid),
+        Dom.el('strong', { class: ScorePage.toneClass(val) }, val !== null ? String(val) : '—'))
+        btn.addEventListener('click', () => {
+          view.scope = 'project'
+          view.selectedProjectId = pid
+          ctx.state.set({ scoringMode: 'auto' })
+          ctx.rerender()
+        })
+        list.appendChild(btn)
+      }
+      return list
+    }
+
     if (view.scope === 'week') {
       if (weekKeys.length === 0) {
         list.appendChild(Dom.el('p', { class: 'tm-empty-note' }, 'No weekly scores yet.'))
@@ -225,6 +313,40 @@ export class ScorePage {
         Dom.el('strong', { class: ScorePage.toneClass(val) }, val !== null ? String(val) : '—'))
         btn.addEventListener('click', () => {
           view.selectedWeekKey = key
+          ctx.rerender()
+        })
+        list.appendChild(btn)
+      }
+      return list
+    }
+
+    if (view.scope === 'task') {
+      if (taskKeys.length === 0) {
+        list.appendChild(Dom.el('p', { class: 'tm-empty-note' }, 'No task scores yet.'))
+        return list
+      }
+      const promptMap = new Map<string, string>()
+      for (const e of ctx.data.events) {
+        if (e.event_type === 'user_prompt' && e.intent.trim() !== '') {
+          const k = TaskTags.key(e)
+          if (!promptMap.has(k)) promptMap.set(k, e.intent.trim())
+        }
+      }
+      for (const key of taskKeys) {
+        const sc = taskMap[key]
+        const val = sc?.composite !== null && sc?.composite !== undefined ? Math.round(sc.composite) : null
+        const label = promptMap.get(key) ?? key
+        const active = (view.selectedTaskId ?? taskKeys[0]) === key
+        const btn = Dom.el('button', {
+          type: 'button',
+          class: active ? 'tm-score-scope-row active' : 'tm-score-scope-row',
+          'data-task-id': key,
+        },
+        Dom.el('span', { class: 'tm-score-scope-name', title: label }, label),
+        Dom.el('strong', { class: ScorePage.toneClass(val) }, val !== null ? String(val) : '—'))
+        btn.addEventListener('click', () => {
+          view.scope = 'task'
+          view.selectedTaskId = key
           ctx.rerender()
         })
         list.appendChild(btn)
