@@ -1,14 +1,12 @@
 import type { JudgeSettings } from '../../hooks/process/settings/judge-settings'
-import { BudgetedJudgeRunner } from './budgeted-judge-runner'
 import type { JudgeAdapter } from './judge-adapter'
 import { JudgeChooser } from './judge-chooser'
+import { JudgeRubric } from './judge-rubric'
 import { ProjectJudgeJobs } from './project-judge-jobs'
 import { SqliteJudgeStore } from './sqlite-judge-store'
 
 /** set on every process the judge starts, so a report built inside one never judges again */
 export const JUDGE_ENV_FLAG = 'TRACEMILL_JUDGE'
-/** a report may be built by a session hook: stop starting new calls after this; the cache fills up over later builds */
-const TIME_LIMIT_MS = 20000
 
 export interface ReportJudgeOutcome {
   judgeId: string | null
@@ -27,10 +25,11 @@ export interface ReportJudgeDeps {
   env?: Record<string, string | undefined>
   chooser?: Pick<JudgeChooser, 'choose'>
   openStore?: (dbPath: string) => SqliteJudgeStore
-  now?: () => number
+  /** starts the judge for this project in the background; absent in tests */
+  start?: (caseName: string) => void
 }
 
-/** runs the AI check for one report build */
+/** what the report reads of the AI check: the cached answers. Judging itself runs in the background so a build never waits for it. */
 export class ReportJudge implements ReportJudging {
   constructor(private readonly deps: ReportJudgeDeps = {}) {}
 
@@ -43,17 +42,22 @@ export class ReportJudge implements ReportJudging {
       const judge = choice.judge
       if (judge === null) return off(`AI check is off: ${choice.reason}. The rest of the report is unchanged.`)
       const store = this.deps.openStore?.(dbPath) ?? ReportJudge.open(dbPath)
+      const answers = { yes: 0, no: 0, unsure: 0 }
+      let pending = 0
       try {
-        const now = this.deps.now ?? Date.now
-        const end = now() + TIME_LIMIT_MS
-        const runner = new BudgetedJudgeRunner(judge, store, settings.budgetTokens, undefined, () => now() >= end)
-        const report = await runner.run(new ProjectJudgeJobs(dbPath).jobs(caseName))
-        const answers = { yes: 0, no: 0, unsure: 0 }
-        for (const v of report.results.values()) answers[v.verdict]++
-        return { judgeId: judge.id, kind: judge.kind, name: judge.name, tokensUsed: report.tokensUsed, answers, notice: report.notice }
+        for (const job of new ProjectJudgeJobs(dbPath).jobs(caseName)) {
+          const hit = store.getJudgment(job.step.id, judge.id, JudgeRubric.VERSION)
+          if (hit === null) pending++
+          else answers[hit.verdict]++
+        }
       } finally {
         store.close()
       }
+      if (pending > 0) this.deps.start?.(caseName)
+      const notice = pending > 0
+        ? `AI check is working in the background on ${pending} more steps. The next report includes them.`
+        : null
+      return { judgeId: judge.id, kind: judge.kind, name: judge.name, tokensUsed: 0, answers, notice }
     } catch (e) {
       return off(`AI check is off: ${e instanceof Error ? e.message : String(e)}. The rest of the report is unchanged.`)
     }

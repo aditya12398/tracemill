@@ -36,16 +36,29 @@ test('takes the newest 8 steps of each task of this project only', () => {
   expect(new ProjectJudgeJobs(db()).jobs('p').map((j) => j.step.id)).toEqual(['s7', 's6', 's5', 's4', 's3', 's2', 's1', 's0'])
 })
 
-test('judges the jobs and reports who judged', async () => {
+test('reads cached answers, never calls the judge, and starts the background run when steps are missing', async () => {
   calls.length = 0
-  const out = await make().run(db(), 'p', settings)
-  expect([calls.length, out.judgeId, out.tokensUsed, out.notice]).toEqual([8, 'fake', 80, null])
+  const started: string[] = []
+  const cached = { saveJudge() {}, getJudgment: (id: string) => (id === 's7' ? { verdict: 'yes' } : null), putJudgment() {}, recordTest() {}, open() {}, close() {} } as never
+  const rj = new ReportJudge({ env: {}, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: () => cached, start: (c) => started.push(c) })
+  const out = await rj.run(db(), 'p', settings)
+  expect(calls.length).toBe(0)
+  expect([out.judgeId, out.answers.yes, started]).toEqual(['fake', 1, ['p']])
+  expect(out.notice).toContain('7 more steps')
+})
+
+test('nothing pending: no background run', async () => {
+  const started: string[] = []
+  const all = { saveJudge() {}, getJudgment: () => ({ verdict: 'no' }), putJudgment() {}, recordTest() {}, open() {}, close() {} } as never
+  const rj = new ReportJudge({ env: {}, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: () => all, start: (c) => started.push(c) })
+  const out = await rj.run(db(), 'p', settings)
+  expect([started.length, out.answers.no, out.notice]).toEqual([0, 8, null])
 })
 
 test('never judges from inside a judge call', async () => {
-  calls.length = 0
-  const out = await make({ TRACEMILL_JUDGE: '1' }).run(db(), 'p', settings)
-  expect([calls.length, out.judgeId]).toEqual([0, null])
+  const started: string[] = []
+  const out = await new ReportJudge({ env: { TRACEMILL_JUDGE: '1' }, start: (c) => started.push(c) }).run(db(), 'p', settings)
+  expect([started.length, out.judgeId]).toEqual([0, null])
 })
 
 test('agy is never used without consent', async () => {

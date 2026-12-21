@@ -22,6 +22,7 @@ import { RestoreCommand } from './commands/restore-command'
 import { SamplesCommand } from './commands/samples-command'
 import { ProposalsCommand } from './commands/proposals-command'
 import { ViewCommand } from './commands/view-command'
+import { spawn } from 'node:child_process'
 import { ReportJudge } from './judge/report-judge'
 import { ReportCommand } from './commands/report-command'
 import { StatusCacheCommand } from './commands/status-cache-command'
@@ -149,6 +150,15 @@ function readStdinLine(): Promise<string | null> {
   })
 }
 
+/** starts `judge run` for a project as its own process, so the report build never waits for the judge */
+function startJudge(caseName: string): void {
+  try {
+    const child = spawn(process.execPath, [`${import.meta.dir}/main.ts`, 'judge', 'run', caseName], { detached: true, stdio: 'ignore', env: process.env })
+    child.on('error', () => {})
+    child.unref()
+  } catch { /* the report is still fine without it */ }
+}
+
 function viewerEnv(args: string[]): CliEnv {
   return {
     pipelineDir,
@@ -160,7 +170,7 @@ function viewerEnv(args: string[]): CliEnv {
     sessionNames: (ids) => new SessionNames(`${home}/.claude/projects`).read(ids),
     sessionBranches: (ids) => new SessionNames(`${home}/.claude/projects`).branches(ids),
     readLine: readStdinLine,
-    judgeRun: async (dbPath, caseName) => new ReportJudge().run(dbPath, caseName, await JudgeCommand.settings({ pipelineDir, files: new NodeFileStore() } as CliEnv)),
+    judgeRun: async (dbPath, caseName) => new ReportJudge({ start: (name) => startJudge(name) }).run(dbPath, caseName, await JudgeCommand.settings({ pipelineDir, files: new NodeFileStore() } as CliEnv)),
   }
 }
 

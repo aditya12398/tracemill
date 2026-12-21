@@ -12,6 +12,7 @@ export class SqliteGoalCheckSource implements GoalCheckSource {
 
   constructor(dbPath: string, private readonly judge: string | null, private readonly rubricVersion: number) {
     this.db = new Database(dbPath, { readonly: true })
+    this.db.run('PRAGMA busy_timeout = 5000')
     this.ready = (this.db.query('PRAGMA user_version').get() as { user_version: number }).user_version >= 7
   }
 

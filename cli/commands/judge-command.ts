@@ -1,4 +1,6 @@
 import { JudgeSettingsReader, type JudgeSettings } from '../../hooks/process/settings/judge-settings'
+import { BackgroundJudge } from '../judge/background-judge'
+import { JudgeLock } from '../judge/judge-lock'
 import type { CandidateSource } from '../judge/candidate-source'
 import { FileJudgeSampleStore } from '../judge/file-judge-sample-store'
 import { JudgeChooser, type JudgeChoice } from '../judge/judge-chooser'
@@ -15,24 +17,43 @@ import type { CliEnv } from './cli-env'
 
 export interface JudgeCommandDeps { chooser?: Pick<JudgeChooser, 'choose'>; source?: CandidateSource; openStore?: () => JudgeStore }
 
-const USAGE = 'usage: judge mark | judge test | judge show'
+const USAGE = 'usage: judge mark | judge test | judge show | judge run [project]'
 const message = (e: unknown): string => JudgeText.clean(e instanceof Error ? e.message : String(e), 400)
 
 /** `judge mark | test | show`: the user's 30 marked steps and the judge's score on them */
 export class JudgeCommand {
   static async run(args: string[], env: CliEnv, deps: JudgeCommandDeps = {}): Promise<number> {
     const sub = args[0]
-    if (sub !== 'mark' && sub !== 'test' && sub !== 'show') {
+    if (sub !== 'mark' && sub !== 'test' && sub !== 'show' && sub !== 'run') {
       env.err(USAGE)
       return 2
     }
     const dbPath = `${env.pipelineDir}/trajectories.db`
+    if (sub === 'run') return JudgeCommand.background(env, dbPath, args[1])
     const samples = new FileJudgeSampleStore(env.files, `${env.pipelineDir}/judge-samples.json`)
     if (sub === 'mark') return JudgeCommand.mark(env, samples, deps.source ?? new SqliteCandidateSource(dbPath))
     const settings = await JudgeCommand.settings(env)
     const chooser = deps.chooser ?? new JudgeChooser()
     if (sub === 'show') return JudgeCommand.show(env, dbPath, await chooser.choose(settings), deps)
     return JudgeCommand.test(env, dbPath, samples, chooser, settings, deps)
+  }
+
+  /** judges every step without a cached answer, with no time limit; this is what a report build starts in the background */
+  private static async background(env: CliEnv, dbPath: string, caseName: string | undefined): Promise<number> {
+    if (caseName === undefined || caseName === '') {
+      env.err('usage: judge run <project>')
+      return 2
+    }
+    const lock = new JudgeLock(JudgeLock.pathFor(env.pipelineDir, caseName))
+    const result = await new BackgroundJudge({ lock }).run(dbPath, caseName, await JudgeCommand.settings(env))
+    if (!result.ran) {
+      env.out(`Nothing judged: ${result.why}.`)
+      return 0
+    }
+    const r = result.report
+    env.out(`Judged ${r.judged} steps (${r.cached} already answered, ${r.skipped} left). Tokens used: ${r.tokensUsed}.`)
+    if (r.notice) env.out(r.notice)
+    return 0
   }
 
   private static async mark(env: CliEnv, samples: FileJudgeSampleStore, source: CandidateSource): Promise<number> {
