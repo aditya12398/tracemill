@@ -15,9 +15,9 @@ Nothing was dropped. Old tabs moved under the five new tabs:
 | Timeline | Work → Tasks |
 | Variants | Work → Paths |
 | Agent runs | Work → Helpers |
-| Flags | Problems → All findings |
-| Checks | Problems → Rules |
-| Proposals | Problems → Causes and fixes |
+| Flags | Diagnostics → All findings |
+| Checks | Diagnostics → Rules |
+| Proposals | Diagnostics → Causes and fixes |
 | Compare | Compare → Setups and Compare → Runs |
 | Usage | Compare → Cost |
 
@@ -46,7 +46,7 @@ What this tells you: how well your sessions went across six areas, how the score
 
 ### Score
 
-Shows your composite score from 0 to 100 and a grade from A to E. Six areas make up the score:
+Shows your composite score from 0 to 100, a grade from A to E on a horizontal grade scale, and which area pulls it down most. Switch between **Project**, **Path**, **Session**, **Week**, and **Task** scopes to see where work went well or slipped. Six areas make up the score:
 
 - **Success**: share of tasks finished cleanly and verified by checks or tests.
 - **Reliability**: how often tool calls and repeated runs succeed without surprises.
@@ -69,7 +69,7 @@ If you have fewer than 20 finished tasks across your projects, the page shows **
 
 What this tells you: public figures from shared evals beside your own areas.
 
-Shows figures such as SWE-bench Verified, tau-bench, Terminal-Bench 2.0 and METR time horizon with their source, metric and date. Placeholder rows are labelled as demo until checked against the source. Nothing is fetched while you work; the data ships with each release.
+Shows figures such as SWE-bench Verified, tau-bench, Terminal-Bench 2.0 and METR time horizon with their source, metric, date, and a short three-step guide on how to read them beside your own work. Placeholder rows are labelled as demo until checked against the source. Nothing is fetched while you work; the data ships with each release.
 
 A public score depends on the harness around the model, so a vendor's number is not yours. Treat these as rough signposts, not predictions.
 
@@ -158,9 +158,9 @@ What this tells you: what subagents ran, what they cost, and what they returned.
 
 Lists each helper agent run with its task, type, model, span, call count, output tokens, new input tokens and cache read tokens. Top counts show total runs, agent output tokens, share of all output, summed time and the heaviest agent type. Open a run to jump to its events.
 
-## Problems
+## Diagnostics
 
-What this tells you: why failures repeat, every finding and its proof, which files give trouble, and whether work followed your rules.
+What this tells you: why failures repeat, every finding and its proof, which files give trouble, and whether work followed your rules. (Formerly called **Problems**; links under `#problems/` continue to work.)
 
 ### Causes and fixes
 
@@ -347,7 +347,7 @@ bun cli/main.ts import <file> --case <name>   # log from another tool
 1. After updating from 0.8.0, run `bun cli/main.ts migrate` once so logs are backed up and the trajectory database is built.
 2. Work normally for a few days.
 3. Open the report. Read the **Overview** headline and **Needs attention**.
-4. Open **Problems → Causes and fixes**. Check the events behind each finding and accept, edit or reject the fixes.
+4. Open **Diagnostics → Causes and fixes**. Check the events behind each finding and accept, edit or reject the fixes.
 5. A week later, check **Score** and **Compare** to see if the change helped.
 
 To bring in history from before you installed:

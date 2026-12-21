@@ -27,7 +27,7 @@ const NEW_REQUIRED_HEADINGS = [
   'Tasks',
   'Paths',
   'Helpers',
-  'Problems',
+  'Diagnostics',
   'Causes and fixes',
   'All findings',
   'Files',
@@ -267,7 +267,7 @@ describe('docs scan (Task 36)', () => {
     }
 
     const readme = read(README_PATH)
-    const rawScreenRefs = [...readme.matchAll(/raw\.githubusercontent\.com\/ytann\/tracemill\/main\/docs\/screens\/([a-z0-9-]+\.png)/g)].map((m) => m[1])
+    const rawScreenRefs = [...readme.matchAll(/docs\/screens\/([a-z0-9-]+\.png)/g)].map((m) => m[1])
     const uniqueRefs = [...new Set(rawScreenRefs)].sort()
     const expectedDests = SCREEN_MAP.map((e) => e.dest).sort()
     expect(uniqueRefs).toEqual(expectedDests)

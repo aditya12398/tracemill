@@ -10,12 +10,13 @@ and lets you see where time goes, why, what to change, and whether it helped.</p
 <a href="LICENSE"><img src="https://img.shields.io/github/license/ytann/tracemill" alt="License"></a>
 </p>
 
-<p align="center"><a href="https://ytann.github.io/tracemill/demo/"><b>Try the live demo →</b></a><br><sub>(URL pending GitHub Pages enablement; locally, run <code>bun cli/main.ts demo</code>.)</sub></p>
+<p align="center"><a href="https://ytann.github.io/tracemill/demo/"><b>Try the live v0.9 beta demo →</b></a><br><sub>(No install needed. Run <code>bun cli/main.ts demo</code> locally, or <code>npx tracemill@beta</code> on your own sessions.)</sub></p>
 
-<p align="center"><a href="https://ytann.github.io/tracemill/demo/"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png" alt="Tracemill Overview: score headline, five headline numbers, what needs attention, and area radar" width="100%"></a></p>
+<p align="center"><a href="https://ytann.github.io/tracemill/demo/"><img src="docs/screens/overview.png" alt="Tracemill Overview: score headline, five headline numbers, what needs attention, and area radar" width="100%"></a></p>
 
 ```
-npx tracemill
+npx tracemill        # stable 0.8
+npx tracemill@beta   # 0.9.0-beta.1 (five-tab report)
 ```
 
 Live recording works with Claude Code. Logs from other tools can be [imported](docs/import-format.md). Logs stay in `~/.claude/pipeline` on your machine. Recording and viewing them call no model and cost 0 tokens.
@@ -30,20 +31,20 @@ You can edit it, accept it or reject it. Once approved, Tracemill keeps counting
 
 ## Features
 
-- Scores each session and project from 0 to 100 with a grade (A–E) across six areas: Success, Reliability, Focus, Efficiency, Autonomy and Quality.
-- Groups repeated failures into causes with a step-by-step why chain and ranked fixes (tool or hook, planned guard, or a `CLAUDE.md` line).
-- Ranks the files that cause the most trouble per touch across your sessions.
+- Scores **overall**, by **project**, by **path**, by **session**, by **week**, and by **task** from 0 to 100 with a grade (A–E), grade-band scale bar, and six areas: Success, Reliability, Focus, Efficiency, Autonomy and Quality.
+- Groups repeated failures in **Diagnostics** into causes with a step-by-step why chain and ranked fixes (tool or hook, planned guard, or a `CLAUDE.md` line).
+- Ranks the files that cause the most trouble per touch across your sessions, with one-click drill-downs to the exact matching tasks and steps.
 - Stores steps in a local SQLite trajectory database you can search with `query`.
 - Compares models, harnesses, branches or single runs by type of task, and shows whether mistakes are going down.
 
 <table>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/overview.png" alt="Overview" width="100%"></a><br><b>Overview</b><br>Score headline, headline counts, and what needs attention.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/score.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/score.png" alt="Score" width="100%"></a><br><b>Score</b><br>Grade, six areas, trust labels, and active judge.</td>
+<td width="50%"><a href="docs/screens/overview.png"><img src="docs/screens/overview.png" alt="Overview" width="100%"></a><br><b>Overview</b><br>Score headline, headline counts, needs attention, and area radar with hover definitions.</td>
+<td width="50%"><a href="docs/screens/score.png"><img src="docs/screens/score.png" alt="Score" width="100%"></a><br><b>Score</b><br>Grade scale, Project/Path/Session/Week/Task scopes, inline benchmarks, and active judge.</td>
 </tr>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flow.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/flow.png" alt="Flow" width="100%"></a><br><b>Flow</b><br>Your steps from Start to End, and where they loop.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/causes.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/causes.png" alt="Causes and fixes" width="100%"></a><br><b>Causes and fixes</b><br>Why failures repeat and ranked fixes to try.</td>
+<td width="50%"><a href="docs/screens/flow.png"><img src="docs/screens/flow.png" alt="Flow" width="100%"></a><br><b>Flow</b><br>Your steps from Start to End, loops, and zoomable detailed diagram.</td>
+<td width="50%"><a href="docs/screens/causes.png"><img src="docs/screens/causes.png" alt="Causes and fixes" width="100%"></a><br><b>Causes and fixes</b><br>Why failures repeat, ranked fixes, and exact task drill-downs.</td>
 </tr>
 </table>
 
@@ -52,15 +53,15 @@ You can edit it, accept it or reject it. Once approved, Tracemill keeps counting
 
 <table>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/files.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/files.png" alt="Files" width="100%"></a><br><b>Files</b><br>Files ranked by trouble per touch.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/setups.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/setups.png" alt="Setups" width="100%"></a><br><b>Setups</b><br>Compare models, harnesses, branches, or runs.</td>
+<td width="50%"><a href="docs/screens/files.png"><img src="docs/screens/files.png" alt="Files" width="100%"></a><br><b>Files</b><br>Files ranked by trouble per touch.</td>
+<td width="50%"><a href="docs/screens/setups.png"><img src="docs/screens/setups.png" alt="Setups" width="100%"></a><br><b>Setups</b><br>Compare models, harnesses, branches, or runs.</td>
 </tr>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/judge.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/judge.png" alt="AI check judge" width="100%"></a><br><b>AI check judge</b><br>Active judge, cost, and tested result on 30 samples.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agent-access.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/agent-access.png" alt="Agent access and trajectories" width="100%"></a><br><b>Agent access</b><br>Local trajectory database and read-only queries.</td>
+<td width="50%"><a href="docs/screens/judge.png"><img src="docs/screens/judge.png" alt="AI check judge" width="100%"></a><br><b>AI check judge</b><br>Active judge, cost, and tested result on 30 samples.</td>
+<td width="50%"><a href="docs/screens/agent-access.png"><img src="docs/screens/agent-access.png" alt="Agent access and trajectories" width="100%"></a><br><b>Agent access</b><br>Local trajectory database and read-only queries.</td>
 </tr>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/dark.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/main/docs/screens/dark.png" alt="Dark theme" width="100%"></a><br><b>Dark theme</b><br>Follows your system, or switch it.</td>
+<td width="50%"><a href="docs/screens/dark.png"><img src="docs/screens/dark.png" alt="Dark theme" width="100%"></a><br><b>Dark theme</b><br>Follows your system, or switch it.</td>
 <td width="50%"></td>
 </tr>
 </table>
