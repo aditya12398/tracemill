@@ -11,6 +11,7 @@ import { CompareCommand } from './commands/compare-command'
 import { ExportCommand } from './commands/export-command'
 import { FlagsCommand } from './commands/flags-command'
 import { ImportCommand } from './commands/import-command'
+import { ImportAgyCommand } from './commands/import-agy-command'
 import { ImportRecentCommand } from './commands/import-recent-command'
 import { ConfigCommand } from './commands/config-command'
 import { FixCommand } from './commands/fix-command'
@@ -47,6 +48,8 @@ const USAGE = [
   '  bun cli/main.ts proposals <case> [--root <eventsRoot>]',
   '  bun cli/main.ts proposals applied <id> --on <date> [--case <case>]',
   '  bun cli/main.ts import <file> --case <name> [--root <eventsRoot>]',
+  '  bun cli/main.ts import-agy <transcript.jsonl> --case <name> [--root <eventsRoot>]',
+  '  bun cli/main.ts import-agy --recent <days> [--max <n>] [--agy-dir <path>] [--root <eventsRoot>]',
   '  bun cli/main.ts export <case> --format csv|xes [--with-text] [--out <file>]',
   '  bun cli/main.ts compare <caseA> <caseB> [--root <eventsRoot>]',
   '  bun cli/main.ts compare <case> --by harness|model|branch|run [--sides a,b] [--only dim=value] [--format md|csv|json] [--root <eventsRoot>]',
@@ -175,6 +178,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'proposals') return ProposalsCommand.run(rest, viewerEnv(rest))
   if (command === 'compare') return CompareCommand.run(rest, viewerEnv(rest))
   if (command === 'import') return ImportCommand.run(rest, viewerEnv(rest))
+  if (command === 'import-agy') return ImportAgyCommand.run(rest, viewerEnv(rest))
   if (command === 'export') return ExportCommand.run(rest, viewerEnv(rest))
   if (command === 'apply') return ApplyCommand.run(rest, viewerEnv(rest))
   if (command === 'statuscache') return StatusCacheCommand.run(rest, viewerEnv(rest))

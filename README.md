@@ -80,7 +80,9 @@ The installer offers to read your past Claude Code sessions (projects used in th
 
 Then start a new Claude Code session. The first one tells you recording is on and how to open the report.
 
-Needs Node 18+ and Claude Code. Recording works with just those. Seeing the page also needs [bun](https://bun.sh), because your machine builds the report. If bun is missing, `npx tracemill` asks before adding it with `npm install -g bun`.
+Needs Node 18+ and Claude Code (CLI or VS Code extension). Recording works with just those. Seeing the page also needs [bun](https://bun.sh), because your machine builds the report. If bun is missing, `npx tracemill` asks before adding it with `npm install -g bun`.
+
+If you use the Claude Code VS Code extension without `claude` on your `PATH`, `npx tracemill` looks inside common editor extension folders (`.vscode`, `.vscode-insiders`, `.vscode-oss`, `.cursor`, `.windsurf`), or you can set `CLAUDE_BIN=/path/to/claude`. Using **agy CLI**? Import recent sessions with `bun cli/main.ts import-agy --recent 30` (read-only on `~/.gemini/antigravity-cli`).
 
 <details>
 <summary>Install from inside Claude Code instead</summary>
@@ -157,7 +159,7 @@ CLI commands (from the plugin folder or a clone, `bun cli/main.ts <command>`; fu
 - `judge`: mark 30 steps (`mark`), test the active judge (`test`), or print judge status (`show`).
 - `doctor`: check recorder health, bun, database and permissions.
 - `flags`, `proposals`, `apply`, `hotspots`, `fix`: list findings, inspect or apply rule proposals, rank trouble files, and record fix outcomes.
-- `compare`, `export`, `import`, `backfill`, `totals`: compare setups/runs, export CSV/XES, import other logs or past transcripts, and print event totals.
+- `compare`, `export`, `import`, `import-agy`, `backfill`, `totals`: compare setups/runs, export CSV/XES, import other logs (including Antigravity `agy` CLI transcripts) or past transcripts, and print event totals.
 - `samples`, `handcheck`, `baselines`, `statuscache`: check stored steps against logs, run 30-sample detector checks, store claim baselines, and refresh the status line cache.
 
 Signals (`signals` in `process-config.json`): counts, names and times are on by default; free-text signals (`content`, `thinking`) are off until you turn them on.

@@ -124,6 +124,42 @@ describe('CompareCostPage', () => {
     expect(root.textContent).not.toContain('NaN%')
   })
 
+  test('By model hides zero-usage unknown and synthetic rows when a named model exists', () => {
+    const events = [
+      ev({ id: 'm1', ts: 1, event_type: 'model_turn', raw_tool: '', actor: { kind: 'main', model: 'claude-sonnet-5-5' }, duration_ms: 10_000, tokens: { input: 50, output: 1000, cache_read: 0, cache_write: 0 } }),
+      ev({ id: 'm2', ts: 2, event_type: 'tool_call', raw_tool: 'Read', actor: { kind: 'main' }, duration_ms: 0 }),
+      ev({ id: 'm3', ts: 3, event_type: 'model_turn', raw_tool: '', actor: { kind: 'main', model: '<synthetic>' }, duration_ms: 0 }),
+    ]
+    const root = renderAt('#compare/cost', { events })
+    all(root, (n) => n.attributes['data-control'] === 'cost:model')[0].dispatch('click')
+    const rows = all(root, (n) => n.nodeName === 'tr' && n.attributes['data-ms'] !== undefined)
+    expect(rows.map((r) => r.children[0].textContent)).toEqual(['claude-sonnet-5-5'])
+    expect(rows.map((r) => r.attributes['data-share'])).toEqual(['100'])
+    expect(root.textContent).not.toContain('unknown')
+    expect(root.textContent).not.toContain('<synthetic>')
+    expect(root.textContent).toContain('2 events without a recorded model name are not shown as a separate row.')
+  })
+
+  test('By model labels untagged rows Not recorded when they have real usage or are the only row', () => {
+    const onlyUntagged = [ev({ id: 'u1', ts: 1, actor: { kind: 'main' }, duration_ms: 5000 })]
+    const root1 = renderAt('#compare/cost', { events: onlyUntagged })
+    all(root1, (n) => n.attributes['data-control'] === 'cost:model')[0].dispatch('click')
+    const rows1 = all(root1, (n) => n.nodeName === 'tr' && n.attributes['data-ms'] !== undefined)
+    expect(rows1.map((r) => r.children[0].textContent)).toEqual(['Not recorded'])
+    expect(root1.textContent).not.toContain('unknown')
+    expect(root1.textContent).toContain('Model names were not recorded for these events.')
+
+    const mixedWithUsage = [
+      ev({ id: 'm1', ts: 1, actor: { kind: 'main', model: 'claude-sonnet-5-5' }, duration_ms: 7000 }),
+      ev({ id: 'm2', ts: 2, actor: { kind: 'main' }, duration_ms: 3000 }),
+    ]
+    const root2 = renderAt('#compare/cost', { events: mixedWithUsage })
+    all(root2, (n) => n.attributes['data-control'] === 'cost:model')[0].dispatch('click')
+    const rows2 = all(root2, (n) => n.nodeName === 'tr' && n.attributes['data-ms'] !== undefined)
+    expect(rows2.map((r) => r.children[0].textContent)).toEqual(['claude-sonnet-5-5', 'Not recorded'])
+    expect(root2.textContent).not.toContain('unknown')
+  })
+
   test('shows clean empty state when zero events match filters', () => {
     const host = (g.document as FakeDocument).createElement('div')
     const data = makeReportFixture({ events: makeCostEvents() })

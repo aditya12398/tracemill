@@ -85,5 +85,12 @@ export const COMPARE_WORDS = {
       'Prompt/prompt': 'Waiting for your prompt',
       'Ask user/decision': 'Waiting for your answer',
     } as Record<string, string>,
+    unrecordedModel: 'Not recorded',
+    noModelsNote: 'Model names were not recorded for these events.',
+    omittedUnrecordedModels(count: number): string {
+      return count === 1
+        ? '1 event without a recorded model name is not shown as a separate row.'
+        : `${count} events without a recorded model name are not shown as a separate row.`
+    },
   },
 }

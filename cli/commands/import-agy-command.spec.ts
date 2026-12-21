@@ -1,0 +1,95 @@
+import { afterEach, describe, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { NodeFileStore } from '../node-file-store'
+import type { CliEnv } from './cli-env'
+import { ImportAgyCommand } from './import-agy-command'
+
+const temps: string[] = []
+const makeTemp = (): string => {
+  const dir = mkdtempSync(join(tmpdir(), 'tm-import-agy-'))
+  temps.push(dir)
+  return dir
+}
+
+const makeEnv = (root: string, now = Date.parse('2026-12-22T00:00:00Z')): { env: CliEnv; out: string[]; err: string[] } => {
+  const out: string[] = []
+  const err: string[] = []
+  return {
+    out,
+    err,
+    env: {
+      pipelineDir: root,
+      eventsRoot: join(root, 'events'),
+      out: (s) => out.push(s),
+      err: (s) => err.push(s),
+      files: new NodeFileStore(),
+      now: () => now,
+      sessionNames: async () => new Map(),
+      sessionBranches: async () => new Map(),
+      readLine: async () => null,
+    },
+  }
+}
+
+const sampleTranscript = [
+  JSON.stringify({ step_index: 0, type: 'USER_INPUT', created_at: '2026-12-21T12:00:00Z', content: '<USER_REQUEST>add test</USER_REQUEST>' }),
+  JSON.stringify({
+    step_index: 1,
+    type: 'PLANNER_RESPONSE',
+    created_at: '2026-12-21T12:00:03Z',
+    model: 'gemini-helium-high',
+    input_tokens: 100,
+    output_tokens: 40,
+    tool_calls: [{ name: 'read_file', args: { Path: '/repo/a.ts' } }],
+  }),
+  JSON.stringify({ step_index: 2, type: 'GENERIC', status: 'DONE', created_at: '2026-12-21T12:00:04Z', content: 'ok' }),
+].join('\n')
+
+afterEach(() => {
+  while (temps.length > 0) rmSync(temps.pop()!, { recursive: true, force: true })
+})
+
+describe('ImportAgyCommand', () => {
+  test('imports a single transcript.jsonl and is idempotent on rerun', async () => {
+    const dir = makeTemp()
+    const transcriptDir = join(dir, 'brain', 'conv-1', '.system_generated', 'logs')
+    mkdirSync(transcriptDir, { recursive: true })
+    const file = join(transcriptDir, 'transcript.jsonl')
+    writeFileSync(file, sampleTranscript)
+
+    const { env, out, err } = makeEnv(dir)
+    expect(await ImportAgyCommand.run([file, '--case', 'my-app'], env)).toBe(0)
+    expect(err).toEqual([])
+    expect(out[0]).toContain('imported 3 events from 1 sessions into my-app')
+
+    out.length = 0
+    expect(await ImportAgyCommand.run([file, '--case', 'my-app'], env)).toBe(0)
+    expect(out[0]).toContain('imported 0 events from 0 sessions into my-app')
+    expect(out[1]).toContain('3 events were already there')
+  })
+
+  test('discovers recent agy sessions with --recent', async () => {
+    const dir = makeTemp()
+    const agyDir = join(dir, 'agy')
+    const transcriptDir = join(agyDir, 'brain', 'conv-recent', '.system_generated', 'logs')
+    mkdirSync(transcriptDir, { recursive: true })
+    writeFileSync(join(transcriptDir, 'transcript.jsonl'), sampleTranscript)
+
+    const { env, out, err } = makeEnv(dir)
+    expect(await ImportAgyCommand.run(['--recent', '7', '--agy-dir', agyDir], env)).toBe(0)
+    expect(err).toEqual([])
+    expect(out[0]).toContain('agy: 1 agy sessions, 3 new events')
+    expect(out[1]).toContain('next: bun cli/main.ts migrate --root')
+    expect(out[1]).toContain('bun cli/main.ts report agy')
+  })
+
+  test('rejects invalid usage cleanly', async () => {
+    const dir = makeTemp()
+    const { env, err } = makeEnv(dir)
+    expect(await ImportAgyCommand.run([], env)).toBe(2)
+    expect(err[0]).toContain('usage:')
+  })
+})

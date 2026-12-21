@@ -5,6 +5,8 @@ import { Format } from '../../viewer/client/format'
 import type { PageContext } from './page-registry'
 import { COMPARE_WORDS } from './words/compare-words'
 
+const PLACEHOLDER_MODELS = new Set(['unknown', '<synthetic>'])
+
 /** Compare → Cost (Penpot board 21): usage breakdown across 4 dimensions, longest first. */
 export class CompareCostPage {
   private static readonly dims = new WeakMap<object, CostDimension>()
@@ -18,8 +20,9 @@ export class CompareCostPage {
 
     const activeDim = CompareCostPage.dims.get(ctx.state) ?? 'activity'
     const mapper = new ActivityMapper(ctx.data.config.mapping)
-    const rows = CostReport.by(ctx.events, activeDim, mapper)
+    const rawRows = CostReport.by(ctx.events, activeDim, mapper)
       .sort((a, b) => b.ms - a.ms || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    const { rows, note } = CompareCostPage.cleanRows(rawRows, activeDim)
     const totalMs = rows.reduce((sum, r) => sum + r.ms, 0)
 
     const root = Dom.el('section', { class: 'tm-compare-cost' })
@@ -53,11 +56,41 @@ export class CompareCostPage {
       Dom.el('table', { class: 'tm-table' },
         Dom.el('thead', {}, Dom.el('tr', {}, ...head.map((h) => Dom.el('th', {}, h)))),
         Dom.el('tbody', {}, ...body))))
+
+    if (note !== null) {
+      root.appendChild(Dom.el('p', { class: 'tm-muted', style: 'font-size:12px;margin-top:10px;' }, note))
+    }
+  }
+
+  /** Hides zero-usage unknown/synthetic model rows when named models exist, and uses plain labels otherwise. */
+  private static cleanRows(rows: CostRow[], dim: CostDimension): { rows: CostRow[]; note: string | null } {
+    if (dim !== 'model') return { rows, note: null }
+    const hasNamedModel = rows.some((r) => !PLACEHOLDER_MODELS.has(r.key))
+    if (!hasNamedModel) {
+      return { rows, note: COMPARE_WORDS.cost.noModelsNote }
+    }
+    let omittedCalls = 0
+    const kept: CostRow[] = []
+    for (const r of rows) {
+      if (PLACEHOLDER_MODELS.has(r.key) && r.output === 0 && r.ms === 0) {
+        omittedCalls += r.calls
+        continue
+      }
+      kept.push(r)
+    }
+    return {
+      rows: kept,
+      note: omittedCalls > 0 ? COMPARE_WORDS.cost.omittedUnrecordedModels(omittedCalls) : null,
+    }
   }
 
   private static row(r: CostRow, dim: CostDimension, totalMs: number): HTMLElement {
     const share = totalMs === 0 ? 0 : Math.round((r.ms / totalMs) * 100)
-    const label = dim === 'activity' ? CompareCostPage.activityLabel(r.key) : r.key
+    const label = dim === 'activity'
+      ? CompareCostPage.activityLabel(r.key)
+      : dim === 'model' && PLACEHOLDER_MODELS.has(r.key)
+        ? COMPARE_WORDS.cost.unrecordedModel
+        : r.key
     const barFill = Dom.el('span', {
       style: `display:inline-block;height:10px;width:${Math.max(0, share)}%;background:var(--bar-a, #cdbfa3);border-radius:2px;`,
     })

@@ -91,6 +91,8 @@ bun cli/main.ts flags <case> [--root <eventsRoot>]                              
 bun cli/main.ts proposals <case> [--root <eventsRoot>]                                   # list drafted rule proposals
 bun cli/main.ts proposals applied <id> --on <date> [--case <case>]                       # record a proposal applied by hand
 bun cli/main.ts import <file> --case <name> [--root <eventsRoot>]                        # import a log from another harness
+bun cli/main.ts import-agy <transcript.jsonl> --case <name> [--root <eventsRoot>]        # import one Antigravity (agy) CLI transcript
+bun cli/main.ts import-agy --recent <days> [--max <n>] [--agy-dir <path>] [--root <eventsRoot>]  # import recent agy CLI sessions
 bun cli/main.ts export <case> --format csv|xes [--with-text] [--out <file>]              # export CSV or XES (--with-text adds prompts)
 bun cli/main.ts compare <caseA> <caseB> [--root <eventsRoot>]                            # compare two cases by stage
 bun cli/main.ts compare <case> --by harness|model|branch|run [--sides a,b] [--only dim=value] [--format md|csv|json] [--root <eventsRoot>]  # compare by problem type
