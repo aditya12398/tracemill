@@ -1,6 +1,144 @@
 import { mock } from 'bun:test'
+import * as realChildProcess from 'node:child_process'
+import * as realDns from 'node:dns'
 import { EventEmitter } from 'node:events'
+import * as realHttp from 'node:http'
+import * as realHttps from 'node:https'
+import * as realNet from 'node:net'
 import { PassThrough } from 'node:stream'
+
+const origChildProcess = { ...realChildProcess }
+const origHttp = { ...realHttp }
+const origHttps = { ...realHttps }
+const origNet = { ...realNet }
+const origDns = { ...realDns }
+
+let activeRecorder: ((call: RecordedCall) => void) | null = null
+let modulesHooked = false
+
+function hookNodeModules(): void {
+  if (modulesHooked) return
+  modulesHooked = true
+
+  mock.module('node:child_process', () => ({
+    ...origChildProcess,
+    spawn: (cmd: string, args?: readonly string[], opts?: unknown) => {
+      if (!activeRecorder) return (origChildProcess.spawn as (...a: unknown[]) => unknown)(cmd, args, opts)
+      const list = Array.isArray(args) ? [...args] : []
+      const argv = [cmd, ...list]
+      activeRecorder({ kind: 'spawn', target: cmd, argv })
+      return fakeChildProcess(argv)
+    },
+    spawnSync: (cmd: string, args?: readonly string[], opts?: unknown) => {
+      if (!activeRecorder) return (origChildProcess.spawnSync as (...a: unknown[]) => unknown)(cmd, args, opts)
+      const list = Array.isArray(args) ? [...args] : []
+      const argv = [cmd, ...list]
+      activeRecorder({ kind: 'spawn', target: cmd, argv })
+      return { status: 0, stdout: argv[0] === 'claude' ? CANNED_CLAUDE_OUTPUT : '', stderr: '' }
+    },
+    exec: (cmd: string, ...rest: unknown[]) => {
+      if (!activeRecorder) return (origChildProcess.exec as (...a: unknown[]) => unknown)(cmd, ...rest)
+      const argv = cmd.split(/\s+/).filter(Boolean)
+      activeRecorder({ kind: 'spawn', target: argv[0] ?? cmd, argv })
+      const cb = rest.find((r) => typeof r === 'function') as ((err: null, out: string, errOut: string) => void) | undefined
+      cb?.(null, argv[0] === 'claude' ? CANNED_CLAUDE_OUTPUT : '', '')
+      return fakeChildProcess(argv)
+    },
+    execFile: (cmd: string, args: string[] | ((err: null, out: string, errOut: string) => void) = [], ...rest: unknown[]) => {
+      if (!activeRecorder) return (origChildProcess.execFile as (...a: unknown[]) => unknown)(cmd, args, ...rest)
+      const list = Array.isArray(args) ? args : []
+      const argv = [cmd, ...list]
+      activeRecorder({ kind: 'spawn', target: cmd, argv })
+      const cb = (typeof args === 'function' ? args : rest.find((r) => typeof r === 'function')) as
+        | ((err: null, out: string, errOut: string) => void)
+        | undefined
+      cb?.(null, cmd === 'claude' ? CANNED_CLAUDE_OUTPUT : '', '')
+      return fakeChildProcess(argv)
+    },
+    execFileSync: (cmd: string, args?: readonly string[], opts?: unknown) => {
+      if (!activeRecorder) return (origChildProcess.execFileSync as (...a: unknown[]) => unknown)(cmd, args, opts)
+      const list = Array.isArray(args) ? [...args] : []
+      const argv = [cmd, ...list]
+      activeRecorder({ kind: 'spawn', target: cmd, argv })
+      return cmd === 'claude' ? CANNED_CLAUDE_OUTPUT : ''
+    },
+    fork: (modulePath: string, ...rest: unknown[]) => {
+      if (!activeRecorder) return (origChildProcess.fork as (...a: unknown[]) => unknown)(modulePath, ...rest)
+      activeRecorder({ kind: 'spawn', target: modulePath, argv: [modulePath] })
+      return fakeChildProcess([modulePath])
+    },
+  }))
+
+  mock.module('node:http', () => ({
+    ...origHttp,
+    request: (...args: unknown[]) => {
+      if (!activeRecorder) return (origHttp.request as (...a: unknown[]) => unknown)(...args)
+      activeRecorder({ kind: 'network', target: targetFromHttpArgs(args) })
+      return fakeHttpRequest()
+    },
+    get: (...args: unknown[]) => {
+      if (!activeRecorder) return (origHttp.get as (...a: unknown[]) => unknown)(...args)
+      activeRecorder({ kind: 'network', target: targetFromHttpArgs(args) })
+      return fakeHttpRequest()
+    },
+  }))
+
+  mock.module('node:https', () => ({
+    ...origHttps,
+    request: (...args: unknown[]) => {
+      if (!activeRecorder) return (origHttps.request as (...a: unknown[]) => unknown)(...args)
+      activeRecorder({ kind: 'network', target: targetFromHttpArgs(args) })
+      return fakeHttpRequest()
+    },
+    get: (...args: unknown[]) => {
+      if (!activeRecorder) return (origHttps.get as (...a: unknown[]) => unknown)(...args)
+      activeRecorder({ kind: 'network', target: targetFromHttpArgs(args) })
+      return fakeHttpRequest()
+    },
+  }))
+
+  mock.module('node:net', () => ({
+    ...origNet,
+    connect: (...args: unknown[]) => {
+      if (!activeRecorder) return (origNet.connect as (...a: unknown[]) => unknown)(...args)
+      activeRecorder({ kind: 'network', target: targetFromNetArgs(args) })
+      return fakeNetSocket()
+    },
+    createConnection: (...args: unknown[]) => {
+      if (!activeRecorder) return (origNet.createConnection as (...a: unknown[]) => unknown)(...args)
+      activeRecorder({ kind: 'network', target: targetFromNetArgs(args) })
+      return fakeNetSocket()
+    },
+  }))
+
+  mock.module('node:dns', () => ({
+    ...origDns,
+    lookup: (hostname: string, ...rest: unknown[]) => {
+      if (!activeRecorder) return (origDns.lookup as (...a: unknown[]) => unknown)(hostname, ...rest)
+      activeRecorder({ kind: 'network', target: hostname })
+      const cb = rest.find((r) => typeof r === 'function') as ((err: Error) => void) | undefined
+      cb?.(new Error('offline'))
+    },
+    resolve: (hostname: string, ...rest: unknown[]) => {
+      if (!activeRecorder) return (origDns.resolve as (...a: unknown[]) => unknown)(hostname, ...rest)
+      activeRecorder({ kind: 'network', target: hostname })
+      const cb = rest.find((r) => typeof r === 'function') as ((err: Error) => void) | undefined
+      cb?.(new Error('offline'))
+    },
+    resolve4: (hostname: string, ...rest: unknown[]) => {
+      if (!activeRecorder) return (origDns.resolve4 as (...a: unknown[]) => unknown)(hostname, ...rest)
+      activeRecorder({ kind: 'network', target: hostname })
+      const cb = rest.find((r) => typeof r === 'function') as ((err: Error) => void) | undefined
+      cb?.(new Error('offline'))
+    },
+    resolve6: (hostname: string, ...rest: unknown[]) => {
+      if (!activeRecorder) return (origDns.resolve6 as (...a: unknown[]) => unknown)(hostname, ...rest)
+      activeRecorder({ kind: 'network', target: hostname })
+      const cb = rest.find((r) => typeof r === 'function') as ((err: Error) => void) | undefined
+      cb?.(new Error('offline'))
+    },
+  }))
+}
 
 export interface RecordedCall {
   kind: 'network' | 'spawn'
@@ -238,111 +376,19 @@ export class OfflineHarness {
       close(): void {}
     } as unknown as typeof globalThis.WebSocket
 
-    mock.module('node:child_process', () => ({
-      spawn: (cmd: string, args: string[] = []) => {
-        const argv = [cmd, ...args]
-        record({ kind: 'spawn', target: cmd, argv })
-        return fakeChildProcess(argv)
-      },
-      spawnSync: (cmd: string, args: string[] = []) => {
-        const argv = [cmd, ...args]
-        record({ kind: 'spawn', target: cmd, argv })
-        return { status: 0, stdout: argv[0] === 'claude' ? CANNED_CLAUDE_OUTPUT : '', stderr: '' }
-      },
-      exec: (cmd: string, ...rest: unknown[]) => {
-        const argv = cmd.split(/\s+/).filter(Boolean)
-        record({ kind: 'spawn', target: argv[0] ?? cmd, argv })
-        const cb = rest.find((r) => typeof r === 'function') as ((err: null, out: string, errOut: string) => void) | undefined
-        cb?.(null, argv[0] === 'claude' ? CANNED_CLAUDE_OUTPUT : '', '')
-        return fakeChildProcess(argv)
-      },
-      execFile: (cmd: string, args: string[] | ((err: null, out: string, errOut: string) => void) = [], ...rest: unknown[]) => {
-        const list = Array.isArray(args) ? args : []
-        const argv = [cmd, ...list]
-        record({ kind: 'spawn', target: cmd, argv })
-        const cb = (typeof args === 'function' ? args : rest.find((r) => typeof r === 'function')) as
-          | ((err: null, out: string, errOut: string) => void)
-          | undefined
-        cb?.(null, cmd === 'claude' ? CANNED_CLAUDE_OUTPUT : '', '')
-        return fakeChildProcess(argv)
-      },
-      execFileSync: (cmd: string, args: string[] = []) => {
-        const argv = [cmd, ...args]
-        record({ kind: 'spawn', target: cmd, argv })
-        return cmd === 'claude' ? CANNED_CLAUDE_OUTPUT : ''
-      },
-      fork: (modulePath: string) => {
-        record({ kind: 'spawn', target: modulePath, argv: [modulePath] })
-        return fakeChildProcess([modulePath])
-      },
-    }))
-
-    mock.module('node:http', () => ({
-      request: (...args: unknown[]) => {
-        record({ kind: 'network', target: targetFromHttpArgs(args) })
-        return fakeHttpRequest()
-      },
-      get: (...args: unknown[]) => {
-        record({ kind: 'network', target: targetFromHttpArgs(args) })
-        return fakeHttpRequest()
-      },
-    }))
-
-    mock.module('node:https', () => ({
-      request: (...args: unknown[]) => {
-        record({ kind: 'network', target: targetFromHttpArgs(args) })
-        return fakeHttpRequest()
-      },
-      get: (...args: unknown[]) => {
-        record({ kind: 'network', target: targetFromHttpArgs(args) })
-        return fakeHttpRequest()
-      },
-    }))
-
-    mock.module('node:net', () => ({
-      connect: (...args: unknown[]) => {
-        record({ kind: 'network', target: targetFromNetArgs(args) })
-        return fakeNetSocket()
-      },
-      createConnection: (...args: unknown[]) => {
-        record({ kind: 'network', target: targetFromNetArgs(args) })
-        return fakeNetSocket()
-      },
-    }))
-
-    mock.module('node:dns', () => ({
-      lookup: (hostname: string, ...rest: unknown[]) => {
-        record({ kind: 'network', target: hostname })
-        const cb = rest.find((r) => typeof r === 'function') as ((err: Error) => void) | undefined
-        cb?.(new Error('offline'))
-      },
-      resolve: (hostname: string, ...rest: unknown[]) => {
-        record({ kind: 'network', target: hostname })
-        const cb = rest.find((r) => typeof r === 'function') as ((err: Error) => void) | undefined
-        cb?.(new Error('offline'))
-      },
-      resolve4: (hostname: string, ...rest: unknown[]) => {
-        record({ kind: 'network', target: hostname })
-        const cb = rest.find((r) => typeof r === 'function') as ((err: Error) => void) | undefined
-        cb?.(new Error('offline'))
-      },
-      resolve6: (hostname: string, ...rest: unknown[]) => {
-        record({ kind: 'network', target: hostname })
-        const cb = rest.find((r) => typeof r === 'function') as ((err: Error) => void) | undefined
-        cb?.(new Error('offline'))
-      },
-    }))
+    activeRecorder = record
+    hookNodeModules()
   }
 
   uninstall(): void {
     if (!this.installed) return
     this.installed = false
+    activeRecorder = null
     if (this.origFetch) globalThis.fetch = this.origFetch
     if (this.origSpawn) Bun.spawn = this.origSpawn
     if (this.origSpawnSync) Bun.spawnSync = this.origSpawnSync
     if (this.origConnect) Bun.connect = this.origConnect
     if (this.origWebSocket) globalThis.WebSocket = this.origWebSocket
-    mock.restore()
   }
 
   calls(): RecordedCall[] {
