@@ -9,6 +9,8 @@ export interface TrajectoryStore extends TaskStore, SignalQueries, BaselineStore
   schemaVersion(): number
   transaction<T>(work: () => T): T
   upsertSteps(rows: StepRow[]): void
+  /** sets or clears failure_mode_id; upsert never overwrites a value, so rule changes need this */
+  setFailureModes(updates: { id: string; mode: string }[]): void
   countSteps(): number
   countSessions(): number                      // distinct session_id
   sessionIds(): string[]                       // distinct non-empty session_id, sorted

@@ -97,6 +97,12 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
     return this.conn().transaction(work)()
   }
 
+  setFailureModes(updates: { id: string; mode: string }[]): void {
+    if (updates.length === 0) return
+    const set = this.conn().prepare('UPDATE step SET failure_mode_id = ? WHERE id = ?')
+    this.conn().transaction(() => { for (const u of updates) set.run(u.mode, u.id) })()
+  }
+
   upsertSteps(rows: StepRow[]): void {
     if (rows.length === 0) return
     const db = this.conn()

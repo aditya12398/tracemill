@@ -26,7 +26,10 @@ export class FailureModeAssigner {
       : rows.filter((r) => r.failure_mode_id === '' && modeOf.has(r.id)))
       .map((r) => ({ ...r, failure_mode_id: modeOf.get(r.id) ?? '' }))
     if (changed.length === 0) return report
-    this.store.transaction(() => this.store.upsertSteps(changed))
+    this.store.transaction(() => {
+      if (options.fresh === true) this.store.setFailureModes(changed.map((r) => ({ id: r.id, mode: r.failure_mode_id })))
+      else this.store.upsertSteps(changed)
+    })
     for (const row of changed) {
       if (row.failure_mode_id === '') continue
       report.assigned++
