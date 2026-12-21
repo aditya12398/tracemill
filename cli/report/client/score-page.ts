@@ -682,7 +682,7 @@ export class ScorePage {
     const wrap = Dom.el('div', { class: 'tm-score-inline-bench' })
     wrap.appendChild(Dom.el('p', { class: 'tm-score-note' },
       Dom.el('strong', { style: 'color: var(--ink);' }, 'How to read this: '),
-      'Same unit on both sides (% to %, minutes to minutes), but public tests are fixed hard lab exams while your numbers come from everyday work. Track your own week-over-week trend.'))
+      'Public benchmarks run fixed hard lab exams, while your numbers come from everyday work. Read them side by side and track your own week-over-week trend.'))
 
     if (!ctx.data.benchmarks || ctx.data.benchmarks.benchmarks.length === 0) {
       wrap.appendChild(Dom.el('p', { class: 'tm-empty-note' }, 'No benchmark reference data bundled.'))
@@ -706,7 +706,7 @@ export class ScorePage {
         Dom.el('thead', {}, Dom.el('tr', {},
           Dom.el('th', {}, 'Public test'),
           Dom.el('th', {}, 'Model result'),
-          Dom.el('th', {}, 'Your own work (same unit)'))),
+          Dom.el('th', {}, 'Your own work'))),
         tbody))
       if (ctx.data.benchmarks.points.some((p) => p.demo)) {
         wrap.appendChild(Dom.el('p', { class: 'tm-score-note' },

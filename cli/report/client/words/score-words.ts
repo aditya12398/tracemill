@@ -58,8 +58,8 @@ export const BENCHMARK_AREA: Record<string, string> = {
 export const BENCHMARK_GUIDE_STEPS: Array<{ num: string; title: string; body: string }> = [
   {
     num: '1',
-    title: 'Same unit, different test difficulty',
-    body: 'Every row uses the same unit (% to %, minutes to minutes), but public benchmarks run fixed hard lab exams while your numbers come from everyday repo work. Higher on your own repo does not mean beating the lab score.',
+    title: 'Different test difficulty',
+    body: 'Public benchmarks run fixed hard lab exams while your numbers come from everyday repo work. Higher on your own repo does not mean beating the lab score.',
   },
   {
     num: '2',
@@ -81,10 +81,10 @@ export const BENCHMARK_INTERPRET: Record<string, string> = {
 }
 
 export const BENCHMARK_SHORT_INTERPRET: Record<string, string> = {
-  'swe-bench-verified': 'Same unit (%), own committed tasks.',
-  'tau-bench': 'Same unit (%), single-run proxy.',
-  'terminal-bench-2': 'Same unit (%), Bash pass rate.',
-  'metr-time-horizon': 'Same unit (min), active run between prompts.',
+  'swe-bench-verified': 'Share of your own tasks that ended committed.',
+  'tau-bench': 'Single-run tool success rate.',
+  'terminal-bench-2': 'Bash command pass rate on your CLI work.',
+  'metr-time-horizon': 'Longest active run between prompts.',
 }
 
 export const SCORE_WORDS = {

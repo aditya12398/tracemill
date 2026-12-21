@@ -140,7 +140,7 @@ export class ScoreBenchmarksPage {
           Dom.el('th', {}, 'Public benchmark'),
           Dom.el('th', {}, 'What the public test measures'),
           Dom.el('th', {}, 'Public model result'),
-          Dom.el('th', {}, 'Your own work (same unit)'),
+          Dom.el('th', {}, 'Your own work'),
           Dom.el('th', {}, 'How to interpret'))),
       tbody)
   }
