@@ -2,6 +2,7 @@ import { ActivityMapper } from '../../../hooks/process/activity-map'
 import { LoopFlag } from '../../../hooks/process/analysis/loop-flag'
 import { TaskTags } from '../../../hooks/process/analysis/task-tags'
 import { TraceBuilder } from '../../../hooks/process/analysis/trace-builder'
+import { Variants } from '../../../hooks/process/analysis/variants'
 import type { ProcessEvent } from '../../../hooks/process/event'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
@@ -54,7 +55,17 @@ export class WorkTasksPage {
     let taskFilter = (query.task ?? '').trim()
     let fileFilter = (query.file ?? '').trim()
     let modeFilter = (query.mode ?? '').trim()
+    let pathFilter = (query.path ?? '').trim()
     let idsFilter = new Set((query.ids ?? '').split(',').map((s) => s.trim()).filter(Boolean))
+
+    const pathTaskKeys = new Set<string>()
+    if (pathFilter) {
+      const variants = Variants.key(TraceBuilder.build(ctx.events, 'task'), mapper)
+      for (const v of variants) {
+        const label = v.path.length > 0 ? v.path.map((s) => Format.step(s)).join(' → ') : 'No change, test or commit'
+        if (label === pathFilter) for (const id of v.traceIds) pathTaskKeys.add(id)
+      }
+    }
 
     // If ?filter=<failureModeId> was passed, treat it as a failure-mode filter automatically
     if (!modeFilter && query.filter) {
@@ -132,6 +143,7 @@ export class WorkTasksPage {
         return task.events.some((e) => idsFilter.has(e.id))
       }
       if (taskFilter && task.key !== taskFilter && task.taskId !== taskFilter) return false
+      if (pathFilter && !pathTaskKeys.has(task.key)) return false
       if (fileFilter && !task.events.some((e) => e.file_paths.includes(fileFilter))) return false
       if (agentFilter && !task.events.some((e) => e.actor.agent_id === agentFilter || e.agent_id === agentFilter)) return false
       if (stepFilter && !task.events.some((e) => {
@@ -178,6 +190,7 @@ export class WorkTasksPage {
       taskFilter = ''
       fileFilter = ''
       modeFilter = ''
+      pathFilter = ''
       idsFilter = new Set()
       updatePills()
       drawList()
@@ -190,6 +203,7 @@ export class WorkTasksPage {
         parts.push(`${idsFilter.size} referenced ${idsFilter.size === 1 ? 'event' : 'events'}`)
       } else {
         if (modeFilter) parts.push(modeObj ? `${modeObj.name} (${modeObj.count} times)` : `Cause: ${modeFilter}`)
+        if (pathFilter) parts.push(`Path: ${pathFilter}`)
         if (fileFilter) parts.push(`File: ${fileFilter}`)
         if (activeFilter === 'loop') parts.push('Tasks with loops (repeated edit → test cycles)')
         else if (activeFilter === 'after-commit') parts.push('Tasks with edits or failures after a commit')
@@ -215,7 +229,7 @@ export class WorkTasksPage {
     const drawList = (): void => {
       Dom.clear(list)
       const matched = tasks.filter(matchesTask)
-      const hasFocusedFilter = activeFilter !== 'all' || Boolean(stepFilter || agentFilter || taskFilter || fileFilter || modeFilter || idsFilter.size > 0)
+      const hasFocusedFilter = activeFilter !== 'all' || Boolean(stepFilter || agentFilter || taskFilter || fileFilter || modeFilter || pathFilter || idsFilter.size > 0)
       drawContext(matched.length)
       if (matched.length === 0) {
         const clearBtn = Dom.el('button', {

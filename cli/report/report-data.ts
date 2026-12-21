@@ -112,6 +112,7 @@ export interface ReportData {
     session: Record<string, ScoreResult | null>
     week: Record<string, ScoreResult | null>
     project?: Record<string, ScoreResult | null>
+    path?: Record<string, ScoreResult | null>
     task?: Record<string, ScoreResult | null>
   }
   usualScore: number | null

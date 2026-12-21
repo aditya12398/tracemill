@@ -72,6 +72,7 @@ export const WORK_WORDS = {
     columns: [
       'PATH, AND A TASK THAT TOOK IT',
       'TASKS',
+      'SCORE',
       'MEAN TIME',
       'WENT ROUND AGAIN',
       'HOW THEY ENDED',

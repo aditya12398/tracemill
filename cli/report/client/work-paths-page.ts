@@ -91,12 +91,12 @@ export class WorkPathsPage {
 
       Dom.clear(tbody)
       for (const v of shownMain) {
-        tbody.appendChild(WorkPathsPage.renderRow(v, endings, byId, prompts, mapper, tooFew))
+        tbody.appendChild(WorkPathsPage.renderRow(v, endings, byId, prompts, mapper, tooFew, ctx.data.scoresByScope.path))
       }
 
       Dom.clear(oneOffContainer)
       if (foldOnce) {
-        const innerRows = once.map((v) => WorkPathsPage.renderRow(v, endings, byId, prompts, mapper, tooFew))
+        const innerRows = once.map((v) => WorkPathsPage.renderRow(v, endings, byId, prompts, mapper, tooFew, ctx.data.scoresByScope.path))
         const subTable = Dom.el('table', { class: 'tm-table tm-paths-table' }, Dom.el('tbody', {}, ...innerRows))
         oneOffContainer.appendChild(Dom.el('details', { class: 'tm-details' },
           Dom.el('summary', {}, WORK_WORDS.paths.oneOff(once.length)),
@@ -124,17 +124,29 @@ export class WorkPathsPage {
     prompts: Map<string, string>,
     mapper: ActivityMapper,
     tooFew: number,
+    pathScores?: Record<string, import('../../score/score-result').ScoreResult | null>,
   ): HTMLElement {
     const label = v.path.length > 0
       ? v.path.map((s) => Format.step(s)).join(' → ')
       : WORK_WORDS.paths.emptyPath
     const traces = v.traceIds.flatMap((id) => byId.get(id) ?? [])
     const wentRound = TaskRounds.say(traces, mapper)
+    const sc = pathScores?.[label]
+    const scVal = sc && sc.composite !== null ? Math.round(sc.composite) : null
+    const scCls = scVal === null ? 'tm-muted' : scVal >= 70 ? 'tm-good' : scVal >= 55 ? 'tm-warn' : 'tm-bad'
+    const scoreCell = scVal !== null
+      ? Dom.el('a', {
+          class: `tm-btn-link tm-mono ${scCls}`,
+          style: 'font-weight: 700;',
+          href: ReportRouter.link('score', 'score', undefined, { scope: 'path', path: label }),
+        }, `${scVal}`)
+      : Dom.el('span', { class: 'tm-muted tm-mono' }, '—')
     return Dom.el('tr', { class: 'tm-path-row' },
       Dom.el('td', { class: 'tm-path-cell' },
         Dom.el('div', { class: 'tm-path-label' }, label),
         WorkPathsPage.renderExamples(v, prompts)),
       Dom.el('td', { class: 'tm-mono' }, String(v.count)),
+      Dom.el('td', {}, scoreCell),
       Dom.el('td', { class: 'tm-mono' }, Format.duration(v.meanMs)),
       Dom.el('td', { class: wentRound === 'none' ? 'tm-muted' : 'tm-bad' }, wentRound),
       Dom.el('td', {}, WorkPathsPage.renderHowEnded(v, endings, tooFew)))
