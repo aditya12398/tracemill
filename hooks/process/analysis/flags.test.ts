@@ -241,3 +241,9 @@ test('high cost: time away is not counted, only gaps up to idleMs', () => {
   const flags = HighCostFlag.find(input([busy]))
   expect(flags.map((f) => [f.measure, f.unit])).toEqual([[900_003, 'ms']])
 })
+
+test('loop: the evidence is the failing repeats, not the ok runs before them', () => {
+  const runs = Array.from({ length: 6 }, (_, i) => ({ ...pytest(`ev:${i}`, i * 1000), outcome: { status: i < 3 ? 'ok' : 'fail' } }) as ProcessEvent)
+  const flags = LoopFlag.find(input([task('ev', runs)]))
+  expect(flags[0].evidence).toEqual(['ev:3', 'ev:4', 'ev:5'])
+})

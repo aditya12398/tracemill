@@ -28,7 +28,9 @@ export class LoopFlag {
         return [...groups]
           .filter(([, list]) => LoopFlag.isLoop(list, i.config.thresholds))
           .map(([label, list]): Flag => {
-            const evidence = list.slice(0, EVIDENCE_MAX).map((e) => e.id)
+            // the evidence is the failing repeats: the rule fires on failures, so ok runs are not the loop
+            const failed = list.filter((e) => e.outcome.status === 'fail')
+            const evidence = (failed.length > 0 ? failed : list).slice(0, EVIDENCE_MAX).map((e) => e.id)
             return {
               id: `loop:${t.id}:${evidence[0]}`,
               kind: 'loop',
