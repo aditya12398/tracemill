@@ -339,7 +339,7 @@ export class WorkFlowPage {
         const yFrom = pos.get(edge.from)
         const yTo = pos.get(edge.to)
         if (yFrom === undefined || yTo === undefined) return
-        const laneX = BOX_X + BOX_W + 34 + idx * 34
+        const laneX = BOX_X + BOX_W + 34 + idx * 42
         const sy = yFrom + BOX_H / 2
         const ey = yTo + BOX_H / 2
         const d = `M ${BOX_X + BOX_W} ${sy} L ${laneX} ${sy} L ${laneX} ${ey} L ${BOX_X + BOX_W + 6} ${ey}`
@@ -361,13 +361,24 @@ export class WorkFlowPage {
           fill: 'var(--bad)',
         }))
 
+        const lblText = FlowText.backArrow(edge.count)
+        const lblW = lblText.length * 6.2 + 8
+        const lblY = (sy + ey) / 2 + ((idx % 3) - 1) * 18
+        svg.appendChild(Dom.svg('rect', {
+          x: String(laneX - 2),
+          y: String(lblY - 10),
+          width: String(lblW),
+          height: '14',
+          rx: '2',
+          fill: 'var(--page)',
+        }))
         const lbl = Dom.svg('text', {
-          x: String(laneX + 4),
-          y: String((sy + ey) / 2 + 4),
+          x: String(laneX + 2),
+          y: String(lblY + 1),
           fill: 'var(--bad)',
           'font-size': '11',
         })
-        lbl.appendChild(document.createTextNode(FlowText.backArrow(edge.count)))
+        lbl.appendChild(document.createTextNode(lblText))
         svg.appendChild(lbl)
       })
 

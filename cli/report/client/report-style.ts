@@ -1,5 +1,5 @@
 export const REPORT_STYLE = `
-.tm-app { display: grid; min-height: 100vh; grid-template-rows: auto auto minmax(0, 1fr); background: var(--page); color: var(--ink); font: 400 14px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
+.tm-app { display: flex; flex-direction: column; min-height: 100vh; background: var(--page); color: var(--ink); font: 400 14px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
 .tm-top { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 0 32px; border-bottom: 1px solid var(--hairline); background: var(--page); position: relative; z-index: 20; }
 .tm-brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; flex: 0 1 auto; }
 .tm-brand h1 { margin: 0; font-size: 17px; font-weight: 700; color: var(--ink); white-space: nowrap; }

@@ -1,7 +1,10 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { DemoCommand } from '../../cli/demo/demo-command'
 import { DemoData } from '../../cli/demo/demo-data'
+import { NodeFileStore } from '../../cli/node-file-store'
 import { ReportBuilder } from '../../cli/report/report-builder'
 import type { ReportBuildInput } from '../../cli/report/report-data'
 import { ConfigLoader } from '../../hooks/process/config'
@@ -31,6 +34,29 @@ export class FixtureBuilder {
 
     const start = performance.now()
     const file = join(this.fixturesDir, `${fixture}.html`)
+    if (fixture === 'demo') {
+      const tmp = mkdtempSync(join(tmpdir(), 'tm-cap-demo-'))
+      try {
+        await DemoCommand.run(['--out', file], {
+          pipelineDir: tmp,
+          eventsRoot: join(tmp, 'events'),
+          out: () => {},
+          err: () => {},
+          files: new NodeFileStore(),
+          now: () => FIXED_NOW,
+        })
+      } finally {
+        rmSync(tmp, { recursive: true, force: true })
+      }
+      const demo = DemoData.build()
+      const built: BuiltFixture = {
+        file,
+        events: demo.events.length,
+        buildMs: Math.round(performance.now() - start),
+      }
+      this.cache.set(fixture, built)
+      return built
+    }
     const input = this.makeInput(fixture)
     const html = await new ReportBuilder().build(input)
     writeFileSync(file, html, 'utf8')
