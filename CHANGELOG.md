@@ -12,12 +12,15 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - **Work Flow & Tasks:** Sanzo Wada light/dark flow diagram, clickable **`SCORE`** column in `Work → Paths`, embedded interactive diagram with `Zoom − 100% +` controls, bounded scrollable `States` panel, sticky detail drawers, and exact event-ID / mode / file / path filtered drill-downs.
 - **Trajectory database & CLI:** local SQLite derived index (`trajectories.db`), `migrate` (with timestamped backup), `restore`, `ingest` (budgeted 30 s rule), `query score|failures|hotspots|steps`, `hotspots`, `judge mark|test|show`, `config`, `baselines`, `handcheck`, `fix`, `forget`, and `doctor` (`--json`).
 - **Live demo (`https://ytann.github.io/tracemill/demo/`):** self-contained single HTML report built from made-up data (`26` tasks, `22` finished, `6` sessions, `5` ranked hotspots, `8` failure modes, `0` network calls, personal paths scrubbed).
+- **VS Code Claude & `agy` CLI support:** `npx tracemill` auto-detects the Claude Code binary bundled in VS Code, Insiders, VSCodium, Cursor, and Windsurf extension folders (or `CLAUDE_BIN`). Added `import-agy` (`--recent <days> [--build]`, read-only on `~/.gemini/antigravity-cli`) to import Antigravity CLI sessions, migrate, and build the report in one command.
+- **Fast judge defaults (`agy`, `gemini`, `deepseek`):** added `AgyCaller`/`AgyJudge` (`config judge agy`, defaulting to `gemini-hydrogen-low` via `agy -p`), plus opt-in hosted presets `config judge gemini --confirm-send-data` (`gemini-2.5-flash`) and `config judge deepseek --confirm-send-data` (`deepseek-chat`, override with `--model deepseek-flash`). Default (`claude` Haiku) remains unchanged with no silent fallback.
 - **Security, accessibility, and supply chain:** `SECURITY.md`, `docs/security-review.md`, `docs/THIRD_PARTY.md`, `docs/troubleshooting.md`, `docs/uninstall.md`, `docs/compatibility.md`, `CONTRIBUTING.md`, issue templates, draft `.github/workflows/release.yml`, `docs/superpowers/specs/benchmark-eval-tiers.md`, and tarball cleanup excluding tests/fixtures.
 
 ### Changed
 - Renamed top tab label from `Problems` to **`Diagnostics`** (preserving `#problems/...` hash routes for compatibility).
 - `ReportShell` uses a two-row header with connected sub-navigation (animating only on top-tab change), anchored `Sessions ▾` / `Filters ▾` popovers, and a contextual `‹ Back` history stack across drill-downs.
 - `Score → Benchmarks` compares `%` to `%` and `min` to `min` directly from recorded events, with a plain-English 3-step reading guide.
+- `Compare → Cost → By model` hides zero-usage `unknown`/`<synthetic>` rows when named models exist (noting omitted events below the table) and labels remaining unattributed rows **`Not recorded`**.
 - `view` and `demo` now generate the v0.9 five-tab report by default (`view --legacy` preserves the 0.8 viewer during beta).
 - `export` adds `--format md|html` alongside `csv|xes`.
 - Dark muted token aligned to `#a89e8e` (matching Penpot board 27) and flat Sanzo Wada hairline styling across all report pages.

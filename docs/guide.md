@@ -267,7 +267,7 @@ bun cli/main.ts view <case> --compare <case2>
 
 What this tells you: where calls, tokens and time went across the chosen sessions.
 
-View one breakdown at a time: **By activity**, **By stage**, **By agent type**, or **By model**, ordered longest first.
+View one breakdown at a time: **By activity**, **By stage**, **By agent type**, or **By model**, ordered longest first. In **By model**, events without a recorded model name are hidden when a named model exists (with a count note below the table), or labelled **Not recorded** when they have real time/output or no model names were recorded.
 
 ## Settings
 
@@ -277,7 +277,7 @@ Every Settings page is read-only. To change a value, copy the shown command (`tr
 
 ### AI check judge
 
-Shows the judge in use: **Your Claude** (Haiku, headless `claude -p`, default), a **Local open model** (Ollama or LM Studio, offered when found and never switched silently), a **Hosted decision judge**, or **Your own endpoint**.
+Shows the judge in use: **Your Claude** (Haiku, headless `claude -p`, default), **Your agy CLI** (Gemini Hydrogen, headless `agy -p`), a **Local open model** (Ollama or LM Studio, offered when found and never switched silently), a **Hosted decision judge** (including one-line `gemini` and `deepseek` presets), or **Your own endpoint**.
 
 Each row shows its licence, where it runs, rough cost, and tested result on 30 steps you marked (`bun cli/main.ts judge mark`, then `judge test`). Hosted judges and your own endpoint are opt-in and only run from a terminal with `--confirm-send-data`. API keys come from a named environment variable and are never stored.
 

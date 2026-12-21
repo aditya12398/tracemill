@@ -24,7 +24,7 @@ The first 15 keys can be updated with `tracemill config <key> <value>` or `/trac
 
 | Key | Default | Effect |
 |---|---|---|
-| `judge` | `claude` | Judge backend: `claude`, `local`, `hosted`, or `endpoint`. Hosted and endpoint are terminal-only with `--confirm-send-data`. |
+| `judge` | `claude` | Judge backend: `claude`, `agy`, `gemini`, `deepseek`, `local`, `hosted`, or `endpoint`. Off-machine options (`gemini`, `deepseek`, `hosted`, `endpoint`) are terminal-only with `--confirm-send-data`. |
 | `judge.budgetTokens` | `100000` | Most tokens the AI check judge may use per build (whole number, 0 to 10,000,000). |
 | `judge.keyEnv` | none | Name of the environment variable holding the judge API key (capitals, digits and `_`, starting with a capital). Key value is never stored. |
 | `judge.model` | none | Optional judge model name (letters, digits and `. _ : / -`). |
@@ -55,7 +55,9 @@ The first 15 keys can be updated with `tracemill config <key> <value>` or `/trac
 | `tagger` | built in | Regex patterns for `approval` and `correction` prompts. |
 | `intentMax` | `200` | Maximum characters kept for prompt and intent text fields. |
 
-Three settings send data off this machine: `judge hosted`, `judge endpoint`, and a `judge.url` that is not localhost. They print what is sent and where, and apply only in a terminal with `--confirm-send-data`.
+Three settings send data off this machine: `judge hosted` (including `gemini` and `deepseek` presets), `judge endpoint`, and a `judge.url` that is not localhost. They print what is sent and where, and apply only in a terminal with `--confirm-send-data`.
+
+Default fast models per harness/provider: `claude` uses `haiku` (`claude -p`), `agy` uses `gemini-hydrogen-low` (`agy -p`), `gemini` uses `gemini-2.5-flash` (`GEMINI_API_KEY`), `deepseek` uses `deepseek-chat` (`DEEPSEEK_API_KEY`; override with `--model deepseek-flash`), and `local` uses an allowlisted Apache-2.0 model on Ollama or LM Studio.
 
 ## Commands
 
@@ -68,7 +70,10 @@ Registered inside Claude Code by `hooks/register.tsx`:
 | `/tracemill` | Print help and list every writable setting. |
 | `/tracemill <setting> <value>` | Change one allowed setting (same rules as `config`). |
 | `/tracemill judge claude` | Use your own Claude (Haiku, headless `claude -p`). |
+| `/tracemill judge agy` | Use your own Antigravity CLI (`gemini-hydrogen-low`, headless `agy -p`). |
 | `/tracemill judge local` | Use a local open model (Ollama or LM Studio; optional `--model NAME`). |
+| `/tracemill judge gemini` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
+| `/tracemill judge deepseek` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
 | `/tracemill judge hosted` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
 | `/tracemill judge endpoint` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
 

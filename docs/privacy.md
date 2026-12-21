@@ -44,8 +44,9 @@ The AI check asks a judge whether a step served the task's goal. It runs only on
 | Judge | What is sent | Where it goes | When |
 |---|---|---|---|
 | Your Claude (default, Haiku) | Redacted step text (200 chars), tool/command head, outcome, stage, up to 10 paths, task goal, fixed rubric | Anthropic via your local `claude -p` on your Claude plan | Flagged tasks during report builds |
+| Your `agy` CLI (Gemini Hydrogen) | Same redacted fields and rubric | Google / Antigravity via your local `agy -p` on your account | Only when you select `judge agy` |
 | Local open model | Same redacted fields and rubric | A server on your own machine (Ollama or LM Studio) | Only when you select `judge local` (never switched silently) |
-| Hosted judge | Same redacted fields and rubric | The vendor HTTPS address you configure | Only after terminal setup with `--confirm-send-data` |
+| Hosted judge (incl. `gemini` / `deepseek` presets) | Same redacted fields and rubric | The vendor HTTPS address you configure | Only after terminal setup with `--confirm-send-data` |
 | Your own endpoint | Same redacted fields and rubric | The address you configure | Only after terminal setup with `--confirm-send-data` |
 
 API keys for hosted judges or custom endpoints are read from the environment variable you name (`config judge.keyEnv`). Keys are never written to `process-config.json`, logs, or reports.
@@ -88,7 +89,7 @@ Only if you answer yes (Enter means yes; with no terminal it means no), the inst
 
 ## Imported logs
 
-`import` reads the file you name and nothing it mentions. Text is redacted and cut like recorded text, and stored in the same place with the same permissions. See [import-format.md](import-format.md).
+`import` reads the file you name and nothing it mentions. `import-agy` reads `~/.gemini/antigravity-cli` (or the file you name) read-only and never modifies those logs. Text is redacted and cut like recorded text, and stored in the same place with the same permissions. See [import-format.md](import-format.md).
 
 ## Saved groups
 

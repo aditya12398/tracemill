@@ -10,6 +10,11 @@ This document lists the tested runtimes, required Claude Code plugin host capabi
 | Node.js | `v24.22.1` | `package.json` declares `"engines": { "node": ">=18" }`. Used by the installer (`bin/install.mjs`). |
 | Claude Code | `2.1.353` | Plugin host version available in the test environment. |
 
+## Additional supported editors & CLIs
+
+- **Claude Code for VS Code** (and Insiders, VSCodium, Cursor, Windsurf) — shares `~/.claude/` config, hooks, plugins, and `projects/*.jsonl` transcripts with the CLI. When `claude` is not on `PATH`, `npx tracemill` auto-detects the bundled extension binary (or accepts `CLAUDE_BIN=/path/to/claude`).
+- **Antigravity (`agy` CLI)** — import local sessions read-only and build reports in one command with `bun cli/main.ts import-agy --recent 30 --build`. Switch the AI check judge to your signed-in `agy` CLI (Gemini Hydrogen default) with `bun cli/main.ts config judge agy`.
+
 ## Required Claude Code plugin host capabilities
 
 Tracemill's plugin entry point (`hooks/register.tsx`) relies on the following core host capabilities:
