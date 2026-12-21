@@ -55,6 +55,38 @@ export const BENCHMARK_AREA: Record<string, string> = {
   'metr-time-horizon': 'Autonomy',
 }
 
+export const BENCHMARK_GUIDE_STEPS: Array<{ num: string; title: string; body: string }> = [
+  {
+    num: '1',
+    title: 'They are different tests',
+    body: 'Public numbers come from a fixed lab exam. Your numbers come from your own tasks — different size, repo, and tools. Do not read 91% vs 40% as beating the lab score.',
+  },
+  {
+    num: '2',
+    title: 'Use the gap to inspect your setup',
+    body: 'A strong model with frequent loops or low reliability on your tasks usually points to your harness (CLAUDE.md, hooks, tests, or prompts) rather than the model itself.',
+  },
+  {
+    num: '3',
+    title: 'Judge changes by your own trend',
+    body: 'Treat the public column as a rough reference only. After editing a hook or rule, compare your own score week over week to see if work actually got smoother.',
+  },
+]
+
+export const BENCHMARK_INTERPRET: Record<string, string> = {
+  'swe-bench-verified': 'Whether tasks pass their checks. Compare against your own usual week, not raw lab %.',
+  'tau-bench': 'Whether it gets things right consistently across repeated tries — not just once by luck.',
+  'terminal-bench-2': 'How smoothly shell/CLI tasks finish end to end. Your score is 0–100 (70 ≈ your usual).',
+  'metr-time-horizon': 'How long a task runs alone before needing help. Low Autonomy points to frequent prompts or blocks.',
+}
+
+export const BENCHMARK_SHORT_INTERPRET: Record<string, string> = {
+  'swe-bench-verified': 'Did tasks pass checks? Not a direct % match to lab tasks.',
+  'tau-bench': 'Consistent across retries, not one lucky run.',
+  'terminal-bench-2': '0–100 vs your usual (70 ≈ normal).',
+  'metr-time-horizon': 'How long runs go without stopping for you.',
+}
+
 export const SCORE_WORDS = {
   earlyEstimateTitle: 'Early estimate',
   smallSampleTitle: 'Small sample',

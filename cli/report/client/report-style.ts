@@ -277,6 +277,9 @@ export const REPORT_STYLE = `
 .tm-score-caption { margin: 6px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
 .tm-score-inline-bench { display: flex; flex-direction: column; gap: 12px; padding: 8px 0; }
 .tm-score-inline-bench-foot { margin: 0; font-size: 12.5px; }
+.tm-bench-guide { display: flex; flex-direction: column; gap: 8px; }
+.tm-bench-step { display: flex; flex-direction: column; gap: 2px; }
+.tm-bench-step-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--ink); }
 .tm-score-detail { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .tm-score-detail-h { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 4px; }
 .tm-score-axis-desc { margin: 0; font-size: 13px; color: var(--ink); line-height: 1.45; }

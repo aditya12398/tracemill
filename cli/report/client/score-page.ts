@@ -8,7 +8,7 @@ import { HoverNote } from './hover-note'
 import { MiniRadarSvg, type RadarPoint } from './mini-radar-svg'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
-import { BENCHMARK_AREA, SCORING_MODE_OPTIONS, SCORE_WORDS } from './words/score-words'
+import { BENCHMARK_AREA, BENCHMARK_SHORT_INTERPRET, SCORING_MODE_OPTIONS, SCORE_WORDS } from './words/score-words'
 
 type ScoreScopeKind = 'session' | 'project' | 'path' | 'week' | 'task'
 type ScoreCenterView = 'history' | 'benchmarks'
@@ -632,7 +632,8 @@ export class ScorePage {
   private static buildInlineBenchmarks(ctx: PageContext, score: ScoreResult | null): HTMLElement {
     const wrap = Dom.el('div', { class: 'tm-score-inline-bench' })
     wrap.appendChild(Dom.el('p', { class: 'tm-score-note' },
-      'Public benchmarks measure a model on fixed tasks. Your score comes from your own work — read them side by side, not as one test.'))
+      Dom.el('strong', { style: 'color: var(--ink);' }, 'How to read this: '),
+      'Do not compare the two percentages directly — public tests are a fixed lab exam, while your number comes from your own tasks. Use the public row as a rough reference and track your own score week over week.'))
 
     if (!ctx.data.benchmarks || ctx.data.benchmarks.benchmarks.length === 0) {
       wrap.appendChild(Dom.el('p', { class: 'tm-empty-note' }, 'No benchmark reference data bundled.'))
@@ -644,10 +645,11 @@ export class ScorePage {
         const publicVal = pt.kind === 'minutes' ? `${pt.value} min` : `${pt.value}%`
         const area = BENCHMARK_AREA[info.id] ?? 'Other'
         const yourMetric = ScorePage.yourMetricSummary(info.id, score)
+        const hint = BENCHMARK_SHORT_INTERPRET[info.id] ?? ''
         tbody.appendChild(Dom.el('tr', {},
           Dom.el('td', {}, Dom.el('strong', {}, info.name), Dom.el('div', { class: 'tm-score-note' }, area)),
           Dom.el('td', { class: 'tm-mono' }, publicVal, Dom.el('div', { class: 'tm-score-note' }, pt.subject)),
-          Dom.el('td', {}, yourMetric)))
+          Dom.el('td', {}, Dom.el('div', {}, yourMetric), ...(hint ? [Dom.el('div', { class: 'tm-score-note' }, hint)] : []))))
       }
       wrap.appendChild(Dom.el('table', { class: 'tm-table' },
         Dom.el('thead', {}, Dom.el('tr', {},
@@ -655,10 +657,14 @@ export class ScorePage {
           Dom.el('th', {}, 'Model result'),
           Dom.el('th', {}, 'Your own work'))),
         tbody))
+      if (ctx.data.benchmarks.points.some((p) => p.demo)) {
+        wrap.appendChild(Dom.el('p', { class: 'tm-score-note' },
+          'Demo point A values above are placeholders for layout, not real vendor scores.'))
+      }
     }
 
     wrap.appendChild(Dom.el('p', { class: 'tm-score-inline-bench-foot' },
-      Dom.el('a', { href: ReportRouter.link('score', 'benchmarks'), class: 'tm-btn-link' }, 'Open full benchmark details ›')))
+      Dom.el('a', { href: ReportRouter.link('score', 'benchmarks'), class: 'tm-btn-link' }, 'Open full guide & benchmark details ›')))
     return wrap
   }
 
