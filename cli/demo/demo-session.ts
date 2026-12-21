@@ -2,7 +2,7 @@ import type { Actor, ProcessEvent, PromptTag } from '../../hooks/process/event'
 
 type Fields = Partial<ProcessEvent> & Pick<ProcessEvent, 'event_type'>
 
-const MAIN: Actor = { kind: 'main', model: 'claude-sonnet-5-5' }
+const DEFAULT_MODEL = 'claude-sonnet-5-5'
 
 /** Writes one made-up session, event by event, on a clock of its own. */
 export class DemoSession {
@@ -11,9 +11,11 @@ export class DemoSession {
   private task = 0
   private n = 0
   private stageName = 'Explore'
+  private readonly mainActor: Actor
 
-  constructor(readonly id: string, private readonly run: string, start: number) {
+  constructor(readonly id: string, private readonly run: string, start: number, model: string = DEFAULT_MODEL) {
     this.ts = start
+    this.mainActor = { kind: 'main', model }
   }
 
   /** the user was away for this many minutes */
@@ -48,6 +50,20 @@ export class DemoSession {
 
   tests(status: 'ok' | 'fail', passed: number, failed: number): this {
     return this.tool('Bash', { command_head: 'pytest', intent: 'Run the tests', outcome: { status, tests_passed: passed, tests_failed: failed } }, 11_000)
+  }
+
+  syntaxCheck(status: 'ok' | 'fail', path?: string): this {
+    return this.tool('Bash', {
+      command_head: 'tsc',
+      command_sub: '--noEmit',
+      file_paths: path ? [path] : [],
+      intent: 'Check TypeScript syntax',
+      outcome: { status },
+    }, 3_200)
+  }
+
+  hookBlocked(tool: string, why: string): this {
+    return this.add({ event_type: 'friction', raw_tool: tool, intent: why, friction_kind: 'hook_block', outcome: { status: 'fail' } }, 2_500)
   }
 
   git(sub: string): this {
@@ -90,7 +106,7 @@ export class DemoSession {
   agent(type: string, job: string, output: number): this {
     const agent_id = `${this.id}-${type}-${this.n}`
     const actor: Actor = { kind: 'agent', agent_id, agent_type: type, model: type === 'implementer' ? 'claude-haiku-5-5' : 'claude-sonnet-5-5' }
-    this.add({ event_type: 'agent_spawn', raw_tool: 'Agent', intent: job, agent_id, agent_task: job, actor: { ...MAIN, agent_type: type } }, 2_000)
+    this.add({ event_type: 'agent_spawn', raw_tool: 'Agent', intent: job, agent_id, agent_task: job, actor: { ...this.mainActor, agent_type: type } }, 2_000)
     this.add({ event_type: 'tool_call', raw_tool: 'Read', intent: `${job}: read`, actor, outcome: { status: 'ok' } }, 6_000)
     this.add({ event_type: 'model_turn', intent: `${job}: work`, actor, tokens: { input: 60, output, cache_read: 120_000, cache_write: 4_000 } }, 70_000)
     return this.add({ event_type: 'agent_return', intent: job, agent_id, actor, outcome: { status: 'ok' }, agent_span_ms: 78_000, agent_calls: 2 }, 1_000)
@@ -116,7 +132,7 @@ export class DemoSession {
       command_head: '',
       command_sub: '',
       file_paths: [],
-      actor: MAIN,
+      actor: this.mainActor,
       intent: '',
       outcome: { status: 'unknown' },
       tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 },

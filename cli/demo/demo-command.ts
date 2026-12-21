@@ -1,24 +1,84 @@
-import { DemoData } from './demo-data'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { CliArgs } from '../commands/cli-args'
 import type { CliEnv } from '../commands/cli-env'
+import { FailureModeAssigner } from '../failure-modes/failure-mode-assigner'
+import { NodeFileStore } from '../node-file-store'
+import { ReportBuilder } from '../report/report-builder'
+import type { ReportBuildInput } from '../report/report-data'
+import { ReportExporter } from '../report/report-exporter'
+import { JsonlIngestor } from '../trajectory/jsonl-ingestor'
+import { SessionTaskIndexer } from '../trajectory/session-task-indexer'
+import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
 import { ReportFile } from '../viewer/report-file'
-import { ViewerBuilder } from '../viewer/viewer-builder'
+import { DemoData } from './demo-data'
 
-/** Builds the viewer from made-up data, to try the tool before anything is recorded. */
+/** Builds the v0.9 report and Markdown export from made-up data, offline and with zero stray files. */
 export class DemoCommand {
   static async run(args: string[], env: CliEnv): Promise<number> {
     const demo = DemoData.build()
-    const html = await new ViewerBuilder().build({
-      ...demo,
-      dismissed: [],
-      generatedAt: env.now(),
-      maxEvents: demo.config.scale.maxEvents,
-    })
     const path = new CliArgs(args).flag('--out') ?? `${env.pipelineDir}/viewer/${demo.caseName}.html`
-    await env.files.write(path, html)
-    env.out(`wrote ${path}`)
-    env.out(`${demo.events.length} events, all made up`)
-    await ReportFile.write(env, path, { ...demo, dismissed: [] })
-    return 0
+    const cliPath = join(import.meta.dir, '..', 'main.ts')
+    const tmpDir = mkdtempSync(join(tmpdir(), 'tm-demo-'))
+    const eventsRoot = join(tmpDir, 'events')
+    const dbPath = join(tmpDir, 'trajectories.db')
+
+    try {
+      const nodeFiles = new NodeFileStore()
+      const bySession = new Map<string, typeof demo.events>()
+      for (const e of demo.events) {
+        const list = bySession.get(e.session_id)
+        if (list) list.push(e)
+        else bySession.set(e.session_id, [e])
+      }
+
+      const caseDir = join(eventsRoot, demo.caseName)
+      for (const [sessionId, evs] of bySession) {
+        const lines = evs.map((e) => JSON.stringify(e)).join('\n') + '\n'
+        await nodeFiles.write(join(caseDir, `${sessionId}.jsonl`), lines)
+      }
+
+      const store = new SqliteTrajectoryStore()
+      store.open(dbPath)
+      try {
+        const indexer = new SessionTaskIndexer(nodeFiles, store, eventsRoot, demo.config)
+        await new JsonlIngestor(nodeFiles, store, eventsRoot, indexer).ingestAll()
+        new FailureModeAssigner(store, demo.config).assignAll([...bySession.keys()])
+      } finally {
+        store.close()
+      }
+
+      const input: ReportBuildInput = {
+        caseName: demo.caseName,
+        periodLabel: 'last 30 days',
+        dbPath,
+        events: demo.events,
+        config: demo.config,
+        dismissed: [],
+        applied: demo.applied,
+        sessionNames: demo.sessionNames,
+        sessionBranches: demo.sessionBranches,
+        generatedAt: env.now(),
+        maxEvents: demo.config.scale.maxEvents,
+        cliPath,
+        eventsRoot,
+        pipelineDir: env.pipelineDir,
+        demo: true,
+      }
+
+      await ReportExporter.writeHtml(env, path, input)
+      const data = await ReportBuilder.collect(input)
+      const mdPath = ReportFile.path(path)
+      await ReportExporter.writeMarkdown(env, mdPath, data)
+
+      env.out(`wrote ${path}`)
+      env.out(`${demo.events.length} events, all made up`)
+      env.out(`report ${mdPath}`)
+      return 0
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true })
+    }
   }
 }

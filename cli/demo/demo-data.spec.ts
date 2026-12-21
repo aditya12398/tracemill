@@ -33,12 +33,13 @@ describe('DemoData', () => {
 
   test('has sessions on branches, with titles, and two runs to compare', () => {
     const sessions = new Set(demo.events.map((e) => e.session_id))
-    expect(sessions.size).toBe(4)
+    expect(sessions.size).toBe(6)
     for (const s of sessions) {
       expect(demo.sessionNames[s]).toBeTruthy()
       expect(demo.sessionBranches[s]).toBeTruthy()
     }
     expect(new Set(demo.events.map((e) => e.run_id)).size).toBe(2)
+    expect(new Set(demo.events.map((e) => e.actor.model).filter(Boolean)).size).toBeGreaterThanOrEqual(2)
     expect(new Set(demo.events.map((e) => e.id)).size).toBe(demo.events.length)
   })
 })

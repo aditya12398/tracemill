@@ -33,6 +33,7 @@ export interface FailureModeSummary {
   handcheckNote?: string
   sampleEvents: Array<{ id: string; time: string; tool: string; target: string; outcome: string }>
   fixOptions: FixOption[]
+  evidenceRefs?: string[]
 }
 
 export interface JudgeDisplayRow {
@@ -118,5 +119,6 @@ export interface ReportData {
   health?: ReportHealth
   demo: boolean
   evidenceAudit: { shown: number; total: number; missing: string[] }
+  evidenceRefs?: string[]
   contentOn: boolean
 }

@@ -1,17 +1,24 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { AppliedFile } from '../applied-file'
+import { QueryBootstrap } from '../query/query-bootstrap'
+import { ReportBuilder } from '../report/report-builder'
+import type { ReportBuildInput } from '../report/report-data'
+import { ReportExporter } from '../report/report-exporter'
 import { ReportFile } from '../viewer/report-file'
 import { ViewerBuilder } from '../viewer/viewer-builder'
 import { CaseData } from './case-data'
 import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
 
-const USAGE = 'usage: view <case> [--out <file>] [--compare <case2>] [--root <eventsRoot>]'
+const USAGE = 'usage: view <case> [--out <file>] [--compare <case2>] [--root <eventsRoot>] [--legacy]'
+const LEGACY = '--legacy'
 
 export class ViewCommand {
   static async run(args: string[], env: CliEnv): Promise<number> {
-    const a = new CliArgs(args)
+    const legacy = args.includes(LEGACY)
+    const a = new CliArgs(args.filter((x) => x !== LEGACY))
     const [name] = a.positional
     if (name === undefined || a.positional.length !== 1) {
       env.err(USAGE)
@@ -27,25 +34,71 @@ export class ViewCommand {
     const ids = [...new Set(events.map((e) => e.session_id))]
     const sessionNames = await env.sessionNames?.(ids)
     const sessionBranches = await env.sessionBranches?.(ids)
-    const html = await new ViewerBuilder().build({
+    const path = a.flag('--out') ?? `${env.pipelineDir}/viewer/${ViewCommand.fileName(name)}.html`
+    const cliPath = join(import.meta.dir, '..', 'main.ts')
+
+    if (legacy) {
+      const html = await new ViewerBuilder().build({
+        caseName: name,
+        events,
+        config,
+        dismissed,
+        applied,
+        generatedAt: env.now(),
+        maxEvents: config.scale.maxEvents,
+        other,
+        sessionNames,
+        sessionBranches,
+        apply: { cli: cliPath, caseName: name, root: env.eventsRoot },
+      })
+      await env.files.write(path, html)
+      env.out(`wrote ${path}`)
+      env.out(`${events.length} events`)
+      if (events.length === 0) env.out(`no events found for ${name}`)
+      else await ReportFile.write(env, path, { caseName: name, events, config, dismissed, applied, sessionNames, sessionBranches })
+      if (events.length > config.scale.maxEvents) {
+        env.out(`warning: viewer shows a subset, the last ${config.scale.maxEvents} of ${events.length} events`)
+      }
+      return 0
+    }
+
+    const dbPath = join(env.pipelineDir, 'trajectories.db')
+    if (events.length > 0 && !existsSync(dbPath) && existsSync(env.pipelineDir)) {
+      try {
+        await new QueryBootstrap(env.files, env.eventsRoot, dbPath).ensure({ refresh: false }, () => {})
+      } catch {
+        // gracefully proceed without DB (e.g. read-only pipeline directory)
+      }
+    }
+
+    const input: ReportBuildInput = {
       caseName: name,
+      periodLabel: 'last 30 days',
+      dbPath: existsSync(dbPath) ? dbPath : '',
       events,
       config,
       dismissed,
       applied,
+      sessionNames,
+      sessionBranches,
       generatedAt: env.now(),
       maxEvents: config.scale.maxEvents,
       other,
-      sessionNames,
-      sessionBranches,
-      apply: { cli: join(import.meta.dir, '..', 'main.ts'), caseName: name, root: env.eventsRoot },
-    })
-    const path = a.flag('--out') ?? `${env.pipelineDir}/viewer/${ViewCommand.fileName(name)}.html`
-    await env.files.write(path, html)
+      cliPath,
+      eventsRoot: env.eventsRoot,
+      pipelineDir: env.pipelineDir,
+    }
+    await ReportExporter.writeHtml(env, path, input)
     env.out(`wrote ${path}`)
     env.out(`${events.length} events`)
-    if (events.length === 0) env.out(`no events found for ${name}`)
-    else await ReportFile.write(env, path, { caseName: name, events, config, dismissed, applied, sessionNames, sessionBranches })
+    if (events.length === 0) {
+      env.out(`no events found for ${name}`)
+    } else {
+      const data = await ReportBuilder.collect(input)
+      const mdPath = ReportFile.path(path)
+      await ReportExporter.writeMarkdown(env, mdPath, data)
+      env.out(`report ${mdPath}`)
+    }
     if (events.length > config.scale.maxEvents) {
       env.out(`warning: viewer shows a subset, the last ${config.scale.maxEvents} of ${events.length} events`)
     }

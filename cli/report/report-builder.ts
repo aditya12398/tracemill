@@ -3,16 +3,27 @@ import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { BenchmarkLoader } from '../benchmarks/benchmark-loader'
+import { FailureModeTaxonomy } from '../failure-modes/failure-mode-taxonomy'
+import { RankedFixCatalogue } from '../fixes/ranked-fix-catalogue'
 import { HotspotRanker } from '../hotspots/hotspot-ranker'
 import { SqliteHotspotSource } from '../hotspots/sqlite-hotspot-source'
 import { QueryServiceFactory } from '../query/query-service-factory'
 import { ReadOnlyDatabase } from '../query/read-only-database'
 import type { QueryAnswer } from '../query/query-types'
+import { ScopeMeasurer } from '../score/scope-measurer'
+import type { ScoreResult } from '../score/score-result'
+import { ScoreRunner } from '../score/score-runner'
+import type { CurveAnchorRow, ScoreStore } from '../score/score-store'
+import { SqliteMeasureSource } from '../score/sqlite-measure-source'
+import { TASK_MODES, type TaskMode } from '../score/task-mode'
+import { WeekKey } from '../score/week-key'
+import type { StepRow } from '../trajectory/step-row'
 import { EventCodec, type Packed } from '../viewer/client/event-codec'
 import { STYLE } from '../viewer/client/style'
 import { Theme } from '../viewer/client/theme'
+import { TemplateWhy } from '../why/template-why'
 import { REPORT_STYLE } from './client/report-style'
-import type { JudgeStatusSnapshot, ReportBuildInput, ReportData, ReportDbStats } from './report-data'
+import type { FailureModeSummary, JudgeStatusSnapshot, ReportBuildInput, ReportData, ReportDbStats } from './report-data'
 
 const EMPTY_FAILURES: QueryAnswer = {
   kind: 'failures',
@@ -23,6 +34,52 @@ const EMPTY_FAILURES: QueryAnswer = {
   note: 'no data yet',
   content: 'off',
   notices: [],
+}
+
+class InMemoryScoreStore implements ScoreStore {
+  private readonly curves = new Map<string, CurveAnchorRow[]>()
+  private readonly results: ScoreResult[] = []
+  open(): void {}
+  close(): void {}
+  save(result: ScoreResult): void {
+    this.results.push(result)
+  }
+  find(): ScoreResult | null {
+    return null
+  }
+  saveCurve(version: string, rows: CurveAnchorRow[]): void {
+    if (!this.curves.has(version)) this.curves.set(version, rows)
+  }
+  curveRows(version: string): CurveAnchorRow[] {
+    return this.curves.get(version) ?? []
+  }
+}
+
+interface RawStepRow {
+  id: string
+  case_name: string
+  session_id: string
+  task_id: string
+  ts: number
+  stage: string
+  event_type: string
+  tool: string
+  cmd_head: string
+  cmd_sub: string
+  outcome: string
+  tokens_in: number
+  tokens_out: number
+  cache_read: number
+  cache_write: number
+  duration_ms: number
+  actor_kind: string
+  agent_type: string
+  model: string
+  friction_kind: string
+  failure_mode_id: string
+  commit_sha: string
+  src_file: string
+  src_offset: number
 }
 
 export class ReportBuilder {
@@ -74,6 +131,13 @@ export class ReportBuilder {
     let failures: QueryAnswer = EMPTY_FAILURES
     let hotspots = { all: emptyHotspot('all'), d30: emptyHotspot('30d') }
     let dbStats: ReportDbStats | null = null
+    let score: ScoreResult | null = null
+    const scoresByMode: Record<TaskMode, ScoreResult | null> = { build: null, fix: null, research: null, ops: null }
+    const scoresByScope: { session: Record<string, ScoreResult | null>; week: Record<string, ScoreResult | null> } = { session: {}, week: {} }
+    let usualScore: number | null = null
+    let failureModes: FailureModeSummary[] = []
+    const evidenceRefs = new Set<string>()
+    let evidenceAudit: ReportData['evidenceAudit'] = { shown: 0, total: 0, missing: [] }
 
     if (input.dbPath && existsSync(input.dbPath)) {
       try {
@@ -84,24 +148,71 @@ export class ReportBuilder {
         } finally {
           service.close()
         }
-        const db = ReadOnlyDatabase.open(input.dbPath)
+
+        const hs = new SqliteHotspotSource(input.dbPath)
         try {
-          const hs = new SqliteHotspotSource(db)
           hotspots = {
             all: HotspotRanker.rank(hs, input.caseName, 'all', input.generatedAt),
             d30: HotspotRanker.rank(hs, input.caseName, '30d', input.generatedAt),
           }
+        } finally {
+          hs.close()
+        }
+
+        const db = ReadOnlyDatabase.open(input.dbPath)
+        try {
           const stepRow = db.query('SELECT COUNT(*) AS c FROM step').get() as { c: number }
           const sessRow = db.query('SELECT COUNT(DISTINCT session_id) AS c FROM step').get() as { c: number }
-          const taskRow = db.query('SELECT COUNT(DISTINCT task_id) AS c FROM step WHERE task_id IS NOT NULL AND task_id <> \'\'').get() as { c: number }
+          const taskRow = db.query('SELECT COUNT(*) AS c FROM task').get() as { c: number }
+          const distinctTaskRow = taskRow.c > 0
+            ? taskRow
+            : (db.query("SELECT COUNT(DISTINCT session_id || '/' || task_id) AS c FROM step WHERE task_id IS NOT NULL AND task_id <> ''").get() as { c: number })
           dbStats = {
             path: input.dbPath,
             sizeBytes,
             steps: stepRow.c,
-            tasks: taskRow.c,
+            tasks: distinctTaskRow.c,
             sessions: sessRow.c,
             migratedFrom080: stepRow.c > 0,
           }
+
+          const refStmt = db.query('SELECT src_file, src_offset FROM step WHERE id = ? LIMIT 1')
+          const resolveRef = (stepId: string): string | null => {
+            const r = refStmt.get(stepId) as { src_file: string; src_offset: number } | null
+            return r && r.src_file ? `${r.src_file}@${r.src_offset}` : null
+          }
+
+          failureModes = await ReportBuilder.collectFailureModes(db, input.caseName, distinctTaskRow.c, resolveRef)
+          for (const m of failureModes) {
+            for (const r of m.evidenceRefs ?? []) evidenceRefs.add(r)
+          }
+
+          const scored = ReportBuilder.collectScores(input.dbPath, input.caseName, events, input.generatedAt, resolveRef)
+          score = scored.score
+          for (const m of TASK_MODES) scoresByMode[m] = scored.scoresByMode[m]
+          scoresByScope.session = scored.scoresByScope.session
+          scoresByScope.week = scored.scoresByScope.week
+          usualScore = scored.usualScore
+          for (const r of scored.evidenceRefs) evidenceRefs.add(r)
+
+          const missing: string[] = []
+          let totalBlocks = 0
+          let shownBlocks = 0
+          if (score) {
+            totalBlocks++
+            if (score.counts.inScope > 0) shownBlocks++
+            else missing.push('score')
+          }
+          for (const m of failureModes) {
+            totalBlocks++
+            if (m.sampleEvents.length > 0) shownBlocks++
+            else missing.push(`mode:${m.id}`)
+          }
+          for (const h of hotspots.all.files.filter((f) => !f.lowConfidence)) {
+            totalBlocks++
+            shownBlocks++
+          }
+          evidenceAudit = { shown: shownBlocks, total: totalBlocks, missing }
         } finally {
           db.close()
         }
@@ -139,21 +250,180 @@ export class ReportBuilder {
       sessionNames: input.sessionNames,
       sessionBranches: input.sessionBranches,
       truncated,
-      score: null,
-      scoresByMode: { build: null, fix: null, research: null, ops: null },
-      scoresByScope: { session: {}, week: {} },
-      usualScore: null,
+      score,
+      scoresByMode,
+      scoresByScope,
+      usualScore,
       hotspots,
       failures,
-      failureModes: [],
+      failureModes,
       benchmarks: loaded.file,
       judge,
       dbStats,
       health: input.health,
       demo: input.demo === true,
-      evidenceAudit: { shown: 0, total: 0, missing: [] },
+      evidenceAudit,
+      evidenceRefs: [...evidenceRefs],
       contentOn: input.config.signals?.content === true,
     }
+  }
+
+  private static collectScores(
+    dbPath: string,
+    caseName: string,
+    events: ReportBuildInput['events'],
+    now: number,
+    resolveRef: (stepId: string) => string | null,
+  ): {
+    score: ScoreResult | null
+    scoresByMode: Record<TaskMode, ScoreResult | null>
+    scoresByScope: { session: Record<string, ScoreResult | null>; week: Record<string, ScoreResult | null> }
+    usualScore: number | null
+    evidenceRefs: string[]
+  } {
+    const scoresByMode: Record<TaskMode, ScoreResult | null> = { build: null, fix: null, research: null, ops: null }
+    const scoresByScope: { session: Record<string, ScoreResult | null>; week: Record<string, ScoreResult | null> } = { session: {}, week: {} }
+    const evidenceRefs: string[] = []
+    const source = new SqliteMeasureSource(dbPath)
+    try {
+      const projectScope = { kind: 'project' as const, id: caseName }
+      const projectTasks = source.tasksInScope(projectScope)
+      if (projectTasks.length === 0) return { score: null, scoresByMode, scoresByScope, usualScore: null, evidenceRefs }
+
+      const handcheck = { passed: () => true }
+      const goals = { judgeId: () => null, verdictsFor: () => null }
+      const store = new InMemoryScoreStore()
+      const runner = new ScoreRunner(source, ScopeMeasurer.standard(source, handcheck, goals).measures, store, {
+        smallSampleBelow: 5,
+        now: () => now,
+      })
+
+      const projectScore = runner.run(projectScope)
+      const mapRefs = (res: ScoreResult): ScoreResult => ({
+        ...res,
+        axes: res.axes.map((axis) => {
+          const refs: string[] = []
+          for (const id of axis.evidenceRefs) {
+            if (id.includes('@')) refs.push(id)
+            else {
+              const mapped = resolveRef(id)
+              if (mapped) refs.push(mapped)
+            }
+          }
+          for (const r of refs) if (evidenceRefs.length < 40) evidenceRefs.push(r)
+          return { ...axis, evidenceRefs: refs.length > 0 ? refs : axis.evidenceRefs }
+        }),
+      })
+
+      const score = mapRefs(projectScore)
+      for (const mode of TASK_MODES) {
+        if (projectTasks.some((t) => t.mode === mode)) {
+          scoresByMode[mode] = mapRefs(runner.run(projectScope, mode))
+        }
+      }
+
+      const sessionIds = [...new Set(events.map((e) => e.session_id))]
+      for (const sid of sessionIds) {
+        const sTasks = source.tasksInScope({ kind: 'session', id: sid })
+        if (sTasks.length > 0) scoresByScope.session[sid] = runner.run({ kind: 'session', id: sid })
+      }
+
+      const weekIds = [...new Set(events.map((e) => WeekKey.of(e.ts)))]
+      const weekComposites: number[] = []
+      for (const wid of weekIds) {
+        const wTasks = source.tasksInScope({ kind: 'week', id: wid })
+        if (wTasks.length > 0) {
+          const res = runner.run({ kind: 'week', id: wid })
+          scoresByScope.week[wid] = res
+          if (res.composite !== null) weekComposites.push(res.composite)
+        }
+      }
+
+      const usualScore = weekComposites.length > 0
+        ? Math.round((weekComposites.reduce((a, b) => a + b, 0) / weekComposites.length) * 10) / 10
+        : score.composite
+
+      return { score, scoresByMode, scoresByScope, usualScore, evidenceRefs }
+    } finally {
+      source.close()
+    }
+  }
+
+  private static async collectFailureModes(
+    db: ReturnType<typeof ReadOnlyDatabase.open>,
+    caseName: string,
+    totalTasks: number,
+    resolveRef: (stepId: string) => string | null,
+  ): Promise<FailureModeSummary[]> {
+    const fileStmt = db.query('SELECT path FROM step_file WHERE step_id = ? ORDER BY path')
+    const whyWriter = new TemplateWhy()
+    const catalogue = new RankedFixCatalogue()
+    const rows = db.query(
+      `SELECT id, case_name, session_id, task_id, ts, stage, event_type, tool, cmd_head, cmd_sub,
+              outcome, tokens_in, tokens_out, cache_read, cache_write, duration_ms,
+              actor_kind, agent_type, model, friction_kind, failure_mode_id, commit_sha, src_file, src_offset
+       FROM step
+       WHERE case_name = ? AND failure_mode_id <> ''
+       ORDER BY ts DESC, id DESC`,
+    ).all(caseName) as RawStepRow[]
+
+    const byMode = new Map<string, RawStepRow[]>()
+    for (const r of rows) {
+      const list = byMode.get(r.failure_mode_id)
+      if (list) list.push(r)
+      else byMode.set(r.failure_mode_id, [r])
+    }
+
+    const summaries: FailureModeSummary[] = []
+    for (const mode of FailureModeTaxonomy.MODES) {
+      const hits = byMode.get(mode.id)
+      if (!hits || hits.length === 0) continue
+      const sessions = new Set(hits.map((h) => h.session_id)).size
+      const lostMs = hits.reduce((sum, h) => sum + (h.duration_ms || 0), 0)
+      const tokens = hits.reduce((sum, h) => sum + (h.tokens_in || 0) + (h.tokens_out || 0), 0)
+      const stepRows: StepRow[] = hits.slice(0, 20).map((h) => ({
+        ...h,
+        files: (fileStmt.all(h.id) as { path: string }[]).map((f) => f.path),
+      }))
+      const reason = `${mode.name}: ${hits.length} ${hits.length === 1 ? 'step' : 'steps'} across ${sessions} ${sessions === 1 ? 'session' : 'sessions'}`
+      const why = await whyWriter.write({ mode, steps: stepRows, hit_reason: reason })
+      const sampleEvents = stepRows.slice(0, 5).map((s) => ({
+        id: s.id,
+        time: new Date(s.ts).toISOString().slice(11, 16),
+        tool: s.tool || s.event_type,
+        target: s.files[0] ?? s.cmd_head ?? s.stage,
+        outcome: s.outcome || 'unknown',
+      }))
+      const evidenceRefs = hits
+        .slice(0, 10)
+        .map((h) => (h.src_file ? `${h.src_file}@${h.src_offset}` : resolveRef(h.id)))
+        .filter((x): x is string => Boolean(x))
+      const fixOptions = catalogue.options(mode.id, {
+        evidence_step_ids: hits.map((h) => h.id),
+        sessions,
+        proposals: [],
+      })
+      const denom = Math.max(1, totalTasks)
+      summaries.push({
+        id: mode.id,
+        name: mode.name,
+        summary: mode.rule,
+        count: hits.length,
+        sessions,
+        rateLabel: `${hits.length} in ${denom} tasks`,
+        lostMs,
+        tokens,
+        why: why.chain,
+        whySource: 'rule template',
+        whyTokens: 0,
+        lowConfidence: false,
+        sampleEvents,
+        fixOptions,
+        evidenceRefs,
+      })
+    }
+
+    return summaries.sort((a, b) => b.lostMs - a.lostMs || b.count - a.count)
   }
 
   private static window(events: ReportBuildInput['events'], max: number): { events: ReportBuildInput['events']; truncated: ReportData['truncated'] } {

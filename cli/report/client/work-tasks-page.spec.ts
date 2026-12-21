@@ -99,7 +99,7 @@ describe('WorkTasksPage', () => {
     search.value = 'one cent'
     search.dispatch('input')
     expect(cls(root, 'tm-task-row').length).toBe(1)
-    expect(root.textContent).toContain('totals are off by one cent for three items')
+    expect(root.textContent).toContain('fix totals off by one cent for three items')
 
     search.value = 'zzzz-no-such-task-9999'
     search.dispatch('input')
