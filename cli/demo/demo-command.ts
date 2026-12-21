@@ -20,7 +20,6 @@ export class DemoCommand {
   static async run(args: string[], env: CliEnv): Promise<number> {
     const demo = DemoData.build()
     const path = new CliArgs(args).flag('--out') ?? `${env.pipelineDir}/viewer/${demo.caseName}.html`
-    const cliPath = join(import.meta.dir, '..', 'main.ts')
     const tmpDir = mkdtempSync(join(tmpdir(), 'tm-demo-'))
     const eventsRoot = join(tmpDir, 'events')
     const dbPath = join(tmpDir, 'trajectories.db')
@@ -62,13 +61,15 @@ export class DemoCommand {
         sessionBranches: demo.sessionBranches,
         generatedAt: env.now(),
         maxEvents: demo.config.scale.maxEvents,
-        cliPath,
-        eventsRoot,
-        pipelineDir: env.pipelineDir,
+        cliPath: 'cli/main.ts',
+        eventsRoot: '/demo/events',
+        pipelineDir: '~/.claude/pipeline',
         demo: true,
       }
 
-      await ReportExporter.writeHtml(env, path, input)
+      const rawHtml = await new ReportBuilder().build(input)
+      const html = rawHtml.replaceAll(tmpDir, '/demo')
+      await env.files.write(path, html)
       const data = await ReportBuilder.collect(input)
       const mdPath = ReportFile.path(path)
       await ReportExporter.writeMarkdown(env, mdPath, data)

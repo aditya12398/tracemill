@@ -23,7 +23,9 @@
     "!**/*.spec.ts",
     "!**/*.test.ts",
     "!**/fixtures/**",
-    "!**/*.fixture.ts"
+    "!**/*.fixture.ts",
+    "!**/*-fixture.ts",
+    "!**/fixtures.ts"
   ],
   "engines": {
     "node": ">=18"
