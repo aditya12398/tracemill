@@ -247,3 +247,15 @@ test('loop: the evidence is the failing repeats, not the ok runs before them', (
   const flags = LoopFlag.find(input([task('ev', runs)]))
   expect(flags[0].evidence).toEqual(['ev:3', 'ev:4', 'ev:5'])
 })
+
+test('high cost: the evidence is the costliest events, not the first ones', () => {
+  const big = DEFAULT_CONFIG.thresholds.costTokens
+  const events = [
+    ev({ id: 'c0', ts: 0, event_type: 'user_prompt' }),
+    ev({ id: 'c1', ts: 1000, event_type: 'session_start' }),
+    ev({ id: 'c2', ts: 2000, tokens: { input: big, output: 0, cache_read: 0, cache_write: 0 } }),
+    ev({ id: 'c3', ts: 3000, tokens: { input: 10, output: 0, cache_read: 0, cache_write: 0 } }),
+  ]
+  const flags = HighCostFlag.find(input([task('cost', events)]))
+  expect(flags[0].evidence[0]).toBe('c2')
+})

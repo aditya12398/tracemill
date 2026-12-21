@@ -17,8 +17,12 @@ export class HighCostFlag {
       }))
       .filter(({ tokens, span }) => tokens > costTokens || span > costMs)
       .map(({ trace, tokens, span }): Flag => {
-        const evidence = trace.events.slice(0, EVIDENCE_MAX).map((e) => e.id)
         const byTokens = tokens / costTokens >= span / costMs
+        // the costliest events, not the first ones (those are the session start and the prompt)
+        const spent = (e: ProcessEvent): number => e.tokens.input + e.tokens.output + e.tokens.cache_write
+        const evidence = byTokens
+          ? [...trace.events].sort((x, y) => spent(y) - spent(x) || x.ts - y.ts).slice(0, EVIDENCE_MAX).map((e) => e.id)
+          : trace.events.slice(0, EVIDENCE_MAX).map((e) => e.id)
         return {
           id: `high_cost:${trace.id}:${evidence[0]}`,
           kind: 'high_cost',
