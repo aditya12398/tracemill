@@ -2,11 +2,15 @@ import { Dom } from '../../viewer/client/dom'
 import { EventFilter } from '../../../hooks/process/analysis/event-filter'
 import { SessionList } from '../../viewer/client/session-list'
 import type { ReportData, ReportTab } from '../report-data'
+import { CopyCommandBox } from './copy-command-box'
 import { HeaderMenus } from './header-menus'
 import { HealthBanners } from './health-banners'
 import type { PageContext, PageRegistry } from './page-registry'
 import { ReportRouter } from './report-router'
 import { ReportState } from './report-state'
+import { HEALTH_BANNER_WORDS } from './words/first-run-words'
+
+const DEMO_DISMISSED_KEY = 'tm-demo-dismissed'
 
 const TOP_TABS: Array<{ id: ReportTab; label: string; section?: string }> = [
   { id: 'overview', label: 'Overview' },
@@ -89,6 +93,36 @@ export class ReportShell {
 
     const overlay = Dom.el('div', { class: 'tm-overlay' })
     const menus = new HeaderMenus(state, data, filteredEvents, navigate, rerender)
+    if (data.demo) {
+      const demoOpen = state.openMenu === 'demo'
+      const demoBtn = Dom.el('button', {
+        type: 'button',
+        class: 'tm-hdr-btn tm-demo-btn',
+        'data-control': 'demo-info-btn',
+        'aria-expanded': String(demoOpen),
+        'aria-haspopup': 'dialog',
+      },
+      Dom.el('span', { class: 'tm-dot warn', 'aria-hidden': 'true' }),
+      'Demo')
+      demoBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation()
+        state.set({ openMenu: demoOpen ? null : 'demo' })
+        rerender()
+      })
+      hdrControls.appendChild(demoBtn)
+      if (demoOpen) {
+        const w = HEALTH_BANNER_WORDS.demo
+        const pop = Dom.el('div', { class: 'tm-popover', role: 'dialog', 'aria-label': w.title },
+          Dom.el('h3', { class: 'tm-pop-title' },
+            Dom.el('span', { class: 'tm-dot warn', 'aria-hidden': 'true' }),
+            w.title),
+          Dom.el('p', { class: 'tm-pop-note', style: 'margin: 0 0 10px;' }, w.body),
+          Dom.el('p', { class: 'tm-pop-note', style: 'margin: 0 0 6px; font-weight: 600; color: var(--ink);' }, w.hint),
+          CopyCommandBox.render(w.command))
+        pop.addEventListener('click', (ev) => ev.stopPropagation())
+        overlay.appendChild(pop)
+      }
+    }
     menus.renderHeaderButtons(hdrControls, overlay)
 
     const sectionDefs = SECTIONS[route.tab]
@@ -116,7 +150,15 @@ export class ReportShell {
     const content = Dom.el('main', { class: 'tm-content' })
     root.appendChild(content)
 
-    HealthBanners.render(content, data)
+    const demoDismissed = ReportShell.isDemoDismissed()
+    const showDemoBanner = Boolean(data.demo && route.tab === 'overview' && !demoDismissed)
+    HealthBanners.render(content, data, {
+      showDemo: showDemoBanner,
+      onDismissDemo: () => {
+        ReportShell.dismissDemo()
+        rerender()
+      },
+    })
     if (data.truncated) {
       content.appendChild(Dom.el('div', { class: 'tm-banner', role: 'status' },
         `Showing the most recent ${data.truncated.shown} of ${data.truncated.total} events. The log is not changed.`))
@@ -153,6 +195,22 @@ export class ReportShell {
     const renderer = registry?.get(route.tab, route.section)
     if (renderer) renderer(pageHost, ctx)
     else pageHost.appendChild(Dom.el('p', { class: 'tm-placeholder' }, `${route.tab} · ${route.section}`))
+  }
+
+  private static isDemoDismissed(): boolean {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem(DEMO_DISMISSED_KEY) === '1'
+    } catch {
+      return false
+    }
+  }
+
+  private static dismissDemo(): void {
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(DEMO_DISMISSED_KEY, '1')
+    } catch {
+      /* ignore unavailable localStorage */
+    }
   }
 
   private static effectiveSection(tab: ReportTab, section: string): string {
