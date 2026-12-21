@@ -7,6 +7,7 @@ and lets you see where time goes, why, what to change, and whether it helped.</p
 
 <p align="center">
 <a href="https://www.npmjs.com/package/tracemill"><img src="https://img.shields.io/npm/v/tracemill" alt="npm"></a>
+<a href="https://www.npmjs.com/package/tracemill"><img src="https://img.shields.io/npm/v/tracemill/beta?label=npm%20beta" alt="npm beta"></a>
 <a href="LICENSE"><img src="https://img.shields.io/github/license/ytann/tracemill" alt="License"></a>
 </p>
 
