@@ -14,7 +14,7 @@ const PITCH = BOX_H + BOX_GAP
 const START_Y = 16
 const START_H = 26
 const FIRST_BOX_Y = START_Y + START_H + 18
-const SVG_W = 740
+const SVG_W = 820
 const MAX_FULL_STATES = 60
 const MAX_FULL_TRANSITIONS = 60
 
