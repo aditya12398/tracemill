@@ -81,7 +81,7 @@ export const WORK_WORDS = {
     noPrompt: 'no prompt recorded',
     noOutcome: 'no outcome to compare',
     tooFew: (n: number): string => `${n} ${n === 1 ? 'task' : 'tasks'}: too few to judge`,
-    oneOff: (n: number): string => `▸ ${n} one-off path${n === 1 ? '' : 's'}`,
+    oneOff: (n: number): string => `${n} one-off path${n === 1 ? '' : 's'}`,
     footerHint: 'Opening a row lists its tasks by their first prompt, each linking to the Tasks.',
     empty: 'No paths in the selected sessions.',
   },

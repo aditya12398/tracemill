@@ -181,11 +181,20 @@ export class ScorePage {
     if (!score || score.composite === null) {
       col.appendChild(Dom.el('p', { class: 'tm-empty-note' }, 'Not enough data to compute a score yet.'))
     } else {
+      const val = Math.round(score.composite)
       const meta = `out of 100 · grade ${score.grade ?? '—'} · ${ctx.data.periodLabel}`
       col.appendChild(Dom.el('p', { class: 'tm-score-meta' }, meta))
+      col.appendChild(ScorePage.buildGradeScale(val, ctx.data.usualScore))
       if (ctx.data.usualScore !== null) {
         col.appendChild(Dom.el('p', { class: `tm-score-delta ${score.composite >= ctx.data.usualScore ? 'tm-good' : 'tm-warn'}` },
           SCORE_WORDS.deltaText(score.composite, ctx.data.usualScore)))
+      }
+      if (score.weakest) {
+        const wAx = score.axes.find((a) => a.axis === score.weakest)
+        if (wAx?.score !== null && wAx?.score !== undefined && wAx.score < 65) {
+          col.appendChild(Dom.el('p', { class: 'tm-score-note' },
+            `${AXIS_LABELS[score.weakest]} (${Math.round(wAx.score)}) pulls this score down most.`))
+        }
       }
       if (score.mode === 'research' || score.axes.some((a) => a.axis === 'quality' && a.dropped === 'not-in-mode')) {
         col.appendChild(Dom.el('p', { class: 'tm-score-note' }, 'Quality is not used for Research.'))
@@ -211,9 +220,14 @@ export class ScorePage {
     }
 
     if (judgeOff) {
-      col.appendChild(Dom.el('p', { class: 'tm-banner' },
-        Dom.el('span', {}, SCORE_WORDS.judgeOffNote, ' '),
-        Dom.el('a', { href: ReportRouter.link('settings', 'judge'), class: 'tm-btn-link' }, 'Turn on the AI check ›')))
+      col.appendChild(Dom.el('div', { class: 'tm-score-tier' },
+        Dom.el('span', { class: 'tm-dot warn', 'aria-hidden': 'true' }),
+        Dom.el('span', { class: 'tm-score-note' }, SCORE_WORDS.judgeOffNote, ' '),
+        Dom.el('a', { href: ReportRouter.link('settings', 'judge'), class: 'tm-btn-link', style: 'font-size: 12px;' }, 'Add free local or API judge ›')))
+    } else if (score) {
+      col.appendChild(Dom.el('div', { class: 'tm-score-tier' },
+        Dom.el('span', { class: 'tm-dot good', 'aria-hidden': 'true' }),
+        Dom.el('span', { class: 'tm-score-note' }, `AI-judged · ${SCORE_WORDS.judgeTestLine(ctx.data.judge)}`)))
     }
 
     // Scope switcher (underline tabs, fixed container below so layout never shifts)
@@ -291,6 +305,40 @@ export class ScorePage {
       Dom.el('a', { href: ReportRouter.link('score', 'method'), class: 'tm-btn-link' }, 'How the score is worked out ›')))
 
     return col
+  }
+
+  private static buildGradeScale(value: number, usual: number | null): HTMLElement {
+    const pct = Math.max(0, Math.min(100, value))
+    const dotTone = value >= 70 ? 'good' : value >= 55 ? 'warn' : 'bad'
+    const track = Dom.el('div', {
+      class: 'tm-grade-track',
+      role: 'img',
+      'aria-label': `Score ${value} out of 100 on grade scale: E under 40, D 40 to 54, C 55 to 69, B 70 to 84, A 85 plus`,
+    },
+    Dom.el('span', { class: 'tm-grade-seg e', style: 'width:40%' }),
+    Dom.el('span', { class: 'tm-grade-seg d', style: 'width:15%' }),
+    Dom.el('span', { class: 'tm-grade-seg c', style: 'width:15%' }),
+    Dom.el('span', { class: 'tm-grade-seg b', style: 'width:15%' }),
+    Dom.el('span', { class: 'tm-grade-seg a', style: 'width:15%' }),
+    ...(usual !== null ? [Dom.el('span', {
+      class: 'tm-grade-usual',
+      style: `left:${Math.max(0, Math.min(100, Math.round(usual)))}%`,
+      title: `Your usual: ${Math.round(usual)}`,
+    })] : []),
+    Dom.el('span', {
+      class: `tm-grade-marker ${dotTone}`,
+      style: `left:${pct}%`,
+      title: `This score: ${value}`,
+    }))
+
+    const ticks = Dom.el('div', { class: 'tm-grade-ticks', 'aria-hidden': 'true' },
+      Dom.el('span', {}, 'E'),
+      Dom.el('span', {}, 'D 40'),
+      Dom.el('span', {}, 'C 55'),
+      Dom.el('span', {}, 'B 70'),
+      Dom.el('span', {}, 'A 85+'))
+
+    return Dom.el('div', { class: 'tm-grade-scale' }, track, ticks)
   }
 
   private static buildScopeList(

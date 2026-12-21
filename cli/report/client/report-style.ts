@@ -246,6 +246,21 @@ export const REPORT_STYLE = `
 .tm-score-grade { font: 700 24px/1 "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); }
 .tm-score-grade-lbl { font-size: 12px; color: var(--muted); }
 .tm-score-meta { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.tm-grade-scale { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 2px; }
+.tm-grade-track { position: relative; display: flex; width: 100%; height: 6px; border-radius: 3px; background: var(--hairline); overflow: visible; }
+.tm-grade-seg { display: block; height: 100%; border-right: 1px solid var(--page); }
+.tm-grade-seg:first-child { border-radius: 3px 0 0 3px; }
+.tm-grade-seg:last-of-type { border-right: 0; border-radius: 0 3px 3px 0; }
+.tm-grade-seg.e, .tm-grade-seg.d { background: var(--bad-fill); }
+.tm-grade-seg.c { background: var(--node-fill); }
+.tm-grade-seg.b, .tm-grade-seg.a { background: var(--asagi); opacity: 0.45; }
+.tm-grade-usual { position: absolute; top: -2px; bottom: -2px; width: 1.5px; background: var(--muted); transform: translateX(-50%); }
+.tm-grade-marker { position: absolute; top: 50%; width: 10px; height: 10px; border-radius: 999px; border: 2px solid var(--page); transform: translate(-50%, -50%); background: var(--accent); }
+.tm-grade-marker.good { background: var(--good); }
+.tm-grade-marker.warn { background: var(--warn); }
+.tm-grade-marker.bad { background: var(--bad); }
+.tm-grade-ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.tm-score-tier { display: block; line-height: 1.4; padding: 6px 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); margin: 4px 0 0; }
 .tm-score-delta { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; }
 .tm-score-note { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
 .tm-score-flag { display: flex; align-items: center; gap: 4px; padding: 2px 0; font-size: 12px; }
