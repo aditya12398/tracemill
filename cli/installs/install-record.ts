@@ -7,8 +7,8 @@ export type Install =
 export const MARKS = ['done', 'undoing', 'undo', 'kept'] as const
 export type Mark = (typeof MARKS)[number]
 
-/** one line of installs.jsonl */
-export type InstallRecord = Install | { v: 1; ts: number; op: Mark; key: string }
+/** one line of installs.jsonl. `to`, with `undoing`: the hash of what the file is about to become */
+export type InstallRecord = Install | { v: 1; ts: number; op: Mark; key: string; to?: string }
 
 /** `cut`: what was cut off half way, so that it is not known whether the install is in the file; null when it is */
-export interface Standing { install: Install; cut: 'install' | 'undo' | null }
+export interface Standing { install: Install; cut: 'install' | 'undo' | null; to?: string }

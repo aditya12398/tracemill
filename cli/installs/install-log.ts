@@ -22,8 +22,8 @@ export class InstallLog {
     await this.mark(key, 'done')
   }
 
-  async mark(key: string, op: Mark): Promise<void> {
-    await this.append({ v: 1, ts: this.now(), op, key })
+  async mark(key: string, op: Mark, to?: string): Promise<void> {
+    await this.append({ v: 1, ts: this.now(), op, key, ...(to === undefined ? {} : { to }) })
   }
 
   async read(): Promise<InstallHistory> {

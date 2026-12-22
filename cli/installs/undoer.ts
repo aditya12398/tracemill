@@ -12,6 +12,9 @@ type Write = { do: 'write'; from: string; to: string | null; exact: boolean }
 /** `gone`: it is not in the file, there is nothing to take back */
 export type UndoPlan = Write | { do: 'gone' } | { do: 'refuse'; reason: string }
 
+/** also a title underlined with - or =, and an HTML one */
+const HEADING = /^(#{1,6}\s|=+\s*$|-{2,}\s*$|<h[1-6])/i
+
 /** Takes one install back: the whole file when nothing else changed since, else only what the install put there. Where it is not certain, it changes nothing. */
 export class Undoer {
   constructor(private readonly files: FileStore) {}
@@ -22,6 +25,7 @@ export class Undoer {
 
   async plan(s: Standing, history: InstallHistory): Promise<UndoPlan> {
     const now = await this.files.read(s.install.path)
+    if (s.cut === 'undo' && s.to === Undoer.hash(now ?? '')) return { do: 'gone' }
     return s.install.kind === 'text' ? Undoer.text(s.install, s.cut === null, now, history) : Undoer.guards(s.install, s.cut === null, now)
   }
 
@@ -41,13 +45,13 @@ export class Undoer {
     }
     const at = Undoer.line(now, i.bullet)
     if (!sure) {
-      if (at === 'none' || Undoer.hash(now) === i.before) return { do: 'gone' }
+      if (!now.includes(i.bullet.slice(2)) || Undoer.hash(now) === i.before) return { do: 'gone' }
       return Undoer.refuse(`an earlier run was cut off, so it is not known whether the line in ${i.path} is ours. Take it out by hand`)
     }
     if (at === 'none') return Undoer.refuse(`the line is not in ${i.path} any more as it was written, so there is nothing to take out`)
     if (at === 'many') return Undoer.refuse(`the line is in ${i.path} more than once. Take the right one out by hand`)
     if (i.twin) return Undoer.refuse(`the same line was in ${i.path} before, so the one left may be yours. Take it out by hand`)
-    const above = now.slice(0, at).split('\n').filter((l) => /^#{1,6}\s/.test(l)).at(-1)
+    const above = now.slice(0, at).split('\n').filter((l) => HEADING.test(l)).at(-1)
     if (above?.trim() !== i.heading) return Undoer.refuse(`the line in ${i.path} is not under the heading "${i.heading}" any more, so it may be yours. Take it out by hand`)
     return { do: 'write', from: now, ...Undoer.without(now, i, at, history) }
   }
@@ -92,9 +96,10 @@ export class Undoer {
     return found.length === 0 ? 'none' : found.length > 1 ? 'many' : found[0]!
   }
 
-  /** the text without a heading that ends it */
+  /** the text without a heading that ends it; with two of them, one is the person's */
   private static withoutLast(text: string, heading: string): string {
     const kept = text.trimEnd()
+    if (typeof Undoer.line(kept, heading) !== 'number') return text
     return kept === heading || kept.endsWith(`\n${heading}`) ? kept.slice(0, kept.length - heading.length).replace(/\n\n$/, '\n') : text
   }
 }

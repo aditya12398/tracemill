@@ -50,7 +50,7 @@ export class UndoCommand {
         env.out(`Already undone: ${UndoCommand.what(s.install)}. The last undo was cut off after it; the list is right again.`)
         return 0
       }
-      await log.mark(s.install.key, 'undoing')
+      await log.mark(s.install.key, 'undoing', Undoer.hash(plan.to ?? ''))
       try {
         await undoer.carryOut(s.install.path, plan)
       } catch (e) {

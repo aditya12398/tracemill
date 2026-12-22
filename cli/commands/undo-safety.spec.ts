@@ -243,3 +243,49 @@ test('an undo cut off after its change is finished by the next one, which takes 
   expect((await AppliedFile.read(env())).map((r) => r.text)).toEqual(['First.'])
 })
 
+/** drops the last line of the record, as a crash would */
+const cutLast = async (n = 1): Promise<void> => files.write(LOG, `${(await files.read(LOG))!.trimEnd().split('\n').slice(0, -n).join('\n')}\n`)
+
+test('a second heading with our words, written by the person, stays', async () => {
+  await files.write(CLAUDE, 'a\n\n')
+  await apply('x', 'X.')
+  await apply('y', 'Y.')
+  await files.append(CLAUDE, `\n${HEAD}\n`)
+  expect(await undo('y')).toBe(0)
+  expect(await undo('x')).toBe(0)
+  expect(await files.read(CLAUDE)).toBe(`a\n\n\n${HEAD}\n\n${HEAD}\n`)
+})
+
+test('a guard undo cut off after its change is finished by the next one', async () => {
+  await seedGuards()
+  await guards('--on')
+  const [g] = GuardFile.parse(await files.read(GUARDS))
+  const other = { mode: 'watch' as const, rule: { ...g!.rule, id: 'other' } }
+  await files.write(GUARDS, GuardFile.text([g!, other]))
+  expect(await undo('read-before-edit')).toBe(0)
+  await cutLast()
+  expect(await undo('read-before-edit')).toBe(0)
+  expect(out.at(-1)).toContain('Already undone')
+  expect(GuardFile.parse(await files.read(GUARDS))).toEqual([other])
+})
+
+test('an undo or install that was cut off is not called gone while its words are in the file', async () => {
+  await files.write(CLAUDE, '# R\n')
+  await apply('a', 'Run tests.')
+  await undo('a')
+  await cutLast()
+  await files.write(CLAUDE, `# R\r\n\r\n${HEAD}\r\n\r\n- Run tests.\r\n`)
+  await refuses(CLAUDE, 'a', 'not known')
+  await cutLast(2)
+  await refuses(CLAUDE, 'a', 'not known')
+})
+
+test('a line under an underlined or HTML heading of the person is theirs', async () => {
+  for (const title of ['My section\n----------', '<h2>Mine</h2>']) {
+    await files.write(CLAUDE, '# R\n')
+    await apply('a', 'Run tests.')
+    await files.write(CLAUDE, `# R\n\n${HEAD}\n\n${title}\n- Run tests.\n`)
+    await refuses(CLAUDE, 'a', 'heading')
+  }
+})
+

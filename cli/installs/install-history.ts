@@ -29,7 +29,7 @@ export class InstallHistory {
     for (const r of records) {
       if (r.op === 'install') now.set(r.key, { install: r, cut: 'install' })
       else if (r.op === 'undo') now.delete(r.key)
-      else if (now.has(r.key)) now.get(r.key)!.cut = r.op === 'undoing' ? 'undo' : null
+      else if (now.has(r.key)) now.set(r.key, { install: now.get(r.key)!.install, cut: r.op === 'undoing' ? 'undo' : null, to: r.to })
     }
     return [...now.values()]
   }
