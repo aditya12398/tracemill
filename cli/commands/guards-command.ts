@@ -5,6 +5,7 @@ import type { GuardRule } from '../../hooks/process/guard/guard-rule'
 import { HandCheck } from '../handcheck/hand-check'
 import { GuardProposer } from '../guards/guard-proposer'
 import { GuardReplay, type ReplayResult } from '../guards/guard-replay'
+import { InstallLog } from '../installs/install-log'
 import { MistakeMiner } from '../mining/mistake-miner'
 import { CaseData } from './case-data'
 import { CliArgs } from './cli-args'
@@ -33,7 +34,7 @@ export class GuardsCommand {
     const path = GuardFile.path(env.pipelineDir, name)
     const live = GuardFile.parse(await env.files.read(path))
     const off = a.flag('--off')
-    if (off !== undefined) return GuardsCommand.switchOff(off, live, path, env)
+    if (off !== undefined) return GuardsCommand.switchOff(off, live, name, path, env)
     const { config, warning } = await CaseData.config(env)
     if (warning !== null) env.err(warning)
     const events = await CaseData.events(env, name, config)
@@ -55,7 +56,7 @@ export class GuardsCommand {
       return 2
     }
     const counts = await new GuardFireLog(env.files, env.pipelineDir).counts(name)
-    if (watch !== undefined || on !== undefined) return GuardsCommand.switchOn((on ?? watch)!, on !== undefined ? 'on' : 'watch', found, live, counts, path, env)
+    if (watch !== undefined || on !== undefined) return GuardsCommand.switchOn((on ?? watch)!, on !== undefined ? 'on' : 'watch', found, live, counts, name, path, env)
     if (json) {
       env.out(JSON.stringify({ case: name, guards: found.map((f) => ({ rule: f.rule, replay: f.replay, verdict: f.verdict })), live: live.map((g) => ({ id: g.rule.id, mode: g.mode, ...GuardsCommand.count(counts, g) })) }, null, 2))
       return 0
@@ -92,18 +93,24 @@ export class GuardsCommand {
     return c !== undefined && sum >= MIN_CASES && HandCheck.wilsonLower(c.failed, sum) >= WORTH
   }
 
-  private static async switchOff(id: string, live: LiveGuard[], path: string, env: CliEnv): Promise<number> {
+  private static async switchOff(id: string, live: LiveGuard[], name: string, path: string, env: CliEnv): Promise<number> {
     if (!live.some((g) => g.rule.id === id)) {
       env.err(`${id} is not switched on.`)
       return 1
     }
-    await env.files.write(path, GuardFile.text(live.filter((g) => g.rule.id !== id)))
+    await GuardsCommand.save(id, `${id} switched off`, GuardFile.text(live.filter((g) => g.rule.id !== id)), name, path, env)
     env.out(`${id} is off from the next session. Its record is kept.`)
     return 0
   }
 
+  private static async save(id: string, what: string, after: string, caseName: string, path: string, env: CliEnv): Promise<void> {
+    const before = await env.files.read(path)
+    await new InstallLog(env.files, env.pipelineDir, env.now).add({ kind: 'guards', id, path, caseName, what, before, after })
+    await env.files.write(path, after)
+  }
+
   /** a rule that refuses calls may act only when its past numbers earned it; watching is always allowed */
-  private static async switchOn(id: string, mode: GuardMode, found: Found[], live: LiveGuard[], counts: Map<string, LiveCount>, path: string, env: CliEnv): Promise<number> {
+  private static async switchOn(id: string, mode: GuardMode, found: Found[], live: LiveGuard[], counts: Map<string, LiveCount>, name: string, path: string, env: CliEnv): Promise<number> {
     const f = found.find((x) => x.rule.id === id)
     if (f === undefined) {
       env.err(`No guard called ${id} fits what the logs show. Run guards <case> for the list.`)
@@ -113,7 +120,7 @@ export class GuardsCommand {
       env.err(`${id} would refuse steps, and its verdict is: ${f.verdict}. Use --watch ${id} to collect real numbers first.`)
       return 1
     }
-    await env.files.write(path, GuardFile.text([...live.filter((g) => g.rule.id !== id), { mode, rule: f.rule }]))
+    await GuardsCommand.save(id, mode === 'on' ? `${id} switched on` : `${id} watched`, GuardFile.text([...live.filter((g) => g.rule.id !== id), { mode, rule: f.rule }]), name, path, env)
     if (mode === 'on' && f.rule.action === 'ask') env.out('It asks you each time. With nobody at the screen, the step does not run.')
     env.out(mode === 'on' ? `${id} is on from the next session.` : `${id} is watched from the next session: it counts, and changes nothing.`)
     return 0

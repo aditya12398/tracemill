@@ -104,6 +104,7 @@ bun cli/main.ts export <case> --format csv|xes [--with-text] [--out <file>]     
 bun cli/main.ts compare <caseA> <caseB> [--root <eventsRoot>]                            # compare two cases by stage
 bun cli/main.ts compare <case> --by harness|model|branch|run [--sides a,b] [--only dim=value] [--format md|csv|json] [--root <eventsRoot>]  # compare by problem type
 bun cli/main.ts apply <proposal id> --text "<text>" [--case <case>] [--root <eventsRoot>]  # append an approved proposal to CLAUDE.md
+bun cli/main.ts undo [<id>] [--case <case>]   # list what was installed (rule lines, guards), or take one back
 bun cli/main.ts migrate [--root <eventsRoot>]                                            # back up logs and build trajectories.db
 bun cli/main.ts restore [--logs <backupDir>] [--force] [--root <eventsRoot>]             # rebuild db (or restore logs first with --logs)
 bun cli/main.ts hotspots <case> [--root <eventsRoot>] [--window all|30d] [--limit <n>] [--format text|json] [--check stability] [--db <path>]  # rank trouble files

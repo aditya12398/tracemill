@@ -23,6 +23,7 @@ import { MigrateCommand } from './commands/migrate-command'
 import { RestoreCommand } from './commands/restore-command'
 import { SamplesCommand } from './commands/samples-command'
 import { ProposalsCommand } from './commands/proposals-command'
+import { UndoCommand } from './commands/undo-command'
 import { ViewCommand } from './commands/view-command'
 import { spawn } from 'node:child_process'
 import { ReportJudge } from './judge/report-judge'
@@ -60,6 +61,7 @@ const USAGE = [
   '  bun cli/main.ts compare <caseA> <caseB> [--root <eventsRoot>]',
   '  bun cli/main.ts compare <case> --by harness|model|branch|run [--sides a,b] [--only dim=value] [--format md|csv|json] [--root <eventsRoot>]',
   '  bun cli/main.ts apply <proposal id> --text "<text>" [--case <case>] [--root <eventsRoot>]',
+  '  bun cli/main.ts undo [<id>] [--case <case>]',
   '  bun cli/main.ts migrate [--root <eventsRoot>]',
   '  bun cli/main.ts restore [--logs <backupDir>] [--force] [--root <eventsRoot>]',
   '  bun cli/main.ts hotspots <case> [--root <eventsRoot>] [--window all|30d] [--limit <n>] [--format text|json] [--check stability] [--db <path>]',
@@ -199,6 +201,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'import-agy') return ImportAgyCommand.run(rest, viewerEnv(rest))
   if (command === 'export') return ExportCommand.run(rest, viewerEnv(rest))
   if (command === 'apply') return ApplyCommand.run(rest, viewerEnv(rest))
+  if (command === 'undo') return UndoCommand.run(rest, viewerEnv(rest))
   if (command === 'statuscache') return StatusCacheCommand.run(rest, viewerEnv(rest))
   if (command === 'baselines') return BaselinesCommand.run(rest, viewerEnv(rest))
   if (command === 'judge') return JudgeCommand.run(rest, viewerEnv(rest))

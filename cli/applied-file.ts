@@ -16,6 +16,12 @@ export class AppliedFile {
     return true
   }
 
+  static async remove(env: CliEnv, id: string): Promise<void> {
+    const have = await AppliedFile.load(env)
+    if (have === null || !have.some((r) => r.id === id)) return
+    await env.files.write(AppliedFile.path(env), `${JSON.stringify(have.filter((r) => r.id !== id), null, 2)}\n`)
+  }
+
   private static async load(env: CliEnv): Promise<AppliedRule[] | null> {
     const rules = RuleEffect.parse(await env.files.read(AppliedFile.path(env)))
     if (rules === null) env.err('proposals-applied.json is not valid JSON: left as it is')

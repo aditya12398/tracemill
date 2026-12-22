@@ -39,6 +39,19 @@ export class NodeFileStore implements FileStore {
     await fs.chmod(path, FILE_MODE)
   }
 
+  async replace(path: string, text: string): Promise<void> {
+    const real = await fs.realpath(path)
+    const temp = `${real}.${process.pid}.tmp`
+    try {
+      await fs.writeFile(temp, text, { encoding: 'utf8', mode: FILE_MODE, flag: 'wx' })
+      await fs.chmod(temp, (await fs.stat(real)).mode & 0o777)
+      await fs.rename(temp, real)
+    } catch (e) {
+      await fs.rm(temp, { force: true })
+      throw e
+    }
+  }
+
   async size(path: string): Promise<number> {
     try {
       return (await fs.stat(path)).size
