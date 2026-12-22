@@ -50,7 +50,7 @@ export class StatusLineHook {
       file: this.lastFile,
       cache: cache === null ? { kind: 'missing' } : await cache.lookup(this.lastFile),
     })
-    return view.text
+    return view.text + (view.state === 'recorder-off' || cache === null ? '' : await cache.notice())
   }
 
   private caches = new Map<string, HotspotRankCache>()

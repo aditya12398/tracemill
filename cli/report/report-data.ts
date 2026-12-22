@@ -68,6 +68,7 @@ export interface ReportHealth {
   recorderOff?: boolean
   logGap?: { from: number; to: number }
   importing?: { done: number; total: number }
+  notices?: { source: 'ingest' | 'judge'; at: number; message: string }[]
 }
 
 export interface ReportDbStats {

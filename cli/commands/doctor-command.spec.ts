@@ -6,6 +6,8 @@ import { join } from 'node:path'
 
 import { DEFAULT_CONFIG } from '../../hooks/process/config'
 import { EventLine, SCHEMA_VERSION, type ProcessEvent } from '../../hooks/process/event'
+import { FailureReporter } from '../monitoring/failure-reporter'
+import { NoticeText } from '../monitoring/notice-text'
 import { JudgeRubric } from '../judge/judge-rubric'
 import { SqliteJudgeStore } from '../judge/sqlite-judge-store'
 import { NodeFileStore } from '../node-file-store'
@@ -452,4 +454,33 @@ describe('DoctorCommand', () => {
     expect(code).toBe(2)
     expect(err.join('\n')).toContain('usage: doctor')
   })
+})
+
+test('a notice shows one notice line in text and in --json', async () => {
+  const fx = makeHome()
+  await seedHealthy(fx)
+  await new FailureReporter(fx.pipelineDir, () => NOW).report('ingest', new Error('disk full'))
+  const { env, out } = makeEnv(fx.pipelineDir, fx.eventsRoot)
+
+  expect(await DoctorCommand.run([], env, deps(fx))).toBe(0)
+  const lines = out.filter((l) => l.includes('The last import failed'))
+  expect(lines).toEqual([`[fail] notice: ${NoticeText.line({ source: 'ingest', at: NOW, message: 'disk full' })}`])
+
+  out.length = 0
+  expect(await DoctorCommand.run(['--json'], env, deps(fx))).toBe(0)
+  const parsed = JSON.parse(out.join('\n')) as { notices: { source: string; at: number; message: string }[] }
+  expect(parsed.notices).toEqual([{ source: 'ingest', at: NOW, message: 'disk full' }])
+})
+
+test('no notice prints no notice line and --json has an empty notices list', async () => {
+  const fx = makeHome()
+  await seedHealthy(fx)
+  const { env, out } = makeEnv(fx.pipelineDir, fx.eventsRoot)
+
+  expect(await DoctorCommand.run([], env, deps(fx))).toBe(0)
+  expect(out.join('\n')).not.toContain('notice:')
+
+  out.length = 0
+  expect(await DoctorCommand.run(['--json'], env, deps(fx))).toBe(0)
+  expect(JSON.parse(out.join('\n')).notices).toEqual([])
 })

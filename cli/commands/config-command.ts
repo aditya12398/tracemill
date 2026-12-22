@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { AtomicConfigWriter } from '../config/atomic-config-writer'
 import { ConfigArgs } from '../../hooks/process/settings/config-args'
 import { ConfigKeys } from '../../hooks/process/settings/config-keys'
+import { FailureReporter } from '../monitoring/failure-reporter'
 import type { CliEnv } from './cli-env'
 
 const USAGE = 'usage: config [<key> [<value>] [--key-env NAME] [--model NAME] [--confirm-send-data]]'
@@ -33,6 +34,8 @@ export class ConfigCommand {
     }
     const r = await writer.apply({ key, args: rest, options: a.options, confirmSendData: a.confirmSendData, via: 'terminal' })
     if (r.ok) {
+      // an old failure says nothing about the judge just chosen, and with the check off nothing else would clear it
+      if (key === 'judge') await new FailureReporter(env.pipelineDir, env.now).clear('judge')
       env.out(r.message)
       return 0
     }

@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { FailureReporter } from '../monitoring/failure-reporter'
 import { NodeFileStore } from '../node-file-store'
 import type { CliEnv } from './cli-env'
 import { ConfigCommand } from './config-command'
@@ -64,4 +65,14 @@ test('usage errors exit 2; unwritable folder exits 1', async () => {
   expect(await ConfigCommand.run(['judge', 'claude'], e)).toBe(1)
   expect(err.join('\n')).toContain('Could not write')
   chmodSync(join(dir, 'ro'), 0o700)
+})
+
+test('choosing a judge, or none, clears the notice of the old one and keeps an import notice', async () => {
+  const reporter = new FailureReporter(dir, () => 1)
+  await reporter.report('judge', new Error('x'))
+  await reporter.report('ingest', new Error('y'))
+  expect(await ConfigCommand.run(['judge', 'nonsense'], env())).toBe(2)
+  expect((await FailureReporter.read(dir)).length).toBe(2)
+  expect(await ConfigCommand.run(['judge', 'off'], env())).toBe(0)
+  expect((await FailureReporter.read(dir)).map((n) => n.source)).toEqual(['ingest'])
 })

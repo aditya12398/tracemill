@@ -11,6 +11,7 @@ import type { JudgeRow, JudgeStore } from '../judge/judge-store'
 import { JudgeTester } from '../judge/judge-tester'
 import { JudgeText } from '../judge/judge-text'
 import { JudgeUnavailable } from '../judge/judge-unavailable'
+import { FailureReporter } from '../monitoring/failure-reporter'
 import { SqliteCandidateSource } from '../judge/sqlite-candidate-source'
 import { SqliteJudgeStore } from '../judge/sqlite-judge-store'
 import type { CliEnv } from './cli-env'
@@ -29,7 +30,7 @@ export class JudgeCommand {
       return 2
     }
     const dbPath = `${env.pipelineDir}/trajectories.db`
-    if (sub === 'run') return JudgeCommand.background(env, dbPath, args[1])
+    if (sub === 'run') return JudgeCommand.background(env, dbPath, args[1], deps)
     const samples = new FileJudgeSampleStore(env.files, `${env.pipelineDir}/judge-samples.json`)
     if (sub === 'mark') return JudgeCommand.mark(env, samples, deps.source ?? new SqliteCandidateSource(dbPath))
     const settings = await JudgeCommand.settings(env)
@@ -39,18 +40,27 @@ export class JudgeCommand {
   }
 
   /** judges every step without a cached answer, with no time limit; this is what a report build starts in the background */
-  private static async background(env: CliEnv, dbPath: string, caseName: string | undefined): Promise<number> {
+  private static async background(env: CliEnv, dbPath: string, caseName: string | undefined, deps: JudgeCommandDeps): Promise<number> {
     if (caseName === undefined || caseName === '') {
       env.err('usage: judge run <project>')
       return 2
     }
     const lock = new JudgeLock(JudgeLock.pathFor(env.pipelineDir, caseName))
-    const result = await new BackgroundJudge({ lock }).run(dbPath, caseName, await JudgeCommand.settings(env))
+    const reporter = new FailureReporter(env.pipelineDir, env.now)
+    let result
+    try {
+      result = await new BackgroundJudge({ lock, chooser: deps.chooser }).run(dbPath, caseName, await JudgeCommand.settings(env))
+    } catch (e) {
+      await reporter.report('judge', e)
+      throw e
+    }
     if (!result.ran) {
       env.out(`Nothing judged: ${result.why}.`)
       return 0
     }
     const r = result.report
+    if (r.judged > 0) await reporter.clear('judge')
+    else if (r.skipped > 0 && (r.stopped === 'none' || r.stopped === 'unavailable')) await reporter.report('judge', new Error('no step could be judged'))
     env.out(`Judged ${r.judged} steps (${r.cached} already answered, ${r.skipped} left). Tokens used: ${r.tokensUsed}.`)
     if (r.notice) env.out(r.notice)
     return 0

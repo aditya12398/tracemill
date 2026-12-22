@@ -37,6 +37,12 @@ bun cli/main.ts doctor --json
 | Logs contain truncated/corrupt lines | `[fail] warnings: N malformed event line(s) skipped` | Malformed lines are safely skipped when reading and never printed by `doctor`. If caused by a sudden crash or full disk, free disk space and run `bun cli/main.ts restore`. |
 | Event files cannot be opened | `[fail] warnings: N unreadable event file(s)` | Check file ownership and permissions under `~/.claude/pipeline/events/` and verify the disk is healthy. |
 
+## An import or AI check failed in the background
+
+An import (`ingest`) or the background AI check (`judge run`) runs with no terminal to show its errors, so it leaves a short notice instead.
+The status line names it from the next refresh, `doctor` shows it as a `[fail] notice:` line, and the full error is in `~/.claude/pipeline/errors.log`.
+The notice goes away after the next good run of that check: an import that finishes, or an AI check that judges at least one step. Choosing another judge, or turning it off, clears the AI check's notice too.
+
 ## Still stuck?
 
 Open a [bug report](https://github.com/ytann/tracemill/issues/new?template=bug_report.md) with:

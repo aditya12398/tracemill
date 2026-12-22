@@ -7,6 +7,7 @@ import { TraceBuilder } from '../../hooks/process/analysis/trace-builder'
 import { Variants } from '../../hooks/process/analysis/variants'
 import { BenchmarkLoader } from '../benchmarks/benchmark-loader'
 import { FailureModeTaxonomy } from '../failure-modes/failure-mode-taxonomy'
+import { FailureReporter } from '../monitoring/failure-reporter'
 import { RankedFixCatalogue } from '../fixes/ranked-fix-catalogue'
 import { HotspotRanker } from '../hotspots/hotspot-ranker'
 import { SqliteHotspotSource } from '../hotspots/sqlite-hotspot-source'
@@ -31,7 +32,8 @@ import { STYLE } from '../viewer/client/style'
 import { Theme } from '../viewer/client/theme'
 import { TemplateWhy } from '../why/template-why'
 import { REPORT_STYLE } from './client/report-style'
-import type { FailureModeSummary, JudgeStatusSnapshot, ReportBuildInput, ReportData, ReportDbStats } from './report-data'
+import type { Notice } from '../monitoring/notice'
+import type { FailureModeSummary, JudgeStatusSnapshot, ReportBuildInput, ReportData, ReportDbStats, ReportHealth } from './report-data'
 
 const EMPTY_FAILURES: QueryAnswer = {
   kind: 'failures',
@@ -123,6 +125,12 @@ export class ReportBuilder {
   static policy(script: string): string {
     const hash = createHash('sha256').update(script).digest('base64')
     return `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'`
+  }
+
+  /** the input health plus the failure notices, absent when there is nothing to say */
+  private static health(health: ReportHealth | undefined, notices: Notice[]): ReportHealth | undefined {
+    if (notices.length === 0) return health
+    return { ...health, notices }
   }
 
   static async collect(input: ReportBuildInput): Promise<ReportData> {
@@ -280,7 +288,7 @@ export class ReportBuilder {
       benchmarks: loaded.file,
       judge,
       dbStats,
-      health: input.health,
+      health: ReportBuilder.health(input.health, await FailureReporter.read(input.pipelineDir)),
       demo: input.demo === true,
       evidenceAudit,
       evidenceRefs: [...evidenceRefs],

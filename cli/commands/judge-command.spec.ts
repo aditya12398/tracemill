@@ -13,6 +13,7 @@ import { JudgeUnavailable } from '../judge/judge-unavailable'
 import { SqliteJudgeStore } from '../judge/sqlite-judge-store'
 import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
 import type { CliEnv } from './cli-env'
+import { FailureReporter } from '../monitoring/failure-reporter'
 import { JudgeCommand } from './judge-command'
 
 class FakeJudge implements JudgeAdapter {
@@ -193,4 +194,56 @@ test('config: judge block is read from process-config.json; bad JSON falls back'
   await mem.write(join(dir, 'process-config.json'), '{bad')
   await JudgeCommand.run(['show'], env(), { chooser })
   expect((seen as { kind: unknown }).kind).toBeNull()
+})
+
+function stepsDb(steps: number): void {
+  migrate()
+  const d = new Database(join(dir, 'trajectories.db'))
+  for (let i = 0; i < steps; i++) {
+    d.run(
+      "INSERT INTO step (id, case_name, session_id, task_id, ts, stage, event_type, tool, cmd_head, cmd_sub, outcome, tokens_in, tokens_out, cache_read, cache_write, duration_ms, actor_kind, agent_type, model, friction_kind, failure_mode_id, commit_sha, src_file, src_offset) VALUES (?, 'p', 'a', '1', ?, 'Edit', 'tool_call', 'Edit', '', '', 'ok', 0, 0, 0, 0, 0, 'main', '', '', '', '', '', 'f', 0)",
+      [`s${i}`, i],
+    )
+  }
+  d.close()
+}
+const judgeNotices = () => FailureReporter.read(dir).then((all) => all.filter((n) => n.source === 'judge'))
+
+test('judge run: every step failing leaves a judge notice', async () => {
+  stepsDb(2)
+  const code = await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(new FakeJudge('f', 'F', () => new Error('judge refused'))) })
+  expect(code).toBe(0)
+  expect(await judgeNotices()).toMatchObject([{ source: 'judge', message: 'no step could be judged' }])
+})
+
+test('judge run: a run that throws leaves a judge notice and still throws', async () => {
+  stepsDb(1)
+  const chooser = { choose: async (): Promise<JudgeChoice> => { throw new Error('chooser broke') } }
+  await expect(JudgeCommand.run(['run', 'p'], env(), { chooser })).rejects.toThrow('chooser broke')
+  expect(await judgeNotices()).toMatchObject([{ source: 'judge', message: 'chooser broke' }])
+})
+
+test('judge run: one step judged clears the judge notice', async () => {
+  stepsDb(2)
+  await new FailureReporter(dir, () => 1).report('judge', new Error('old failure'))
+  const code = await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(new FakeJudge('f', 'F', right(5))) })
+  expect(code).toBe(0)
+  expect(await judgeNotices()).toEqual([])
+  expect(text()).toContain('Judged 2 steps')
+})
+
+test('judge run: an AI check that is off is not a failure', async () => {
+  stepsDb(2)
+  const code = await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(null, 'AI check is off') })
+  expect(code).toBe(0)
+  expect(text()).toContain('Nothing judged: AI check is off.')
+  expect(await judgeNotices()).toEqual([])
+})
+
+test('judge run: nothing to do leaves an existing notice unchanged', async () => {
+  stepsDb(0)
+  await new FailureReporter(dir, () => 1).report('judge', new Error('old failure'))
+  const code = await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(new FakeJudge('f', 'F', right(5))) })
+  expect(code).toBe(0)
+  expect(await judgeNotices()).toMatchObject([{ source: 'judge', message: 'old failure' }])
 })

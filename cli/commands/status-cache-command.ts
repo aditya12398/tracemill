@@ -1,5 +1,7 @@
-import { HotspotRankCacheFile } from '../hotspots/hotspot-rank-cache-file'
+import { HotspotRankCacheFile, type RankCacheJson } from '../hotspots/hotspot-rank-cache-file'
 import { HotspotRanker } from '../hotspots/hotspot-ranker'
+import { FailureReporter } from '../monitoring/failure-reporter'
+import { NoticeText } from '../monitoring/notice-text'
 import { SqliteHotspotSource } from '../hotspots/sqlite-hotspot-source'
 import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
@@ -26,8 +28,10 @@ export class StatusCacheCommand {
       } finally {
         source.close()
       }
+      const suffix = NoticeText.statusSuffix(await FailureReporter.read(env.pipelineDir))
+      const body: RankCacheJson = suffix === '' ? cache : { ...cache, notice: suffix }
       const path = HotspotRankCacheFile.path(env.pipelineDir, name)
-      await env.files.write(path, JSON.stringify(cache))
+      await env.files.write(path, JSON.stringify(body))
       env.out(`wrote ${path} (${Object.keys(cache.files).length} files)`)
       return 0
     } catch (e) {

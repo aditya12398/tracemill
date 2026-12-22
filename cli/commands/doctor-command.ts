@@ -9,6 +9,9 @@ import { JudgeSettingsReader, type JudgeSettings } from '../../hooks/process/set
 import { ConfigFile } from '../config-file'
 import { FileJudgeSampleStore } from '../judge/file-judge-sample-store'
 import { JudgeRubric } from '../judge/judge-rubric'
+import { FailureReporter } from '../monitoring/failure-reporter'
+import type { Notice } from '../monitoring/notice'
+import { NoticeText } from '../monitoring/notice-text'
 import { CountChecker } from '../trajectory/count-checker'
 import { ForwardMigrator } from '../trajectory/forward-migrator'
 import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
@@ -28,6 +31,7 @@ export interface DoctorCheck {
 export interface DoctorReport {
   ok: boolean
   checks: DoctorCheck[]
+  notices: Notice[]
 }
 
 export interface DoctorDeps {
@@ -83,6 +87,7 @@ export class DoctorCommand {
         env.out(`${tag} ${c.id}: ${c.detail}`)
         if (c.status === 'fail' && c.fix) env.out(`       fix: ${c.fix}`)
       }
+      for (const n of report.notices) env.out(`[fail] notice: ${NoticeText.line(n)}`)
     }
     return report.ok ? 0 : 1
   }
@@ -115,6 +120,7 @@ export class DoctorCommand {
     return {
       ok: checks.every((c) => c.status !== 'fail'),
       checks,
+      notices: await FailureReporter.read(env.pipelineDir),
     }
   }
 

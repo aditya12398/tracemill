@@ -6,6 +6,8 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 
 - **The AI check is off until you say yes.** Beta.2 ran it by default, while some pages said otherwise. Tracemill now asks once and says what is sent, where it goes and what it costs. Closing the question means no. If you never chose a judge, you are asked too. A judge you set by command keeps working. `config judge off` turns it off.
 - The privacy page and README now say what the check really reads: up to 8 recent steps of each task, flagged or not, including the start of your request.
+- An import or background AI check that fails leaves a notice: `doctor` shows it, and the details are in `errors.log`. The next good run clears it.
+- An import that finished, or moved to the background, could be noted as still running, so a second one could start beside it. Fixed.
 
 ## 0.9.0-beta.2
 

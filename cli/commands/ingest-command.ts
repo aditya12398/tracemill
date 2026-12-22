@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { EventLine } from '../../hooks/process/event'
 import { BudgetedIngest, type IngestStatus } from '../trajectory/budgeted-ingest'
 import { JsonlIngestor } from '../trajectory/jsonl-ingestor'
+import { FailureReporter } from '../monitoring/failure-reporter'
+import { StatusFile } from '../trajectory/status-file'
 import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
 import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
@@ -29,6 +31,7 @@ export class IngestCommand {
     const statusPath = join(env.pipelineDir, 'ingest-status.json')
     const dbPath = join(env.pipelineDir, 'trajectories.db')
     const isAlive = deps.isAlive ?? IngestCommand.defaultIsAlive
+    const reporter = new FailureReporter(env.pipelineDir, env.now)
 
     const existing = await IngestCommand.readStatus(env, statusPath)
     if (existing && existing.state === 'running' && existing.pid > 0 && isAlive(existing.pid)) {
@@ -46,17 +49,16 @@ export class IngestCommand {
         let filesDone = 0
         let filesTotal = 0
         let lastPrintAt: number | null = null
-        const write = (state: IngestStatus['state'], message: string) =>
-          env.files.write(
-            statusPath,
-            JSON.stringify({ state, pid: process.pid, startedAt, updatedAt: env.now(), filesDone, filesTotal, message } satisfies IngestStatus),
-          )
+        const file = new StatusFile(env.files, statusPath)
+        const text = (state: IngestStatus['state'], message: string): string =>
+          JSON.stringify({ state, pid: process.pid, startedAt, updatedAt: env.now(), filesDone, filesTotal, message } satisfies IngestStatus)
+        const write = (state: IngestStatus['state'], message: string): Promise<void> => file.write(text(state, message))
         await write('running', 'running')
         try {
           const report = await ingestor.ingestAll((done, total) => {
             filesDone = done
             filesTotal = total
-            void write('running', 'running')
+            file.progress(text('running', 'running'))
             const now = env.now()
             if (lastPrintAt === null || now - lastPrintAt >= PROGRESS_INTERVAL_MS || done === total) {
               lastPrintAt = now
@@ -67,10 +69,12 @@ export class IngestCommand {
           filesDone = report.files
           filesTotal = report.files
           await write('done', 'done')
+          await reporter.clear('ingest')
           return 0
         } catch (error) {
           const msg = EventLine.cut(error instanceof Error ? error.message : String(error), MESSAGE_MAX)
           await write('failed', msg)
+          await reporter.report('ingest', error)
           env.err(msg)
           return 1
         }
@@ -88,7 +92,7 @@ export class IngestCommand {
         return proc.pid
       })
 
-      await new BudgetedIngest({
+      const outcome = await new BudgetedIngest({
         ingestor,
         statusPath,
         budgetMs: deps.budgetMs ?? DEFAULT_BUDGET_MS,
@@ -98,8 +102,10 @@ export class IngestCommand {
         files: env.files,
         print: (line) => env.out(line),
       }).run()
+      if (outcome.kind === 'done') await reporter.clear('ingest')
       return 0
     } catch (error) {
+      await reporter.report('ingest', error)
       env.err(EventLine.cut(error instanceof Error ? error.message : String(error), MESSAGE_MAX))
       return 1
     } finally {
