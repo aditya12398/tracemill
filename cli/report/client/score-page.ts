@@ -302,7 +302,7 @@ export class ScorePage {
       col.appendChild(MeterRow.render({
         label: AXIS_LABELS[axis],
         value,
-        missing: unmeasured ? `${W.notMeasured}: ${W.successNoEvidence}` : ScorePage.missingText(axis, ax),
+        missing: unmeasured ? `${W.notMeasured}: ${SuccessEvidence.reason(ax, evidence, W.successNoEvidence)}` : ScorePage.missingText(axis, ax),
         usual,
         bands,
         selected: axis === selectedAxis,
@@ -353,7 +353,8 @@ export class ScorePage {
     const col = Dom.el('aside', { class: 'tm-score-detail' })
     const ax: AxisScore | undefined = score.axes.find((a) => a.axis === selectedAxis)
     const label = AXIS_LABELS[selectedAxis]
-    const unmeasured = SuccessEvidence.isMissing(ax, ScorePage.evidenceEvents(ctx, view))
+    const missingReason = SuccessEvidence.reason(ax, ScorePage.evidenceEvents(ctx, view), W.successNoEvidence)
+    const unmeasured = missingReason !== null
     const valNum = !unmeasured && ax?.score !== null && ax?.score !== undefined ? Math.round(ax.score) : null
     const valStr = valNum !== null ? String(valNum) : '—'
     const dotCls = valNum === null ? 'tm-dot' : valNum >= 70 ? 'tm-dot good' : valNum >= 55 ? 'tm-dot warn' : 'tm-dot bad'
@@ -366,7 +367,7 @@ export class ScorePage {
     if (ax?.dropped === 'not-in-mode') {
       col.appendChild(Dom.el('p', { class: 'tm-empty-note' }, `${label} ${W.notUsedInMode}.`))
     } else if (unmeasured) {
-      col.appendChild(Dom.el('p', { class: 'tm-empty-note' }, W.successNoEvidence))
+      col.appendChild(Dom.el('p', { class: 'tm-empty-note' }, missingReason))
     } else if (valNum === null) {
       col.appendChild(Dom.el('p', { class: 'tm-empty-note' }, W.notEnoughData))
     }

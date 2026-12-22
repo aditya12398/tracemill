@@ -7,8 +7,16 @@ import type { AxisScore, ScoreResult } from '../../score/score-result'
  * commit or test result was ever recorded, which is missing data, not a bad result.
  */
 export class SuccessEvidence {
-  /** true when this axis is Success, is held at the floor, and the events hold no commit or test result */
+  /** the data's own plain-words reason (1.0 adds `missingReason` per area), else ours for an unmeasured Success, else null */
+  static reason(axis: AxisScore | undefined, events: ProcessEvent[], successText: string): string | null {
+    const given = (axis as (AxisScore & { missingReason?: string | null }) | undefined)?.missingReason
+    if (given) return given
+    return SuccessEvidence.isMissing(axis, events) ? successText : null
+  }
+
+  /** true when the data gives a missing reason, or this axis is Success held at the floor with no commit or test result */
   static isMissing(axis: AxisScore | undefined, events: ProcessEvent[]): boolean {
+    if ((axis as (AxisScore & { missingReason?: string | null }) | undefined)?.missingReason) return true
     if (axis === undefined || axis.axis !== 'success') return false
     if (axis.score === null || !axis.floorApplied) return false
     return !events.some((e) => SuccessEvidence.isEvidence(e))

@@ -87,6 +87,15 @@ describe('ScorePage', () => {
     return makeReportFixture({ events, score: { ...base.score!, axes, weakest: 'success' } })
   }
 
+  test('an area with the data\'s own missingReason shows that reason and no number, on any axis', () => {
+    const base = makeReportFixture()
+    const axes = base.score!.axes.map((a) => a.axis === 'quality' ? { ...a, missingReason: 'No test result was recorded for these tasks.' } : a)
+    const root = renderAt('#score', makeReportFixture({ score: { ...base.score!, axes } }))
+    const row = cls(root, 'tm-meter-row').find((r) => r.textContent.includes('Quality'))!
+    expect(row.textContent).toContain('Not measured yet: No test result was recorded for these tasks.')
+    expect(cls(row, 'tm-meter-value').length).toBe(0)
+  })
+
   test('Success held at the floor with no commit or test evidence shows Not measured yet, no number, no bar', () => {
     const root = renderAt('#score', noEvidenceData())
     const rows = cls(root, 'tm-meter-row')

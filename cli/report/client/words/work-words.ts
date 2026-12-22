@@ -30,6 +30,7 @@ export const WORK_WORDS = {
     backToTasks: 'Back to Tasks',
     evidenceMissing: 'source line unavailable',
     none: 'none',
+    commitNoSha: 'commit (no sha recorded)',
     sections: {
       whenWhere: 'When and where',
       who: 'Who',

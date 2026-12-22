@@ -135,4 +135,12 @@ describe('WorkEventDetailPage', () => {
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
     expect(root.textContent).toContain(hostile)
   })
+
+  test('a git commit with no sha recorded reads as a commit, not as none', () => {
+    const base = makeReportFixture()
+    const target = { ...base.events[1], event_type: 'tool_call' as const, raw_tool: 'Bash', command_head: 'git', command_sub: 'commit', commit_sha: '' }
+    const events = base.events.map((e, i) => (i === 1 ? target : e))
+    const root = renderAt(`#work/event/${encodeURIComponent(target.id)}`, makeReportFixture({ events }))
+    expect(root.textContent).toContain('commit (no sha recorded)')
+  })
 })
