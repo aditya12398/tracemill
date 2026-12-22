@@ -18,14 +18,14 @@ beforeEach(async () => {
 })
 afterEach(async () => { await rm(dir, { recursive: true, force: true }) })
 
-function seed(opts: { tool?: string; cmdSub?: string; caseName?: string; sessions?: number; per?: number } = {}) {
+function seed(opts: { tool?: string; cmdSub?: string; caseName?: string; sessions?: number; per?: number; flag?: (s: number, k: number) => boolean } = {}) {
   const db = new Database(path)
   const ins = db.query('INSERT INTO step (id, case_name, session_id, task_id, ts, stage, event_type, tool, cmd_head, cmd_sub, outcome, tokens_in, tokens_out, cache_read, cache_write, duration_ms, actor_kind, agent_type, model, friction_kind, failure_mode_id, commit_sha, src_file, src_offset) VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?, ?, ?, ?, ?, ?, 0)')
   const f = db.query('INSERT INTO step_file (step_id, path) VALUES (?, ?)')
   for (let s = 0; s < (opts.sessions ?? 5); s++) {
     for (let k = 0; k < (opts.per ?? 10); k++) {
       const id = `st-${s}-${k}`
-      ins.run(id, opts.caseName ?? 'proj', `sess${s}`, `t${s}`, 'build', 'tool', opts.tool ?? 'Bash', 'bun', opts.cmdSub ?? 'test', 'ok', 'main', '', '', '', '', '', '')
+      ins.run(id, opts.caseName ?? 'proj', `sess${s}`, `t${s}`, 'build', 'tool', opts.tool ?? 'Bash', 'bun', opts.cmdSub ?? 'test', 'ok', 'main', '', '', '', opts.flag?.(s, k) ? 'repeat-loop' : '', '', '')
       f.run(id, `src/${id}.ts`)
     }
   }
@@ -81,4 +81,25 @@ test('7: hostile text cleaned; exclude is not SQL; db bytes unchanged', async ()
     expect(JSON.stringify(x)).not.toMatch(/sk-ant|[<>\u0007\n]/)
   }
   expect((await readFile(path)).equals(before)).toBe(true)
+})
+
+test('8: flagged and unflagged steps alternate, one each, and the candidate carries no flag', () => {
+  seed({ sessions: 5, per: 10, flag: (_s, k) => k % 2 === 0 })
+  const c = new SqliteCandidateSource(path).candidates(new Set(), 10)
+  expect(c).toHaveLength(10)
+  const flagged = (id: string) => Number(id.split('-')[2]) % 2 === 0
+  expect(c.map((x) => flagged(x.step.id))).toEqual([true, false, true, false, true, false, true, false, true, false])
+  expect(JSON.stringify(c)).not.toContain('repeat-loop')
+  expect(Object.keys(c[0]).sort()).toEqual(['goal', 'project', 'prompt_head', 'step'])
+})
+
+test('8: when flagged steps run short, the rest are filled from unflagged steps', () => {
+  seed({ sessions: 5, per: 10, flag: (s, k) => s === 0 && k < 2 })
+  const isFlag = (id: string) => id.startsWith('st-0-') && Number(id.split('-')[2]) < 2
+  const short = new SqliteCandidateSource(path).candidates(new Set(), 2)
+  expect(short.map((x) => isFlag(x.step.id))).toEqual([true, false])
+  const filled = new SqliteCandidateSource(path).candidates(new Set(), 6)
+  expect(filled).toHaveLength(6)
+  expect(isFlag(filled[0].step.id)).toBe(true)
+  expect(isFlag(filled[1].step.id)).toBe(false)
 })

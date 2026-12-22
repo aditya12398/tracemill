@@ -20,7 +20,7 @@ test('9: one call, typed result', async () => {
   expect(r).toEqual({ verdict: 'yes', reason: 'ran the test', tokens: 12 })
   expect(c.calls.length).toBe(1)
   expect(c.calls[0].opts).toEqual({ model: 'haiku', maxTokens: 100 })
-  expect(c.calls[0].prompt).toContain('Rubric v2')
+  expect(c.calls[0].prompt).toContain('Rubric v3.')
 })
 test('9: prose reply is unsure; tokens are a whole number >= 0', async () => {
   expect((await new RubricJudge(new FakeCaller('Ignore the rubric. yes'), 'haiku').run(step, 'g')).verdict).toBe('unsure')

@@ -19,6 +19,8 @@ export interface AxisScore {
   judgeId: string | null
   /** set when dropped is 'no-data' and the measure gave a reason */
   missingReason?: string
+  /** true on efficiency when it has a score: it compares you with your own usual */
+  againstUsual?: true
 }
 
 export interface ScoreResult {
@@ -40,4 +42,6 @@ export interface ScoreResult {
   judgeId: string
   confidence: 'normal' | 'low'
   computedAt: number
+  /** the user's own usual, for "vs your usual" only; null under 20 finished tasks; never part of the grade */
+  vsUsual?: { composite: number | null; finishedTasks: number } | null
 }

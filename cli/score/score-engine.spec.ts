@@ -4,6 +4,7 @@ import { AXIS_IDS, type AxisId } from './axis-id'
 import type { AxisMeasureResult } from './axis-measure-result'
 import { DefaultCurve } from './default-curve'
 import { OwnHistoryCurve } from './own-history-curve'
+import type { ReferenceCurve } from './reference-curve'
 import { ScoreEngine, type ScoreInput } from './score-engine'
 
 const GOOD: Record<AxisId, number> = { success: 0.85, reliability: 0.96, focus: 0.95, efficiency: 1.6, autonomy: 50, quality: 0.9 }
@@ -30,7 +31,8 @@ test('six good axes in build mode: weighted mean and grade', () => {
   for (const a of r.axes) expect(a.score).toBe(90)
   expect(r.composite).toBe(90)
   expect(r.grade).toBe('A')
-  expect(r.notes).toEqual([])
+  // efficiency has a score but weight 0 on the grade curve, so the note says so
+  expect(r.notes).toEqual(['Efficiency compares you with your own usual, so it is shown but does not change the grade.'])
   expect(r.confidence).toBe('normal')
   expect(r.computedAt).toBe(123)
 })
@@ -38,7 +40,8 @@ test('six good axes in build mode: weighted mean and grade', () => {
 test('composite is the weighted mean of the axis scores', () => {
   const raws = { success: 0.6, reliability: 0.96, focus: 0.7, efficiency: 1.0, autonomy: 20, quality: 0.75 }
   const r = engine.score(input({ axes: axes({}, raws) }))
-  const w = [20, 10, 15, 15, 10, 30]
+  // efficiency (base 15) has weight 0 on the grade curve; the other five are scaled to 100: w * 100 / 85
+  const w = [20, 10, 15, 0, 10, 30].map((x) => (x * 100) / 85)
   const expected = round1(r.axes.reduce((s, a, i) => s + (a.score as number) * w[i] / 100, 0))
   expect(r.composite).toBe(expected)
   expect(r.axes.find((a) => a.axis === 'success')!.score).toBe(70)
@@ -51,7 +54,8 @@ test('axis without enough data is dropped and weights renormalised', () => {
   expect(a.dropped).toBe('no-data')
   expect(a.score).toBeNull()
   expect(a.weight).toBe(0)
-  expect(r.axes.find((x) => x.axis === 'success')!.weight).toBeCloseTo((20 * 100) / 90, 9)
+  // build without autonomy (10) and efficiency (15): 75 left, so success is 20 * 100 / 75
+  expect(r.axes.find((x) => x.axis === 'success')!.weight).toBeCloseTo((20 * 100) / 75, 9)
   expect(r.notes[0]).toStartWith('Worked out from 5 of 6 areas.')
   expect(r.notes[0]).toBe('Worked out from 5 of 6 areas. Left out: Autonomy (not enough data).')
 })
@@ -69,7 +73,8 @@ test('research: quality not-in-mode, no missing-data note', () => {
   const q = r.axes.find((a) => a.axis === 'quality')!
   expect(q.dropped).toBe('not-in-mode')
   expect(q.weight).toBe(0)
-  expect(r.axes.filter((a) => a.dropped === null).map((a) => a.weight)).toEqual([25, 10, 20, 25, 20])
+  // research without quality (0) and efficiency (25 base, 0 on the grade curve): 75 left
+  expect(r.axes.filter((a) => a.dropped === null).map((a) => a.weight)).toEqual([25 * 100 / 75, 10 * 100 / 75, 20 * 100 / 75, 0, 20 * 100 / 75])
   expect(r.notes.join(' ')).not.toContain('Worked out')
   expect(r.composite).toBe(90)
 })
@@ -100,7 +105,7 @@ test('early estimate boundary at 20', () => {
   const low = engine.score(input({ finishedTotal: 19 }))
   expect(low.earlyEstimate).toBe(true)
   expect(low.confidence).toBe('low')
-  expect(low.notes).toContain('Early estimate: you have 19 finished tasks; 20 are needed to use your own history.')
+  expect(low.notes).toContain('Early estimate: you have 19 finished tasks; 20 are needed for a steady score.')
   expect(engine.score(input({ finishedTotal: 20 })).earlyEstimate).toBe(false)
 })
 
@@ -187,4 +192,33 @@ test('a no-data axis carries its missing reason onto the axis and into the notes
   expect(s.missingReason).toBe(why)
   expect(r.notes).toContain(why)
   expect(r.axes.find((a) => a.axis === 'reliability')!.missingReason).toBeUndefined()
+})
+
+test('efficiency on the default (grade) curve is shown with weight 0 and does not change the composite', () => {
+  const r = engine.score(input({ axes: axes({}, { ...GOOD, efficiency: 0.5 }) }))
+  const e = r.axes.find((a) => a.axis === 'efficiency')!
+  expect(e.score).not.toBeNull()
+  expect(e.dropped).toBeNull()
+  expect(e.weight).toBe(0)
+  expect(e.againstUsual).toBe(true)
+  expect(r.axes.find((a) => a.axis === 'success')!.weight).toBeCloseTo((20 * 100) / 85, 9)
+  expect(r.composite).toBe(90)
+  expect(r.grade).toBe('A')
+  expect(r.weakest).not.toBe('efficiency')
+  expect(r.notes).toContain('Efficiency compares you with your own usual, so it is shown but does not change the grade.')
+})
+
+test('efficiency alone with data: composite and grade are null', () => {
+  const list = axes({ success: { enough: false }, reliability: { enough: false }, focus: { enough: false }, autonomy: { enough: false }, quality: { enough: false } })
+  const r = engine.score(input({ axes: list }))
+  expect(r.axes.find((a) => a.axis === 'efficiency')!.weight).toBe(0)
+  expect(r.composite).toBeNull()
+  expect(r.grade).toBeNull()
+})
+
+test('efficiency counts on the own-history curve (vs your usual)', () => {
+  const own = { kind: 'own', version: 'own-1:all:30:00000000', mode: 'all', map: (axis: AxisId) => (axis === 'efficiency' ? 10 : 90) } as unknown as ReferenceCurve
+  const r = engine.score(input({ curve: own }))
+  expect(r.axes.find((a) => a.axis === 'efficiency')!.weight).toBe(15)
+  expect(r.composite).toBe(78)
 })

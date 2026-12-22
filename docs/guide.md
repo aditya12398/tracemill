@@ -63,7 +63,7 @@ Every area carries a trust word:
 - **Checked**: a rule verified by hand on 30 cases (29 were right).
 - **AI-judged**: an AI reads the step and answers. The active judge and its tested result appear under AI-judged areas.
 
-If you have fewer than 20 finished tasks across your projects, the page shows **Early estimate**: a normal score needs 20 finished tasks, so it uses typical values until you record more. A scope with fewer than 5 tasks shows **Small sample**. Click any area to filter the findings behind it.
+If you have fewer than 20 finished tasks across your projects, the page shows **Early estimate**: a steady score needs 20 finished tasks. A scope with fewer than 5 tasks shows **Small sample**. Click any area to filter the findings behind it.
 
 ### Benchmarks
 
@@ -80,7 +80,7 @@ What this tells you: how the score is put together, in plain steps.
 The same way Google Lighthouse scores a web page:
 
 1. **Measure**: count what happened (loops, failures, tokens, tests).
-2. **Compare**: set each number against your own usual, so 100 is your best and 0 is your worst.
+2. **Compare**: set each number on a fixed scale that is the same for everyone, so 100 is strong and 0 is weak. Your own usual is shown beside it as "vs your usual", and does not change the grade.
 3. **Weight**: six areas, weighted by the kind of work.
 4. **Add up**: combine the areas into one score out of 100.
 
@@ -96,6 +96,8 @@ Weights by mode (each column sums to 100%; an unused area drops out and the rest
 | Efficiency | 15% | 10% | 25% | 10% |
 | Autonomy | 10% | 5% | 20% | 10% |
 | Quality | 30% | 20% | not used | 10% |
+
+Efficiency compares you with your own usual, so it is shown but has no weight in the grade; it counts only in "vs your usual".
 
 Grades are fixed rules, not ranked against other people:
 
@@ -367,7 +369,7 @@ bun cli/main.ts import <file> --case <name>
 
 This section explains the statistical and graph terms used under the hood and in **For nerds and LLMs** on the Method page:
 
-- **Reference curve**: maps each raw measurement to 0–100. Under 20 finished tasks, Tracemill uses shipped default anchor points (p10, p50, p90 percentiles). With 20 or more finished tasks (and at least 5 values for an area), it builds a curve from your own 30-day history.
+- **Reference curve**: maps each raw measurement to 0–100 on a fixed scale of shipped anchor points (p10, p50, p90 percentiles). The grade always uses this scale. Your own history only feeds "vs your usual", which needs 20 finished tasks.
 - **Percentile**: the value below which a given share of your past tasks fall (for example, p50 is your median).
 - **Wilson 95% lower bound**: a conservative lower bound on a rule's pass rate. A rule scoring 29/30 right has a Wilson 95% lower bound of 83%.
 - **Precision**: among items a rule or judge flagged, the share that were actually right on your 30 hand-checked samples.

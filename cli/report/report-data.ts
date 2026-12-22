@@ -1,3 +1,4 @@
+import type { JudgeTested } from '../judge/judge-standing'
 import type { JudgeConsentAnswer, ReportJudgeOutcome } from '../judge/report-judge'
 import type { AppliedRule } from '../../hooks/process/analysis/rule-effect'
 import type { ProcessConfig } from '../../hooks/process/config'
@@ -62,6 +63,9 @@ export interface JudgeStatusSnapshot {
   answers?: { yes: number; no: number; unsure: number }
   /** what the user answered when asked to turn the check on; absent when unknown */
   consent?: JudgeConsentAnswer
+  /** the active judge's test on the current rubric */
+  tested?: JudgeTested
+  rubricVersion?: number
 }
 
 export interface ReportHealth {

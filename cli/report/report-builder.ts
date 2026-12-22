@@ -256,6 +256,8 @@ export class ReportBuilder {
       notice: judged?.notice ?? null,
       answers: judged?.answers,
       consent: judged?.consent,
+      tested: judged?.tested,
+      rubricVersion: judged === null ? undefined : JudgeRubric.VERSION,
       localFound: null,
       tokensUsed: judged?.tokensUsed ?? 0,
       rows: [

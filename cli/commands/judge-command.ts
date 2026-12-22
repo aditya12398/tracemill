@@ -6,6 +6,7 @@ import { FileJudgeSampleStore } from '../judge/file-judge-sample-store'
 import { JudgeChooser, type JudgeChoice } from '../judge/judge-chooser'
 import { JudgeMarker } from '../judge/judge-marker'
 import { JudgeRubric } from '../judge/judge-rubric'
+import { JudgeStanding } from '../judge/judge-standing'
 import { SAMPLE_TARGET } from '../judge/judge-sample'
 import type { JudgeRow, JudgeStore } from '../judge/judge-store'
 import { JudgeTester } from '../judge/judge-tester'
@@ -120,6 +121,8 @@ export class JudgeCommand {
       if (report.of < SAMPLE_TARGET) line += ` Only ${report.of} of 30 are marked; mark the rest for a full test.`
       if (report.failed > 0) line += ` ${report.failed} steps could not be judged and count as wrong.`
       env.out(line)
+      const standing = JudgeStanding.of({ id: judge.id, kind: judge.kind, name: judge.name, licence: judge.licence, runs_where: judge.runsWhere, rubric_version: JudgeRubric.VERSION, tested_right: report.right, tested_of: report.of })
+      env.out(standing === 'passed' ? 'It passed, so its answers now count toward Quality.' : 'It needs 29 of 30, so its answers are shown but do not count toward Quality.')
       for (const w of report.wrong) env.out(`wrong: ${w.id.slice(0, 12)} expected ${w.expected}, judge said ${w.got}: ${w.reason}`)
       return 0
     } catch (e) {

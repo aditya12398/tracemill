@@ -17,34 +17,45 @@ class FakeHistory implements HistorySource {
 
 test('total 5 and 19 give the default curve, early estimate', () => {
   for (const total of [0, 5, 19]) {
-    const r = CurveChooser.choose(new FakeHistory(total, total), 'build')
+    const r = CurveChooser.choose(new FakeHistory(total, total))
     expect(r.curve.kind).toBe('default')
     expect(r.earlyEstimate).toBe(true)
     expect(r.finishedTotal).toBe(total)
   }
 })
 
-test('total 20 with mode count 19 gives own all, not early', () => {
-  const r = CurveChooser.choose(new FakeHistory(20, 19), 'fix')
-  expect(r.curve.kind).toBe('own')
-  expect(r.curve.mode).toBe('all')
-  expect(r.earlyEstimate).toBe(false)
+test('the grade always uses the default curve, however much history there is', () => {
+  for (const [total, perMode] of [[20, 19], [30, 20], [500, 3]] as const) {
+    const r = CurveChooser.choose(new FakeHistory(total, perMode))
+    expect(r.curve.kind).toBe('default')
+    expect(r.curve.version).toBe('default-1')
+    expect(r.earlyEstimate).toBe(false)
+    expect(r.finishedTotal).toBe(total)
+  }
 })
 
-test('mode count 20 gives own with that mode', () => {
-  const r = CurveChooser.choose(new FakeHistory(30, 20), 'fix')
-  expect(r.curve.mode).toBe('fix')
-  expect(r.curve.version).toMatch(/^own-1:fix:20:/)
-  expect(r.earlyEstimate).toBe(false)
+test('usual: null under 20 finished tasks', () => {
+  expect(CurveChooser.usual(new FakeHistory(19, 19), 'fix')).toBeNull()
+})
+
+test('usual: total 20 with mode count 19 gives own all', () => {
+  const c = CurveChooser.usual(new FakeHistory(20, 19), 'fix')!
+  expect(c.kind).toBe('own')
+  expect(c.mode).toBe('all')
+})
+
+test('usual: mode count 20 gives own with that mode', () => {
+  const c = CurveChooser.usual(new FakeHistory(30, 20), 'fix')!
+  expect(c.mode).toBe('fix')
+  expect(c.version).toMatch(/^own-1:fix:20:/)
 })
 
 test('total 500', () => {
-  const r = CurveChooser.choose(new FakeHistory(500, 3), 'ops')
-  expect(r.curve.version).toMatch(/^own-1:all:500:/)
-  expect(r.finishedTotal).toBe(500)
+  const c = CurveChooser.usual(new FakeHistory(500, 3), 'ops')!
+  expect(c.version).toMatch(/^own-1:all:500:/)
 })
 
-test('all-equal values map to 70', () => {
-  const r = CurveChooser.choose(new FakeHistory(30, 30, () => 0.9), 'build')
-  for (const a of AXIS_IDS) expect(r.curve.map(a, 0.9)).toBe(70)
+test('usual: all-equal values map to 70', () => {
+  const c = CurveChooser.usual(new FakeHistory(30, 30, () => 0.9), 'build')!
+  for (const a of AXIS_IDS) expect(c.map(a, 0.9)).toBe(70)
 })
