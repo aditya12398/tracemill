@@ -78,3 +78,27 @@ test('a write that fails is tried again at the next flush', async () => {
   await store.flush()
   expect(files['/l/a.jsonl']).toBe('one\n')
 })
+
+test('a slow older write never lands on a newer one', async () => {
+  const files: Record<string, string> = {}
+  const gates: (() => void)[] = []
+  let n = 0
+  const store = new ModFileStore({
+    async read() { throw new Error('missing') },
+    async write(path: string, data: string) {
+      if (n++ === 0) await new Promise<void>((r) => gates.push(r))
+      files[path] = data
+    },
+    async stat() { throw new Error('missing') },
+    async list() { return [] },
+  } as any)
+  await store.append('/l/a.jsonl', 'one\n')
+  const first = store.flush()
+  await store.append('/l/a.jsonl', 'two\n')
+  const second = store.flush()
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+  gates[0]!()
+  await Promise.all([first, second])
+  await store.flush()
+  expect(files['/l/a.jsonl']).toBe('one\ntwo\n')
+})

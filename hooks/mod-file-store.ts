@@ -16,6 +16,7 @@ const RANGE = 1048576
 export class ModFileStore implements FileStore {
   private readonly texts = new Map<string, string>()
   private readonly changed = new Set<string>()
+  private last: Promise<void> = Promise.resolve()
 
   constructor(private readonly fs: FsLike) {}
 
@@ -23,7 +24,19 @@ export class ModFileStore implements FileStore {
     return this.changed.size > 0
   }
 
-  async flush(): Promise<void> {
+  /** done when everything added before the call is written, also by a flush already under way */
+  flush(): Promise<void> {
+    return this.inOrder(() => this.writeChanged())
+  }
+
+  /** writes go one after the other: each holds the whole text, so an older one must never land last */
+  private inOrder(job: () => Promise<void>): Promise<void> {
+    const run = this.last.then(job)
+    this.last = run.catch(() => undefined)
+    return run
+  }
+
+  private async writeChanged(): Promise<void> {
     for (const path of [...this.changed]) {
       // cleared first: a line added while the write is under way is a new change
       this.changed.delete(path)
@@ -61,10 +74,12 @@ export class ModFileStore implements FileStore {
     this.changed.add(path)
   }
 
-  async write(path: string, text: string): Promise<void> {
-    await this.fs.write(path, text)
-    this.texts.set(path, text)
-    this.changed.delete(path)
+  write(path: string, text: string): Promise<void> {
+    return this.inOrder(async () => {
+      await this.fs.write(path, text)
+      this.texts.set(path, text)
+      this.changed.delete(path)
+    })
   }
 
   async size(path: string): Promise<number> {
