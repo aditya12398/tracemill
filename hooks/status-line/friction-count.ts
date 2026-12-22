@@ -5,12 +5,18 @@ import type { StatusLineHost } from './status-line-host'
 export class FrictionCount {
   private tails: FrictionTail[] = []
   private log = ''
+  private running: Promise<number | null> | null = null
 
   /** `logPath`: the log without its `.jsonl`; '' until it is known */
   constructor(private readonly host: StatusLineHost, private readonly logPath: () => string) {}
 
-  /** null when a part has never been read */
-  async count(): Promise<number | null> {
+  /** null when a part has never been read; a call during another shares its answer, since the status line may draw again before a slow count ends */
+  count(): Promise<number | null> {
+    this.running ??= this.sum().finally(() => { this.running = null })
+    return this.running
+  }
+
+  private async sum(): Promise<number | null> {
     const log = this.logPath()
     if (log === '') return null
     if (log !== this.log) {

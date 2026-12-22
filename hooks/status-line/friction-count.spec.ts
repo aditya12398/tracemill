@@ -34,3 +34,14 @@ test('another session starts again, and an unknown one is not counted', async ()
   log = ''
   expect(await count.count()).toBeNull()
 })
+
+test('two counts at once give the same right number, and so does the next', async () => {
+  const host = new FakeStatusHost()
+  const stat = host.fs.stat
+  host.fs.stat = async (p) => { await new Promise((r) => setTimeout(r, 2)); return stat(p) }
+  for (const [name, n] of [['', 3], ['.part2', 2], ['.part3', 1], ['.part4', 5]] as const) host.files.set(`${LOG}${name}.jsonl`, friction(n))
+  const count = new FrictionCount(host, () => LOG)
+  expect(await Promise.all([count.count(), count.count()])).toEqual([11, 11])
+  host.files.set(`${LOG}.part4.jsonl`, friction(6))
+  expect(await count.count()).toBe(12)
+})
