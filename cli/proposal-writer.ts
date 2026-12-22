@@ -32,8 +32,9 @@ export class ProposalWriter {
     const heading = ProposalWriter.hasHeading(current) ? '' : `\n${HEADING}\n`
     const bullet = `- ${approvedText}`
     const added = `${newline}${heading}\n${bullet}\n`
-    await this.log?.add({ kind: 'text', id: p.id, path, added, bullet, heading: HEADING, before: Undoer.hash(current) })
-    await this.files.append(path, added)
+    const write = (): Promise<void> => this.files.append(path, added)
+    if (this.log === undefined) await write()
+    else await this.log.around({ kind: 'text', id: p.id, path, added, bullet, heading: HEADING, before: Undoer.hash(current), twin: current.split(/\r?\n/).includes(bullet) }, write)
     return { ok: true, message: `applied to ${p.target}` }
   }
 

@@ -105,8 +105,7 @@ export class GuardsCommand {
 
   private static async save(id: string, what: string, after: string, caseName: string, path: string, env: CliEnv): Promise<void> {
     const before = await env.files.read(path)
-    await new InstallLog(env.files, env.pipelineDir, env.now).add({ kind: 'guards', id, path, caseName, what, before, after })
-    await env.files.write(path, after)
+    await new InstallLog(env.files, env.pipelineDir, env.now).around({ kind: 'guards', id, path, caseName, what, before, after }, () => env.files.write(path, after))
   }
 
   /** a rule that refuses calls may act only when its past numbers earned it; watching is always allowed */

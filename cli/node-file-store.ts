@@ -41,6 +41,8 @@ export class NodeFileStore implements FileStore {
 
   async replace(path: string, text: string): Promise<void> {
     const real = await fs.realpath(path)
+    // the rename below would get past a file its owner made read-only
+    await fs.access(real, fs.constants.W_OK)
     const temp = `${real}.${process.pid}.tmp`
     try {
       await fs.writeFile(temp, text, { encoding: 'utf8', mode: FILE_MODE, flag: 'wx' })

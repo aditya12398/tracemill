@@ -2,12 +2,17 @@ import { createHash } from 'node:crypto'
 
 import { GuardFile, type LiveGuard } from '../../hooks/process/guard/guard-file'
 import type { FileStore } from '../../hooks/process/file-store'
-import type { Install } from './install-record'
+import type { InstallHistory } from './install-history'
+import type { Install, Standing } from './install-record'
 
-/** `exact`: the file is byte for byte what it was before the install */
-export type UndoResult = { ok: true; exact: boolean } | { ok: false; reason: string }
+type TextInstall = Extract<Install, { kind: 'text' }>
+type GuardInstall = Extract<Install, { kind: 'guards' }>
+/** `from` is the text the plan was made on, `to` what comes in its place (null: no file). `exact`: the file is again byte for byte what it was */
+type Write = { do: 'write'; from: string; to: string | null; exact: boolean }
+/** `gone`: it is not in the file, there is nothing to take back */
+export type UndoPlan = Write | { do: 'gone' } | { do: 'refuse'; reason: string }
 
-/** takes one install back: the whole file when nothing else changed since, else only what the install put there */
+/** Takes one install back: the whole file when nothing else changed since, else only what the install put there. Where it is not certain, it changes nothing. */
 export class Undoer {
   constructor(private readonly files: FileStore) {}
 
@@ -15,46 +20,65 @@ export class Undoer {
     return createHash('sha256').update(text).digest('hex')
   }
 
-  /** `history`: every install so far; it tells whether a heading was ours */
-  async undo(i: Install, history: Install[]): Promise<UndoResult> {
-    return i.kind === 'text' ? this.text(i, history) : this.guards(i)
+  async plan(s: Standing, history: InstallHistory): Promise<UndoPlan> {
+    const now = await this.files.read(s.install.path)
+    return s.install.kind === 'text' ? Undoer.text(s.install, s.sure, now, history) : Undoer.guards(s.install, s.sure, now)
   }
 
-  private async text(i: Extract<Install, { kind: 'text' }>, history: Install[]): Promise<UndoResult> {
-    const now = await this.files.read(i.path)
-    if (now === null) return { ok: false, reason: `${i.path} is not there` }
+  async carryOut(path: string, plan: Write): Promise<void> {
+    if ((await this.files.read(path)) !== plan.from) throw new Error(`${path} was changed just now, try again`)
+    if (plan.to === null) await this.files.remove(path)
+    else await (this.files.replace?.(path, plan.to) ?? this.files.write(path, plan.to))
+  }
+
+  private static text(i: TextInstall, sure: boolean, now: string | null, history: InstallHistory): UndoPlan {
+    if (now === null) return Undoer.refuse(`${i.path} is not there`)
+    // such a file cannot be written back as it is
+    if (now.includes('\uFFFD')) return Undoer.refuse(`${i.path} is not plain UTF-8 text. Take the line out by hand`)
     if (now.endsWith(i.added)) {
-      const back = now.slice(0, now.length - i.added.length)
-      if (Undoer.hash(back) === i.before) return this.put(i.path, back, true)
+      const to = now.slice(0, now.length - i.added.length)
+      if (Undoer.hash(to) === i.before) return { do: 'write', from: now, to, exact: true }
     }
     const at = Undoer.line(now, i.bullet)
-    if (at === 'none') return { ok: false, reason: `the line is not in ${i.path} any more, so there is nothing to take out` }
-    if (at === 'many') return { ok: false, reason: `the line is in ${i.path} more than once. Take the right one out by hand` }
-    // the empty line that was put before it goes too
-    const from = now.slice(0, at).endsWith('\n\n') ? at - 1 : at
-    let back = now.slice(0, from) + now.slice(at + i.bullet.length + 1)
-    const ours = history.some((o) => o.kind === 'text' && o.path === i.path && o.added.includes(`${i.heading}\n`))
-    if (ours) back = Undoer.withoutEmpty(back, i.heading)
-    return this.put(i.path, back, Undoer.hash(back) === i.before)
-  }
-
-  private async guards(i: Extract<Install, { kind: 'guards' }>): Promise<UndoResult> {
-    const now = await this.files.read(i.path)
-    if (now === i.after) {
-      if (i.before !== null) return this.put(i.path, i.before, true)
-      await this.files.remove(i.path)
-      return { ok: true, exact: true }
+    if (!sure) {
+      if (at === 'none' || Undoer.hash(now) === i.before) return { do: 'gone' }
+      return Undoer.refuse(`an earlier run was cut off, so it is not known whether the line in ${i.path} is ours. Take it out by hand`)
     }
-    const rule = (text: string | null): LiveGuard | undefined => GuardFile.parse(text).find((g) => g.rule.id === i.id)
-    const [before, after, current] = [rule(i.before), rule(i.after), rule(now)]
-    if (JSON.stringify(current) !== JSON.stringify(after)) return { ok: false, reason: `${i.id} was changed since in ${i.path}` }
-    const rest = GuardFile.parse(now).filter((g) => g.rule.id !== i.id)
-    return this.put(i.path, GuardFile.text(before === undefined ? rest : [...rest, before]), false)
+    if (at === 'none') return Undoer.refuse(`the line is not in ${i.path} any more as it was written, so there is nothing to take out`)
+    if (at === 'many') return Undoer.refuse(`the line is in ${i.path} more than once. Take the right one out by hand`)
+    if (i.twin) return Undoer.refuse(`the same line was in ${i.path} before, so the one left may be yours. Take it out by hand`)
+    const to = Undoer.without(now, i, at, history)
+    return { do: 'write', from: now, to, exact: history.run(i.path).some((o) => o.before === Undoer.hash(to)) }
   }
 
-  private async put(path: string, text: string, exact: boolean): Promise<UndoResult> {
-    await (this.files.replace?.(path, text) ?? this.files.write(path, text))
-    return { ok: true, exact }
+  private static without(now: string, i: TextInstall, at: number, history: InstallHistory): string {
+    const after = now.slice(at + i.bullet.length + 1)
+    // the empty line put before it goes too, unless it now keeps two paragraphs apart
+    const from = now.slice(0, at).endsWith('\n\n') && /^(\n|$)/.test(after) ? at - 1 : at
+    let to = now.slice(0, from) + after
+    const run = history.run(i.path)
+    if (run.some((o) => o.added.includes(`${i.heading}\n`))) to = Undoer.withoutEmpty(to, i.heading)
+    // the newline that the first of them had to add
+    const cut = to.slice(0, -1)
+    return to.endsWith('\n') && run.some((o) => o.added.startsWith('\n\n') && o.before === Undoer.hash(cut)) ? cut : to
+  }
+
+  private static guards(i: GuardInstall, sure: boolean, now: string | null): UndoPlan {
+    if (now === i.after) return { do: 'write', from: now, to: i.before, exact: true }
+    if (!sure && now === i.before) return { do: 'gone' }
+    if (now === null) return Undoer.refuse(`${i.path} is not there`)
+    const all = GuardFile.parse(now)
+    // writing it back from what we can read would lose anything else in it
+    if (GuardFile.text(all) !== now) return Undoer.refuse(`${i.path} was edited by hand. Change the rule there`)
+    const rule = (list: LiveGuard[]): LiveGuard | undefined => list.find((g) => g.rule.id === i.id)
+    const before = rule(GuardFile.parse(i.before))
+    if (!sure || JSON.stringify(rule(all)) !== JSON.stringify(rule(GuardFile.parse(i.after)))) return Undoer.refuse(`${i.id} was changed since in ${i.path}`)
+    const rest = all.filter((g) => g.rule.id !== i.id)
+    return { do: 'write', from: now, to: GuardFile.text(before === undefined ? rest : [...rest, before]), exact: false }
+  }
+
+  private static refuse(reason: string): UndoPlan {
+    return { do: 'refuse', reason }
   }
 
   /** where a whole line stands */

@@ -16,10 +16,12 @@ export class AppliedFile {
     return true
   }
 
-  static async remove(env: CliEnv, id: string): Promise<void> {
+  /** after an undo: the entry goes, or names the earlier text that still stands */
+  static async undone(env: CliEnv, id: string, still: { text: string; ts: number } | null): Promise<void> {
     const have = await AppliedFile.load(env)
     if (have === null || !have.some((r) => r.id === id)) return
-    await env.files.write(AppliedFile.path(env), `${JSON.stringify(have.filter((r) => r.id !== id), null, 2)}\n`)
+    const next = have.flatMap((r) => (r.id !== id ? [r] : still === null ? [] : [{ ...r, ...still }]))
+    await env.files.write(AppliedFile.path(env), `${JSON.stringify(next, null, 2)}\n`)
   }
 
   private static async load(env: CliEnv): Promise<AppliedRule[] | null> {
