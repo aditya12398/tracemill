@@ -244,5 +244,6 @@ describe('ProblemsCausesPage fix terminal', () => {
     expect(last(0).attributes.class).toBe('tm-muted')
     expect(last(1).attributes.class).toBe('tm-bad')
     expect(last(2).attributes.class).toBe('tm-good')
+    expect(rows.map((r) => last(rows.indexOf(r)).textContent)).toEqual(['no result', 'failed', 'passed'])
   })
 })

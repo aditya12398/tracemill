@@ -62,7 +62,7 @@ describe('WorkPathsPage', () => {
     expect(root.textContent).toContain('Left failing')
     expect(root.textContent).toContain('Committed')
     expect(root.textContent).toContain('No signal')
-    for (const col of ['PATH, AND A TASK THAT TOOK IT', 'TASKS', 'MEAN TIME', 'WENT ROUND AGAIN', 'HOW THEY ENDED']) {
+    for (const col of ['Path, and a task that took it', 'Tasks', 'Mean time', 'Went round again', 'How they ended']) {
       expect(root.textContent).toContain(col)
     }
     expect(root.textContent).toContain('Opening a row lists its tasks by their first prompt, each linking to the Tasks.')

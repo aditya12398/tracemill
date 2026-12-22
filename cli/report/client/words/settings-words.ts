@@ -112,11 +112,11 @@ export const SETTINGS_WORDS = {
     notBuiltYet: 'not built yet',
     dbMissingNote: 'Database not built yet — run',
     stepThroughLink: 'Step through a trajectory ›',
-    stepThroughPlanned: 'Planned, wave 2. Search by failure mode or file, bundle a failure, export to the open trace format.',
+    stepThroughPlanned: 'Not built yet. Will search by failure mode or file, bundle a failure, export to the open trace format.',
     cliHeading: 'Ask from the command line',
     mcpHeading: 'Connect your agent (MCP)',
     mcpCommand: 'claude mcp add tracemill -- tracemill mcp',
-    mcpNote: 'Planned, wave 2. Gives the agent the same four queries. It can read score, failures, hotspots and steps, and it cannot change config.',
+    mcpNote: 'Not built yet. Will give the agent the same four queries: it will read score, failures, hotspots and steps, and never change config.',
     footer: 'Prompts and thinking are included only if you turned on content capture. A failed query never stops your session.',
   },
 } as const

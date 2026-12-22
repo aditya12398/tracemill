@@ -195,7 +195,7 @@ export class CompareSetupsPage {
     rows: GroupRow[],
     choices: string[],
   ): HTMLElement {
-    const dimLabel = (COMPARE_WORDS.setups.dimensions.find(([d]) => d === by)?.[1] ?? by).toUpperCase()
+    const dimLabel = (COMPARE_WORDS.setups.dimensions.find(([d]) => d === by)?.[1] ?? by)
     const head = COMPARE_WORDS.setups.columns.map((h, i) => (i === 1 ? dimLabel : h))
     const maxDetours = Math.max(0, ...rows.map((r) => r.detours_per_task ?? 0))
     const byKey = new Map(profiles.map((p) => [p.key, p]))

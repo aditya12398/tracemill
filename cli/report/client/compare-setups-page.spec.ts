@@ -184,7 +184,7 @@ describe('CompareSetupsPage', () => {
     expect(text).toContain('Detours per task:')
     expect(text).toContain('All tasks count, finished or not. Green marks the fewest detours in a type. A model with fewer than 5 tasks in a type shows “too few”.')
     const headers = all(root, (n) => n.nodeName === 'th').map((h) => h.textContent)
-    expect(headers).toEqual(['TYPE', 'MODEL', 'TASKS', 'FINISHED', 'FINISH RATE', 'LOOPS / TASK', 'REWORK / TASK', 'DETOURS / TASK', 'STEPS TO FINISH'])
+    expect(headers).toEqual(['Type', 'Model', 'Tasks', 'Finished', 'Finish rate', 'Loops / task', 'Rework / task', 'Detours / task', 'Steps to finish'])
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 
@@ -230,7 +230,7 @@ describe('CompareSetupsPage', () => {
     bySelect.value = 'harness'
     bySelect.dispatch('change')
     const headers = all(root, (n) => n.nodeName === 'th').map((h) => h.textContent)
-    expect(headers[1]).toBe('HARNESS')
+    expect(headers[1]).toBe('Harness')
     expect(root.textContent).toContain('claude-code')
     expect(root.textContent).toContain('opencode')
 

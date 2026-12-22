@@ -1,3 +1,4 @@
+import { StepWords } from './words/step-words'
 import { FailureModeTaxonomy } from '../../failure-modes/failure-mode-taxonomy'
 import type { FixOption } from '../../fixes/fix-option'
 import { Dom } from '../../viewer/client/dom'
@@ -209,9 +210,9 @@ export class ProblemsCausesPage {
         href: ReportRouter.link('work', 'event', ev.id),
       },
         Dom.el('span', { class: 'tm-muted' }, String(ev.time ?? '')),
-        Dom.el('span', {}, String(ev.tool ?? '')),
+        Dom.el('span', {}, StepWords.tool(String(ev.tool ?? ''))),
         Dom.el('span', {}, String(ev.target ?? '')),
-        Dom.el('span', { class: outcomeCls }, outcomeText)))
+        Dom.el('span', { class: outcomeCls }, StepWords.outcome(outcomeText))))
     }
     host.appendChild(evList)
     host.appendChild(Dom.el('p', { class: 'tm-pop-note' },
