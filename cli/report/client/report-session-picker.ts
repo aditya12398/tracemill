@@ -82,7 +82,7 @@ export class ReportSessionPicker {
       const picked = this.rows.filter((r) => selected.has(r.id))
       const events = picked.reduce((s, r) => s + r.events, 0)
       const ms = picked.reduce((s, r) => s + r.ms, 0)
-      summary.textContent = `${picked.length} ${picked.length === 1 ? 'session' : 'sessions'} · ${Format.count(events)} events · ${Format.duration(ms)}`
+      summary.textContent = `${picked.length} ${picked.length === 1 ? 'session' : 'sessions'} · ${Format.count(events)} events · active for ${Format.duration(ms)}`
     }
 
     const drawList = (): void => {

@@ -499,15 +499,17 @@ export class ReportBuilder {
         evidence_step_ids: hits.map((h) => h.id),
         sessions,
         proposals: [],
+        errors: ReportBuilder.errorKinds(hits, byId),
       })
       const denom = Math.max(1, totalTasks)
+      const tasksHit = new Set(hits.map((h) => `${h.session_id}\n${h.task_id}`)).size
       summaries.push({
         id: mode.id,
         name: mode.name,
         summary: mode.rule,
         count: hits.length,
         sessions,
-        rateLabel: `${hits.length} in ${denom} tasks`,
+        rateLabel: `in ${tasksHit} of ${denom} tasks`,
         lostMs,
         tokens,
         why: chain,
@@ -521,6 +523,16 @@ export class ReportBuilder {
     }
 
     return summaries.sort((a, b) => b.lostMs - a.lostMs || b.count - a.count)
+  }
+
+  /** the known kinds of error behind failed calls, most common first */
+  private static errorKinds(hits: RawStepRow[], byId: Map<string, ProcessEvent>): string[] {
+    const counts = new Map<string, number>()
+    for (const h of hits) {
+      const kind = byId.get(FailureEcho.callId(h.id))?.error_kind
+      if (kind !== undefined) counts.set(kind, (counts.get(kind) ?? 0) + 1)
+    }
+    return [...counts].sort((a, z) => z[1] - a[1]).map(([kind]) => kind)
   }
 
   /** the known reasons behind failed calls, most common first; null when the logs do not say */

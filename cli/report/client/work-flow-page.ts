@@ -121,7 +121,7 @@ export class WorkFlowPage {
     }, FLOW_WORDS.directionHint))
 
     leftCol.appendChild(WorkFlowPage.renderDiagram(data, ui.mode, selectedStep?.id ?? null, ctx))
-    leftCol.appendChild(WorkFlowPage.renderLegend())
+    leftCol.appendChild(WorkFlowPage.renderLegend(data.other ?? 0))
     bodyGrid.appendChild(leftCol)
 
     // Right column: sticky StepDetailDrawer OR What this diagram says
@@ -468,7 +468,7 @@ export class WorkFlowPage {
     return g
   }
 
-  private static renderLegend(): HTMLElement {
+  private static renderLegend(other: number): HTMLElement {
     const dot = (color: string, label: string): HTMLElement =>
       Dom.el('span', { style: 'display: inline-flex; align-items: center; gap: 5px; margin-left: 10px;' },
         Dom.el('span', {
@@ -481,6 +481,7 @@ export class WorkFlowPage {
       style: 'display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); padding-top: 8px;',
     },
     Dom.el('div', {}, FLOW_WORDS.legendEdges),
+    Dom.el('div', {}, FlowText.legendSteps(other)),
     Dom.el('div', { style: 'display: flex; flex-wrap: wrap; align-items: center;' },
       FLOW_WORDS.legendBar,
       dot('var(--node-stroke)', FLOW_WORDS.levels.low),

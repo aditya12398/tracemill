@@ -92,6 +92,18 @@ const USAGE = [
   '  bun cli/main.ts ingest [--wait] [--root <eventsRoot>]',
 ].join('\n')
 
+const HELP = [
+  'Tracemill. The commands most people need:',
+  '  bun cli/main.ts report <project>             make the report page',
+  '  bun cli/main.ts gaps <project>               mistakes that keep coming back',
+  '  bun cli/main.ts guards <project>             checks that fit those mistakes',
+  '  bun cli/main.ts undo                         what you installed, and how to take it back',
+  '  bun cli/main.ts backfill --recent 30         read past sessions again',
+  '  bun cli/main.ts doctor                       check that all is well',
+  '  bun cli/main.ts forget <project>             delete the data of one project (shows it first)',
+  'All commands: bun cli/main.ts help all',
+].join('\n')
+
 const home = homedir()
 /** sessions started in these are scratch work, not projects */
 const TEMP_FOLDERS = [tmpdir(), '/tmp', '/private/tmp', '/var/folders', '/private/var/folders']
@@ -137,6 +149,7 @@ async function backfill(args: string[]): Promise<number> {
     config: await config(),
     until: end,
   })
+  if (report.sessions === 0) console.error(`No Claude Code sessions found for ${positional[0]}. Give the folder the sessions were started in.`)
   console.log(JSON.stringify(report, null, 2))
   return 0
 }
@@ -229,7 +242,11 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'lab') return LabCommand.run(rest, viewerEnv(rest))
   if (command === 'fix') return FixCommand.run(rest, viewerEnv(rest))
   if (command === 'config') return ConfigCommand.run(rest, viewerEnv(rest))
-  return fail(command === undefined ? 'Which command?' : `unknown command: ${command}`)
+  if (command === undefined || command === 'help' || command === '--help' || command === '-h') {
+    console.log(rest[0] === 'all' ? USAGE : HELP)
+    return command === undefined ? 2 : 0
+  }
+  return fail(`unknown command: ${command}`)
 }
 
 process.exitCode = await main(process.argv.slice(2))

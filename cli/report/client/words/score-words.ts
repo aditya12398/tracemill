@@ -98,7 +98,7 @@ export const SCORE_WORDS = {
   nerdFormulaScore: 'score = sum(w_i * axis_i) / sum(w_i)   w_i set by mode, axes with data only',
   nerdDraftNote: 'The curve and weights are a draft until Backend design.',
   gradesDraftNote: 'The cut-offs are our draft, not learned from data yet. We check them against your own ranking, and against pooled data once it exists.',
-  weightsCaption: 'These weights are our first guess, shown openly. We check them against your own ranking of sessions.',
+  weightsCaption: 'These weights are our first guess, shown openly. We check them against your own ranking of sessions. An area with nothing to measure, and Efficiency until there is a usual of your own to compare with, has no weight; the others share it.',
   benchmarkNerdLine: 'For nerds: step labels +1 / 0 / -1 (AgentProcessBench, 1,000 runs); decision judge with escalate-when-unsure (JEV style).',
 
   earlyEstimateBody(finishedTotal: number, neededTotal = MIN_FINISHED_TASKS): string {

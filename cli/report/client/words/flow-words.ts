@@ -99,8 +99,14 @@ export class FlowText {
   static stepFailures(failed: number, loops: number): string {
     const parts: string[] = []
     if (failed > 0) parts.push(`${failed} failed`)
-    if (loops > 0) parts.push(`looped ${loops} ${loops === 1 ? 'time' : 'times'}`)
+    if (loops > 0) parts.push(`went back ${loops} ${loops === 1 ? 'time' : 'times'}`)
     return parts.join(' · ')
+  }
+
+  /** what Fixes means, and what is not in the picture */
+  static legendSteps(other: number): string {
+    const fixes = 'Fixes are edits made after a failed test run.'
+    return other === 0 ? fixes : `${fixes} ${Format.count(other)} other ${other === 1 ? 'command is' : 'commands are'} not drawn, such as git add or a build.`
   }
 
   static backArrow(count: number): string {

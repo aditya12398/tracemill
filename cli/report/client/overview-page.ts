@@ -1,4 +1,5 @@
 import { EventExport } from '../../../hooks/process/analysis/event-export'
+import { FixedGradeRule } from '../../score/fixed-grade-rule'
 import { Dom } from '../../viewer/client/dom'
 import { HeaderMenus } from './header-menus'
 import { OverviewCallField } from './overview-call-field'
@@ -81,7 +82,14 @@ export class OverviewPage {
       // counts up once, the first time it is seen; the final number is in the DOM from the start
       Motion.onVisible(big, () => Motion.run(value + 1, 900, (i) => { big.textContent = String(i) }))
     }
-    return Dom.el('div', {}, row, Dom.el('p', { class: 'tm-ov-anchor' }, `${V1.bigOutOf}${vs}`))
+    return Dom.el('div', {}, row, Dom.el('p', { class: 'tm-ov-anchor' }, `${V1.bigOutOf}${vs}${score.earlyEstimate ? ' · early estimate' : score.smallSample ? ` · from ${score.counts.inScope} ${score.counts.inScope === 1 ? 'task' : 'tasks'} only` : ''}${OverviewPage.capped(score.composite, score.grade, score.axes)}`))
+  }
+
+  /** why a high score has a lower grade: one weak area holds it back */
+  private static capped(composite: number, grade: string | null, axes: { axis: string; score: number | null; weight: number }[]): string {
+    if (grade === null || grade === new FixedGradeRule().grade(composite, [])) return ''
+    const low = axes.filter((a) => a.weight > 0 && a.score !== null).sort((a, b) => a.score! - b.score!)[0]
+    return low === undefined ? '' : ` · grade held back by ${low.axis} ${Math.round(low.score!)}`
   }
 
   private static renderHeadline(view: OverviewViewData, ctx: PageContext, flow: WorkFlowData): HTMLElement {

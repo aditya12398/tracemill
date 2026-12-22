@@ -70,7 +70,7 @@ export class ReportMarkdown {
         if (!a) continue
         const raw = a.raw === null ? '—' : a.raw.toFixed(2)
         const score = a.score === null ? `dropped (${a.dropped ?? 'no-data'})` : String(Math.round(a.score))
-        const weight = `${Math.round(a.weight)}%`
+        const weight = `${Math.round(a.weight * 10) / 10}%`
         const refs = a.evidenceRefs.length > 0 ? `${a.evidenceRefs.length} refs` : '—'
         out.push(`| ${AXIS_LABELS[axisId]} | ${raw} | ${score} | ${weight} | ${a.trust} | ${refs} |`)
       }

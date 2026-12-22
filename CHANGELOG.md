@@ -32,6 +32,10 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - `report`, `flags` and `compare` stop at a project they do not know and list the ones they do.
 - `undo` does not switch a guard back on that failed its test. A guard whose test has results but no verdict stays off until `prove` gives one. Two commands that switch guards at the same time no longer lose one.
 - The installer says where the program is.
+- The flow counts only what each step says. `git add`, builds and unknown tools were counted as edits, and Claude's closing words and retry marks as fixes. The page now says how many other commands are not drawn. "Fixes" are edits made after a failed test run.
+- The fix for tool errors names the errors your sessions hit most, and belongs in the project's own `CLAUDE.md`.
+- Causes says in how many tasks a problem occurred. A high score with a low grade says which area holds it back, and a score from few tasks says so.
+- `help` shows the commands most people need; `help all` shows every one.
 
 ## 0.9.0-beta.2
 

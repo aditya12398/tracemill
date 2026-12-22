@@ -17,6 +17,7 @@ export const COST_V093_WORDS = {
   measureNoun: { time: 'Time', output: 'Output tokens', calls: 'Calls' } as Record<string, string>,
   byNoun: { activity: 'activity', stage: 'stage', agent: 'agent type', model: 'model' } as Record<string, string>,
   headline(thinkingPct: number, waitingPct: number): string {
+    if (thinkingPct === 0 && waitingPct === 0) return 'Almost all the measured time went into the steps themselves.'
     return `Thinking took ${thinkingPct}% of the time and waiting for you ${waitingPct}%.`
   },
   perTaskClause(output: string, change: string): string {
@@ -26,7 +27,7 @@ export const COST_V093_WORDS = {
     return `, ${direction} from ${prev} last period`
   },
   sub(duration: string, days: number): string {
-    return `${duration} of agent time over ${days} ${days === 1 ? 'day' : 'days'}.`
+    return `${duration} of agent time over ${days} ${days === 1 ? 'day' : 'days'}: the steps themselves, without the pauses between them.`
   },
   dayTitle: 'Time by day',
   legend: { thinking: 'Thinking', waiting: 'Waiting for you', other: 'Other' },

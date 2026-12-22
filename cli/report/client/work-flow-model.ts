@@ -47,6 +47,8 @@ export interface FlowStateTransition {
 }
 
 export interface WorkFlowData {
+  /** commands and tools that are none of the steps (git add, builds): counted, not drawn */
+  other?: number
   headline: string
   subtitle: string
   steps: FlowStepSummary[]
@@ -70,8 +72,6 @@ const READ_TOOLS = new Set(['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch'])
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit'])
 const READ_HEADS = new Set(['cat', 'ls', 'find', 'rg', 'grep', 'head', 'tail'])
 const PLAN_STAGES = new Set(['plan', 'planning', 'requirements', 'visual scope', 'specs and lookup', 'backend design'])
-const FIX_STAGES = new Set(['fix', 'test loop', 'fixing'])
-const EXPLORE_STAGES = new Set(['explore', 'research', 'discovery'])
 const LOOP_BAND_STEPS = new Set<string>(['Edits code', 'Runs tests', 'Fixes'])
 const MIN_EDGE_SHARE = 0.05
 const MAX_INTENTS = 12
@@ -101,6 +101,7 @@ export class WorkFlowModel {
     let nextSessionNum = 1
     let loopMs = 0
     let talkMs = 0
+    let other = 0
     let loopRounds = 0
     let failedThenEdited = 0
     for (const [sessionId, sessionEvents] of bySession) {
@@ -115,7 +116,8 @@ export class WorkFlowModel {
         const ms = Math.max(0, e.duration_ms)
         if (step === null) {
           // no step, but the time was spent
-          if (e.event_type === 'model_turn') {
+          if (e.event_type === 'tool_call') other += 1
+          if (e.event_type === 'model_turn' || e.event_type === 'tool_call') {
             talkMs += ms
             if (afterFailedTest) pendingMs += ms
           }
@@ -282,6 +284,7 @@ export class WorkFlowModel {
         )
 
     return {
+      other,
       headline,
       subtitle,
       steps,
@@ -442,8 +445,8 @@ export class WorkFlowModel {
     if (e.event_type === 'user_prompt') return 'You ask'
     if (e.event_type === 'commit') return 'Commits'
 
-    // the failed call itself is already in its own step
-    if (FailureEcho.is(e)) return null
+    // the failed call itself is already in its own step; a retry mark says something about a call, it is none
+    if (FailureEcho.is(e) || e.friction_kind === 'retry') return null
 
     const stage = e.stage.toLowerCase()
     if (e.raw_tool === 'Bash' && e.command_head === 'git' && e.command_sub === 'commit') {
@@ -460,21 +463,17 @@ export class WorkFlowModel {
     if (e.event_type === 'decision') return 'Plans'
     if (e.event_type === 'model_turn') {
       if (PLAN_STAGES.has(stage) || stage === '') return 'Plans'
-      if (FIX_STAGES.has(stage)) return 'Fixes'
-      if (EXPLORE_STAGES.has(stage)) return 'Reads code'
       // words without a tool call are no step of the work
       return null
     }
     if (e.event_type === 'friction') return 'Fixes'
     if (EDIT_TOOLS.has(e.raw_tool)) {
-      return FIX_STAGES.has(stage) || afterFailedTest ? 'Fixes' : 'Edits code'
+      return afterFailedTest ? 'Fixes' : 'Edits code'
     }
     if (READ_TOOLS.has(e.raw_tool) || (e.raw_tool === 'Bash' && READ_HEADS.has(e.command_head))) {
       return 'Reads code'
     }
-    if (e.event_type === 'tool_call') {
-      return FIX_STAGES.has(stage) ? 'Fixes' : 'Edits code'
-    }
+    // git add, a build, a tool we do not know: a step was taken, but not one of these
     return null
   }
 

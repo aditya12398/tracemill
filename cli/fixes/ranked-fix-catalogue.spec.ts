@@ -176,3 +176,10 @@ describe('RankedFixCatalogue static wording', () => {
     expect(rework.copy_text).toBe('Do not go back to an earlier stage without saying why and what changed.')
   })
 })
+
+test('a tool error whose kind is known gets a line about that error, for the project; others keep the general one', () => {
+  const line = (errors?: string[]) => new RankedFixCatalogue().options('tool_error', { evidence_step_ids: ['a'], sessions: 1, proposals: [], errors }).find((o) => o.kind === 'claude_md')!
+  expect(line(['module_not_found', 'file_not_read', 'timeout']).copy_text).toMatch(/PYTHONPATH.*Read a file before the first edit/)
+  expect(line(['module_not_found']).target).toBe('./CLAUDE.md')
+  expect(line(['network']).copy_text).toBe(line().copy_text)
+})

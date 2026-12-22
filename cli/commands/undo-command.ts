@@ -114,7 +114,7 @@ export class UndoCommand {
   }
 
   private static line(i: Install): string {
-    return `${new Date(i.ts).toISOString().slice(0, 16).replace('T', ' ')} | ${i.id} | ${UndoCommand.what(i)}`
+    return `${new Date(i.ts).toISOString().slice(0, 16).replace('T', ' ')} UTC | ${i.id} | ${UndoCommand.what(i)}`
   }
 
   private static what(i: Install): string {

@@ -36,6 +36,21 @@ const LINE: Record<string, string> = {
   hook_block: 'When a hook blocks a step, read the block message and change the step; do not repeat it.',
 }
 
+const PROJECT = './CLAUDE.md'
+const ERROR_LINES_MAX = 2
+
+/** what to write down for one kind of error */
+const ERROR_LINE: Record<string, string> = {
+  module_not_found: 'Run commands from the project folder with the module path set (in Python often PYTHONPATH=.); if a module is missing, install it once and note the command here.',
+  file_not_read: 'Read a file before the first edit to it.',
+  text_not_found: 'Read the file again before an edit when it may have changed.',
+  file_changed: 'Read the file again before an edit when it may have changed.',
+  text_not_unique: 'When the text to replace occurs more than once, include the lines around it.',
+  not_found: 'Check that a path exists before using it.',
+  command_not_found: 'Check that a command is installed before using it.',
+  timeout: 'Run slow commands in the background or with a longer time limit.',
+}
+
 const HOOK_TITLE = 'Check each edited file with a hook'
 const HOOK_SUMMARY = 'A hook runs a syntax check on every file Claude edits and shows the error straight away.'
 const HOOK_COST = 'One quick check after each edit, a few milliseconds, no tokens. Needs jq, and bun or python3, installed.'
@@ -45,7 +60,7 @@ export class RankedFixCatalogue implements FixCatalogue {
   options(modeId: string, ctx: FixContext): FixOption[] {
     const mode = FailureModeTaxonomy.byId(modeId)
     if (mode === null) return []
-    const drafts: Draft[] = [...this.hook(mode.id), ...this.guard(mode.id), this.claudeMd(mode.id, ctx.proposals)]
+    const drafts: Draft[] = [...this.hook(mode.id), ...this.guard(mode.id), this.claudeMd(mode.id, ctx.proposals, ctx.errors ?? [])]
     const evidence = this.evidenceText(ctx)
     const seen = new Map<FixKind, number>()
     return drafts.map((d, i): FixOption => {
@@ -97,13 +112,15 @@ export class RankedFixCatalogue implements FixCatalogue {
     }]
   }
 
-  private claudeMd(modeId: string, proposals: Proposal[]): Draft {
+  private claudeMd(modeId: string, proposals: Proposal[], errors: string[]): Draft {
     const kind = FLAG_KIND[modeId]
     const proposal = proposals.find((p) => kind !== undefined && p.kinds.includes(kind))
     if (proposal !== undefined) {
       const text = EventLine.cut(proposal.text, TEXT_MAX)
       return this.claudeDraft(proposal.target, EventLine.cut(proposal.finding, TEXT_MAX), text, proposal.evidence)
     }
+    const known = modeId === 'tool_error' ? errors.flatMap((e) => (ERROR_LINE[e] === undefined ? [] : [ERROR_LINE[e]])).slice(0, ERROR_LINES_MAX) : []
+    if (known.length > 0) return this.claudeDraft(PROJECT, 'For this project only: the errors its sessions hit most often. Put in the command that works here.', [...new Set(known)].join(' '))
     const text = LINE[modeId]
     return this.claudeDraft(CLAUDE, 'A general rule for this pattern. None of your own sessions has suggested a closer wording yet.', text)
   }

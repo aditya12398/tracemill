@@ -165,3 +165,21 @@ describe('WorkFlowModel', () => {
     expect(data.stateSummary.states.some((s) => s.helper)).toBe(true)
   })
 })
+
+test('git add, a build and a retry mark are no edits and no fixes; they are counted apart', () => {
+  const at = (i: number, over: object): ProcessEvent => ({
+    v: 1, id: `x:${i}`, ts: i * 1000, run_id: 'r', session_id: 's', task_id: 't', case: 'c', stage: 'Test loop', event_type: 'tool_call', raw_tool: 'Bash',
+    command_head: '', command_sub: '', file_paths: [], actor: { kind: 'main' }, intent: '', outcome: { status: 'ok' },
+    tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 }, duration_ms: 10, commit_sha: '', source: 'live', approximate: false, ...over,
+  }) as ProcessEvent
+  const data = WorkFlowModel.build([
+    at(0, { command_head: 'pytest', outcome: { status: 'fail' } }),
+    at(1, { raw_tool: 'Edit' }),
+    at(2, { command_head: 'git', command_sub: 'add' }),
+    at(3, { command_head: 'make' }),
+    at(4, { event_type: 'friction', friction_kind: 'retry', raw_tool: '' }),
+    at(5, { event_type: 'model_turn', raw_tool: '' }),
+  ], {} as never)
+  expect(data.steps.map((s) => [s.id, s.count])).toEqual([['Runs tests', 1], ['Fixes', 1]])
+  expect(data.other).toBe(2)
+})
