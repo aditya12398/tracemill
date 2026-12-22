@@ -285,7 +285,11 @@ Every rule is off until you switch it on, and a change counts from the next sess
 - `guards <case> --on <id>` lets it act: a refusal with the reason, a question to you, or a hint after the step. A rule that refuses steps can only be switched on when its past or watched numbers earned it.
 - `guards <case> --off <id>` stops it. Its record is kept.
 
-A question needs someone to answer it: with nobody at the screen, the step does not run. If a rule breaks, the step goes through. Rules are kept in `~/.claude/pipeline/guards/<case>.json`, which the agent could also edit: they help it work, they are not a security barrier. `--json` prints the rules and their numbers.
+A question needs someone to answer it: with nobody at the screen, the step does not run. If a rule breaks, the step goes through.
+
+After a resume or a reload the rules start with an empty memory, so a file may have to be read once more. A command inside `bash -c "..."` is not seen. Past sessions are read from logs that hold only the first command of a chain, while a live rule sees every part, so the two counts can differ.
+
+Rules are kept in `~/.claude/pipeline/guards/<case>.json`, which the agent could also edit: they help it work, they are not a security barrier. `--json` prints the rules and their numbers.
 
 ## Settings
 

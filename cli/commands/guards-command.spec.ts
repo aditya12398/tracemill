@@ -150,3 +150,9 @@ test('guards: an unknown rule, or two switches at once, changes nothing', async 
   expect(await guards('--watch', 'read-before-edit', '--on', 'read-before-edit')).toBe(2)
   expect(await saved()).toEqual([])
 })
+
+test('guards: switching on a rule that asks says what happens with nobody there', async () => {
+  await seed([...Array.from({ length: 12 }, () => [commitOk()]), [testOk()]])
+  expect(await guards('--on', 'test-before-commit')).toBe(0)
+  expect(out[0]).toContain('With nobody at the screen, the step does not run.')
+})

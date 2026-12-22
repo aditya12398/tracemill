@@ -24,7 +24,8 @@ export class GapFinder {
       occurrences: m.occurrences,
       tasksHit: m.tasksHit,
       tasksLost: null,
-      tokensSpent: m.tokensSpent,
+      // a step always costs tokens, so 0 means the log did not say
+      tokensSpent: m.tokensSpent === 0 ? null : m.tokensSpent,
       runs: m.tasks,
     }))
   }

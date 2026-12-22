@@ -15,7 +15,7 @@ const hint = rule({ id: 'again', action: 'hint', message: 'failed twice', on: { 
 const commit = rule({ id: 'test-first', action: 'ask', message: 'no test ran', on: { heads: ['git'], subs: ['commit'] }, condition: { kind: 'needs', before: { heads: ['bun'], subs: ['test'] }, sameFile: false, since: 'last-edit' } })
 const saved = (r: GuardRule, mode: GuardMode): string => GuardFile.text([{ mode, rule: r }])
 
-function world(on: any, files: Record<string, string>, state: { fail?: boolean; ran: string[]; verdict?: string }) {
+function world(on: any, files: Record<string, string>, state: { fail?: boolean; ran: string[]; verdict?: string; text?: string }) {
   mock.clock(on)
   on('env.get', () => ({ value: '/home/u' }))
   on('store.get', () => ({ value: undefined }))
@@ -38,7 +38,7 @@ function world(on: any, files: Record<string, string>, state: { fail?: boolean; 
   on('tool.check', () => ({ decision: state.verdict ?? 'allow' }))
   on('tool.call', (_: unknown, e: { tool: string }) => {
     state.ran.push(e.tool)
-    return state.fail ? { isError: true, result: 'x', text: 'x' } : { result: {} }
+    return state.fail ? { isError: true, result: 'x', text: state.text ?? 'x' } : { result: {} }
   })
 }
 
@@ -111,4 +111,32 @@ test('an ask rule turns an allowed call into a question; with nobody to answer i
   expect(fires(files)).toMatchObject([{ rule: 'test-first', action: 'ask', ok: null }])
   await $.tool.call({ tool: 'Bash', command: 'bun test && git commit -m x' } as any)
   expect(state.ran).toEqual(['Bash'])
+})
+
+test('touching another project\'s manifest leaves this session\'s rules and what they remember in place', async ($, on) => {
+  const files: Record<string, string> = { [FILE]: saved(rule({}), 'on'), '/work/other/PROJECT_MANIFEST.md': 'Stage: Build' }
+  const state = { ran: [] as string[] }
+  world(on, files, state)
+  await $.session.start(start)
+  await $.tool.call({ tool: 'Read', file_path: '/a.ts' } as any)
+  await $.tool.call({ tool: 'Read', file_path: '/work/other/PROJECT_MANIFEST.md' } as any)
+  expect(await $.tool.call({ tool: 'Edit', file_path: '/b.ts', old_string: 'a', new_string: 'b' })).toEqual({ deny: 'read it first' })
+  await $.tool.call({ tool: 'Edit', file_path: '/a.ts', old_string: 'a', new_string: 'b' })
+  expect(state.ran).toEqual(['Read', 'Read', 'Edit'])
+})
+
+test('five parallel fires at the start of a session are five lines', async ($, on) => {
+  const files: Record<string, string> = { [FILE]: saved(rule({}), 'watch') }
+  world(on, files, { ran: [], fail: true })
+  await $.session.start(start)
+  await Promise.all([1, 2, 3, 4, 5].map((n) => $.tool.call({ tool: 'Edit', file_path: `/f${n}.ts`, old_string: 'a', new_string: 'b' })))
+  expect(fires(files).length).toBe(5)
+})
+
+test('a step the person declined is not counted as failed on a watched rule', async ($, on) => {
+  const files: Record<string, string> = { [FILE]: saved(rule({}), 'watch') }
+  world(on, files, { ran: [], fail: true, text: "The user doesn't want to proceed with this tool use." })
+  await $.session.start(start)
+  await $.tool.call({ tool: 'Edit', file_path: '/a.ts', old_string: 'a', new_string: 'b' })
+  expect(fires(files)).toMatchObject([{ ok: null }])
 })

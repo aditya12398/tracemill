@@ -68,6 +68,7 @@ export class GuardEngine {
     return (m.tools === undefined || m.tools.includes(c.tool))
       && (m.heads === undefined || m.heads.includes(c.head))
       && (m.subs === undefined || m.subs.includes(c.sub))
+      && (m.commands === undefined || m.commands.includes(c.head) || (c.sub !== '' && m.commands.includes(`${c.head} ${c.sub}`)))
       && (exts === undefined || c.files.some((f) => exts.includes(GuardEngine.ext(f))))
   }
 

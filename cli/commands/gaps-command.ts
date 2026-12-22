@@ -39,19 +39,19 @@ export class GapsCommand {
     const contrast = OutcomeContrast.compare(traces, endings, mapper)
     const gaps = GapFinder.find(mistakes)
     if (json) {
-      env.out(JSON.stringify({ case: name, tasks: traces.length, mistakes, routines, contrast, gaps }, null, 2))
+      env.out(JSON.stringify({ case: name, tasks: traces.length, mistakes, routines, contrast, gaps }, GapsCommand.measured, 2))
       return 0
     }
     const lines: string[] = [`Repeated mistakes in ${name} (${traces.length} tasks looked at)`]
     if (mistakes.length === 0) lines.push('No mistake came back in more than one task.')
     mistakes.slice(0, TOP).forEach((m, i) => {
-      lines.push(`${i + 1}. ${JudgeText.clean(m.label)}. Seen ${m.occurrences} times in ${m.tasksHit} tasks. About ${GapsCommand.count(m.tokensSpent)} tokens spent on it.`)
-      lines.push(`   Likely missing: ${GapAdvice.for(m, gaps[i].part)}.`)
+      lines.push(`${i + 1}. ${JudgeText.clean(m.label)}. Seen ${m.occurrences} times in ${m.tasksHit} tasks. ${GapsCommand.tokens(m.tokensSpent, 'spent on it')}`)
+      lines.push(`   Could help: ${GapAdvice.for(m, gaps[i].part)}.`)
     })
     lines.push('Work you repeat')
     if (routines.length === 0) lines.push('No repeated work found.')
     routines.slice(0, TOP).forEach((r, i) => {
-      lines.push(`${i + 1}. ${JudgeText.clean(r.label)}. In ${r.tasksHit} tasks. About ${GapsCommand.count(r.tokensPerRun)} tokens each time. The commands in it could run as one.`)
+      lines.push(`${i + 1}. ${JudgeText.clean(r.label)}. In ${r.tasksHit} tasks. ${GapsCommand.tokens(r.tokensPerRun, 'each time')} The commands in it could run as one.`)
     })
     lines.push('What goes with failed tasks')
     if (contrast.length === 0) lines.push('Not enough finished tasks to compare (needs 10 good and 10 failed).')
@@ -65,6 +65,15 @@ export class GapsCommand {
     lines.push('These come from your logs. They show what happens together, not what causes it.')
     env.out(lines.join('\n'))
     return 0
+  }
+
+  /** a step always costs tokens, so 0 means the log did not say */
+  private static tokens(n: number, when: string): string {
+    return n === 0 ? 'Tokens not measured.' : `About ${GapsCommand.count(n)} tokens ${when}.`
+  }
+
+  private static measured(key: string, value: unknown): unknown {
+    return (key === 'tokensSpent' || key === 'tokensPerRun') && value === 0 ? null : value
   }
 
   private static count(n: number): string {

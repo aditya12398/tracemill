@@ -102,7 +102,6 @@ async function open($: EngineInterface, path: string): Promise<boolean> {
     live.folder = folder
     live.stage = new ManifestStage()
     await update($, chosen, () => folder)
-    await quietly(() => loadGuards($))
   }
   await refresh($)
   return true
@@ -196,7 +195,9 @@ export const register: Register = on => {
     }
     // this session's own choice (kept across reloads), else the folder it runs in
     const mine = await read($, chosen)
-    if (!(mine && (await open($, mine))) && !(await open($, e.cwd))) await quietly(() => loadGuards($))
+    if (!(mine && (await open($, mine)))) await open($, e.cwd)
+    // once per session: looking at another project's manifest must not change the rules, or forget what was read
+    await quietly(() => loadGuards($))
     // after the project is chosen, so the build names the same folder as the log
     void quietly(() => autoBuild($, true))
     void quietly(() => refreshRankCache($))
@@ -274,8 +275,7 @@ export const register: Register = on => {
       await quietly(async () => {
         const refused = typeof ran.deny === 'string'
         guards?.rules.takeAsk(e.tool_use_id)
-        // an error after a question may be the person's no: such a call neither failed nor ran
-        const unknown = refused || (said.ask !== null && ran.isError === true)
+        const unknown = refused || (ran.isError === true && LiveGuards.declined(ran.text ?? ''))
         if (!unknown) guards?.rules.after(e.tool, callInput, loop, ran.isError !== true)
         if (said.fired.length > 0) await guards?.record.add(await $.clock.now(), e.tool, said.fired, unknown ? null : ran.isError !== true)
       })

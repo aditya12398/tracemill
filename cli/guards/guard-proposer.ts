@@ -81,9 +81,9 @@ export class GuardProposer {
       id: 'test-before-commit',
       title: 'Run tests before a commit',
       on: { tools: ['Bash'], heads: ['git'], subs: ['commit'] },
-      condition: { kind: 'needs', before: { heads: GuardProposer.unique(tests.map((c) => c.head)), subs: GuardProposer.unique(tests.map((c) => c.sub)) }, sameFile: false, since: 'last-edit' },
+      condition: { kind: 'needs', before: { commands: GuardProposer.unique(tests.map((c) => (c.sub === '' ? c.head : `${c.head} ${c.sub}`))) }, sameFile: false, since: 'last-edit' },
       action: 'ask',
-      message: 'No test ran since the last edit.',
+      message: 'No test is known to have passed since the last edit. A piped test run does not count: its result is hidden.',
       fromMistakes: [],
     }
   }

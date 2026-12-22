@@ -69,15 +69,15 @@ describe('GuardProposer', () => {
     expect(rules.map((r) => r.id)).toEqual(['test-before-commit'])
     expect(rules[0]).toMatchObject({
       on: { tools: ['Bash'], heads: ['git'], subs: ['commit'] },
-      condition: { kind: 'needs', before: { heads: ['bun'], subs: ['test'] }, sameFile: false, since: 'last-edit' },
+      condition: { kind: 'needs', before: { commands: ['bun test'] }, sameFile: false, since: 'last-edit' },
       action: 'ask',
-      message: 'No test ran since the last edit.',
+      message: 'No test is known to have passed since the last edit. A piped test run does not count: its result is hidden.',
     })
   })
 
   test('the seen test commands are the ones the rule lists', () => {
     const commits = Array.from({ length: 5 }, () => commit())
     const rules = GuardProposer.propose([], [trace('t', [...commits, call({ tool: 'Bash', head: 'pytest', sub: '' }), testOk('cargo', 'test')])])
-    expect(rules[0]).toMatchObject({ condition: { before: { heads: ['cargo', 'pytest'], subs: ['', 'test'] } } })
+    expect(rules[0]).toMatchObject({ condition: { before: { commands: ['cargo test', 'pytest'] } } })
   })
 })

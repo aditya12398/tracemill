@@ -25,8 +25,14 @@ export class ModFileStore implements FileStore {
 
   async flush(): Promise<void> {
     for (const path of [...this.changed]) {
-      await this.fs.write(path, this.texts.get(path) ?? '')
+      // cleared first: a line added while the write is under way is a new change
       this.changed.delete(path)
+      try {
+        await this.fs.write(path, this.texts.get(path) ?? '')
+      } catch (err) {
+        this.changed.add(path)
+        throw err
+      }
     }
   }
 
@@ -49,8 +55,9 @@ export class ModFileStore implements FileStore {
   }
 
   async append(path: string, text: string): Promise<void> {
-    const held = this.texts.get(path) ?? (await this.read(path)) ?? ''
-    this.texts.set(path, held + text)
+    const before = this.texts.get(path) ?? (await this.read(path)) ?? ''
+    // another append may have finished during that read
+    this.texts.set(path, (this.texts.get(path) ?? before) + text)
     this.changed.add(path)
   }
 

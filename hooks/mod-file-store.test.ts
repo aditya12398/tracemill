@@ -55,3 +55,26 @@ test('missing files read as null, size 0; rotation calls are refused', async () 
   expect(await store.readFrom('/x', 0)).toBe(null)
   await expect(store.gzip()).rejects.toThrow()
 })
+
+test('appends and flushes that overlap lose nothing', async () => {
+  const files: Record<string, string> = { '/l/a.jsonl': 'old\n' }
+  const store = new ModFileStore(disk(files, []))
+  await Promise.all(['1', '2', '3'].map(async (n) => {
+    await store.append('/l/a.jsonl', `${n}\n`)
+    await store.flush()
+  }))
+  await store.flush()
+  expect(files['/l/a.jsonl']!.split('\n').filter(Boolean).sort()).toEqual(['1', '2', '3', 'old'])
+})
+
+test('a write that fails is tried again at the next flush', async () => {
+  const files: Record<string, string> = {}
+  const fs = disk(files, [])
+  let full = true
+  const store = new ModFileStore({ ...fs, write: async (p, d) => { if (full) throw new Error('disk full'); return fs.write(p, d) } })
+  await store.append('/l/a.jsonl', 'one\n')
+  await expect(store.flush()).rejects.toThrow('disk full')
+  full = false
+  await store.flush()
+  expect(files['/l/a.jsonl']).toBe('one\n')
+})

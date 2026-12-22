@@ -65,6 +65,25 @@ describe('LiveGuards', () => {
     expect(g.before('Bash', sh('npm run x'), 'main')).toMatchObject({ hints: ['failed twice'], deny: null })
   })
 
+  test('a commit is seen through git options, and a version check is not a test run', () => {
+    const g = new LiveGuards([live({ ...tests, condition: { kind: 'needs', before: { commands: ['bun test', 'pytest'] }, sameFile: false, since: 'last-edit' } })])
+    for (const c of ['git -C . commit -m x', 'git -c a=b commit -m x', 'git --no-pager commit -m x']) expect(g.before('Bash', sh(c), 'main').ask, c).toBe('no test ran')
+    g.after('Bash', sh('bun --version'), 'main', true)
+    expect(g.before('Bash', sh('git commit -m x'), 'main').ask).toBe('no test ran')
+    g.after('Bash', sh('pytest -q'), 'main', true)
+    expect(g.before('Bash', sh('git commit -m x'), 'main').ask).toBeNull()
+  })
+
+  test('a very long script costs little, whatever the rules are about', () => {
+    const script = sh(Array.from({ length: 1000 }, (_, i) => `echo ${i}`).join('\n'))
+    const g = new LiveGuards([live(rule({})), live(tests), live(again)])
+    for (let i = 0; i < 500; i++) g.after('Read', { file_path: `/f${i}` }, 'main', true)
+    const started = performance.now()
+    g.before('Bash', script, 'main')
+    g.after('Bash', script, 'main', true)
+    expect(performance.now() - started).toBeLessThan(150)
+  })
+
   test('odd input never throws', () => {
     const g = new LiveGuards([live(rule({})), live(tests), live(again)])
     for (const input of [null, undefined, 3, {}, { command: 5 }, { command: '' }, { command: "'" }, { file_path: '' }]) {

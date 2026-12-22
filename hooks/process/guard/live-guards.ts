@@ -1,3 +1,4 @@
+import { ErrorKinds } from '../error-kind'
 import type { GuardRule } from './guard-rule'
 import { GuardEngine } from './guard-engine'
 import type { GuardMode, LiveGuard } from './guard-file'
@@ -28,7 +29,7 @@ export class LiveGuards {
   /** what the rules say about a call that is about to run */
   before(tool: string, input: unknown, agent: string, toolUseId?: string): LiveDecision {
     const steps = GuardSteps.of(tool, input)
-    const fired = this.engines.filter(({ engine }) => steps.some((s, i) => engine.decide(s.step, this.upTo(agent, steps, i)) !== null)).map((x) => x.guard)
+    const fired = this.firing(steps, agent)
     const text = (action: GuardRule['action']): string[] => fired.filter((g) => g.mode === 'on' && g.rule.action === action).map((g) => g.rule.message)
     const ask = text('ask')[0] ?? null
     if (ask !== null && toolUseId !== undefined) {
@@ -46,26 +47,43 @@ export class LiveGuards {
     return reason
   }
 
+  /** true when an error is a person or a permission rule saying no: the step did not run, so it neither worked nor failed */
+  static declined(errorText: string): boolean {
+    return /^(?:error: )?permission (?:to use|for this action)\b/i.test(errorText.trim()) || ErrorKinds.of(errorText, false) === 'cancelled'
+  }
+
   /** remembers a call that ran. When a chain fails, which part failed is not known */
   after(tool: string, input: unknown, agent: string, ok: boolean): void {
     const steps = GuardSteps.of(tool, input)
     const history = this.histories.get(agent) ?? new GuardHistory()
     this.histories.set(agent, history)
-    steps.forEach((s, i) => history.add({ ...s.step, ok: ok ? LiveGuards.certain(steps, i, steps.length - 1) : steps.length === 1 ? false : null }))
+    const worked = LiveGuards.outcomes(steps)
+    steps.forEach((s, i) => history.add({ ...s.step, ok: ok ? worked[i]! : steps.length === 1 ? false : null }))
   }
 
-  /** the history as step `i` of a chain meets it: the steps before it worked for certain only when `&&` joins them */
-  private upTo(agent: string, steps: GuardStep[], i: number): GuardHistory {
-    const past = this.histories.get(agent) ?? new GuardHistory()
-    if (i === 0) return past
-    const history = new GuardHistory()
-    for (const c of past.calls()) history.add(c)
-    for (let k = 0; k < i; k++) history.add({ ...steps[k]!.step, ok: LiveGuards.certain(steps, k, i) })
-    return history
+  /** walks a chain once: a step sees the calls before it, where an earlier part of the chain worked for certain only while `&&` joins them */
+  private firing(steps: GuardStep[], agent: string): LiveGuard[] {
+    const waiting = new Set(this.engines)
+    const calls = [...(this.histories.get(agent)?.calls() ?? [])]
+    let certainFrom = calls.length
+    for (const [i, s] of steps.entries()) {
+      if (i > 0 && s.before !== '&&') {
+        for (let k = certainFrom; k < calls.length; k++) calls[k] = { ...calls[k]!, ok: null }
+        certainFrom = calls.length
+      }
+      for (const e of waiting) {
+        if (GuardEngine.applies(e.guard.rule, s.step) && e.engine.decide(s.step, GuardHistory.over(calls)) !== null) waiting.delete(e)
+      }
+      if (waiting.size === 0) break
+      calls.push({ ...s.step, ok: true })
+    }
+    return this.engines.filter((e) => !waiting.has(e)).map((e) => e.guard)
   }
 
-  /** true when step `to` can only succeed after step `k` did; else null, not known */
-  private static certain(steps: GuardStep[], k: number, to: number): true | null {
-    return steps.slice(k + 1, to + 1).every((s) => s.before === '&&') ? true : null
+  /** for a chain that ended well, whether each step worked for certain: only when `&&` joins everything after it */
+  private static outcomes(steps: GuardStep[]): (true | null)[] {
+    const out: (true | null)[] = steps.map(() => true)
+    for (let k = steps.length - 2; k >= 0; k--) out[k] = out[k + 1] === true && steps[k + 1]!.before === '&&' ? true : null
+    return out
   }
 }

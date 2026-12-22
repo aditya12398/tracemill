@@ -114,6 +114,7 @@ export class GuardsCommand {
       return 1
     }
     await env.files.write(path, GuardFile.text([...live.filter((g) => g.rule.id !== id), { mode, rule: f.rule }]))
+    if (mode === 'on' && f.rule.action === 'ask') env.out('It asks you each time. With nobody at the screen, the step does not run.')
     env.out(mode === 'on' ? `${id} is on from the next session.` : `${id} is watched from the next session: it counts, and changes nothing.`)
     return 0
   }

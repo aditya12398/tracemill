@@ -1,7 +1,7 @@
 import type { CallMatch, GuardCondition, GuardRule } from './guard-rule'
 
 const RULE_KEYS = ['v', 'id', 'title', 'on', 'condition', 'action', 'message', 'fromMistakes']
-const MATCH_KEYS = ['tools', 'heads', 'subs', 'exts']
+const MATCH_KEYS = ['tools', 'heads', 'subs', 'exts', 'commands']
 const NEEDS_KEYS = ['kind', 'before', 'sameFile', 'since']
 const REPEAT_KEYS = ['kind', 'times']
 const ACTIONS = ['ask', 'deny', 'hint'] as const

@@ -51,7 +51,7 @@ test('gaps: text lists repeated mistakes, repeated work and what goes with faile
   const text = out.join('\n')
   expect(text).toContain('Repeated mistakes in demo (24 tasks looked at)')
   expect(text).toContain('1. Edit on .ts files hit a tool error. Seen 12 times in 12 tasks. About 60 tokens spent on it.')
-  expect(text).toContain('   Likely missing: a safer tool for this step.')
+  expect(text).toContain('   Could help: a safer tool for this step.')
   expect(text).toContain('Work you repeat')
   expect(text).toContain('1. Read .ts, Edit .ts, bun test. In 24 tasks. About 30 tokens each time. The commands in it could run as one.')
   expect(text).toContain('What goes with failed tasks')
@@ -101,5 +101,17 @@ test('gaps: a known error kind gives the label words and the specific gap', asyn
   expect(await GapsCommand.run(['demo', '--root', ROOT], env())).toBe(0)
   const text = out.join('\n')
   expect(text).toContain('1. Edit on .ts files: the file was not read first. Seen 12 times in 12 tasks.')
-  expect(text).toContain('   Likely missing: a guard that reads the file before an edit.')
+  expect(text).toContain('   Could help: a guard that reads the file before an edit.')
+})
+
+test('gaps: tokens the log does not hold are not measured, never 0', async () => {
+  const bare = (e: ProcessEvent): ProcessEvent => ({ ...e, tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 } })
+  await seed(cohort().map((steps) => steps.map(bare)))
+  expect(await GapsCommand.run(['demo', '--root', ROOT], env())).toBe(0)
+  expect(out.join('\n')).toContain('Seen 12 times in 12 tasks. Tokens not measured.')
+  expect(out.join('\n')).not.toContain('About 0')
+  out = []
+  await GapsCommand.run(['demo', '--json', '--root', ROOT], env())
+  const data = JSON.parse(out.join('\n'))
+  expect([data.mistakes[0].tokensSpent, data.gaps[0].tokensSpent, data.routines[0].tokensPerRun]).toEqual([null, null, null])
 })
