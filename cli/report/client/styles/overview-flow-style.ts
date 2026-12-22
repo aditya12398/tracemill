@@ -49,6 +49,7 @@ export const OVERVIEW_FLOW_STYLE = `
 .tm-ov-live-trust.unknown { color: var(--muted); }
 .tm-ov-live-none { margin: 6px 0; font-size: 13px; color: var(--muted); }
 .tm-ov-live .tm-overview-radar { margin-top: 22px; }
+.tm-ov-live > .tm-overview-radar:first-child { margin-top: 0; }
 .tm-ov-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 28px 64px; align-items: start; padding: 4px 0 14px; }
 .tm-ov-hero-text { min-width: 0; }
 .tm-ov-score { display: flex; align-items: baseline; gap: 12px; }

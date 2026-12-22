@@ -104,4 +104,17 @@ describe('OverviewFlowStrip', () => {
     const text = (OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode).textContent
     expect(text).not.toContain(`${next!.count} times`)
   })
+
+  test('flowing dots start part-way along their paths (no dot parked at the corner before it starts)', () => {
+    g.matchMedia = () => ({ matches: false })
+    const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
+    const anims = all(root, (n) => n.nodeName === 'animateMotion')
+    expect(anims.length).toBeGreaterThan(0)
+    for (const a of anims) expect(a.attributes.begin === '-0.00s' || a.attributes.begin.startsWith('-')).toBe(true)
+  })
+
+  test('reduced motion: no flowing dots at all', () => {
+    const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
+    expect(all(root, (n) => n.attributes['data-flow'] === 'dot')).toHaveLength(0)
+  })
 })

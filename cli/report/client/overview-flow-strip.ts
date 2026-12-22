@@ -187,7 +187,8 @@ export class OverviewFlowStrip {
     for (let i = 0; i < n; i++) {
       const dot = Dom.svg('circle', { r: cls === 'tm-ofs-flow' ? '3.5' : '4.5', class: cls, 'data-flow': 'dot' })
       dot.appendChild(Dom.svg('animateMotion', {
-        dur: `${seconds}s`, repeatCount: 'indefinite', path, begin: `${((seconds / n) * i).toFixed(2)}s`,
+        // a negative start puts each dot part-way along its path from the first frame, never parked at 0,0
+        dur: `${seconds}s`, repeatCount: 'indefinite', path, begin: `-${((seconds / n) * i).toFixed(2)}s`,
       }))
       svg.appendChild(dot)
     }

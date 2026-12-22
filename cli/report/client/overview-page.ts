@@ -324,7 +324,7 @@ export class OverviewPage {
       class: 'tm-overview-radar',
     },
     Dom.el('h3', { style: 'margin: 0; font-size: 14px; font-weight: 700;' }, OverviewWords.RADAR_HEADING),
-    MiniRadarSvg.render(view.radar, 380, undefined, {
+    MiniRadarSvg.render(view.radar, 320, undefined, {
       onHover: (pt) => {
         if (!pt) {
           hoverNote.textContent = 'Hover an area to see what it measures.'
