@@ -94,7 +94,7 @@ export class GrowthChart {
       if (seg.length < 2) continue
       const top = seg.map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.round)} ${yOf(p.f.hi)}`)
       const bottom = [...seg].reverse().map((p) => `L${xOf(p.round)} ${yOf(p.f.lo)}`)
-      svg.appendChild(Dom.svg('path', { class: 'tm-hgchart-band', d: `${top.join(' ')} ${bottom.join(' ')} Z`, fill: 'var(--accent)', 'fill-opacity': '0.12', stroke: 'none' }))
+      svg.appendChild(Dom.svg('path', { class: 'tm-hgchart-band', d: `${top.join(' ')} ${bottom.join(' ')} Z`, fill: 'var(--accent)', 'fill-opacity': '0.2', stroke: 'none' }))
     }
 
     // baseline and the hand-built reference, dashed, labelled at the right end
