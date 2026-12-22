@@ -4,6 +4,7 @@ import type { ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
 import type { BenchmarkFile } from '../benchmarks/benchmark-types'
 import type { FixOption } from '../fixes/fix-option'
+import type { HarnessData } from '../harness/harness-data'
 import type { HotspotReport } from '../hotspots/hotspot-types'
 import type { QueryAnswer } from '../query/query-types'
 import type { ScoreResult } from '../score/score-result'
@@ -135,4 +136,6 @@ export interface ReportData {
   contentOn: boolean
   /** all tasks of the project, finished or not */
   scopeTasks?: number
+  /** how the harness itself is doing; absent until something was measured */
+  harness?: HarnessData
 }
