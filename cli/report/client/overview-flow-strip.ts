@@ -50,6 +50,8 @@ const LABEL_W = 92
 const LABEL_H = 16
 const PLAY_MS = 1200
 const NODE_MIN_R = 10
+/** about the line's draw-in time, so the arrowhead lands as the line arrives */
+const MARKER_DELAY_MS = 300
 const ARROW_FWD = 'tm-ofs-arrow-fwd'
 const ARROW_BACK = 'tm-ofs-arrow-back'
 const CY = BOX_Y + BOX_H / 2
@@ -119,6 +121,9 @@ export class OverviewFlowStrip {
         r.el.setAttribute('stroke-dasharray', String(r.length))
         r.el.setAttribute('stroke-dashoffset', String(r.length))
         r.label?.setAttribute('opacity', '0')
+        // an arrowhead waits for its line: hidden until the line has drawn in
+        const marker = (r.el as unknown as { attributes: Record<string, string> }).attributes?.['marker-end']
+        if (marker) { r.el.setAttribute('data-marker', marker); r.el.removeAttribute('marker-end') }
       }
     }
 
@@ -132,6 +137,11 @@ export class OverviewFlowStrip {
           const r = reveals[i]
           r.el.setAttribute('stroke-dashoffset', '0')
           r.label?.setAttribute('opacity', '1')
+          const marker = (r.el as unknown as { attributes: Record<string, string> }).attributes?.['data-marker']
+          if (marker) {
+            const t = setTimeout(() => r.el.setAttribute('marker-end', marker), MARKER_DELAY_MS)
+            if (typeof t === 'object' && t !== null && 'unref' in t && typeof t.unref === 'function') t.unref()
+          }
         })
       })
     }

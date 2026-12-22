@@ -123,8 +123,10 @@ describe('OverviewFlowStrip', () => {
     const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
     const fwd = all(root, (n) => n.attributes['data-edge-kind'] === 'forward')
     const back = all(root, (n) => n.attributes['data-edge-kind'] === 'back')
-    for (const e of fwd) expect(e.attributes['marker-end']).toBe('url(#tm-ofs-arrow-fwd)')
-    for (const e of back) expect(e.attributes['marker-end']).toBe('url(#tm-ofs-arrow-back)')
+    // while the strip draws in, an arrowhead waits on data-marker and lands when its line has drawn
+    const head = (e: FakeNode) => e.attributes['marker-end'] ?? e.attributes['data-marker']
+    for (const e of fwd) expect(head(e)).toBe('url(#tm-ofs-arrow-fwd)')
+    for (const e of back) expect(head(e)).toBe('url(#tm-ofs-arrow-back)')
     expect(all(root, (n) => n.nodeName === 'marker')).toHaveLength(2)
     for (const a of all(root, (n) => n.nodeName === 'animateMotion')) expect(a.attributes.rotate).toBe('auto')
   })
@@ -137,5 +139,11 @@ describe('OverviewFlowStrip', () => {
     const steps = all(root, (n) => n.attributes.role === 'button')
     // every step but the first is either reached by a line or carries a follows note
     expect(follows.length + reached.size).toBeGreaterThanOrEqual(steps.length - 1)
+  })
+
+  test('reduced motion: every arrowhead is on its line from the start', () => {
+    const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
+    const edges = all(root, (n) => n.attributes['data-edge-kind'] === 'forward' || n.attributes['data-edge-kind'] === 'back')
+    for (const e of edges) expect(e.attributes['marker-end']).toMatch(/^url\(#tm-ofs-arrow-/)
   })
 })
