@@ -53,6 +53,7 @@ export class SqliteHotspotSource implements HotspotSource {
     const params: (string | number)[] = sinceTs === null ? [caseName] : [caseName, sinceTs]
     const where = `s.case_name = ?${sinceTs === null ? '' : ' AND s.ts >= ?'}`
     this.touches(sessions, where, params)
+    this.taskIds(sessions, where, params)
     this.troubleSteps(sessions, where, params)
     this.sequenceSteps(sessions, where, params)
     return [...sessions.values()]
@@ -86,6 +87,21 @@ export class SqliteHotspotSource implements HotspotSource {
         old.breakdown.edits.total += t.breakdown.edits.total
         old.breakdown.edits.churn = Math.max(0, old.breakdown.edits.total - 1)
       } else session.files.set(path, t)
+    }
+  }
+
+  /** Q1b: distinct non-empty tasks per session and path, for the tasks rule */
+  private taskIds(sessions: Map<string, SessionTally>, where: string, params: (string | number)[]): void {
+    const rows = this.db
+      .query(
+        'SELECT DISTINCT s.session_id AS session_id, s.task_id AS task_id, f.path AS path ' +
+        `FROM step s JOIN step_file f ON f.step_id = s.id WHERE ${where} AND COALESCE(s.task_id, '') <> ''`,
+      )
+      .all(...params) as { session_id: string; task_id: string; path: string }[]
+    for (const r of rows) {
+      const path = this.paths.norm(r.path)
+      const t = path === null ? undefined : sessions.get(r.session_id)?.files.get(path)
+      if (t) t.taskIds.add(`${r.session_id}\u0000${r.task_id}`)
     }
   }
 

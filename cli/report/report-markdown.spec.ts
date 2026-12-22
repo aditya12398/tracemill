@@ -85,6 +85,7 @@ function makeReportData(overrides: Partial<ReportData> = {}): ReportData {
             path: 'src/pay.ts',
             touches: 9,
             sessions: 4,
+            tasks: 4,
             troubleEvents: 5,
             perTouch: 0.5556,
             lowConfidence: false,

@@ -1,4 +1,4 @@
-import { EVIDENCE_MAX, MIN_SESSIONS, MIN_TOUCHES, WINDOW_DAYS } from './hotspot-types'
+import { EVIDENCE_MAX, MIN_TASKS, MIN_TOUCHES, WINDOW_DAYS } from './hotspot-types'
 import type { FileBreakdown, FileHotspot, FileTally, HotspotReport, HotspotWindow, SessionTally, SignalCount } from './hotspot-types'
 import type { HotspotSource } from './hotspot-source'
 import { TallyFactory } from './tally-factory'
@@ -8,7 +8,7 @@ const SIGNALS = ['loops', 'rework', 'failedTests', 'toolErrors', 'corrections', 
 
 interface Merged { tally: FileTally; sessions: number }
 
-/** ranks files by trouble events per touch */
+/** ranks files by trouble events per touch; a file is ranked from 5 touches across 3 tasks */
 export class HotspotRanker {
   static rank(source: HotspotSource, caseName: string, window: HotspotWindow, now: number, limit?: number): HotspotReport {
     const sinceTs = window === '30d' ? now - WINDOW_DAYS * DAY_MS : null
@@ -41,10 +41,11 @@ export class HotspotRanker {
 
   private static hotspot(path: string, m: Merged): FileHotspot {
     const t = m.tally
+    const tasks = t.taskIds.size > 0 ? t.taskIds.size : m.sessions
     return {
-      path, touches: t.touches, sessions: m.sessions, troubleEvents: t.troubleEvents,
+      path, touches: t.touches, sessions: m.sessions, tasks, troubleEvents: t.troubleEvents,
       perTouch: t.touches === 0 ? 0 : Math.round((t.troubleEvents / t.touches) * 10_000) / 10_000,
-      lowConfidence: m.sessions < MIN_SESSIONS || t.touches < MIN_TOUCHES, rank: null,
+      lowConfidence: tasks < MIN_TASKS || t.touches < MIN_TOUCHES, rank: null,
       agentTimeMs: t.ms, tokens: t.tokens, breakdown: t.breakdown,
     }
   }
@@ -58,6 +59,7 @@ export class HotspotRanker {
     into.troubleEvents += from.troubleEvents * w
     into.ms += from.ms * w
     into.tokens += from.tokens * w
+    for (const id of from.taskIds) into.taskIds.add(id)
     const a = into.breakdown
     const b = from.breakdown
     for (const s of SIGNALS) HotspotRanker.addSignal(a[s], b[s], w)

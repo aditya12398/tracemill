@@ -4,7 +4,7 @@ import { HotspotRankCacheFile } from './hotspot-rank-cache-file'
 import type { FileHotspot, HotspotReport } from './hotspot-types'
 
 const file = (path: string, rank: number | null): FileHotspot => ({
-  path, touches: 5, sessions: 3, troubleEvents: 0, perTouch: 0, lowConfidence: rank === null, rank, agentTimeMs: 0, tokens: 0,
+  path, touches: 5, sessions: 3, tasks: 3, troubleEvents: 0, perTouch: 0, lowConfidence: rank === null, rank, agentTimeMs: 0, tokens: 0,
   breakdown: {} as FileHotspot['breakdown'],
 })
 const report = (ranked: number, low: number): HotspotReport => ({
