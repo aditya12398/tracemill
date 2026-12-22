@@ -6,6 +6,7 @@ import { makeReportFixture } from '../fixtures/report-fixture'
 import { DefaultPages } from './default-pages'
 import { ProblemsCausesPage } from './problems-causes-page'
 import { ReportShell } from './report-shell'
+import { CAUSES_V093_WORDS } from './words/causes-v093-words'
 
 const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
 let saved: [unknown, unknown, unknown, unknown]
@@ -49,45 +50,97 @@ function renderAt(hash: string, data = makeReportFixture()): FakeNode {
   return root
 }
 
+const MIN = 60_000
+const base = makeReportFixture()
+const template = base.failureModes[0]
+const mode = (id: string, name: string, lostMs: number, extra: Partial<typeof template> = {}) => ({
+  ...template,
+  id,
+  name,
+  lostMs,
+  lowConfidence: false,
+  ...extra,
+})
+// three failure patterns (18, 14, 9 minutes) listed out of order, plus a cost mode
+const threeAndCost = () => makeReportFixture({
+  failureModes: [
+    mode('hook_block', 'Gamma loop', 9 * MIN),
+    mode('cost', 'Token spend', 0, { tokens: 406_000, count: 4, sessions: 2 }),
+    mode('syntax_edit', 'Alpha syntax', 18 * MIN),
+    mode('permission_denial', 'Beta denial', 14 * MIN),
+  ],
+})
+
 describe('ProblemsCausesPage', () => {
-  test('renders failure mode list, 5-step why chain, cost notice 0 tokens, and ranked fix options', () => {
-    const data = makeReportFixture()
-    const root = renderAt('#problems/causes', data)
+  test('lists failure patterns by time lost, with cost under "Spend, not failure"', () => {
+    const root = renderAt('#problems/causes', threeAndCost())
+    const items = cls(root, 'tm-cause-item')
+    expect(items.length).toBe(3)
+    expect(items[0].textContent).toContain('Alpha syntax')
+    expect(items[1].textContent).toContain('Beta denial')
+    expect(items[2].textContent).toContain('Gamma loop')
     const text = root.textContent
-
-    expect(text).toContain('Why it goes wrong')
-    expect(text).toContain('Failure modes found in your sessions')
-    expect(text).toContain('Syntax errors in edits')
-    expect(text).toContain('What happened')
-    expect(text).toContain('Open all in Tasks')
-    expect(text).toContain('Why it happened, step by step')
-    expect(text).toContain('0 tokens')
-    expect(text).toContain('Written from a rule template — no model was called.')
-    expect(text).toContain('1  What broke')
-    expect(text).toContain('2  Direct cause')
-    expect(text).toContain('3  Root cause')
-    expect(text).toContain('4  Why it repeats')
-    expect(text).toContain('5  What would stop it')
-    expect(text).toContain('How to fix it, most reliable first')
-    expect(text).toContain('Rejecting is recorded, so we stop suggesting it.')
-
-    const fixNodes = cls(root, 'tm-fix-item')
-    expect(fixNodes.length).toBeGreaterThanOrEqual(3)
-    const kinds = fixNodes.map((n) => n.attributes['data-fix-kind'])
-    expect(kinds[0] === 'tool' || kinds[0] === 'hook').toBe(true)
-    expect(kinds[1]).toBe('claude_md')
-    expect(kinds[2]).toBe('guard')
-    expect(fixNodes[2].textContent).toContain('planned for wave 2')
-
-    const cmdBoxes = cls(root, 'tm-cmd-box')
-    expect(cmdBoxes.length).toBeGreaterThanOrEqual(1)
+    expect(text).toContain('Spend, not failure')
+    expect(text.indexOf('Token spend')).toBeGreaterThan(text.indexOf('Spend, not failure'))
+    expect(text.indexOf('Token spend')).toBeGreaterThan(text.indexOf('Gamma loop'))
+    expect(text).toContain('406k tokens')
+    expect(all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#compare/cost').length).toBeGreaterThanOrEqual(1)
   })
 
-  test('renders low confidence hover note on unverified failure mode', () => {
+  test('headline counts the patterns that cover 80% of lost time and the total minutes', () => {
+    const root = renderAt('#problems/causes', threeAndCost())
+    const headline = cls(root, 'tm-answer-h')[0].textContent
+    expect(headline).toContain('3 patterns')
+    expect(headline).toContain('41 minutes')
+  })
+
+  test('hook fix renders a copy box with config_text and a "Copy the hook" button', () => {
+    const data = makeReportFixture()
+    const root = renderAt('#problems/causes', data)
+    const hook = data.failureModes[0].fixOptions.find((o) => o.kind === 'hook')!
+    const box = cls(root, 'tm-cmd-box').find((b) => b.textContent.includes(hook.config_text))
+    expect(box).toBeDefined()
+    expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Copy the hook').length).toBeGreaterThanOrEqual(1)
+  })
+
+  test('renders the empty state when no patterns exist', () => {
+    const data = makeReportFixture({ failureModes: [] })
+    const root = renderAt('#problems/causes', data)
+    expect(cls(root, 'tm-empty-state').length).toBe(1)
+    expect(root.textContent).toContain('No patterns found yet.')
+  })
+
+  // The rule is about the page's own wording and markup. Data such as a CLAUDE.md file name is shown as given.
+  test('no page wording, heading or class contains an all-caps word of 4 or more letters', () => {
+    const root = renderAt('#problems/causes', threeAndCost())
+    const strings = (v: unknown): string[] =>
+      typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []
+    const headings = all(root, (n) => /^h[1-6]$/.test(n.nodeName)).map((n) => n.textContent)
+    const classes = all(root, () => true).map((n) => n.attributes.class ?? '')
+    const caps = [...strings(CAUSES_V093_WORDS), ...headings, ...classes]
+      .flatMap((t) => t.match(/\b[A-Z]{4,}\b/g) ?? [])
+      .filter((w) => !['UTF', 'JSON', 'HTML'].includes(w))
+    expect(caps).toEqual([])
+  })
+
+  test('renders the selected pattern with its three anchored numbers and what happened', () => {
+    const root = renderAt('#problems/causes', threeAndCost())
+    const detail = cls(root, 'tm-causes-anchors')[0].textContent
+    expect(detail).toContain('lost of')
+    expect(detail).toContain('agent time')
+    expect(detail).toContain('times in')
+    expect(root.textContent).toContain('What happened')
+    expect(root.textContent).toContain('Why it happens')
+    expect(root.textContent).toContain('The fix')
+    expect(root.textContent).toContain('Where does it happen?')
+    expect(root.textContent).toContain('What exactly was flagged?')
+  })
+
+  test('renders low confidence label on unverified failure mode', () => {
     const data = makeReportFixture()
     const lowMode = data.failureModes.find((m) => m.lowConfidence)!
     const root = renderAt(`#problems/causes/${encodeURIComponent(lowMode.id)}`, data)
-    expect(root.textContent).toContain('low confidence')
+    expect(root.textContent).toContain('early, few examples')
     expect(cls(root, 'tm-hover-trigger').length).toBeGreaterThanOrEqual(1)
   })
 
@@ -135,12 +188,6 @@ describe('ProblemsCausesPage', () => {
     expect(rejectBtn).toBeDefined()
     rejectBtn.dispatch('click')
     expect(root.textContent).toContain('fix reject')
-  })
-
-  test('renders empty state cleanly when no failure modes exist', () => {
-    const data = makeReportFixture({ failureModes: [] })
-    const root = renderAt('#problems/causes', data)
-    expect(root.textContent).toContain('No failure modes recorded yet.')
   })
 
   test('escapes hostile HTML in mode name, why text, and fix text', () => {
