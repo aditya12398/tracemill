@@ -172,3 +172,30 @@ describe('what the task did', () => {
     expect(classify({ request: 'fix it', tools: tools('Read', 'Read', 'Read') }).problem_class).toBe('bugfix')
   })
 })
+
+describe('a question', () => {
+  test('a question after which nothing was changed is research', () => {
+    for (const request of ['why is the page slow', 'is this the right order?', 'What happens at noon'])
+      expect(classify({ request, tools: ['Bash'] }), request).toEqual({ problem_class: 'research', reason: 'research: asked a question, and no file was edited' })
+  })
+  test('not when something was changed, and not a request put as a question', () => {
+    expect(classify({ request: 'why is the page slow', edited: ['src/a.ts'] }).problem_class).toBe('general')
+    expect(classify({ request: 'why is the page slow', commands: ['git commit'] }).problem_class).toBe('general')
+    expect(classify({ request: 'can you move the button?' }).problem_class).toBe('general')
+    expect(classify({ request: 'why is the page slow', inherited: true }).problem_class).toBe('general')
+  })
+})
+
+describe('words for looking and designing', () => {
+  test('count when no file was edited, after everything else', () => {
+    expect(classify({ request: 'review the last session', tools: ['Bash'] })).toEqual({ problem_class: 'research', reason: 'research: prompt said "review", and no file was edited' })
+    expect(classify({ request: 'draw a mockup for the menu', tools: ['Bash'] }).problem_class).toBe('design')
+    expect(classify({ request: 'compare both', inherited: true, tools: ['Bash'] }).reason).toBe('research: earlier request said "compare", and no file was edited')
+  })
+  test('not when a file was edited, something was committed, no step was seen, or another word decides', () => {
+    expect(classify({ request: 'review the menu', tools: ['Edit'], edited: ['src/a.ts'] }).problem_class).toBe('general')
+    expect(classify({ request: 'review the menu', tools: ['Bash'], commands: ['git commit'] }).problem_class).toBe('general')
+    expect(classify({ request: 'review the menu' }).problem_class).toBe('general')
+    expect(classify({ request: 'review and fix the menu', tools: ['Bash'] }).problem_class).toBe('bugfix')
+  })
+})

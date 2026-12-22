@@ -27,7 +27,7 @@ One event per step, appended to `~/.claude/pipeline/events/<project>/<session>.j
 - stage moves, commits, decisions, interruptions and context losses
 - permission prompts and answers, hook decisions and MCP call names
 - names of the slash commands and skills used
-- prompt text, cut to 200 characters
+- prompt text, cut to 200 characters; for a longer prompt also the one word after the cut that says what kind of work is asked, from a fixed list such as `fix` or `add`
 - the model's reply, cut to 200 characters, when the reply used no tool
 - shell/agent description, refusal reason, and questions put to you with your choice, cut to 200 characters
 - commit subjects

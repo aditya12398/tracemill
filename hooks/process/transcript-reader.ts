@@ -4,6 +4,7 @@ import { EventLine } from './event'
 import type { Actor, EventType, Outcome, ReadEvent, Tokens } from './event'
 import { FrictionClassifier } from './friction-classifier'
 import type { PromptTagger } from './prompt-tagger'
+import { RequestWord } from './request-word'
 import { TestCounter } from './test-counter'
 import type { SignalNotes } from './signals/signal-notes'
 import type { SignalSetting } from './signals/signal-setting'
@@ -207,9 +208,11 @@ export class TranscriptReader {
       if (this.opts.signals?.timing && INTERRUPTED.test(head) && !head.includes('for tool use')) this.interruptPending = true
       return
     }
+    const word = RequestWord.beyond(text, this.opts.intentMax)
     out.push({
       ...this.event('user_prompt', o.uuid as string, ts, this.opts.actor, EventLine.cut(text, this.opts.intentMax)),
       prompt_tag: this.opts.tagger.tag(text),
+      ...(word === '' ? {} : { request_word: word }),
       ...this.promptSignals(ts),
     })
   }
