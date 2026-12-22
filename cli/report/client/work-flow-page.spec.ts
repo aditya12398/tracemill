@@ -35,6 +35,12 @@ function renderAt(hash: string, data = makeReportFixture()): FakeNode {
   return root
 }
 
+function renderLoops(): FakeNode {
+  const root = renderAt('#work/flow')
+  all(root, (n) => n.attributes['data-flow-mode'] === 'loops')[0].dispatch('click')
+  return root
+}
+
 beforeEach(() => {
   saved = [g.document, g.location, g.localStorage, g.window]
   store = new Map()
@@ -147,5 +153,21 @@ describe('WorkFlowPage', () => {
     const root = renderAt('#work/step/You%20ask', makeReportFixture({ events: poisoned }))
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
+  })
+
+  test('loop labels never sit on each other and are drawn after every dashed line', () => {
+    const root = renderLoops()
+    const svg = all(root, (n) => n.nodeName === 'svg' && n.children.some((k) => k.attributes['data-edge-kind'] === 'back'))[0]
+    const kids = svg.children
+    const labels = kids.filter((n) => n.attributes['data-role'] === 'back-label')
+    expect(labels.length).toBeGreaterThan(1)
+    const lastBack = Math.max(...kids.map((n, i) => (n.attributes['data-edge-kind'] === 'back' ? i : -1)))
+    for (const l of labels) expect(kids.indexOf(l)).toBeGreaterThan(lastBack)
+    const box = (l: FakeNode) => ({ x: Number(l.attributes.x), y: Number(l.attributes.y), w: l.textContent.length * 6.2 + 8 })
+    for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) {
+      const a = box(labels[i]), b = box(labels[j])
+      const overlap = a.x < b.x + b.w && b.x < a.x + a.w && Math.abs(a.y - b.y) < 14
+      expect(overlap ? `${labels[i].textContent} on ${labels[j].textContent}` : '').toBe('')
+    }
   })
 })

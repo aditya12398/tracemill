@@ -1,3 +1,4 @@
+import { StepWords } from './words/step-words'
 import { FailureModeTaxonomy } from '../../failure-modes/failure-mode-taxonomy'
 import type { FixOption } from '../../fixes/fix-option'
 import { Dom } from '../../viewer/client/dom'
@@ -7,7 +8,9 @@ import { AnswerHeader } from './ui/answer-header'
 import { CopyCommandBox } from './copy-command-box'
 import { EmptyState } from './ui/empty-state'
 import { HoverNote } from './hover-note'
+import { Motion } from './ui/motion'
 import { NextLink } from './ui/next-link'
+import { TerminalPanel } from './ui/terminal-panel'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { CAUSES_V093_WORDS } from './words/causes-v093-words'
@@ -200,15 +203,16 @@ export class ProblemsCausesPage {
       const outcomeText = typeof ev.outcome === 'string'
         ? ev.outcome
         : (ev.outcome as unknown as { status?: string } | undefined)?.status ?? 'unknown'
-      const outcomeCls = outcomeText === 'ok' ? 'tm-good' : 'tm-bad'
+      // same rule as Work: only a recorded failure is red; no result is muted, not a failure
+      const outcomeCls = outcomeText === 'ok' ? 'tm-good' : outcomeText === 'fail' ? 'tm-bad' : 'tm-muted'
       evList.appendChild(Dom.el('a', {
         class: 'tm-causes-ev',
         href: ReportRouter.link('work', 'event', ev.id),
       },
         Dom.el('span', { class: 'tm-muted' }, String(ev.time ?? '')),
-        Dom.el('span', {}, String(ev.tool ?? '')),
+        Dom.el('span', {}, StepWords.tool(String(ev.tool ?? ''))),
         Dom.el('span', {}, String(ev.target ?? '')),
-        Dom.el('span', { class: outcomeCls }, outcomeText)))
+        Dom.el('span', { class: outcomeCls }, StepWords.outcome(outcomeText))))
     }
     host.appendChild(evList)
     host.appendChild(Dom.el('p', { class: 'tm-pop-note' },
@@ -246,7 +250,7 @@ export class ProblemsCausesPage {
     if (!primary) {
       host.appendChild(Dom.el('p', { class: 'tm-muted' }, W.noFix))
     } else {
-      host.appendChild(ProblemsCausesPage.renderPrimaryFix(primary, info.cliPath))
+      host.appendChild(ProblemsCausesPage.renderPrimaryFix(primary, info.cliPath, mode.why[0]))
     }
     const others = ranked.filter((o) => o !== primary)
     if (others.length > 0) {
@@ -260,24 +264,32 @@ export class ProblemsCausesPage {
     host.appendChild(Dom.el('p', { class: 'tm-pop-note' }, W.rejectNote))
   }
 
-  private static renderPrimaryFix(opt: FixOption, cliPath: string): HTMLElement {
-    const kids: (Node | string)[] = [
-      Dom.el('p', { class: 'tm-mono' },
-        Dom.el('span', { class: 'tm-causes-help' }, W.helpWord),
-        `: ${opt.title}`),
-      Dom.el('p', {}, opt.summary),
-    ]
+  private static renderPrimaryFix(opt: FixOption, cliPath: string, whyLine?: string): HTMLElement {
+    let copy: HTMLElement | undefined
     if (opt.kind === 'hook') {
       const text = opt.config_text || opt.copy_text
-      if (text) kids.push(Dom.el('div', { class: 'tm-causes-copy' }, CopyCommandBox.render(text, W.copyHook)))
+      if (text) copy = CopyCommandBox.render(text, W.copyHook)
     } else if (opt.kind === 'claude_md') {
-      if (opt.copy_text) kids.push(Dom.el('div', { class: 'tm-causes-copy' }, CopyCommandBox.render(opt.copy_text, W.copyLine)))
+      if (opt.copy_text) copy = CopyCommandBox.render(opt.copy_text, W.copyLine)
     } else if (opt.copy_text) {
-      kids.push(Dom.el('div', { class: 'tm-causes-copy' }, CopyCommandBox.render(opt.copy_text, W.copyCommand)))
+      copy = CopyCommandBox.render(opt.copy_text, W.copyCommand)
     }
-    kids.push(
+    const lines: Array<Array<{ text: string; tone: 'ink' | 'muted' | 'good' | 'bad' | 'accent' }>> = [
+      [{ text: W.helpWord, tone: 'good' }, { text: `: ${opt.title}`, tone: 'ink' }],
+      [{ text: opt.summary, tone: 'ink' }],
+    ]
+    if (whyLine) lines.push([{ text: whyLine, tone: 'muted' }])
+    const term = TerminalPanel.render({
+      title: W.fixTitle,
+      lines,
+      ...(copy ? { action: Dom.el('div', { class: 'tm-causes-copy' }, copy) } : {}),
+    })
+    Motion.onVisible(term.el, term.play)
+    const kids: (Node | string)[] = [
+      term.el,
       Dom.el('p', { class: 'tm-muted' }, `${W.costLabel}: ${opt.cost}`),
-      Dom.el('p', { class: 'tm-muted' }, opt.evidence))
+      Dom.el('p', { class: 'tm-muted' }, opt.evidence),
+    ]
 
     const cmdSlot = Dom.el('div', { class: 'tm-fix-action-cmd' })
     const showCmd = (cmd: string): void => {

@@ -81,6 +81,56 @@ describe('ScorePage', () => {
     expect(root.textContent).toContain('small sample')
   })
 
+  const noEvidenceData = (events = makeReportFixture().events.filter((e) => e.event_type !== 'commit' && e.test_report === undefined && e.outcome.tests_passed === undefined && e.outcome.tests_failed === undefined && !(e.command_head === 'git' && e.command_sub === 'commit'))): ReportData => {
+    const base = makeReportFixture()
+    const axes = base.score!.axes.map((a) => a.axis === 'success' ? { ...a, raw: 0, score: 40, floorApplied: true } : a)
+    return makeReportFixture({ events, score: { ...base.score!, axes, weakest: 'success' } })
+  }
+
+  test('an area with the data\'s own missingReason shows that reason and no number, on any axis', () => {
+    const base = makeReportFixture()
+    const axes = base.score!.axes.map((a) => a.axis === 'quality' ? { ...a, missingReason: 'No test result was recorded for these tasks.' } : a)
+    const root = renderAt('#score', makeReportFixture({ score: { ...base.score!, axes } }))
+    const row = cls(root, 'tm-meter-row').find((r) => r.textContent.includes('Quality'))!
+    expect(row.textContent).toContain('Not measured yet: No test result was recorded for these tasks.')
+    expect(cls(row, 'tm-meter-value').length).toBe(0)
+  })
+
+  test('Success held at the floor with no commit or test evidence shows Not measured yet, no number, no bar', () => {
+    const root = renderAt('#score', noEvidenceData())
+    const rows = cls(root, 'tm-meter-row')
+    const success = rows.find((r) => r.textContent.includes('Success'))!
+    expect(success.textContent).toContain('Not measured yet')
+    expect(success.textContent).toContain('No commit or test result was recorded, so finishing cannot be checked.')
+    expect(cls(success, 'tm-meter-value').length).toBe(0)
+    expect(cls(success, 'tm-meter-mark').length).toBe(0)
+    expect(cls(success, 'tm-meter-usual').length).toBe(0)
+    expect(cls(success, 'tm-meter-track').length).toBe(0)
+  })
+
+  test('the headline does not name Success as weakest when Success is not measured', () => {
+    const root = renderAt('#score', noEvidenceData())
+    const headline = cls(root, 'tm-answer-h')[0].textContent
+    expect(headline).not.toContain('Success')
+    expect(headline).toContain('is holding you back.')
+  })
+
+  test('Success at the floor with commit evidence still shows its number', () => {
+    const base = makeReportFixture()
+    const axes = base.score!.axes.map((a) => a.axis === 'success' ? { ...a, raw: 0.1, score: 40, floorApplied: true } : a)
+    const root = renderAt('#score', makeReportFixture({ score: { ...base.score!, axes } }))
+    const success = cls(root, 'tm-meter-row').find((r) => r.textContent.includes('Success'))!
+    expect(cls(success, 'tm-meter-value')[0].textContent).toBe('40')
+  })
+
+  test('a usual far above the composite does not change the grade letter', () => {
+    const grade = (usual: number | null): string => cls(renderAt('#score', makeReportFixture({ usualScore: usual })), 'tm-score-grade')[0].textContent
+    expect(grade(66)).toBe('B')
+    expect(grade(99)).toBe('B')
+    expect(grade(10)).toBe('B')
+    expect(grade(null)).toBe('B')
+  })
+
   test('headline includes the composite, the grade and the usual comparison', () => {
     const root = renderAt('#score')
     const headline = cls(root, 'tm-answer-h')[0]
@@ -173,6 +223,18 @@ describe('ScorePage', () => {
       },
     }))
     expect(all(three, (n) => n.nodeName === 'polyline').length).toBeGreaterThan(0)
+    // each week carries its value, and the 70 and 50 lines say what they are
+    const vals = all(three, (n) => (n.attributes.class ?? '') === 'tm-score-trend-val')
+    expect(vals).toHaveLength(3)
+    for (const v of vals) expect(v.textContent).toMatch(/^\d+$/)
+    expect(all(three, (n) => (n.attributes.class ?? '') === 'tm-score-ref-label').map((t) => t.textContent)).toEqual(['70', '50'])
+  })
+
+  test('no filler: an area nothing names says so plainly, and the source line reads as a sentence', () => {
+    const root = renderAt('#score')
+    expect(root.textContent).not.toContain('recorded for this area')
+    expect(root.textContent).toMatch(/No single pattern pulls \w+ down\.|What pulls it down/)
+    expect(root.textContent).not.toMatch(/steps, counted\./)
   })
 
   test('the scope switch changes between Session, Project and Week scores', () => {
@@ -294,5 +356,12 @@ describe('ScorePage', () => {
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
     expect(root.textContent).toContain(hostile)
+  })
+
+  test('each area row carries data-axis-select, the hook the screenshot tool clicks', () => {
+    const root = renderAt('#score')
+    const hooks = all(root, (n) => n.attributes['data-axis-select'] !== undefined).map((n) => n.attributes['data-axis-select'])
+    expect(hooks).toContain('focus')
+    expect(hooks).toHaveLength(6)
   })
 })

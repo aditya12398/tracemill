@@ -12,7 +12,7 @@ import type { ScoreResult } from '../score/score-result'
 import type { SpendItem } from '../spend/spend-item'
 import type { TaskMode } from '../score/task-mode'
 
-export type ReportTab = 'overview' | 'score' | 'work' | 'problems' | 'compare' | 'settings'
+export type ReportTab = 'overview' | 'score' | 'work' | 'problems' | 'compare' | 'harness' | 'settings'
 
 export interface ReportRoute {
   tab: ReportTab

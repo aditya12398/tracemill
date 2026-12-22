@@ -51,7 +51,19 @@ function render(data: ReportData = makeReportFixture()): FakeNode {
 }
 
 describe('SettingsPrivacyPage', () => {
-  test('renders exact board 24 privacy sections, 5 sent-anywhere rows, and 3 CopyCommandBox actions', () => {
+  test('says what is sent, to where, when, and how to turn it off', () => {
+    const text = cls(render(), 'tm-content')[0].textContent
+    expect(text).toContain('Up to 8 recent steps per task')
+    expect(text).toContain('Anthropic')
+    expect(text).toContain('claude -p')
+    expect(text).toContain('session start and end')
+    expect(text).toContain('Google')
+    expect(text).toContain('the vendor')
+    expect(text).toContain('where you point it')
+    expect(text).not.toContain('flagged')
+  })
+
+  test('renders the privacy sections, 5 sent-anywhere rows with turn-off commands, and 3 data actions', () => {
     const data = makeReportFixture({ caseName: 'demo-shop', contentOn: false })
     const root = render(data)
     const content = cls(root, 'tm-content')[0]
@@ -59,7 +71,8 @@ describe('SettingsPrivacyPage', () => {
 
     expect(text).toContain('‹ Settings')
     expect(text).toContain('Privacy and data')
-    expect(text).toContain('Your logs stay on your machine. Nothing is sent anywhere unless you turn on a judge that needs it.')
+    expect(text).toContain('Your logs stay on your machine.')
+    expect(text).not.toContain('Nothing is sent anywhere unless you turn on a judge that needs it')
     expect(text).toContain('Content capture: off')
 
     for (const heading of ['What is recorded', 'What is not recorded', 'Where it lives', 'Sent anywhere?', 'Your data']) {
@@ -81,6 +94,10 @@ describe('SettingsPrivacyPage', () => {
 
     const cmds = cls(content, 'tm-cmd-code').map((c) => c.textContent)
     expect(cmds).toEqual([
+      'tracemill config judge.budgetTokens 0',
+      'tracemill config viewer.autoBuild false',
+      'tracemill config judge.budgetTokens 0',
+      'tracemill config judge.budgetTokens 0',
       'tracemill forget demo-shop',
       'tracemill export demo-shop --format csv',
       'tracemill export demo-shop --with-text',
@@ -106,6 +123,6 @@ describe('SettingsPrivacyPage', () => {
     const content = cls(root, 'tm-content')[0]
     expect(all(content, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
     expect(all(content, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
-    expect(cls(content, 'tm-cmd-code')[0].textContent).toBe(`tracemill forget ${hostile}`)
+    expect(cls(content, 'tm-cmd-code').map((c) => c.textContent)).toContain(`tracemill forget ${hostile}`)
   })
 })

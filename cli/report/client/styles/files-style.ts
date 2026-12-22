@@ -18,7 +18,10 @@ export const FILES_STYLE = `
 .tm-files-detail { border-top: 1px solid var(--hairline); padding-top: 16px; display: flex; flex-direction: column; gap: 10px; }
 .tm-files-detail-h { font-family: 'IBM Plex Mono', monospace; font-size: 16px; margin: 0; }
 .tm-files-tags { display: flex; flex-wrap: wrap; gap: 14px; }
-.tm-files-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.tm-files-tag { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; color: var(--ink); background: none; border: 0; padding: 2px 0; cursor: pointer; }
+.tm-files-tag:hover, .tm-files-tag[aria-expanded="true"] { text-decoration: underline; text-underline-offset: 3px; }
+.tm-files-evidence { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 4px; font-size: 12px; }
+.tm-files-evidence[hidden] { display: none; }
 .tm-files-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .tm-files-dot.bad { background: var(--bad); }
 .tm-files-dot.warn { background: var(--warn); }

@@ -303,7 +303,7 @@ export class WorkFlowModel {
       const failIds = testsStep.failedItems.map((f) => f.id).join(',')
       out.push({
         num: out.length + 1,
-        title: FlowText.failCalloutTitle(everyN),
+        title: FlowText.failCalloutTitle(everyN, editBack, testsStep.failed),
         detail: FlowText.failCalloutDetail(testsStep.failed, testsStep.count, pct, editBack),
         linkLabel: FlowText.failCalloutLink(testsStep.failed),
         href: failIds

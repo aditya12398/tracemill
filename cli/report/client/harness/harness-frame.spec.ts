@@ -1,0 +1,82 @@
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+
+import { makeReportFixture } from '../../fixtures/report-fixture'
+import type { ReportData } from '../../report-data'
+import { FakeDocument, FakeNode } from '../../../viewer/fixtures/fake-dom'
+import { DefaultPages } from '../default-pages'
+import { ReportRouter } from '../report-router'
+import { ReportShell } from '../report-shell'
+import { HarnessSample } from './harness-sample'
+import { HarnessSource } from './harness-source'
+
+const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
+let saved: [unknown, unknown, unknown, unknown]
+
+function all(n: FakeNode, pred: (x: FakeNode) => boolean, out: FakeNode[] = []): FakeNode[] {
+  if (pred(n)) out.push(n)
+  for (const c of n.children) all(c, pred, out)
+  return out
+}
+const hasClass = (n: FakeNode, c: string): boolean => String(n.attributes.class ?? '').split(/\s+/).includes(c)
+
+function renderAt(hash: string, overrides: Partial<ReportData> = {}): FakeNode {
+  g.location = { hash }
+  const root = (g.document as FakeDocument).createElement('div')
+  ReportShell.render(root as unknown as HTMLElement, makeReportFixture(overrides), DefaultPages.create())
+  return root
+}
+
+beforeEach(() => {
+  saved = [g.document, g.location, g.localStorage, g.window]
+  g.document = new FakeDocument(['app'])
+  const store = new Map<string, string>()
+  g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) }, removeItem: (k: string) => { store.delete(k) } }
+  g.window = { onkeydown: null, onhashchange: null }
+})
+
+afterEach(() => {
+  ;[g.document, g.location, g.localStorage, g.window] = saved
+})
+
+describe('Harness frame and routes', () => {
+  test('router knows the harness sections and defaults to growth', () => {
+    expect(ReportRouter.parse('#harness')).toEqual({ tab: 'harness', section: 'growth' })
+    for (const s of ['growth', 'gaps', 'fixes', 'process', 'stage']) expect(ReportRouter.parse(`#harness/${s}`).section).toBe(s)
+  })
+
+  test('without harness data a page shows the empty state and a sample link, never zeros', () => {
+    const root = renderAt('#harness/growth')
+    expect(all(root, (n) => hasClass(n, 'tm-empty-state')).length).toBe(1)
+    const link = all(root, (n) => n.nodeName.toLowerCase() === 'a' && String(n.attributes.href ?? '').includes('?sample=1'))
+    expect(link.length).toBe(1)
+    expect(all(root, (n) => hasClass(n, 'tm-harness-tag')).length).toBe(0)
+  })
+
+  test('?sample=1 labels every view as sample data', () => {
+    const root = renderAt('#harness/gaps?sample=1')
+    const tag = all(root, (n) => hasClass(n, 'tm-harness-tag'))
+    expect(tag.length).toBe(1)
+    expect(tag[0].textContent).toContain('Sample data')
+  })
+
+  test('real harness data wins over the sample switch and is labelled by its source', () => {
+    const data = { ...HarnessSample.data(), source: 'recorded' as const }
+    const view = HarnessSource.of({ ...makeReportFixture(), harness: data } as ReportData, { tab: 'harness', section: 'growth', query: { sample: '1' } })
+    expect(view?.sample).toBe(false)
+    expect(view?.data.source).toBe('recorded')
+  })
+
+  test('stage view renders full screen: no header tabs or section links', () => {
+    const root = renderAt('#harness/stage?sample=1')
+    expect(hasClass(root, 'tm-stage-app')).toBe(true)
+    expect(all(root, (n) => hasClass(n, 'tm-tabs')).length).toBe(0)
+    expect(all(root, (n) => hasClass(n, 'tm-section-links')).length).toBe(0)
+  })
+
+  test('the sample tells one honest story: removed fixes have no undo command, observed gaps claim no tasks lost', () => {
+    const s = HarnessSample.data()
+    for (const f of s.fixes) if (f.status === 'removed') expect(f.undoCommand).toBe(null)
+    for (const gap of s.gaps) if (gap.basis === 'observed') expect(gap.tasksLost).toBe(null)
+    for (const gap of s.gaps) if (gap.tasksLost !== null) expect(gap.tasksLost).toBeLessThanOrEqual(gap.tasksHit)
+  })
+})

@@ -138,7 +138,7 @@ describe('RankedFixCatalogue', () => {
     const fallback = catalogue.options('loop', ctx({ proposals: [] })).find((o) => o.kind === 'claude_md')!
     expect(fallback.copy_text).toBe('After two failed runs of the same step, stop and report the failure before a third attempt.')
     expect(fallback.target).toBe(CLAUDE)
-    expect(fallback.summary).toBe('New wording: no recorded proposal covers this yet.')
+    expect(fallback.summary).toBe('A general rule for this pattern. None of your own sessions has suggested a closer wording yet.')
     expect(fallback.title).toBe(`Add a line to ${CLAUDE}`)
     expect(fallback.cost).toBe(`About ${Math.ceil(fallback.copy_text.length / 4)} tokens in every session that reads the file.`)
   })

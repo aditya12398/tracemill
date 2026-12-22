@@ -26,11 +26,13 @@ export class SettingsPrivacyPage {
         Dom.el('ul', {}, ...items.map((item) => Dom.el('li', {}, item))))
 
     const sentTable = Dom.el('table', { class: 'tm-table' },
-      Dom.el('tbody', {}, ...W.sentRows.map(([what, where, cost]) =>
+      Dom.el('thead', {}, Dom.el('tr', {}, ...W.sentColumns.map((c) => Dom.el('th', {}, c)))),
+      Dom.el('tbody', {}, ...W.sentRows.map(([what, where, when, commands]) =>
         Dom.el('tr', {},
           Dom.el('td', {}, Dom.el('strong', {}, what)),
           Dom.el('td', {}, where),
-          Dom.el('td', { class: 'tm-muted' }, cost)))))
+          Dom.el('td', { class: 'tm-muted' }, when),
+          Dom.el('td', {}, ...commands.map((command) => CopyCommandBox.render(command)))))))
 
     const dataRow = (label: string, command: string): HTMLElement =>
       Dom.el('tr', {},

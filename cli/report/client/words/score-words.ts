@@ -111,8 +111,8 @@ export const SCORE_WORDS = {
 
   deltaText(composite: number, usual: number): string {
     const diff = Math.round(composite) - Math.round(usual)
-    if (diff > 0) return `${diff} points above your usual ${Math.round(usual)}`
-    if (diff < 0) return `${Math.abs(diff)} points below your usual ${Math.round(usual)}`
+    if (diff > 0) return `${diff} ${diff === 1 ? 'point' : 'points'} above your usual ${Math.round(usual)}`
+    if (diff < 0) return `${Math.abs(diff)} ${diff === -1 ? 'point' : 'points'} below your usual ${Math.round(usual)}`
     return `about the same as your usual ${Math.round(usual)}`
   },
 

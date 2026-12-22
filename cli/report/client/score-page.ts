@@ -1,5 +1,6 @@
 import { Dom } from '../../viewer/client/dom'
 import { AXIS_IDS, AXIS_LABELS, type AxisId } from '../../score/axis-id'
+import type { ProcessEvent } from '../../../hooks/process/event'
 import type { AxisScore, ScoreResult } from '../../score/score-result'
 import type { TaskMode } from '../../score/task-mode'
 import { AnswerHeader } from './ui/answer-header'
@@ -10,6 +11,7 @@ import { HoverNote } from './hover-note'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { ScoreUsual } from './score-usual'
+import { SuccessEvidence } from './success-evidence'
 import { SCORING_MODE_OPTIONS, SCORE_WORDS } from './words/score-words'
 import { SCORE_V093_WORDS as W } from './words/score-v093-words'
 
@@ -29,6 +31,8 @@ export class ScorePage {
   private static readonly TREND_W = 280
   private static readonly TREND_H = 120
   private static readonly TREND_PAD = 16
+  /** room on the right for the 70 and 50 labels */
+  private static readonly TREND_RIGHT = 26
 
   static render(host: HTMLElement, ctx: PageContext): void {
     const view = ScorePage.stateFor(ctx)
@@ -38,20 +42,22 @@ export class ScorePage {
       host.appendChild(Dom.el('p', { class: 'tm-answer-q' }, W.question))
       host.appendChild(ScorePage.buildEmpty(ctx, score))
     } else {
-      const weakestLabel = score.weakest ? AXIS_LABELS[score.weakest] : null
+      const events = ScorePage.evidenceEvents(ctx, view)
+      const weakest = SuccessEvidence.weakest(score, events)?.axis ?? null
+      const weakestLabel = weakest ? AXIS_LABELS[weakest] : null
       host.appendChild(AnswerHeader.render({
         question: W.question,
         headline: W.headline(score.composite, score.grade, ctx.data.usualScore, weakestLabel),
         sub: W.subLine(score.counts.inScope, score.earlyEstimate),
       }))
       const selectedAxis: AxisId = view.selectedAxis
-        ?? score.weakest
+        ?? weakest
         ?? score.axes.find((a) => a.score !== null)?.axis
         ?? 'focus'
       const layout = Dom.el('div', { class: 'tm-score-layout' })
       layout.appendChild(ScorePage.buildLeft(ctx, view, score))
       layout.appendChild(ScorePage.buildCentre(ctx, view, score, selectedAxis))
-      layout.appendChild(ScorePage.buildDetail(ctx, score, selectedAxis))
+      layout.appendChild(ScorePage.buildDetail(ctx, view, score, selectedAxis))
       host.appendChild(layout)
     }
 
@@ -59,6 +65,13 @@ export class ScorePage {
       NextLink.render(W.causesLink, 'Causes', ReportRouter.link('problems', 'causes')),
       NextLink.render('Did a change help?', 'Before and after', ReportRouter.link('compare', 'runs')),
     ))
+  }
+
+  /** the events that can show a commit or test result for the score on screen */
+  private static evidenceEvents(ctx: PageContext, view: ScoreViewState): ProcessEvent[] {
+    if (view.scope !== 'session') return ctx.events
+    const id = ScorePage.pickedSession(ctx, view)
+    return ctx.events.filter((e) => e.session_id === id)
   }
 
   private static stateFor(ctx: PageContext): ScoreViewState {
@@ -162,7 +175,8 @@ export class ScorePage {
 
   private static buildLeft(ctx: PageContext, view: ScoreViewState, score: ScoreResult): HTMLElement {
     const col = Dom.el('section', { class: 'tm-score-summary' })
-    const val = Math.round(score.composite ?? 0)
+    // render() returns the empty state when composite is null, so it is a number here
+    const val = Math.round(score.composite as number)
     const hero = Dom.el('div', { class: 'tm-score-hero' },
       Dom.el('span', { class: 'tm-score-big' }, String(val)))
     if (score.grade !== null) hero.appendChild(Dom.el('span', { class: 'tm-score-grade' }, score.grade))
@@ -281,15 +295,18 @@ export class ScorePage {
   private static buildCentre(ctx: PageContext, view: ScoreViewState, score: ScoreResult, selectedAxis: AxisId): HTMLElement {
     const col = Dom.el('section', { class: 'tm-score-centre' })
     const bands = !score.smallSample && score.counts.finishedTotal >= ScorePage.BANDS_FROM_TASKS
+    const evidence = ScorePage.evidenceEvents(ctx, view)
     for (const axis of AXIS_IDS) {
       const ax = score.axes.find((a) => a.axis === axis)
-      const value = ax?.score ?? null
-      const usual = ScoreUsual.forAxis(ctx.data.scoresByScope.session, axis)
+      const unmeasured = SuccessEvidence.isMissing(ax, evidence)
+      const value = unmeasured ? null : ax?.score ?? null
+      const usual = unmeasured ? null : ScoreUsual.forAxis(ctx.data.scoresByScope.session, axis)
       const delta = ScorePage.deltaFor(value, usual)
       col.appendChild(MeterRow.render({
         label: AXIS_LABELS[axis],
+        key: axis,
         value,
-        missing: ScorePage.missingText(axis, ax),
+        missing: unmeasured ? `${W.notMeasured}: ${SuccessEvidence.reason(ax, evidence, W.successNoEvidence)}` : ScorePage.missingText(axis, ax),
         usual,
         bands,
         selected: axis === selectedAxis,
@@ -336,11 +353,13 @@ export class ScorePage {
     return W.notMeasured
   }
 
-  private static buildDetail(ctx: PageContext, score: ScoreResult, selectedAxis: AxisId): HTMLElement {
+  private static buildDetail(ctx: PageContext, view: ScoreViewState, score: ScoreResult, selectedAxis: AxisId): HTMLElement {
     const col = Dom.el('aside', { class: 'tm-score-detail' })
     const ax: AxisScore | undefined = score.axes.find((a) => a.axis === selectedAxis)
     const label = AXIS_LABELS[selectedAxis]
-    const valNum = ax?.score !== null && ax?.score !== undefined ? Math.round(ax.score) : null
+    const missingReason = SuccessEvidence.reason(ax, ScorePage.evidenceEvents(ctx, view), W.successNoEvidence)
+    const unmeasured = missingReason !== null
+    const valNum = !unmeasured && ax?.score !== null && ax?.score !== undefined ? Math.round(ax.score) : null
     const valStr = valNum !== null ? String(valNum) : '—'
     const dotCls = valNum === null ? 'tm-dot' : valNum >= 70 ? 'tm-dot good' : valNum >= 55 ? 'tm-dot warn' : 'tm-dot bad'
     const roughJudge = SCORE_WORDS.isJudgeRough(ctx.data.judge)
@@ -351,17 +370,19 @@ export class ScorePage {
 
     if (ax?.dropped === 'not-in-mode') {
       col.appendChild(Dom.el('p', { class: 'tm-empty-note' }, `${label} ${W.notUsedInMode}.`))
+    } else if (unmeasured) {
+      col.appendChild(Dom.el('p', { class: 'tm-empty-note' }, missingReason))
     } else if (valNum === null) {
       col.appendChild(Dom.el('p', { class: 'tm-empty-note' }, W.notEnoughData))
     }
     col.appendChild(Dom.el('p', { class: 'tm-score-axis-desc' }, SCORE_WORDS.axisSummary(selectedAxis)))
 
-    const pulls = score.notes.filter((n) => n.toLowerCase().includes(label.toLowerCase()))
+    const pulls = unmeasured ? [] : score.notes.filter((n) => n.toLowerCase().includes(label.toLowerCase()))
     col.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, W.pullsDownHeading))
     if (pulls.length > 0) {
       for (const note of pulls) col.appendChild(Dom.el('p', { class: 'tm-score-note' }, note))
     } else {
-      col.appendChild(Dom.el('p', { class: 'tm-score-note' }, W.evidenceLine(ax?.n ?? 0)))
+      col.appendChild(Dom.el('p', { class: 'tm-score-note' }, W.nothingPullsDown(label)))
     }
     col.appendChild(Dom.el('p', { class: 'tm-score-why-link' },
       Dom.el('a', { href: ReportRouter.link('problems', 'causes'), class: 'tm-btn-link' }, `${W.causesLink} ›`)))
@@ -391,16 +412,29 @@ export class ScorePage {
     }
 
     const { TREND_W: width, TREND_H: height, TREND_PAD: pad } = ScorePage
-    const xAt = (i: number): number => pad + (i / (weeks.length - 1)) * (width - 2 * pad)
+    const right = ScorePage.TREND_RIGHT
+    const xAt = (i: number): number => pad + (i / (weeks.length - 1)) * (width - 2 * pad - right)
     const yAt = (v: number): number => pad + ((100 - v) / 100) * (height - 2 * pad)
     const svgAttrs = { viewBox: `0 0 ${width} ${height}`, class: 'tm-score-trend-svg', role: 'img', 'aria-label': `${label} by week` }
     const svg = Dom.svg('svg', svgAttrs,
-      Dom.svg('line', { x1: String(pad), x2: String(width - pad), y1: String(yAt(70)), y2: String(yAt(70)), class: 'tm-score-ref' }),
-      Dom.svg('line', { x1: String(pad), x2: String(width - pad), y1: String(yAt(50)), y2: String(yAt(50)), class: 'tm-score-ref' }),
+      Dom.svg('line', { x1: String(pad), x2: String(width - pad - right), y1: String(yAt(70)), y2: String(yAt(70)), class: 'tm-score-ref' }),
+      Dom.svg('line', { x1: String(pad), x2: String(width - pad - right), y1: String(yAt(50)), y2: String(yAt(50)), class: 'tm-score-ref' }),
+      Dom.svg('text', { x: String(width - pad - right + 6), y: String(yAt(70) + 3), class: 'tm-score-ref-label' }, document.createTextNode('70')),
+      Dom.svg('text', { x: String(width - pad - right + 6), y: String(yAt(50) + 3), class: 'tm-score-ref-label' }, document.createTextNode('50')),
       Dom.svg('polyline', {
         points: weeks.map((w, i) => `${xAt(i)},${yAt(w.value)}`).join(' '),
         class: 'tm-score-trend-line',
         fill: 'none',
+      }),
+      // each week's value at its point: below the line when it would hit the top edge
+      ...weeks.flatMap((w, i) => {
+        const y = yAt(w.value)
+        const ty = y - 10 < 8 ? y + 16 : y - 8
+        const anchor = i === 0 ? 'start' : i === weeks.length - 1 ? 'end' : 'middle'
+        return [
+          Dom.svg('circle', { cx: String(xAt(i)), cy: String(y), r: '3', class: 'tm-score-trend-dot' }),
+          Dom.svg('text', { x: String(xAt(i)), y: String(ty), 'text-anchor': anchor, class: 'tm-score-trend-val' }, document.createTextNode(String(Math.round(w.value)))),
+        ]
       }))
     wrap.appendChild(svg)
     wrap.appendChild(Dom.el('p', { class: 'tm-score-note' }, weeks.map((w) => w.key).join(' · ')))

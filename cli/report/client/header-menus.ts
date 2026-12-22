@@ -171,7 +171,6 @@ export class HeaderMenus {
       ReportThemeSwitch.setTheme(v)
     })
     panel.appendChild(Dom.el('div', { class: 'tm-pop-row' }, Dom.el('span', {}, 'Theme'), themeSel))
-    panel.appendChild(Dom.el('div', { class: 'tm-pop-row tm-muted' }, Dom.el('span', {}, 'Trust (planned)'), Dom.el('span', {}, 'Wave H')))
   }
 
   private drawFilters(panel: HTMLElement): void {

@@ -3,9 +3,12 @@ import { Format } from '../../viewer/client/format'
 import type { JudgeDisplayRow, JudgeStatusSnapshot } from '../report-data'
 import { CopyCommandBox } from './copy-command-box'
 import { HoverNote } from './hover-note'
+import { JudgeTrust } from './judge-trust'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { AnswerHeader } from './ui/answer-header'
+import { DotField } from './ui/dot-field'
+import { Motion } from './ui/motion'
 import { EmptyState } from './ui/empty-state'
 import { NextLink } from './ui/next-link'
 import { JUDGE_V093_WORDS } from './words/judge-v093-words'
@@ -25,24 +28,30 @@ export class SettingsJudgePage {
   static render(host: HTMLElement, ctx: PageContext): void {
     const judge = ctx.data.judge
     const rows = judge.rows.length > 0 ? judge.rows : W.fallbackRows
-    const off = SettingsJudgePage.isOff(judge)
-    const answers: AnswerCounts = judge.answers ?? { yes: 0, no: 0, unsure: 0 }
+    const trust = JudgeTrust.of(judge)
+    const notAsked = trust.consent === 'not-asked'
+    const off = !notAsked && SettingsJudgePage.isOff(judge)
+    const byVersion = JudgeTrust.answersByVersion(judge)
+    const answers: AnswerCounts = byVersion?.counts ?? judge.answers ?? { yes: 0, no: 0, unsure: 0 }
     const total = answers.yes + answers.no + answers.unsure
     const unsurePct = total > 0 ? Math.round((answers.unsure * 100) / total) : 0
     const unsureHigh = total > 0 && answers.unsure / total > 0.15
+    const passed = trust.tested === 'passed'
 
-    const headline = off ? V.off.headline
-      : total === 0 ? V.noAnswers
-        : unsureHigh ? V.unsure(unsurePct)
-          : V.working(judge.activeLabel, total)
-    const tag = SettingsJudgePage.tag(off, total, unsureHigh)
+    const headline = notAsked ? V.notAsked.headline
+      : off ? V.off.headline
+        : SettingsJudgePage.onHeadline(judge, total, unsureHigh, unsurePct, trust.tested)
+    const tag = SettingsJudgePage.tag(notAsked, off, total, unsureHigh, passed)
 
     const notice = judge.notice
       ? [Dom.el('p', { class: 'tm-muted' }, judge.notice)]
       : []
-    const answerBody = off
-      ? [EmptyState.render({ title: V.off.title, body: V.off.body })]
-      : [SettingsJudgePage.columns(judge, rows, answers, total, unsurePct)]
+    const olderNote = byVersion?.olderLeftOut ? [Dom.el('p', { class: 'tm-muted tm-judge-older' }, V.olderRules)] : []
+    const answerBody = notAsked
+      ? [SettingsJudgePage.notAskedBlock(judge, rows)]
+      : off
+        ? [EmptyState.render({ title: V.off.title, body: V.off.body })]
+        : [SettingsJudgePage.columns(judge, rows, answers, total, unsurePct), ...olderNote]
 
     host.appendChild(Dom.el('section', {},
       ...notice,
@@ -60,13 +69,32 @@ export class SettingsJudgePage {
     return judge.active === '' || judge.active === 'off' || judge.activeLabel === 'Off'
   }
 
+  /** the headline never says "working" unless the AI check passed the user's own marks */
+  private static onHeadline(judge: JudgeStatusSnapshot, total: number, unsureHigh: boolean, unsurePct: number, tested: string): string {
+    if (tested === 'passed') {
+      return total === 0 ? V.noAnswers : unsureHigh ? V.unsure(unsurePct) : V.working(judge.activeLabel, total)
+    }
+    const base = total === 0 ? V.noAnswers : unsureHigh ? V.onUnsure(unsurePct) : V.on(judge.activeLabel, total)
+    return `${base} ${tested === 'failed' ? V.failedHeadline : V.notTestedHeadline}`
+  }
+
   /** a small coloured dot plus a word, placed above the headline */
-  private static tag(off: boolean, total: number, unsureHigh: boolean): HTMLElement {
-    const kind = off ? 'node' : total === 0 ? 'node' : unsureHigh ? 'warn' : 'good'
-    const word = off ? V.tagOff : total === 0 ? V.tagNoAnswers : unsureHigh ? V.tagUnsure : V.tagWorking
+  private static tag(notAsked: boolean, off: boolean, total: number, unsureHigh: boolean, passed: boolean): HTMLElement {
+    const quiet = notAsked || off || total === 0
+    const kind = quiet ? 'node' : unsureHigh ? 'warn' : passed ? 'good' : 'node'
+    const word = notAsked ? V.notAsked.tag : off ? V.tagOff : total === 0 ? V.tagNoAnswers : unsureHigh ? V.tagUnsure : passed ? V.tagWorking : V.tagOn
     return Dom.el('p', { class: 'tm-judge-tag' },
       Dom.el('span', { class: `tm-judge-dot ${kind}`, 'aria-hidden': 'true' }),
       word)
+  }
+
+  private static notAskedBlock(judge: JudgeStatusSnapshot, rows: JudgeDisplayRow[]): HTMLElement {
+    const active = rows.find((r) => r.id === judge.active)
+    return Dom.el('div', { class: 'tm-judge-notasked' },
+      Dom.el('p', {}, V.notAsked.sends),
+      ...(active?.runsWhere ? [Dom.el('p', {}, V.notAsked.where(active.runsWhere))] : []),
+      Dom.el('p', {}, V.notAsked.cost(Format.tokens(judge.tokensUsed))),
+      Dom.el('p', { class: 'tm-muted' }, V.notAsked.ask))
   }
 
   private static columns(judge: JudgeStatusSnapshot, rows: JudgeDisplayRow[], answers: AnswerCounts, total: number, unsurePct: number): HTMLElement {
@@ -113,35 +141,19 @@ export class SettingsJudgePage {
     const dots = Math.ceil(total / k)
     const yesDots = Math.round(answers.yes / k)
     const noDots = Math.round(answers.no / k)
-    const perRow = 23
-    const pitch = 20
-    const radius = 6
-    const width = perRow * pitch - 8
-    const height = Math.ceil(dots / perRow) * pitch - 8
-
-    const circles: SVGElement[] = []
-    for (let i = 0; i < dots; i++) {
-      const kind = i < yesDots ? 'yes' : i < yesDots + noDots ? 'no' : 'unsure'
-      circles.push(Dom.svg('circle', {
-        cx: String((i % perRow) * pitch + radius),
-        cy: String(Math.floor(i / perRow) * pitch + radius),
-        r: String(radius),
-        class: `tm-judge-mark ${kind}`,
-      }))
-    }
-    const svg = Dom.svg('svg', {
-      class: 'tm-judge-grid',
-      width: String(width),
-      height: String(height),
-      viewBox: `0 0 ${width} ${height}`,
-      role: 'img',
-      'aria-label': V.gridLabel(total, answers.yes, answers.no, answers.unsure),
-    }, ...circles)
+    const field = DotField.render({
+      yes: yesDots,
+      no: noDots,
+      unsure: Math.max(0, dots - yesDots - noDots),
+      perRow: 23,
+      label: V.gridLabel(total, answers.yes, answers.no, answers.unsure),
+    })
+    Motion.onVisible(field.el, field.play)
 
     return Dom.el('div', { class: 'tm-judge-col' },
       Dom.el('h3', {}, V.gridHeading),
       Dom.el('p', { class: 'tm-muted' }, k > 1 ? V.perSteps(k) : V.perStep),
-      svg,
+      field.el,
       Dom.el('p', { class: 'tm-judge-legend' },
         Dom.el('span', { class: 'tm-judge-key' }, Dom.el('span', { class: 'tm-judge-dot good', 'aria-hidden': 'true' }), `${answers.yes} ${V.legendYes}`),
         Dom.el('span', { class: 'tm-judge-key' }, Dom.el('span', { class: 'tm-judge-dot bad', 'aria-hidden': 'true' }), `${answers.no} ${V.legendNo}`),

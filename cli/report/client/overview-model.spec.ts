@@ -101,7 +101,10 @@ describe('OverviewModel', () => {
     const expectedSessions = new Set(base.events.map((e) => e.session_id)).size
     const expectedTasks = new Set(base.events.map((e) => `${e.session_id}/${e.task_id}`)).size
     expect(view.headline).toBe('Your harness scores 72 out of 100, up 6. Going in circles is what holds it back most.')
-    expect(view.meta).toBe(`demo-shop · last 30 days · ${expectedTasks} tasks in ${expectedSessions} sessions`)
+    // the meta line also carries the failed share of tool calls and the token count (each left out when not recorded)
+    expect(view.meta.startsWith(`demo-shop · last 30 days · ${expectedTasks} tasks in ${expectedSessions} sessions · `)).toBe(true)
+    expect(view.meta).toMatch(/ · \d+% of tool calls failed/)
+    expect(view.meta).toMatch(/ · [\d.]+k? tokens$/)
 
     expect(view.kpis.map((k) => k.id)).toEqual(['score', 'tasks', 'corrections', 'failed', 'tokens'])
     expect(view.kpis.map((k) => k.href)).toEqual([

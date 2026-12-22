@@ -51,7 +51,7 @@ function render(data: ReportData = makeReportFixture()): FakeNode {
 }
 
 describe('SettingsAccessPage', () => {
-  test('renders exact board 29 copy, DB stats, 4 live query commands, and wave 2 MCP box', () => {
+  test('renders exact board 29 copy, DB stats, 4 live query commands, and the not-yet-built MCP box', () => {
     const data = makeReportFixture()
     const root = render(data)
     const content = cls(root, 'tm-content')[0]
@@ -66,7 +66,7 @@ describe('SettingsAccessPage', () => {
     expect(text).toContain('11 tasks · 4 sessions')
     expect(text).toContain('Yes, with a backup taken first')
     expect(text).toContain('Step through a trajectory ›')
-    expect(text).toContain('Planned, wave 2. Search by failure mode or file, bundle a failure, export to the open trace format.')
+    expect(text).toContain('Not built yet. Will search by failure mode or file, bundle a failure, export to the open trace format.')
 
     const cmds = cls(content, 'tm-cmd-code').map((c) => c.textContent)
     expect(cmds).toEqual([
@@ -80,7 +80,7 @@ describe('SettingsAccessPage', () => {
     expect(text).toContain('Weakest area: Focus 54')
     expect(text).toContain('src/cart/checkout.py · src/ui/CartSummary.tsx')
     expect(text).toContain('Connect your agent (MCP)')
-    expect(text).toContain('Planned, wave 2. Gives the agent the same four queries. It can read score, failures, hotspots and steps, and it cannot change config.')
+    expect(text).toContain('Not built yet. Will give the agent the same four queries: it will read score, failures, hotspots and steps, and never change config.')
     expect(text).toContain('Prompts and thinking are included only if you turned on content capture. A failed query never stops your session.')
   })
 

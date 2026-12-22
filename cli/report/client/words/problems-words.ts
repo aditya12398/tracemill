@@ -43,7 +43,7 @@ export const PROBLEMS_WORDS = {
     hookBadge: 'Use a hook',
     toolMeta: 'Always runs · no model call · standard tool',
     claudeMdMeta: 'Less reliable: it works only when Claude remembers it',
-    guardMeta: 'Strict. Needs live guards, planned for wave 2',
+    guardMeta: 'Strict. Needs live guards, which are not built yet',
     empty: 'No failure modes recorded yet.',
     unclassifiedName: 'Unclassified',
     unclassifiedSummary: 'Recorded failure events with no matching failure mode rule.',

@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
+import { DemoData } from '../../demo/demo-data'
 import { OldTabScan } from '../../evidence/old-tab-scan'
 import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
 import { makeReportFixture } from '../fixtures/report-fixture'
 import { DefaultPages } from './default-pages'
 import { OverviewPage } from './overview-page'
 import { ReportShell } from './report-shell'
+import { OVERVIEW_V1_WORDS } from './words/overview-v1-words'
 
 const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
 let saved: [unknown, unknown, unknown, unknown]
@@ -45,75 +47,42 @@ function renderOverview(data = makeReportFixture()): FakeNode {
 }
 
 describe('OverviewPage', () => {
-  test('renders headline, actions, 5 KPI links, sub-tabs, radar, and Go deeper links with zero old tab names', () => {
+  test('one screen: score and headline with actions, the top three problems with fixes, the strip and every tool call; zero old tab names', () => {
     const root = renderOverview()
 
     expect(all(root, (n) => n.attributes['data-block-id'] === 'overview.headline')).toHaveLength(1)
-    expect(all(root, (n) => n.nodeName === 'h2')[0].textContent).toContain('Your harness scores 72 out of 100, up 6.')
+    // the score is the big number with its anchor; the h2 is the loop sentence beside it
+    expect(cls(root, 'tm-ov-big')[0].textContent).toBe('72')
+    expect(cls(root, 'tm-ov-anchor')[0].textContent).toContain('out of 100')
+    expect(all(root, (n) => n.nodeName === 'h2')[0].textContent).toBe('Most of its time goes to one loop: test, fix, test again.')
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Copy for an LLM')).toHaveLength(1)
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Download .md')).toHaveLength(1)
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'CSV')).toHaveLength(1)
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'XES')).toHaveLength(1)
 
-    const kpiLinks = cls(root, 'tm-kpi')
-    expect(kpiLinks).toHaveLength(5)
-    expect(kpiLinks.map((a) => a.attributes.href)).toEqual([
-      '#score',
-      '#work/tasks',
-      '#work/tasks?filter=correction',
-      '#problems/findings?kind=friction',
-      '#compare/cost',
-    ])
+    const top = all(root, (n) => n.attributes['data-block-id'] === 'overview.attention')
+    expect(top).toHaveLength(1)
+    const rows = cls(top[0], 'tm-otp-row')
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.length).toBeLessThanOrEqual(3)
+    for (const r of rows) expect(all(r, (n) => n.nodeName === 'a')[0].attributes.href).toMatch(/^#problems\/causes\//)
+    expect(all(top[0], (n) => n.nodeName === 'a' && n.attributes.href === '#problems/findings')).toHaveLength(1)
 
-    expect(all(root, (n) => n.textContent === 'Click a number to see what is behind it.').length).toBeGreaterThan(0)
-
-    const radarBlock = all(root, (n) => n.attributes['data-block-id'] === 'overview.radar')[0]
-    expect(radarBlock).toBeDefined()
-    expect(all(radarBlock, (n) => n.nodeName === 'svg')).toHaveLength(1)
-    expect(radarBlock.textContent).toContain('5 of 6 axes scored')
-    expect(all(radarBlock, (n) => n.nodeName === 'a' && n.attributes.href === '#score')).toHaveLength(1)
-
-    const deeperLinks = all(root, (n) => n.attributes['data-block-id'] === 'overview.deeper')
-      .flatMap((d) => all(d, (n) => n.nodeName === 'a'))
-    expect(deeperLinks.map((a) => a.attributes.href)).toEqual([
-      '#score',
-      '#problems/findings',
-      '#problems/causes',
-      '#problems/files',
-      '#work/tasks',
-    ])
+    expect(cls(root, 'tm-ocf')).toHaveLength(1)
+    // what left the Overview to keep it to one screen: number tiles, sub-tabs, answer rows, radar, Go deeper
+    expect(cls(root, 'tm-kpi')).toHaveLength(0)
+    expect(all(root, (n) => n.attributes.role === 'tab' && (n.attributes['data-subtab'] ?? '') !== '')).toHaveLength(0)
+    expect(cls(root, 'tm-answers')).toHaveLength(0)
+    expect(all(root, (n) => n.attributes['data-block-id'] === 'overview.radar')).toHaveLength(0)
+    expect(all(root, (n) => n.attributes['data-block-id'] === 'overview.deeper')).toHaveLength(0)
 
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 
-  test('switches between all 4 sub-tabs on click and marks every block with data-evidence-meaning', () => {
-    const root = renderOverview()
-    const getTabs = (): FakeNode[] => all(root, (n) => n.attributes.role === 'tab' && (n.attributes['data-subtab'] ?? '') !== '')
-    expect(getTabs().map((t) => t.attributes['data-subtab'])).toEqual(['attention', 'stages', 'next', 'paths'])
-
-    expect(all(root, (n) => n.attributes['data-block-id'] === 'overview.attention')).toHaveLength(1)
-    expect(OldTabScan.find(serialize(root))).toEqual([])
-
-    getTabs()[1].dispatch('click')
-    const stagesBlock = all(root, (n) => n.attributes['data-block-id'] === 'overview.stages')
-    expect(stagesBlock).toHaveLength(1)
-    expect(all(stagesBlock[0], (n) => n.nodeName === 'a' && n.attributes.href === '#work/flow')).toHaveLength(1)
-    expect(OldTabScan.find(serialize(root))).toEqual([])
-
-    getTabs()[2].dispatch('click')
-    const nextBlock = all(root, (n) => n.attributes['data-block-id'] === 'overview.next')
-    expect(nextBlock).toHaveLength(1)
-    expect(all(nextBlock[0], (n) => n.nodeName === 'a' && n.attributes.href === '#problems/causes').length).toBeGreaterThan(0)
-    expect(OldTabScan.find(serialize(root))).toEqual([])
-
-    getTabs()[3].dispatch('click')
-    const pathsBlock = all(root, (n) => n.attributes['data-block-id'] === 'overview.paths')
-    expect(pathsBlock).toHaveLength(1)
-    expect(all(pathsBlock[0], (n) => n.nodeName === 'a' && n.attributes.href === '#work/paths')).toHaveLength(1)
-    expect(OldTabScan.find(serialize(root))).toEqual([])
-
+  test('every block on the page says what it means (data-evidence-meaning)', () => {
+    const root = renderOverview(makeReportFixture({ events: DemoData.build().events }))
     const blocks = all(root, (n) => typeof n.attributes['data-block-id'] === 'string')
-    expect(blocks.length).toBeGreaterThanOrEqual(4)
+    expect(blocks.length).toBeGreaterThanOrEqual(3)
     for (const block of blocks) {
       expect((block.attributes['data-evidence-meaning'] ?? '').trim().length).toBeGreaterThan(0)
     }
@@ -137,7 +106,7 @@ describe('OverviewPage', () => {
     const root = renderOverview(data)
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'script')).toHaveLength(0)
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'img')).toHaveLength(0)
-    expect(all(root, (n) => n.nodeName.toLowerCase() === 'svg')).toHaveLength(1)
+    expect(all(root, (n) => n.nodeName.toLowerCase() === 'svg')).toHaveLength(1) // the process strip; an injected svg would make 2
     expect(root.textContent).toContain(hostile)
   })
 
@@ -154,3 +123,40 @@ describe('OverviewPage', () => {
     }
   })
 })
+describe('OverviewPage v1 rework', () => {
+  const demo = DemoData.build()
+  const withLoop = (): FakeNode => renderOverview(makeReportFixture({ events: demo.events }))
+
+  test('headline names the loop when the flow has a loop band, and the strip comes before the tool-call field', () => {
+    const root = withLoop()
+    const h2 = all(root, (n) => n.nodeName === 'h2')[0].textContent
+    expect(h2).toContain('Most of its time goes to one loop')
+    const text = serialize(root)
+    expect(text.indexOf('tm-ofs-svg')).toBeGreaterThan(-1)
+    expect(text.indexOf('tm-ofs-svg')).toBeLessThan(text.indexOf('tm-ocf'))
+  })
+
+  test('a loop under half the time is named with its share, never as "most"', () => {
+    expect(OVERVIEW_V1_WORDS.loopBiggest('test, fix, test again', 31)).toBe('Its biggest loop is test, fix, test again, at 31% of its time.')
+    expect(OVERVIEW_V1_WORDS.loopBiggest('x', 31)).not.toContain('Most')
+  })
+
+  test('without a loop band the old headline stays', () => {
+    const reads = makeReportFixture().events.filter((e) => e.raw_tool === 'Read')
+    expect(reads.length).toBeGreaterThan(0)
+    const root = renderOverview(makeReportFixture({ events: reads }))
+    expect(all(root, (n) => n.nodeName === 'h2')[0].textContent).toContain('Your harness scores 72 out of 100, up 6.')
+    expect(serialize(root)).not.toContain('tm-ofs-svg')
+  })
+
+  test('the harness curve and the AI check live on their own pages, not on the one-screen Overview', () => {
+    const judge = { ...makeReportFixture().judge, answers: { yes: 5, no: 2, unsure: 1 } }
+    const root = renderOverview(makeReportFixture({ judge }))
+    expect(cls(root, 'tm-dotfield')).toHaveLength(0)
+    expect(cls(root, 'tm-answers-row')).toHaveLength(0)
+    // the top tabs still reach both
+    expect(all(root, (n) => n.nodeName === 'a' && String(n.attributes.href ?? '').startsWith('#harness')).length).toBeGreaterThan(0)
+  })
+
+})
+

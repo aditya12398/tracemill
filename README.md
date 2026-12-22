@@ -13,14 +13,14 @@ and lets you see where time goes, why, what to change, and whether it helped.</p
 
 <p align="center"><a href="https://ytann.github.io/tracemill/demo/"><b>Try the live v0.9 beta demo →</b></a><br><sub>(No install needed. Run <code>bun cli/main.ts demo</code> locally, or <code>npx tracemill@beta</code> on your own sessions.)</sub></p>
 
-<p align="center"><a href="https://ytann.github.io/tracemill/demo/"><img src="docs/screens/overview.png" alt="Tracemill Overview: score headline, five headline numbers, what needs attention, and area radar" width="100%"></a></p>
+<p align="center"><a href="https://ytann.github.io/tracemill/demo/"><img src="docs/screens/overview.gif" alt="Tracemill Overview, recorded from the demo report, on one screen: the score, the three problems to fix first, each with a real step, the steps your agent takes with arrows for the test loop it keeps going round, and one dot per tool call (green passed, red failed)" width="100%"></a></p>
 
 ```
 npx tracemill        # stable 0.8
 npx tracemill@beta   # 0.9.0-beta.2 (five-tab report)
 ```
 
-Live recording works with Claude Code. Logs from other tools can be [imported](docs/import-format.md). Logs stay in `~/.claude/pipeline` on your machine. Recording and viewing them call no model and cost 0 tokens.
+Live recording works with Claude Code. Logs from other tools can be [imported](docs/import-format.md). Logs stay in `~/.claude/pipeline` on your machine. Recording and viewing them call no model and cost 0 tokens. The AI check, off until you say yes, uses your own Claude.
 
 ## An example
 
@@ -40,17 +40,17 @@ You can edit it, accept it or reject it. Once approved, Tracemill keeps counting
 
 <table>
 <tr>
-<td width="50%"><a href="docs/screens/overview.png"><img src="docs/screens/overview.png" alt="Overview" width="100%"></a><br><b>Overview</b><br>Score headline, headline counts, needs attention, and area radar with hover definitions.</td>
-<td width="50%"><a href="docs/screens/score.png"><img src="docs/screens/score.png" alt="Score" width="100%"></a><br><b>Score</b><br>Grade scale, Project/Path/Session/Week/Task scopes, inline benchmarks, and active judge.</td>
+<td width="50%"><a href="docs/screens/overview.png"><img src="docs/screens/overview.png" alt="Overview" width="100%"></a><br><b>Overview</b><br>One screen: the score, the three problems to fix first, your agent's steps with the loop it keeps going round, and every tool call as a dot.</td>
+<td width="50%"><a href="docs/screens/score.png"><img src="docs/screens/score.png" alt="Score" width="100%"></a><br><b>Score</b><br>Score and grade, each area against your usual, and what pulls the weakest area down.</td>
 </tr>
 <tr>
-<td width="50%"><a href="docs/screens/flow.png"><img src="docs/screens/flow.png" alt="Flow" width="100%"></a><br><b>Flow</b><br>Your steps from Start to End, loops, and zoomable detailed diagram.</td>
-<td width="50%"><a href="docs/screens/causes.png"><img src="docs/screens/causes.png" alt="Causes and fixes" width="100%"></a><br><b>Causes and fixes</b><br>Why failures repeat, ranked fixes, and exact task drill-downs.</td>
+<td width="50%"><a href="docs/screens/flow.png"><img src="docs/screens/flow.png" alt="Flow" width="100%"></a><br><b>Flow</b><br>Your steps from start to end, where it goes back, and how often.</td>
+<td width="50%"><a href="docs/screens/causes.png"><img src="docs/screens/causes.png" alt="Causes and fixes" width="100%"></a><br><b>Causes and fixes</b><br>Patterns ranked by time lost, the steps behind each, and a fix to copy.</td>
 </tr>
 </table>
 
 <details>
-<summary><b>More screens:</b> Files, Setups, AI check judge, Agent access, dark theme</summary>
+<summary><b>More screens:</b> Harness, Files, Setups, AI check judge, Agent access, dark theme</summary>
 
 <table>
 <tr>
@@ -63,7 +63,7 @@ You can edit it, accept it or reject it. Once approved, Tracemill keeps counting
 </tr>
 <tr>
 <td width="50%"><a href="docs/screens/dark.png"><img src="docs/screens/dark.png" alt="Dark theme" width="100%"></a><br><b>Dark theme</b><br>Follows your system, or switch it.</td>
-<td width="50%"></td>
+<td width="50%"><a href="docs/screens/harness.png"><img src="docs/screens/harness.png" alt="Harness growth, sample data" width="100%"></a><br><b>Harness (preview, sample data)</b><br>How much the harness adds with the model held fixed, round by round. Real rounds arrive with 1.0.</td>
 </tr>
 </table>
 
@@ -112,7 +112,7 @@ Re-running is safe: already-imported events are skipped automatically.
 
 ## Tokens and network
 
-Recording your sessions and viewing the report use 0 tokens and call no model.
+Recording your sessions, counting them and viewing the report use 0 tokens and call no model. The AI check, off until you say yes, uses your own Claude.
 
 Two features can call a model:
 

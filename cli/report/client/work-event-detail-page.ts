@@ -179,7 +179,7 @@ export class WorkEventDetailPage {
       WorkEventDetailPage.section(S.result, [
         [L.outcome, outcomeVal, false],
         [L.duration, e.duration_ms > 0 ? Format.duration(e.duration_ms) : WORK_WORDS.event.none, false],
-        [L.commit, e.commit_sha || WORK_WORDS.event.none, true],
+        [L.commit, e.commit_sha || (WorkEventDetailPage.isCommit(e) ? WORK_WORDS.event.commitNoSha : WORK_WORDS.event.none), true],
       ]),
       WorkEventDetailPage.section(S.cost, [
         [L.tokens, tokensVal, true],
@@ -219,5 +219,10 @@ export class WorkEventDetailPage {
     if (e.event_type === 'friction') return 'tm-dot warn'
     if (e.event_type === 'commit') return 'tm-dot good'
     return 'tm-dot'
+  }
+
+  /** a commit step can arrive without a sha (for example `git commit -q`); it is still a commit */
+  private static isCommit(e: ProcessEvent): boolean {
+    return e.event_type === 'commit' || (e.command_head === 'git' && e.command_sub === 'commit')
   }
 }

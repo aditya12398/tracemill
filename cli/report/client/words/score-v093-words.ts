@@ -12,6 +12,7 @@ export const SCORE_V093_WORDS = {
   notMeasured: 'Not measured yet',
   noDataYet: 'no data yet',
   notUsedInMode: 'not used in this mode',
+  successNoEvidence: 'No commit or test result was recorded, so finishing cannot be checked.',
   successNoData: 'needs commits, recorded from 0.9.0-beta.2',
   smallSample: 'small sample',
   legendPoor: 'poor, under 50',
@@ -20,14 +21,16 @@ export const SCORE_V093_WORDS = {
   legendUsual: '| your usual',
   levelWithUsual: 'level with usual',
   pullsDownHeading: 'What pulls it down',
-  evidenceLine(n: number): string {
-    return `Evidence: ${n} recorded for this area.`
+  nothingPullsDown(label: string): string {
+    return `No single pattern pulls ${label} down.`
   },
   sourceHeading(label: string, score: number): string {
-    return `Where ${label} ${score} comes from`
+    return `Where ${label} ${score} comes from:`
   },
+  /** "26 steps, counted from your logs" or "… and judged by the AI check" */
   sourceLine(n: number, trustWord: string): string {
-    return `${n} ${n === 1 ? 'step' : 'steps'}, ${trustWord}.`
+    const how = trustWord === 'counted' ? 'counted from your logs' : trustWord
+    return `${n} ${n === 1 ? 'step' : 'steps'}, ${how}.`
   },
   notEnoughData: 'Not enough recorded data yet.',
   emptyTitle: 'Not scored yet.',
@@ -41,8 +44,8 @@ export const SCORE_V093_WORDS = {
     let text = grade !== null ? `${rounded}, a ${grade}` : `${rounded}`
     if (usual !== null) {
       const diff = rounded - Math.round(usual)
-      if (diff > 0) text += `, and ${diff} points above your usual ${Math.round(usual)}`
-      else if (diff < 0) text += `, and ${Math.abs(diff)} points below your usual ${Math.round(usual)}`
+      if (diff > 0) text += `, and ${diff} ${diff === 1 ? 'point' : 'points'} above your usual ${Math.round(usual)}`
+      else if (diff < 0) text += `, and ${Math.abs(diff)} ${diff === -1 ? 'point' : 'points'} below your usual ${Math.round(usual)}`
       else text += `, level with your usual ${Math.round(usual)}`
     }
     text += '.'

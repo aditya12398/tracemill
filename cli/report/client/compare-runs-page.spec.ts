@@ -226,4 +226,11 @@ describe('CompareRunsPage', () => {
     selB.dispatch('change')
     expect(root.textContent).toContain('Pick two different sides.')
   })
+
+  test('too early to call: the colour key is not shown, since nothing is coloured', () => {
+    const root = renderAt('#compare/runs')
+    expect(root.textContent).toContain('Too early to call')
+    expect(root.textContent).not.toContain('Green: B is better')
+    expect(root.textContent).toContain('Better and worse are marked once each side has enough tasks.')
+  })
 })

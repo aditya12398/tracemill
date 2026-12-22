@@ -171,6 +171,34 @@ describe('CompareCostPage', () => {
     expect(root.textContent).toContain('Model names were not recorded for these events.')
   })
 
+  test('By model keeps an unrecorded row with real usage beside a named model, labelled Not recorded (restored coverage)', () => {
+    const events = [
+      ev({ id: 'm1', ts: at(1), actor: { kind: 'main', model: 'claude-sonnet-5-5' }, duration_ms: 7000 }),
+      ev({ id: 'm2', ts: at(1, 11), actor: { kind: 'main' }, duration_ms: 3000 }),
+    ]
+    const root = renderAt('#compare/cost', { events })
+    all(root, (n) => n.attributes['data-control'] === 'cost-by:model')[0].dispatch('click')
+    const rows = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-cost-row'))
+    expect(rows.map((r) => r.children[0].textContent)).toEqual(['claude-sonnet-5-5', 'Not recorded'])
+    expect(root.textContent).not.toContain('unknown')
+  })
+
+  test('every By view sorts longest first and its shares add up to 100 (restored coverage)', () => {
+    const root = renderAt('#compare/cost', { events: makeCostEvents() })
+    const expected: Record<string, string[]> = {
+      stage: ['Explore', 'Build', 'Test'],
+      agent: ['main', 'implementer', 'verifier'],
+      model: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+    }
+    for (const by of ['activity', 'stage', 'agent', 'model']) {
+      all(root, (n) => n.attributes['data-control'] === `cost-by:${by}`)[0].dispatch('click')
+      const rows = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-cost-row'))
+      if (expected[by]) expect(rows.map((r) => r.children[0].textContent)).toEqual(expected[by])
+      const shares = rows.map((r) => Number(r.children[3].textContent.replace('%', '')))
+      expect(shares.reduce((x, y) => x + y, 0)).toBe(100)
+    }
+  })
+
   test('custom mapping from the report config renames activities on the page', () => {
     const config: ProcessConfig = {
       ...DEFAULT_CONFIG,

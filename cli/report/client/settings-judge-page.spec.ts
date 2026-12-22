@@ -211,3 +211,67 @@ describe('SettingsJudgePage', () => {
     expect(content.textContent).toContain('No steps checked yet')
   })
 })
+
+describe('SettingsJudgePage trust states', () => {
+  const withTrust = (extra: Record<string, unknown>, answers = { yes: 20, no: 2, unsure: 1 }): ReportData => {
+    const base = makeReportFixture()
+    return makeReportFixture({ judge: { ...base.judge, answers, ...extra } as ReportData['judge'] })
+  }
+  const headline = (root: FakeNode): string => cls(root, 'tm-answer-h')[0].textContent
+
+  test('consent not-asked: headline Not asked yet. then what is sent, where and rough cost, no dots', () => {
+    const root = render(withTrust({ consent: 'not-asked' }))
+    const content = cls(root, 'tm-content')[0]
+    expect(headline(root)).toBe('Not asked yet.')
+    expect(content.textContent).toContain('What would be sent')
+    expect(content.textContent).toContain('Rough cost')
+    expect(all(content, (n) => n.nodeName === 'circle').length).toBe(0)
+  })
+
+  test('tested untested: the headline itself says Not tested against your marks yet. and never working', () => {
+    const base = makeReportFixture()
+    const rows = base.judge.rows.map((r) => (r.id === base.judge.active ? { ...r, testedRight: null, testedOf: null } : r))
+    const root = render(withTrust({ tested: 'untested', rows }))
+    expect(headline(root)).toContain('Not tested against your marks yet.')
+    expect(headline(root).toLowerCase()).not.toContain('working')
+    expect(cls(root, 'tm-judge-tag')[0].textContent.toLowerCase()).not.toContain('working')
+  })
+
+  test('tested unknown (no field, no active test result): same, and nothing is inferred', () => {
+    const base = makeReportFixture()
+    const rows = base.judge.rows.map((r) => ({ ...r, testedRight: null, testedOf: null }))
+    const root = render(withTrust({ rows }))
+    expect(headline(root)).toContain('Not tested against your marks yet.')
+    expect(headline(root).toLowerCase()).not.toContain('working')
+  })
+
+  test('tested passed: the headline says working', () => {
+    const root = render(withTrust({ tested: 'passed' }))
+    expect(headline(root)).toContain('On, and working.')
+    expect(headline(root)).not.toContain('Not tested')
+  })
+
+  test('tested failed: not working, says it did not pass', () => {
+    const root = render(withTrust({ tested: 'failed' }))
+    expect(headline(root)).toContain('did not pass your marks')
+    expect(headline(root).toLowerCase()).not.toContain('working')
+  })
+
+  test('answers from different rubric versions: only the newest are counted, with a muted note', () => {
+    const answerRows = [
+      { answer: 'yes', rubricVersion: '1' }, { answer: 'no', rubricVersion: '1' }, { answer: 'no', rubricVersion: '1' },
+      { answer: 'yes', rubricVersion: '2' }, { answer: 'yes', rubricVersion: '2' },
+    ]
+    const root = render(withTrust({ tested: 'passed', answerRows }))
+    const content = cls(root, 'tm-content')[0]
+    expect(content.textContent).toContain('Answers from older rules are not counted.')
+    expect(all(content, (n) => n.nodeName === 'circle').length).toBe(2)
+  })
+
+  test('no version data: no note and answers unchanged', () => {
+    const root = render(withTrust({ tested: 'passed' }))
+    const content = cls(root, 'tm-content')[0]
+    expect(content.textContent).not.toContain('older rules')
+    expect(all(content, (n) => n.nodeName === 'circle').length).toBe(23)
+  })
+})

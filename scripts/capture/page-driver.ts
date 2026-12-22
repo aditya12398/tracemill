@@ -72,6 +72,8 @@ const DISABLE_ANIMATIONS_SCRIPT = `
 })();
 `
 
+const CLEAR_SAVED_THEME_SCRIPT = `try { localStorage.removeItem('process-theme'); } catch (e) {}`
+
 const STORAGE_BLOCK_SCRIPT = `
 (() => {
   const throwBlocked = () => { throw new DOMException('storage blocked', 'SecurityError'); };
@@ -183,11 +185,18 @@ export class PageDriver {
       }, sid)
     }
 
+    // each capture starts from no saved theme: a theme click in an earlier capture must not leak into this one.
+    // Only for the first load, so a reload step still shows that the choice is kept.
+    const fresh = await this.cdp.send<{ identifier?: string }>('Page.addScriptToEvaluateOnNewDocument', {
+      source: CLEAR_SAVED_THEME_SCRIPT,
+    }, sid)
+
     const url = pathToFileURL(filePath).href + (options.route ?? '')
     const loadPromise = this.waitForLoad(15_000)
     const start = performance.now()
     await this.cdp.send('Page.navigate', { url }, sid)
     await loadPromise
+    if (fresh?.identifier) await this.cdp.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: fresh.identifier }, sid)
     const loadMs = Math.round(performance.now() - start)
     const firstDrawMs = await this.evaluate<number>('Math.round(window.__firstDraw || 0)').catch(() => 0)
     this.timing = { loadMs, firstDrawMs }
