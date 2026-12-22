@@ -9,6 +9,8 @@ import { ProposalMaker } from '../../hooks/process/analysis/proposals'
 import type { Proposal } from '../../hooks/process/analysis/proposals'
 import { TraceBuilder } from '../../hooks/process/analysis/trace-builder'
 
+const WHOLE = 'all'
+
 export class CaseAnalysis {
   static flags(events: ProcessEvent[], config: ProcessConfig): Flag[] {
     return FlagFinder.all(CaseAnalysis.input(events, config))
@@ -20,8 +22,8 @@ export class CaseAnalysis {
 
   /** Summary of the run that holds the case's latest event. */
   static summary(events: ProcessEvent[], config: ProcessConfig): RunSummary {
-    const latest = [...events].sort((a, b) => a.ts - b.ts).at(-1)
-    return RunComparison.summarize(events, latest?.run_id ?? '', { mapper: new ActivityMapper(config.mapping), config })
+    // the whole project as one run: its latest run alone can be a single commit
+    return RunComparison.summarize(events.map((e) => ({ ...e, run_id: WHOLE })), WHOLE, { mapper: new ActivityMapper(config.mapping), config })
   }
 
   private static input(events: ProcessEvent[], config: ProcessConfig): FlagInput {

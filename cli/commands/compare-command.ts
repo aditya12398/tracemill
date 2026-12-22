@@ -40,8 +40,14 @@ export class CompareCommand {
     }
     const { config, warning } = await CaseData.config(env)
     if (warning !== null) env.err(warning)
-    const sa = CaseAnalysis.summary(await CaseData.events(env, first, config), config)
-    const sb = CaseAnalysis.summary(await CaseData.events(env, second, config), config)
+    const [ea, eb] = [await CaseData.events(env, first, config), await CaseData.events(env, second, config)]
+    for (const [name, events] of [[first, ea], [second, eb]] as const) {
+      if (events.length > 0) continue
+      env.err(`no events found for ${name}`)
+      return 1
+    }
+    const sa = CaseAnalysis.summary(ea, config)
+    const sb = CaseAnalysis.summary(eb, config)
     const row = (stage: string, a: number, b: number, ms: number, tokens: number, loops: number): string =>
       `${stage} | ${a} | ${b} | ${ms} | ${tokens} | ${loops}`
     env.out('stage | a ms | b ms | delta | tokens | loops')

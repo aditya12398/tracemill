@@ -196,6 +196,18 @@ test('compare prints the stage table for two cases', async () => {
   expect(out.join('\n')).toContain('Build')
 })
 
+test('compare covers each whole project, not only its latest run, and names a project it does not know', async () => {
+  const files = new MemoryFileStore()
+  const last = ev(9, { case: 'demo', run_id: 'r-last', event_type: 'commit', raw_tool: '', tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 } })
+  await seed(files, 'demo', [...costEvents(), last])
+  await seed(files, 'other', [ev(1, { case: 'other', run_id: 'r2' })])
+  const { env, out, err } = harness(files)
+  expect(await CompareCommand.run(['demo', 'other'], env)).toBe(0)
+  expect(Number(out[1].split(' | ')[4])).toBeLessThan(0)
+  expect(await CompareCommand.run(['demo', 'nothere'], env)).toBe(1)
+  expect(err.join('\n')).toContain('no events found for nothere')
+})
+
 test('apply with a wrong answer writes nothing and exits 1', async () => {
   const files = new MemoryFileStore()
   await seed(files, 'demo', costEvents())

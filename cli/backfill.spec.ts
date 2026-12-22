@@ -146,6 +146,19 @@ test('backfill: no sessions gives a zero report', async () => {
   rmSync(empty.root, { recursive: true, force: true })
 })
 
+test('backfill: a commit made while no session was open is not put on the agent', async () => {
+  const s = setup(false, 'own')
+  writeFileSync(join(s.project, 'c.txt'), 'c')
+  git(s.project, ['add', '-A'])
+  git(s.project, ['commit', '-q', '-m', 'by hand, much later'])
+  const own = git(s.project, ['rev-parse', 'HEAD']).trim()
+  await run(s)
+  const shas = (await readCase(s)).map((e) => e.commit_sha)
+  expect(shas).toContain(s.sha2)
+  expect(shas).not.toContain(own)
+  rmSync(s.root, { recursive: true, force: true })
+})
+
 function setup(badMeta: boolean, tag = 'main'): Setup {
   const root = mkdtempSync(join(tmpdir(), `backfill-${tag}-`))
   const project = join(root, 'work', CASE)
@@ -157,7 +170,8 @@ function setup(badMeta: boolean, tag = 'main'): Setup {
   const sha1 = git(project, ['rev-parse', 'HEAD']).trim()
   writeFileSync(join(project, 'b.txt'), 'b')
   git(project, ['add', '-A'])
-  git(project, ['commit', '-q', '-m', 'second'])
+  // made while the session is open
+  git(project, ['commit', '-q', '-m', 'second', '--date', at('10:00:46')], { GIT_COMMITTER_DATE: at('10:00:46') })
   const sha2 = git(project, ['rev-parse', 'HEAD']).trim()
 
   const projects = join(root, 'projects')
@@ -211,8 +225,8 @@ function agent(): string {
     .toString()
 }
 
-function git(cwd: string, args: string[]): string {
-  return execFileSync('git', ['-C', cwd, '-c', 'user.name=test', '-c', 'user.email=test@example.com', ...args], { encoding: 'utf8' })
+function git(cwd: string, args: string[], env: Record<string, string> = {}): string {
+  return execFileSync('git', ['-C', cwd, '-c', 'user.name=test', '-c', 'user.email=test@example.com', ...args], { encoding: 'utf8', env: { ...process.env, ...env } })
 }
 
 function options(s: Setup, until?: number): BackfillOptions {

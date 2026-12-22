@@ -121,6 +121,8 @@ Run `bun cli/main.ts forget <case>` to preview what will be deleted (event folde
 
 - Backups in `~/.claude/pipeline/backups/` are separate copies and stay until you delete them by hand.
 - Marked steps in `judge-samples.json` are kept for testing judges across projects.
+- Guards you switched on (`guards/<case>.json`) and their test results (`proofs/<case>.jsonl`) stay. The preview names them.
+- Claude Code keeps its own transcripts. A later `backfill` in that folder reads them again.
 - Browser local storage (saved groups, theme choice) stays in your browser.
 - `npx tracemill uninstall` leaves logs in place.
 

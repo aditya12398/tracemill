@@ -31,7 +31,7 @@ export class JudgeKey implements ConfigKey {
         }
         return {
           sets: [{ path: ['judge', 'kind'], value: 'agy' }, { path: ['judge', 'sendConsent'], value: 'agy' }, ...sets],
-          send: 'Your recorded steps (tool, command head, file paths, goal) will go to Google through your agy.',
+          send: { what: 'up to 8 recent steps of each task (tool, command, file paths), with the start of your request', where: 'Google, through your own agy' },
           summary: `judge = agy (${options.model ?? AGY_DEFAULT_MODEL})`,
         }
       }

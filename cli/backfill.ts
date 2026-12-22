@@ -41,6 +41,8 @@ interface Range { id: string; start: number; end: number }
 
 const BACKFILL_SUFFIX = '.backfill.jsonl'
 const REPORT = 'backfill-report.json'
+/** git writes whole seconds, and the last step of a session can be the commit itself */
+const COMMIT_SLACK_MS = 60_000
 
 export class Backfill {
   async run(o: BackfillOptions): Promise<BackfillReport> {
@@ -79,8 +81,9 @@ export class Backfill {
         recorded[quiet]!.commit_sha = c.sha
         continue
       }
-      const sid = this.attach(c.ts, ranges)
-      if (sid === null) continue
+      // a commit made while no session was open is the user's own
+      const sid = ranges.find((r) => r.start <= c.ts && c.ts <= r.end + COMMIT_SLACK_MS)?.id
+      if (sid === undefined) continue
       const e = commitEvent(sid, c.ts, c.sha, c.subject)
       gitIds.add(e.id)
       this.add(bySession, sid, e)

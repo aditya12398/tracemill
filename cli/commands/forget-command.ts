@@ -16,6 +16,7 @@ export interface ForgetPlan {
   reports: string[]
   keptMarks: number
   backups: string[]
+  settings: string[]
 }
 
 const USAGE = 'usage: forget <case> [--yes] [--root <eventsRoot>]'
@@ -97,6 +98,7 @@ export class ForgetCommand {
       reports,
       keptMarks: fileMarks + dbMarks,
       backups,
+      settings: [join(env.pipelineDir, 'guards', `${folderName}.json`), join(env.pipelineDir, 'proofs', `${folderName}.jsonl`)].filter((p) => existsSync(p)),
     }
 
     if (!yes) {
@@ -158,6 +160,8 @@ export class ForgetCommand {
       env.out(`backups that still hold this project: ${plan.backups.join(', ')}`)
       env.out('backups are not changed; delete them by hand if you want them gone')
     }
+    if (plan.settings.length > 0) env.out(`kept: ${plan.settings.join(', ')} (your guards and their test results; delete them by hand if you want them gone)`)
+    env.out('Claude Code keeps its own transcripts of this project. A later backfill in its folder reads them again.')
     env.out('browser local storage (saved groups, theme choice) stays in the browser')
   }
 
@@ -216,6 +220,8 @@ export class ForgetCommand {
     const candidates = [
       join(pipelineDir, 'viewer', `${folderName}.html`),
       join(pipelineDir, 'viewer', `${folderName}.md`),
+      join(pipelineDir, 'viewer', `${folderName}-report.html`),
+      join(pipelineDir, 'viewer', `${folderName}-report.md`),
       join(pipelineDir, 'reports', folderName),
     ]
     return candidates.filter((p) => existsSync(p))

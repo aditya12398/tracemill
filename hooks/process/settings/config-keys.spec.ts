@@ -38,7 +38,7 @@ test('judge plans and what leaves the machine', () => {
     expect(plan('judge', [...args], opts).send).toBeNull()
   }
   // agy sends steps to Google, so it needs --confirm-send-data
-  for (const opts of [{}, { model: 'gemini-4-hydrogen-low' }]) expect(plan('judge', ['agy'], opts).send).toContain('Google')
+  for (const opts of [{}, { model: 'gemini-4-hydrogen-low' }]) expect(plan('judge', ['agy'], opts).send).toEqual({ what: expect.stringContaining('steps'), where: expect.stringContaining('Google') })
   expect(plan('judge', ['agy']).summary).toBe('judge = agy (gemini-4-hydrogen-low)')
   const gemini = plan('judge', ['gemini'])
   expect(gemini.sets).toEqual([

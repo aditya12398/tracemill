@@ -144,6 +144,18 @@ describe('ForgetCommand', () => {
     expect(w.err.join('\n')).toContain('no such project')
   })
 
+  test('removes the page made by report too, and names the guards and transcripts it keeps', async () => {
+    const w = makeWorld()
+    writeFileSync(join(w.pipelineDir, 'viewer', 'demo-shop-report.html'), '<html></html>')
+    mkdirSync(join(w.pipelineDir, 'guards'))
+    writeFileSync(join(w.pipelineDir, 'guards', 'demo-shop.json'), '{}')
+    expect(await ForgetCommand.run(['demo-shop', '--yes'], w.env)).toBe(0)
+    expect(existsSync(join(w.pipelineDir, 'viewer', 'demo-shop-report.html'))).toBe(false)
+    expect(existsSync(join(w.pipelineDir, 'guards', 'demo-shop.json'))).toBe(true)
+    expect(w.out.join('\n')).toContain(join('guards', 'demo-shop.json'))
+    expect(w.out.join('\n')).toContain('A later backfill')
+  })
+
   test('refuses hostile case names and symlinks pointing outside eventsRoot', async () => {
     const w = makeWorld()
     const outside = tempDir()
