@@ -10,8 +10,29 @@ export const OVERVIEW_V1_WORDS = {
   },
   /** loop phrase when the band covers Edits code, Runs tests and Fixes */
   testLoop: 'test, fix, test again',
+  calls: {
+    meaning: 'Every recorded tool call, one dot each in the order they ran, coloured by its recorded result.',
+    title: 'Every tool call',
+    sub: 'One dot per call, in the order they ran.',
+    latest: (shown: number, total: number): string => `The latest ${shown} of ${total} calls, in the order they ran.`,
+    aria: (ok: number, fail: number, none: number): string => `Tool calls: ${ok} passed, ${fail} failed, ${none} with no result`,
+    key: (r: 'ok' | 'fail' | 'none', n: number): string => `${r === 'ok' ? 'passed' : r === 'fail' ? 'failed' : 'no result'} ${n}`,
+    line: (clock: string, tool: string, target: string): string => [clock, tool, target].filter(Boolean).join('   '),
+    result(r: 'ok' | 'fail' | 'none', passed: number | null, failed: number | null): string {
+      if (r === 'none') return 'no result recorded'
+      if (passed !== null && failed !== null) return r === 'fail' ? `failed: ${failed} of ${passed + failed} tests` : `passed: ${passed} of ${passed + failed} tests`
+      return r === 'fail' ? 'failed' : 'passed'
+    },
+    whichFail: (n: number, of: number): string => `${n} of ${of} failed calls. Hover any dot to see its call.`,
+    hoverHint: 'Hover any dot to see its call. Click to open it.',
+    noFails: 'No failed calls. Hover any dot to see its call.',
+  },
+  bigOutOf: 'out of 100',
+  loopSentence(loop: string): string {
+    return `Most of its time goes to one loop: ${loop}.`
+  },
   stripTitle: 'What your agent actually does',
-  stripSub: 'Every box is one kind of step, left to right in the order work happens. Red arcs: it went back. Thicker means more often.',
+  stripSub: 'Each dot is one kind of step, in the order work happens. Bigger means more often. The red arc is where it goes back.',
   stripAria: 'Process strip: the steps the agent takes, with arcs for going back',
   stepMeta(count: number, avg: string): string {
     return `${count} · ${avg} each`

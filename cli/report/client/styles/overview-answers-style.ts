@@ -10,6 +10,15 @@ export const OVERVIEW_ANSWERS_STYLE = `
 .tm-answers-missing { font-size: 13px; color: var(--muted); }
 .tm-answers-link { justify-self: end; font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; white-space: nowrap; }
 .tm-answers-link:hover { text-decoration: underline; }
+.tm-answers-a { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.tm-answers-bars { display: inline-flex; flex-direction: column; gap: 3px; width: 72px; flex: 0 0 72px; }
+.tm-answers-bar { display: block; height: 4px; border-radius: 2px; background: var(--node-outline); max-width: 100%; }
+.tm-answers-bar.lead { background: var(--bad); }
+.tm-answers-row { animation: tm-answers-in 0.4s ease-out both; animation-delay: calc(var(--i, 0) * 60ms + 200ms); transition: background-color 0.15s; }
+.tm-answers-row .tm-answers-link { transition: transform 0.15s; }
+.tm-answers-row:hover .tm-answers-link { transform: translateX(3px); }
+@keyframes tm-answers-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tm-answers-row { animation: none; } .tm-answers-row .tm-answers-link { transition: none; } }
 .tm-answers-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 720px) { .tm-answers-row { grid-template-columns: 1fr; } }
 `

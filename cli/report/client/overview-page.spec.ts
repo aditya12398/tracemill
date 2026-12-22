@@ -50,7 +50,10 @@ describe('OverviewPage', () => {
     const root = renderOverview()
 
     expect(all(root, (n) => n.attributes['data-block-id'] === 'overview.headline')).toHaveLength(1)
-    expect(all(root, (n) => n.nodeName === 'h2')[0].textContent).toContain('72 out of 100. Most of its time goes to one loop: test, fix, test again.')
+    // the score is the big number with its anchor; the h2 is the loop sentence beside it
+    expect(cls(root, 'tm-ov-big')[0].textContent).toBe('72')
+    expect(cls(root, 'tm-ov-anchor')[0].textContent).toContain('out of 100')
+    expect(all(root, (n) => n.nodeName === 'h2')[0].textContent).toBe('Most of its time goes to one loop: test, fix, test again.')
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Copy for an LLM')).toHaveLength(1)
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Download .md')).toHaveLength(1)
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'CSV')).toHaveLength(1)
@@ -184,13 +187,14 @@ describe('OverviewPage v1 rework', () => {
     expect(all(row!, (n) => n.nodeName === 'a')[0].attributes.href).toBe('#harness/growth')
   })
 
-  test('dot field shows with answers and "No steps checked yet." without', () => {
+  test('AI check dot field shows with answers; without, the answer row says so and the column is the radar alone', () => {
     const judge = { ...makeReportFixture().judge, answers: { yes: 5, no: 2, unsure: 1 } }
     const withAnswers = renderOverview(makeReportFixture({ judge }))
     expect(cls(withAnswers, 'tm-dotfield')).toHaveLength(1)
     const none = renderOverview(makeReportFixture({ judge: { ...judge, answers: undefined } }))
     expect(cls(none, 'tm-dotfield')).toHaveLength(0)
-    expect(serialize(none)).toContain('No steps checked yet.')
+    expect(cls(none, 'tm-answers-row').some((r) => r.textContent.includes('Can I trust the AI check?'))).toBe(true)
+    expect(cls(none, 'tm-overview-radar')).toHaveLength(1)
   })
 })
 

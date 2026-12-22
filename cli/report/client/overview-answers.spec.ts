@@ -156,4 +156,12 @@ describe('OverviewAnswers', () => {
     const withSample = OverviewAnswers.lines(ctxFor(makeReportFixture({ harness: HarnessSample.data() } as Partial<ReportData>)))
     expect(withSample[withSample.length - 1].answer).toBe(null)
   })
+
+  test('the causes line carries ranked bars: the leader red, at full length, the rest shorter', () => {
+    const line = OverviewAnswers.lines(ctxFor(makeReportFixture()))[1]
+    expect(line.bars && line.bars.length).toBeGreaterThan(0)
+    expect(line.bars![0].lead).toBe(true)
+    expect(line.bars![0].share).toBe(1)
+    for (const b of line.bars!.slice(1)) { expect(b.lead).toBe(false); expect(b.share).toBeLessThanOrEqual(1) }
+  })
 })

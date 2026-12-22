@@ -19,6 +19,8 @@ export interface AnswerLine {
   missing: string
   label: string
   href: string
+  /** small ranked bars beside the answer: the leader is red, the rest tan; share is of the leader */
+  bars?: Array<{ name: string; share: number; lead: boolean }>
 }
 
 const MS_PER_MINUTE = 60_000
@@ -42,7 +44,12 @@ export class OverviewAnswers {
   }
 
   static render(ctx: PageContext): HTMLElement {
-    const rows = OverviewAnswers.lines(ctx).map((line, idx) => OverviewAnswers.row(line, idx === 0))
+    const rows = OverviewAnswers.lines(ctx).map((line, idx) => {
+      const row = OverviewAnswers.row(line, idx === 0)
+      // rows ease in one after another (CSS; off under reduced motion)
+      row.setAttribute('style', `--i: ${idx}`)
+      return row
+    })
     return Dom.el('section', { class: 'tm-answers' },
       Dom.el('h3', { class: 'tm-answers-title' }, W.title),
       Dom.el('p', { class: 'tm-answers-sub' }, W.sub),
@@ -53,6 +60,14 @@ export class OverviewAnswers {
     const answer = line.answer === null
       ? Dom.el('span', { class: 'tm-answers-missing' }, line.missing)
       : Dom.el('span', { class: first ? 'tm-answers-a first' : 'tm-answers-a' }, line.answer)
+    if (line.answer !== null && line.bars && line.bars.length > 0) {
+      answer.appendChild(Dom.el('span', { class: 'tm-answers-bars', role: 'img', 'aria-label': line.bars.map((b) => b.name).join(', ') },
+        ...line.bars.map((b) => Dom.el('span', {
+          class: b.lead ? 'tm-answers-bar lead' : 'tm-answers-bar',
+          style: `width: ${Math.max(6, Math.round(b.share * 100))}%`,
+          title: b.name,
+        }))))
+    }
     return Dom.el('div', { class: 'tm-answers-row' },
       Dom.el('span', { class: 'tm-answers-q' }, line.question),
       answer,
@@ -103,7 +118,11 @@ export class OverviewAnswers {
     const top: FailureModeSummary = ranked[0]
     const leader = OverviewWords.modeName(top.id, top.name).toLowerCase()
     const answer = W.patternsAnswer(count, Math.round(covered / MS_PER_MINUTE), Math.round(total / MS_PER_MINUTE), leader)
-    return { question, answer, missing: W.patternsMissing, label, href }
+    const most = Math.max(1, top.lostMs)
+    const bars = ranked.slice(0, COVER_MAX).map((m, i) => ({
+      name: OverviewWords.modeName(m.id, m.name), share: Math.max(0, m.lostMs) / most, lead: i === 0,
+    }))
+    return { question, answer, missing: W.patternsMissing, label, href, bars }
   }
 
   private static filesLine(data: ReportData): AnswerLine {

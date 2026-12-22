@@ -10,8 +10,11 @@ type FlowEdge = WorkFlowData['edges'][number]
 
 interface PlacedStep {
   step: FlowStepSummary
+  /** left edge of the step's slot; its node is centred at x + BOX_W / 2 */
   x: number
   inLoop: boolean
+  /** node radius: bigger means the step happens more often */
+  r: number
 }
 
 interface PlacedArc {
@@ -32,7 +35,7 @@ interface Reveal {
 }
 
 const VIEW_W = 1376
-const VIEW_H = 330
+const VIEW_H = 300
 const BOX_W = 150
 const BOX_H = 58
 const BOX_Y = 170
@@ -46,6 +49,13 @@ const ARC_LEVEL = 22
 const LABEL_W = 92
 const LABEL_H = 16
 const PLAY_MS = 1200
+const NODE_MIN_R = 10
+const CY = BOX_Y + BOX_H / 2
+const BRACKET_Y = CY + 82
+const NODE_SPAN_R = 15
+/** flowing dots per forward edge at most, and how long one takes to cross */
+const MAX_FLOW = 3
+const FLOW_S = 2.4
 
 /** The Flow graph condensed to one horizontal row of steps with arcs for going back. */
 export class OverviewFlowStrip {
@@ -77,7 +87,13 @@ export class OverviewFlowStrip {
 
     const tip = Dom.el('span', { class: 'tm-hover-tip tm-ofs-tip', role: 'tooltip', hidden: '' })
     const totalMs = data.steps.reduce((s, st) => s + st.totalMs, 0)
-    for (const p of placed) svg.appendChild(OverviewFlowStrip.drawBox(p, tip, totalMs, ctx, top))
+    placed.forEach((p, i) => {
+      const node = OverviewFlowStrip.drawBox(p, tip, totalMs, ctx, top)
+      // nodes pop in left to right (CSS, off under reduced motion)
+      node.setAttribute('style', `--i: ${i}`)
+      svg.appendChild(node)
+    })
+    if (animate) svg.setAttribute('class', 'tm-ofs-svg tm-ofs-anim')
 
     if (animate) {
       for (const r of reveals) {
@@ -111,10 +127,12 @@ export class OverviewFlowStrip {
     const band = data.loopBand
     const from = band ? ids.indexOf(band.from) : -1
     const to = band ? ids.indexOf(band.to) : -1
+    const maxCount = Math.max(1, ...data.steps.map((s) => s.count))
     return data.steps.map((step, i) => ({
       step,
       x: x0 + i * pitch,
       inLoop: from >= 0 && to >= 0 && i >= Math.min(from, to) && i <= Math.max(from, to),
+      r: Math.round(NODE_MIN_R + NODE_SPAN_R * Math.sqrt(step.count / maxCount)),
     }))
   }
 
@@ -137,28 +155,42 @@ export class OverviewFlowStrip {
   private static drawBand(svg: SVGElement, data: WorkFlowData, placed: PlacedStep[]): void {
     const loop = placed.filter((p) => p.inLoop)
     if (!data.loopBand || loop.length === 0) return
-    const x = loop[0].x - 22
-    const w = loop[loop.length - 1].x + BOX_W + 22 - x
-    svg.appendChild(Dom.svg('rect', {
-      x: String(x), y: String(BOX_Y - 26), width: String(w), height: String(BOX_H + 26 + 74), rx: '10',
-      class: 'tm-ofs-band', 'data-role': 'loop-band',
+    // a red bracket under the loop's steps, not a shaded box
+    const x1 = loop[0].x + BOX_W / 2 - 34
+    const x2 = loop[loop.length - 1].x + BOX_W / 2 + 34
+    const y = BRACKET_Y
+    svg.appendChild(Dom.svg('path', {
+      d: `M ${x1} ${y - 8} L ${x1} ${y} L ${x2} ${y} L ${x2} ${y - 8}`,
+      fill: 'none', class: 'tm-ofs-band', 'data-role': 'loop-band',
     }))
   }
 
   private static drawForward(svg: SVGElement, e: FlowEdge, placed: PlacedStep[], index: Map<string, number>, max: number): Reveal {
     const a = placed[index.get(e.from) as number]
     const b = placed[index.get(e.to) as number]
-    const x1 = a.x + BOX_W
-    const x2 = b.x
-    const y = BOX_Y + BOX_H / 2
+    const x1 = a.x + BOX_W / 2 + a.r + 6
+    const x2 = b.x + BOX_W / 2 - b.r - 6
+    const y = CY
     const d = `M ${x1} ${y} L ${x2} ${y}`
     const el = Dom.svg('path', {
       d, fill: 'none', class: 'tm-ofs-fwd', 'stroke-width': String(OverviewFlowStrip.width(e.count, max)),
       'data-edge-kind': 'forward', 'data-from': e.from, 'data-to': e.to,
     })
     svg.appendChild(el)
+    if (!Motion.reduced()) OverviewFlowStrip.flowDots(svg, `M ${x1} ${y} L ${x2} ${y}`, Math.max(1, Math.round((e.count / max) * MAX_FLOW)), 'tm-ofs-flow')
     const length = Math.abs(x2 - x1)
     return { el, length }
+  }
+
+  /** small dots that keep moving along a path: more dots where the step happens more */
+  private static flowDots(svg: SVGElement, path: string, n: number, cls: string, seconds = FLOW_S): void {
+    for (let i = 0; i < n; i++) {
+      const dot = Dom.svg('circle', { r: cls === 'tm-ofs-flow' ? '3.5' : '4.5', class: cls, 'data-flow': 'dot' })
+      dot.appendChild(Dom.svg('animateMotion', {
+        dur: `${seconds}s`, repeatCount: 'indefinite', path, begin: `${((seconds / n) * i).toFixed(2)}s`,
+      }))
+      svg.appendChild(dot)
+    }
   }
 
   private static arcs(backs: FlowEdge[], placed: PlacedStep[], index: Map<string, number>, max: number): PlacedArc[] {
@@ -175,6 +207,8 @@ export class OverviewFlowStrip {
       const b = placed[index.get(edge.to) as number]
       const sx = a.x + BOX_W / 2
       const ex = b.x + BOX_W / 2
+      const sy = CY - a.r - 4
+      const ey = CY - b.r - 4
       const span = spanOf(edge)
       let level = 0
       let apexY = 0
@@ -189,7 +223,7 @@ export class OverviewFlowStrip {
       const short = edge.count === smallest && sorted.length > 2
       out.push({
         edge,
-        d: `M ${sx} ${BOX_Y} C ${sx} ${BOX_Y - h}, ${ex} ${BOX_Y - h}, ${ex} ${BOX_Y - 4}`,
+        d: `M ${sx} ${sy} C ${sx} ${BOX_Y - h}, ${ex} ${BOX_Y - h}, ${ex} ${ey}`,
         apexX: mid,
         apexY,
         label: short ? W.arcLabelShort(edge.count) : W.arcLabel(edge.count),
@@ -211,6 +245,8 @@ export class OverviewFlowStrip {
     })
     label.appendChild(document.createTextNode(arc.label))
     svg.appendChild(label)
+    // one red dot keeps going round the loop
+    if (!Motion.reduced()) OverviewFlowStrip.flowDots(svg, arc.d, 1, 'tm-ofs-loopdot', 2.8)
     return { el, length: arc.length, label }
   }
 
@@ -226,21 +262,20 @@ export class OverviewFlowStrip {
       tabindex: '0',
       'aria-label': W.stepAria(s.label, s.count, avg, sharePct, s.failed),
     })
-    const rect = (cls: string): SVGElement => Dom.svg('rect', {
-      x: String(p.x), y: String(BOX_Y), width: String(BOX_W), height: String(BOX_H), rx: '6', class: cls,
-    })
-    g.appendChild(rect('tm-ofs-box'))
-    if (p.inLoop) g.appendChild(rect('tm-ofs-box-tint'))
-    const label = Dom.svg('text', { x: String(p.x + BOX_W / 2), y: String(BOX_Y + BOX_H / 2 + 5), 'text-anchor': 'middle', class: 'tm-ofs-label' })
+    const cx = p.x + BOX_W / 2
+    // a generous invisible hit area, then the filled node: size is how often, red is the loop
+    g.appendChild(Dom.svg('rect', { x: String(p.x + 10), y: String(CY - 30), width: String(BOX_W - 20), height: '96', class: 'tm-ofs-hit' }))
+    g.appendChild(Dom.svg('circle', { cx: String(cx), cy: String(CY), r: String(p.r), class: p.inLoop ? 'tm-ofs-box loop' : 'tm-ofs-box' }))
+    const label = Dom.svg('text', { x: String(cx), y: String(CY + 46), 'text-anchor': 'middle', class: 'tm-ofs-label' })
     label.appendChild(document.createTextNode(s.label))
-    const meta = Dom.svg('text', { x: String(p.x + BOX_W / 2), y: String(BOX_Y + BOX_H + 24), 'text-anchor': 'middle', class: 'tm-ofs-meta' })
+    const meta = Dom.svg('text', { x: String(cx), y: String(CY + 64), 'text-anchor': 'middle', class: 'tm-ofs-meta' })
     meta.appendChild(document.createTextNode(W.stepMeta(s.count, avg)))
     g.appendChild(label)
     g.appendChild(meta)
 
     const show = (): void => {
       tip.textContent = `${s.label}: ${W.tipBody(s.count, sharePct, s.failed)}`
-      tip.setAttribute('style', `left: ${((p.x + BOX_W / 2) / VIEW_W) * 100}%; top: ${((BOX_Y + BOX_H + 38 - top) / (VIEW_H - top)) * 100}%;`)
+      tip.setAttribute('style', `left: ${((p.x + BOX_W / 2) / VIEW_W) * 100}%; top: ${((CY + 72 - top) / (VIEW_H - top)) * 100}%;`)
       tip.removeAttribute('hidden')
     }
     const hide = (): void => { tip.setAttribute('hidden', '') }

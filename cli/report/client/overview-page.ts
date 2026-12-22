@@ -5,6 +5,7 @@ import { HeaderMenus } from './header-menus'
 import { MiniRadarSvg } from './mini-radar-svg'
 import { JudgeTrust } from './judge-trust'
 import { OverviewAnswers } from './overview-answers'
+import { OverviewCallField } from './overview-call-field'
 import { OverviewFlowStrip } from './overview-flow-strip'
 import { OverviewModel, type OverviewViewData } from './overview-model'
 import type { PageContext } from './page-registry'
@@ -66,17 +67,39 @@ export class OverviewPage {
     return classic ? V1.testLoop : band.label.toLowerCase()
   }
 
+  /** with a big score beside it, the headline is the loop sentence; otherwise the old full headline */
   private static headlineText(view: OverviewViewData, ctx: PageContext, flow: WorkFlowData): string {
     const phrase = OverviewPage.loopPhrase(flow)
     const composite = ctx.data.score?.composite
     if (phrase === null || composite === null || composite === undefined) return view.headline
-    return V1.loopHeadline(Math.round(composite), phrase)
+    return V1.loopSentence(phrase)
+  }
+
+  /** big plain score, its grade, and its anchor (out of 100, against your usual); null when not scored */
+  private static renderScore(ctx: PageContext, flow: WorkFlowData): HTMLElement | null {
+    const score = ctx.data.score
+    if (!score || score.composite === null || OverviewPage.loopPhrase(flow) === null) return null
+    const value = Math.round(score.composite)
+    const big = Dom.el('span', { class: 'tm-ov-big' }, String(value))
+    const row = Dom.el('div', { class: 'tm-ov-score' }, big)
+    if (score.grade !== null) row.appendChild(Dom.el('span', { class: 'tm-ov-grade' }, score.grade))
+    const usual = ctx.data.usualScore
+    const diff = usual === null ? 0 : value - Math.round(usual)
+    const vs = usual === null ? '' : diff === 0 ? ` · level with your usual ${Math.round(usual)}`
+      : ` · ${Math.abs(diff)} ${Math.abs(diff) === 1 ? 'point' : 'points'} ${diff > 0 ? 'above' : 'below'} your usual ${Math.round(usual)}`
+    if (!Motion.reduced()) {
+      // counts up once, the first time it is seen; the final number is in the DOM from the start
+      Motion.onVisible(big, () => Motion.run(value + 1, 900, (i) => { big.textContent = String(i) }))
+    }
+    return Dom.el('div', {}, row, Dom.el('p', { class: 'tm-ov-anchor' }, `${V1.bigOutOf}${vs}`))
   }
 
   private static renderHeadline(view: OverviewViewData, ctx: PageContext, flow: WorkFlowData): HTMLElement {
-    const textWrap = Dom.el('div', { style: 'min-width: 0; flex: 1 1 auto;' },
+    const scoreBlock = OverviewPage.renderScore(ctx, flow)
+    const textWrap = Dom.el('div', { class: 'tm-ov-hero-text' },
       Dom.el('p', { class: 'tm-ofs-question' }, V1.question),
-      Dom.el('h2', { class: 'tm-page-h', style: 'margin: 0 0 8px; font-size: 26px;' }, OverviewPage.headlineText(view, ctx, flow)),
+      ...(scoreBlock ? [scoreBlock] : []),
+      Dom.el('h2', { class: scoreBlock ? 'tm-page-h tm-ov-h' : 'tm-page-h tm-ov-h plain' }, OverviewPage.headlineText(view, ctx, flow)),
       Dom.el('p', { class: 'tm-page-sub', style: 'margin: 0;' }, view.meta))
 
     const copyBtn = Dom.el('button', { type: 'button', class: 'tm-btn-primary' }, OverviewWords.COPY_LLM)
@@ -104,13 +127,13 @@ export class OverviewPage {
     })
 
     const dlRow = Dom.el('div', { style: 'display: flex; align-items: center; gap: 12px;' }, dlMd, dlCsv, dlXes)
-    const actions = Dom.el('div', { style: 'display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex: 0 0 auto;' }, copyBtn, dlRow)
+    textWrap.appendChild(Dom.el('div', { class: 'tm-ov-actions' }, copyBtn, dlRow))
 
     return Dom.el('section', {
+      class: 'tm-ov-hero',
       'data-block-id': 'overview.headline',
       'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.headline'],
-      style: 'display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px 24px; padding-bottom: 8px;',
-    }, textWrap, actions)
+    }, textWrap, OverviewCallField.render(ctx))
   }
 
   private static renderKpis(view: OverviewViewData): HTMLElement {
@@ -272,7 +295,8 @@ export class OverviewPage {
       Dom.el('p', { class: 'tm-ov-live-sub' }, V1.live.sub))
     const a = judge.answers
     if (!a || a.yes + a.no + a.unsure === 0) {
-      col.appendChild(Dom.el('p', { class: 'tm-ov-live-none' }, V1.live.none))
+      // nothing checked yet: the answer row "Can I trust the AI check?" says so; the column is the radar alone
+      Dom.clear(col)
     } else {
       const field = DotField.render({ yes: a.yes, no: a.no, unsure: a.unsure, label: V1.live.aria(a.yes, a.no, a.unsure) })
       col.appendChild(field.el)
