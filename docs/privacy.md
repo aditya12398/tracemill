@@ -107,7 +107,7 @@ Groups of sessions and the theme choice you save in the report are kept in your 
 
 ## Where it lives
 
-Everything lives in `~/.claude/pipeline/`, outside your repositories. Old event logs rotate at 50 MB, keeping five. Logs, `trajectories.db`, `errors.log`, pages and reports are mode 0600 (readable by your user account only on Linux and macOS).
+Everything lives in `~/.claude/pipeline/`, outside your repositories. A session's log goes on in a new file (`<session>.part2.jsonl`) at 3.5 MB; logs written by an import rotate at 50 MB, keeping five. Logs, `trajectories.db`, `errors.log`, pages and reports are mode 0600 (readable by your user account only on Linux and macOS).
 
 The event log is append-only for the agent: Tracemill refuses agent edits, writes and deletes there. This does not stop you from editing your own files.
 

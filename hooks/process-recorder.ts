@@ -13,6 +13,8 @@ import { StageTimeline } from './process/stage-timeline'
 import { TrackerFile } from './process/stages/tracker-file'
 import { TranscriptReader } from './process/transcript-reader'
 
+/** the host refuses to read or write more than 4 MiB at once */
+const PART_BYTES = 3.5 * 1024 * 1024
 const SYNC_MS = 5000
 
 /** What the recorder needs from the engine; register.tsx builds it from `$` calls, because a mod may not hand `$` to other code. */
@@ -70,7 +72,7 @@ export class HookRecorder {
       this.transcript = await host.transcriptPath()
       this.session = (this.transcript.split('/').pop() ?? '').replace(/\.jsonl$/, '') || `session-${await host.now()}`
       this.files = new ModFileStore(host.fs)
-      this.store = new EventStore({ files: this.files, root: this.root, config: this.config, warn: (m) => this.warn(m) })
+      this.store = new EventStore({ files: this.files, root: this.root, config: this.config, warn: (m) => this.warn(m), partBytes: PART_BYTES })
       this.probePath = `${home}/.claude/pipeline/signal-probe/${this.session}.json`
       this.notes = new CallNotes(this.config.signals, this.config.intentMax)
       this.probe = new ThinkingProbe()

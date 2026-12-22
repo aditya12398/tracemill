@@ -50,3 +50,8 @@ test('a dotted session id is matched as plain text and malformed lines are skipp
   await files.write(folderPath('aXb(c'), logOf([ev({ id: 'x:1', ts: 1, session_id: 'aXb(c' })]))
   expect((await reader.read(CASE, id)).length).toBe(1)
 })
+
+test('a next part of a log belongs to the same session', () => {
+  expect(SessionEventReader.sessionOf('s1.part2.jsonl')).toBe('s1')
+  expect(SessionEventReader.sessionOf('s1.jsonl')).toBe('s1')
+})

@@ -106,3 +106,25 @@ test('torn last line is skipped, unknown future fields survive, unsafe case name
   await s.append('a/b c', 's2', [event({ id: 's2:x', session_id: 's2' })])
   expect(await files.read(`${ROOT}/a_b_c/s2.jsonl`)).not.toBe(null)
 })
+
+test('a log near the limit goes on in a next part, and all parts read back', async () => {
+  const files = new MemoryFileStore()
+  const s = new EventStore({ files, root: ROOT, config: ConfigLoader.merge({}), warn: () => undefined, partBytes: 2000 })
+  for (let i = 0; i < 12; i++) await s.append('expense', 's1', [event({ id: `s1:e${i}`, ts: i })])
+  const names = (await files.list(`${ROOT}/expense`)).sort()
+  expect(names.length).toBeGreaterThan(2)
+  expect(names.every((n) => /^s1(\.part\d+)?\.jsonl$/.test(n))).toBe(true)
+  for (const n of names) expect(await files.size(`${ROOT}/expense/${n}`)).toBeLessThanOrEqual(2000)
+  expect((await s.readCase('expense')).length).toBe(12)
+})
+
+test('one large batch is spread over parts, and a full log from before is left as it is', async () => {
+  const files = new MemoryFileStore()
+  const old = 'x'.repeat(3000)
+  await files.write(`${ROOT}/expense/s1.jsonl`, old)
+  const s = new EventStore({ files, root: ROOT, config: ConfigLoader.merge({}), warn: () => undefined, partBytes: 2000 })
+  await s.append('expense', 's1', Array.from({ length: 12 }, (_, i) => event({ id: `s1:e${i}`, ts: i })))
+  expect(await files.read(`${ROOT}/expense/s1.jsonl`)).toBe(old)
+  for (const n of await files.list(`${ROOT}/expense`)) if (n !== 's1.jsonl') expect(await files.size(`${ROOT}/expense/${n}`)).toBeLessThanOrEqual(2000)
+  expect((await s.readCase('expense')).length).toBe(12)
+})
