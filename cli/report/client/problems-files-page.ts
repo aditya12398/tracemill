@@ -1,5 +1,5 @@
 import {
-  MIN_SESSIONS,
+  MIN_TASKS,
   MIN_TOUCHES,
   type FileHotspot,
   type HotspotReport,
@@ -7,11 +7,19 @@ import {
 } from '../../hotspots/hotspot-types'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
+import { AnswerHeader } from './ui/answer-header'
+import { EmptyState } from './ui/empty-state'
+import { NextLink } from './ui/next-link'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
-import { PROBLEMS_WORDS } from './words/problems-words'
+import { FILES_V093_WORDS as W } from './words/files-v093-words'
 
-const W = PROBLEMS_WORDS.files
+const BARCODE_MAX = 80
+const AVG_LINE_MIN_FILES = 10
+const LOW_SHOWN = 5
+const SIGNAL_KEYS = ['loops', 'rework', 'failedTests', 'toolErrors', 'corrections', 'reverts'] as const
+
+type SignalKey = (typeof SIGNAL_KEYS)[number]
 
 export class ProblemsFilesPage {
   static render(host: HTMLElement, ctx: PageContext, filePath?: string): void {
@@ -19,6 +27,7 @@ export class ProblemsFilesPage {
 
     let activeWindow: HotspotWindow = 'all'
     let selectedPath: string | null = filePath ?? ctx.route.id ?? null
+    let showAllLow = false
 
     const body = Dom.el('div', { class: 'tm-files-body' })
 
@@ -26,131 +35,60 @@ export class ProblemsFilesPage {
       Dom.clear(body)
       const report = activeWindow === 'all' ? ctx.data.hotspots.all : ctx.data.hotspots.d30
       const files = ProblemsFilesPage.normalizeFiles(report)
-      const reliable = files.filter((f) => !f.lowConfidence)
-      const top = reliable[0] ?? files[0] ?? null
+      const ranked = files.filter((f) => !f.lowConfidence)
+      const low = files.filter((f) => f.lowConfidence)
+      const avg = ProblemsFilesPage.average(ranked)
+      const top = ranked[0] ?? null
 
-      const headline = reliable.length > 0
-        ? `Most trouble per touch came from ${reliable.length} ${reliable.length === 1 ? 'file' : 'files'}, led by ${reliable[0].path}.`
-        : W.emptyRanked
+      const headline = top
+        ? W.headline(top.path, top.perTouch.toFixed(2), ProblemsFilesPage.ratioWord(ProblemsFilesPage.ratio(top, avg)), avg.toFixed(2))
+        : W.emptyHeadline(report.totalFiles)
 
-      const allBtn = Dom.el('button', {
-        type: 'button',
-        class: activeWindow === 'all' ? 'tm-btn-subtle active' : 'tm-btn-subtle',
-        'aria-pressed': String(activeWindow === 'all'),
-      }, W.allHistory)
-      allBtn.addEventListener('click', () => {
-        activeWindow = 'all'
+      body.appendChild(AnswerHeader.render({ question: W.question, headline, sub: W.sub }))
+      body.appendChild(ProblemsFilesPage.windowRow(activeWindow, (w) => {
+        activeWindow = w
+        showAllLow = false
         draw()
-      })
-      const d30Btn = Dom.el('button', {
-        type: 'button',
-        class: activeWindow === '30d' ? 'tm-btn-subtle active' : 'tm-btn-subtle',
-        'aria-pressed': String(activeWindow === '30d'),
-      }, W.last30Days)
-      d30Btn.addEventListener('click', () => {
-        activeWindow = '30d'
-        draw()
-      })
+      }))
 
-      const headerBlock = Dom.el('div', { class: 'tm-files-header' },
-        Dom.el('div', {},
-          Dom.el('h2', { class: 'tm-page-h' }, headline),
-          Dom.el('p', { class: 'tm-page-sub' }, `${W.sub} Repo ${ctx.data.caseName}.`)),
-        Dom.el('div', { class: 'tm-pill-row', role: 'group', 'aria-label': 'Time window' }, allBtn, d30Btn))
-
-      const bannerNode = report.signalsMissing.length > 0
-        ? Dom.el('div', { class: 'tm-banner', role: 'status' },
-          `Not enough signal data for: ${report.signalsMissing.join(', ')}.`)
-        : null
-
-      const kpiStrip = Dom.el('div', { class: 'tm-kpi-row tm-files-kpis' },
-        Dom.el('div', { class: 'tm-kpi' },
-          Dom.el('span', { class: 'tm-kpi-val' }, top ? String(top.troubleEvents) : '0'),
-          Dom.el('span', { class: 'tm-kpi-lbl' }, 'trouble events, top file')),
-        Dom.el('div', { class: 'tm-kpi' },
-          Dom.el('span', { class: 'tm-kpi-val' }, top ? String(top.touches) : '0'),
-          Dom.el('span', { class: 'tm-kpi-lbl' }, 'touches of the top file')),
-        Dom.el('div', { class: 'tm-kpi' },
-          Dom.el('span', { class: 'tm-kpi-val' }, top ? top.perTouch.toFixed(2) : '0.00'),
-          Dom.el('span', { class: 'tm-kpi-lbl' }, 'trouble per touch, top file')),
-        Dom.el('div', { class: 'tm-kpi' },
-          Dom.el('span', { class: 'tm-kpi-val' }, `${reliable.length} of ${files.length}`),
-          Dom.el('span', { class: 'tm-kpi-lbl' }, 'files rated reliable')))
-
-      if (files.length === 0) {
-        body.appendChild(headerBlock)
-        if (bannerNode) body.appendChild(bannerNode)
-        body.appendChild(kpiStrip)
-        body.appendChild(Dom.el('p', { class: 'tm-pop-note' }, W.clickHint))
-        body.appendChild(Dom.el('p', { class: 'tm-empty-note' }, W.emptyRanked))
-        return
-      }
-
-      const activeFile = files.find((f) => f.path === selectedPath) ?? files[0]
-      selectedPath = activeFile.path
-      const maxPerTouch = Math.max(...files.map((f) => f.perTouch), 0.01)
-
-      const tbody = Dom.el('tbody', {})
-      for (const file of files) {
-        const dotCls = file.lowConfidence
-          ? ''
-          : file.perTouch >= 0.4 ? 'tm-dot bad' : file.perTouch >= 0.2 ? 'tm-dot warn' : ''
-        const sharePct = Math.min(100, Math.round((file.perTouch / maxPerTouch) * 100))
-        const row = Dom.el('tr', {
-          class: file.path === activeFile.path ? 'tm-file-row selected' : 'tm-file-row',
-          'data-rank': file.rank === null ? '' : String(file.rank),
-        },
-          Dom.el('td', { class: file.lowConfidence ? 'tm-mono tm-muted' : 'tm-mono' },
-            ...(dotCls ? [Dom.el('span', { class: dotCls })] : []),
-            file.path),
-          Dom.el('td', { class: 'tm-mono' }, file.perTouch.toFixed(2)),
-          Dom.el('td', { class: 'tm-mono' }, String(file.troubleEvents)),
-          Dom.el('td', { class: 'tm-mono' }, String(file.touches)),
-          Dom.el('td', { class: 'tm-mono' }, String(file.sessions)),
-          Dom.el('td', {}, Dom.el('div', { class: 'tm-bar-track' },
-            Dom.el('div', { class: 'tm-bar-fill', style: `width:${sharePct}%` }))),
-          Dom.el('td', { class: file.lowConfidence ? 'tm-warn' : 'tm-good' },
-            file.lowConfidence ? W.lowConfLabel : W.reliableLabel))
-        row.addEventListener('click', () => {
-          selectedPath = file.path
+      if (ranked.length === 0) {
+        body.appendChild(EmptyState.render({
+          title: W.emptyTitle,
+          body: W.emptyBody(report.totalFiles),
+        }))
+      } else {
+        const activeFile = ranked.find((f) => f.path === selectedPath) ?? ranked[0]!
+        selectedPath = activeFile.path
+        body.appendChild(ProblemsFilesPage.rankedList(ranked, activeFile.path, avg, (path) => {
+          selectedPath = path
           draw()
-        })
-        tbody.appendChild(row)
+        }))
+        if (ranked.length < AVG_LINE_MIN_FILES) {
+          body.appendChild(Dom.el('p', { class: 'tm-files-avg-text' }, W.averageText(avg.toFixed(2))))
+        }
+        body.appendChild(ProblemsFilesPage.renderDetail(activeFile))
       }
 
-      const tableWrap = Dom.el('div', { class: 'tm-files-table-wrap' },
-        headerBlock,
-        ...(bannerNode ? [bannerNode] : []),
-        kpiStrip,
-        Dom.el('p', { class: 'tm-pop-note', style: 'margin: 0 0 10px;' }, W.clickHint),
-        Dom.el('h3', { class: 'tm-pop-title' }, 'Files, most trouble per touch first'),
-        Dom.el('table', { class: 'tm-table' },
-          Dom.el('thead', {}, Dom.el('tr', {},
-            Dom.el('th', {}, 'File'),
-            Dom.el('th', {}, 'Per touch'),
-            Dom.el('th', {}, 'Raw events'),
-            Dom.el('th', {}, 'Touches'),
-            Dom.el('th', {}, 'Sessions'),
-            Dom.el('th', {}, 'Share'),
-            Dom.el('th', {}, 'Reliability'))),
-          tbody),
-        Dom.el('p', { class: 'tm-pop-note' }, W.lowConfLegend),
-        Dom.el('div', { class: 'tm-pill-row' },
-          Dom.el('span', { class: 'tm-muted' }, Dom.el('span', { class: 'tm-dot bad' }), W.highLegend),
-          Dom.el('span', { class: 'tm-muted' }, Dom.el('span', { class: 'tm-dot warn' }), W.midLegend)))
+      if (low.length > 0) body.appendChild(ProblemsFilesPage.lowSection(low, showAllLow, () => {
+        showAllLow = true
+        draw()
+      }))
 
-      const side = ProblemsFilesPage.renderBreakdown(activeFile)
-      body.appendChild(Dom.el('div', { class: 'tm-files-layout' }, tableWrap, side))
+      body.appendChild(Dom.el('p', { class: 'tm-files-foot' }, W.footnote))
+      if (report.signalsMissing.length > 0) {
+        body.appendChild(Dom.el('p', { class: 'tm-files-foot' }, W.missing(report.signalsMissing.join(', '))))
+      }
+      body.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'evidence'))))
     }
 
     draw()
     host.appendChild(body)
   }
 
-  /** Always enforces MIN_SESSIONS = 3 and MIN_TOUCHES = 5, regardless of incoming flags. */
+  /** Always enforces MIN_TASKS = 3 and MIN_TOUCHES = 5, regardless of incoming flags. */
   private static normalizeFiles(report: HotspotReport): FileHotspot[] {
     const normalized = report.files.map((f): FileHotspot => {
-      const lowConfidence = f.lowConfidence || f.sessions < MIN_SESSIONS || f.touches < MIN_TOUCHES
+      const lowConfidence = f.lowConfidence || f.tasks < MIN_TASKS || f.touches < MIN_TOUCHES
       return { ...f, lowConfidence, rank: lowConfidence ? null : f.rank }
     })
     const reliable = normalized
@@ -164,82 +102,136 @@ export class ProblemsFilesPage {
     return [...reliable, ...low]
   }
 
-  private static renderBreakdown(file: FileHotspot): HTMLElement {
-    const b = file.breakdown
-    const maxCount = Math.max(
-      b.loops.count,
-      b.rework.count,
-      b.failedTests.count,
-      b.toolErrors.count,
-      b.corrections.count,
-      b.reverts.count,
-      1,
-    )
-
-    const rows = Dom.el('div', { class: 'tm-file-signals' })
-    for (const sig of W.signals) {
-      const entry = b[sig.key]
-      rows.appendChild(ProblemsFilesPage.signalRow(sig.label, String(entry.count), entry.count, maxCount, entry.evidence))
-    }
-    rows.appendChild(ProblemsFilesPage.signalRow('Test outcome', `last: ${b.testOutcome.last}`, 0, maxCount, b.testOutcome.evidence))
-    rows.appendChild(ProblemsFilesPage.signalRow('Edit churn', `${b.edits.churn} beyond first`, b.edits.churn, maxCount, b.edits.evidence))
-
-    return Dom.el('aside', { class: 'tm-file-breakdown tm-sticky-panel' },
-      Dom.el('h3', { class: 'tm-page-h tm-mono' }, file.path),
-      Dom.el('p', { class: 'tm-page-sub' },
-        `${file.troubleEvents} trouble events in ${file.touches} touches, across ${file.sessions} ${file.sessions === 1 ? 'session' : 'sessions'}.`),
-      Dom.el('h4', { class: 'tm-pop-title' }, W.scoreTitle),
-      rows,
-      Dom.el('p', { class: 'tm-pop-note' }, W.equalNote),
-      Dom.el('p', {}, `On this file: ${Format.duration(file.agentTimeMs)} of agent time, ${Format.count(file.tokens)} tokens.`),
-      Dom.el('p', { class: 'tm-pill-row' },
-        Dom.el('a', {
-          class: 'tm-btn-primary',
-          href: ReportRouter.link('work', 'tasks', undefined, { file: file.path }),
-        }, W.openInTasks)),
-      Dom.el('p', { class: 'tm-pop-note' }, W.footnote))
+  /** project average: sum of trouble events over sum of touches across ranked files */
+  private static average(ranked: FileHotspot[]): number {
+    const touches = ranked.reduce((n, f) => n + f.touches, 0)
+    const trouble = ranked.reduce((n, f) => n + f.troubleEvents, 0)
+    return touches === 0 ? 0 : trouble / touches
   }
 
-  private static signalRow(
-    label: string,
-    valueText: string,
-    barVal: number,
-    maxVal: number,
-    evidence: string[],
-  ): HTMLElement {
-    const evHost = Dom.el('div', { class: 'tm-signal-evidence', hidden: '' })
-    const btn = Dom.el('button', { type: 'button', class: 'tm-btn-link', 'aria-expanded': 'false' }, 'Why?')
-    btn.addEventListener('click', () => {
-      const open = evHost.attributes.hidden === undefined
-      if (open) {
-        evHost.setAttribute('hidden', '')
-        btn.setAttribute('aria-expanded', 'false')
-        return
-      }
-      Dom.clear(evHost)
-      if (evidence.length === 0) {
-        evHost.appendChild(Dom.el('span', { class: 'tm-muted' }, 'No step references recorded for this signal.'))
-      } else {
-        for (const ref of evidence) {
-          const stepId = ref.replace(/^step:/, '')
-          evHost.appendChild(Dom.el('a', {
-            class: 'tm-btn-link tm-mono',
-            href: ReportRouter.link('work', 'event', stepId),
-          }, stepId))
-        }
-      }
-      evHost.removeAttribute('hidden')
-      btn.setAttribute('aria-expanded', 'true')
-    })
+  private static ratio(file: FileHotspot, avg: number): number {
+    if (avg > 0) return file.perTouch / avg
+    return file.perTouch > 0 ? Infinity : 1
+  }
 
-    const pct = barVal > 0 ? Math.min(100, Math.round((barVal / maxVal) * 100)) : 0
-    return Dom.el('div', { class: 'tm-signal-row' },
-      Dom.el('div', { class: 'tm-pop-row' },
-        Dom.el('span', {}, label),
-        Dom.el('div', { class: 'tm-bar-track tm-signal-track' },
-          Dom.el('div', { class: 'tm-bar-fill', style: `width:${pct}%` })),
-        Dom.el('strong', { class: 'tm-mono' }, valueText),
-        btn),
-      evHost)
+  private static ratioWord(ratio: number): string {
+    if (ratio >= 2) return W.moreThanTwice
+    if (ratio > 1.2) return `${ratio.toFixed(1)}×`
+    return W.close
+  }
+
+  private static windowRow(active: HotspotWindow, onPick: (w: HotspotWindow) => void): HTMLElement {
+    const btn = (w: HotspotWindow, label: string): HTMLElement => {
+      const b = Dom.el('button', {
+        type: 'button',
+        class: active === w ? 'tm-btn-subtle active' : 'tm-btn-subtle',
+        'aria-pressed': String(active === w),
+      }, label)
+      b.addEventListener('click', () => onPick(w))
+      return b
+    }
+    return Dom.el('div', { class: 'tm-pill-row tm-files-window', role: 'group', 'aria-label': 'Time window' },
+      btn('all', W.allHistory), btn('30d', W.last30Days))
+  }
+
+  private static rankedList(
+    ranked: FileHotspot[],
+    selected: string,
+    avg: number,
+    onSelect: (path: string) => void,
+  ): HTMLElement {
+    const maxPerTouch = Math.max(...ranked.map((f) => f.perTouch), 0.01)
+    const maxK = Math.max(1, ...ranked.map((f) => ProblemsFilesPage.touchesPerTick(f.touches)))
+    const showLine = ranked.length >= AVG_LINE_MIN_FILES
+
+    const list = Dom.el('div', { class: 'tm-files-list' },
+      Dom.el('div', { class: 'tm-files-head' },
+        Dom.el('span', {}, W.colFile),
+        Dom.el('span', {}, maxK > 1 ? W.colTouchesK(maxK) : W.colTouches),
+        Dom.el('span', {}, W.colPerTouch),
+        Dom.el('span', {}, '')))
+
+    for (const file of ranked) {
+      const cells: HTMLElement[] = [
+        Dom.el('div', { class: 'tm-files-path' }, file.path),
+        ProblemsFilesPage.barcode(file),
+      ]
+      const ptChildren: HTMLElement[] = [Dom.el('span', { class: 'tm-files-pt-num' }, file.perTouch.toFixed(2))]
+      if (showLine) {
+        const pct = Math.min(100, (avg / maxPerTouch) * 100)
+        ptChildren.push(Dom.el('div', { class: 'tm-files-track' },
+          Dom.el('div', { class: 'tm-files-avg-line', style: `left:${pct}%` })))
+      }
+      cells.push(Dom.el('div', { class: 'tm-files-pt' }, ...ptChildren))
+      cells.push(Dom.el('div', { class: 'tm-muted tm-mono' }, `${file.troubleEvents} of ${file.touches}`))
+
+      const row = Dom.el('div', {
+        class: file.path === selected ? 'tm-file-row selected' : 'tm-file-row',
+        'data-rank': String(file.rank),
+      }, ...cells)
+      row.addEventListener('click', () => onSelect(file.path))
+      list.appendChild(row)
+    }
+    return list
+  }
+
+  /** one 3px tick per touch: trouble touches first, tall and --bad; then clean touches, short */
+  private static barcode(file: FileHotspot): HTMLElement {
+    const k = ProblemsFilesPage.touchesPerTick(file.touches)
+    const ticks = Math.ceil(file.touches / k)
+    const bad = Math.min(ticks, Math.round(file.troubleEvents / k))
+    const nodes: HTMLElement[] = []
+    for (let i = 0; i < ticks; i++) {
+      nodes.push(Dom.el('span', { class: i < bad ? 'tm-files-tick bad' : 'tm-files-tick clean', 'aria-hidden': 'true' }))
+    }
+    return Dom.el('div', { class: 'tm-files-barcode' }, ...nodes)
+  }
+
+  private static touchesPerTick(touches: number): number {
+    return touches > BARCODE_MAX ? Math.ceil(touches / BARCODE_MAX) : 1
+  }
+
+  private static renderDetail(file: FileHotspot): HTMLElement {
+    const b = file.breakdown
+    const tags: HTMLElement[] = []
+    for (const key of SIGNAL_KEYS) {
+      const count = b[key].count
+      if (count === 0) continue
+      tags.push(ProblemsFilesPage.tag(W.signals[key], count, key === 'corrections' || key === 'reverts' ? 'warn' : 'bad'))
+    }
+
+    return Dom.el('section', { class: 'tm-files-detail' },
+      Dom.el('h3', { class: 'tm-files-detail-h' }, file.path),
+      Dom.el('h4', { class: 'tm-pop-title' }, W.patternsTitle),
+      tags.length > 0
+        ? Dom.el('div', { class: 'tm-files-tags' }, ...tags)
+        : Dom.el('p', { class: 'tm-muted' }, W.noPatterns),
+      Dom.el('p', {}, W.onThisFile(Format.duration(file.agentTimeMs), Format.count(file.tokens))),
+      Dom.el('p', { class: 'tm-files-links' },
+        Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('problems', 'causes') }, W.openCauses),
+        Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'tasks') }, W.seeTasks)))
+  }
+
+  private static tag(label: string, count: number, dot: 'bad' | 'warn'): HTMLElement {
+    return Dom.el('span', { class: 'tm-files-tag' },
+      Dom.el('span', { class: `tm-files-dot ${dot}`, 'aria-hidden': 'true' }),
+      `${label} ${count}`)
+  }
+
+  private static lowSection(low: FileHotspot[], showAll: boolean, onMore: () => void): HTMLElement {
+    const shown = showAll ? low : low.slice(0, LOW_SHOWN)
+    const section = Dom.el('section', { class: 'tm-files-low' },
+      Dom.el('h3', { class: 'tm-files-low-title' }, W.shownTitle))
+    for (const file of shown) {
+      section.appendChild(Dom.el('div', { class: 'tm-files-low-row' },
+        Dom.el('span', { class: 'tm-files-path' }, file.path),
+        Dom.el('span', { class: 'tm-muted tm-mono' }, W.lowCounts(file.touches, file.tasks))))
+    }
+    if (!showAll && low.length > LOW_SHOWN) {
+      const more = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.moreFiles(low.length - LOW_SHOWN))
+      more.addEventListener('click', onMore)
+      section.appendChild(more)
+    }
+    return section
   }
 }

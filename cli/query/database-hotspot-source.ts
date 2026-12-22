@@ -1,7 +1,7 @@
 import type { Database } from 'bun:sqlite'
 
 import { HotspotRanker } from '../hotspots/hotspot-ranker'
-import { MIN_SESSIONS, MIN_TOUCHES, WINDOW_DAYS, type FileHotspot } from '../hotspots/hotspot-types'
+import { MIN_TASKS, MIN_TOUCHES, WINDOW_DAYS, type FileHotspot } from '../hotspots/hotspot-types'
 import { SqliteHotspotSource } from '../hotspots/sqlite-hotspot-source'
 import { EvidenceLookup } from './evidence-lookup'
 import type { HotspotSource } from './hotspot-source'
@@ -24,7 +24,7 @@ export class DatabaseHotspotSource implements HotspotSource {
       if (o.file !== undefined) files = files.filter((f) => f.path === o.file)
       const low = files.filter((f) => f.lowConfidence).length
       const notices: string[] = []
-      if (low > 0) notices.push(`${low} files have too little history to rank (needs ${MIN_SESSIONS} sessions and ${MIN_TOUCHES} touches)`)
+      if (low > 0) notices.push(`${low} files have too little history to rank (needs ${MIN_TOUCHES} touches across ${MIN_TASKS} tasks)`)
       if (source.signalsMissing().length > 0) notices.push(`not recorded yet: ${source.signalsMissing().join(', ')}`)
       return { rows: files.slice(0, o.limit).map((f) => DatabaseHotspotSource.row(db, f)), total: files.length, notices }
     } finally {

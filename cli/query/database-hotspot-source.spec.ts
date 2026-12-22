@@ -31,7 +31,7 @@ test('Q-01: ranked rows come first, low-confidence after with the notice; number
   expect(r.rows[1]!.fields.confidence).toBe('low')
   expect(r.rows[0]!.fields.per_touch).toBe(direct.files[0]!.perTouch)
   expect(r.total).toBe(2)
-  expect(r.notices).toContain('1 files have too little history to rank (needs 3 sessions and 5 touches)')
+  expect(r.notices).toContain('1 files have too little history to rank (needs 5 touches across 3 tasks)')
 })
 
 test('Q-01: each row has up to 5 evidence refs that are real log lines', () => {

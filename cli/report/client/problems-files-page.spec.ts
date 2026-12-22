@@ -50,43 +50,65 @@ function renderAt(hash: string, data = makeReportFixture()): FakeNode {
 }
 
 describe('ProblemsFilesPage', () => {
-  test('renders KPIs, file table, legend, and selected breakdown with Why? evidence links', () => {
-    const data = makeReportFixture()
-    const root = renderAt('#problems/files/src%2Fcart%2Fcheckout.py', data)
-    const text = root.textContent
-
-    expect(text).toContain('Most trouble per touch came from')
-    expect(text).toContain('src/cart/checkout.py')
-    expect(text).toContain('trouble events, top file')
-    expect(text).toContain('touches of the top file')
-    expect(text).toContain('trouble per touch, top file')
-    expect(text).toContain('files rated reliable')
-    expect(text).toContain('Low confidence: fewer than 3 sessions or 5 touches. Shown, not ranked.')
-    expect(text).toContain('Where the score comes from')
-    expect(text).toContain('Loops')
-    expect(text).toContain('Reworked edits')
-    expect(text).toContain('Failed tests')
-    expect(text).toContain('Tool errors')
-    expect(text).toContain('Your corrections naming it')
-    expect(text).toContain('Reverts')
-    expect(text).toContain('Test outcome')
-    expect(text).toContain('fail')
-    expect(text).toContain('Edit churn')
-    expect(text).toContain('12 beyond first')
-    expect(text).toContain('Files counts files named in tool events.')
-
-    const whyBtns = all(root, (n) => n.nodeName === 'button' && n.textContent === 'Why?')
-    expect(whyBtns.length).toBeGreaterThanOrEqual(6)
-    whyBtns[0].dispatch('click')
-    expect(all(root, (n) => n.nodeName === 'a' && (n.attributes.href ?? '').startsWith('#work/event/')).length).toBeGreaterThanOrEqual(1)
+  test('a ranked file shows its barcode: trouble touches as bad ticks, the rest clean', () => {
+    const root = renderAt('#problems/files')
+    const barcode = cls(root, 'tm-files-barcode')[0]!
+    const ticks = cls(barcode, 'tm-files-tick')
+    // checkout.py: 66 touches, 38 trouble events, one tick per touch
+    expect(ticks.length).toBe(66)
+    expect(cls(barcode, 'bad').length).toBe(38)
+    expect(cls(barcode, 'clean').length).toBe(28)
   })
 
-  test('forces file with sessions < 3 or touches < 5 to Low confidence and unranked', () => {
+  test('fewer than 10 ranked files: no average line, the average is written out', () => {
+    const root = renderAt('#problems/files')
+    expect(cls(root, 'tm-files-avg-line').length).toBe(0)
+    // 38 trouble events over 66 touches
+    expect(root.textContent).toContain('average 0.58')
+  })
+
+  test('10 or more ranked files: the average is drawn as a line in each row', () => {
+    const base = makeReportFixture()
+    const many = Array.from({ length: 10 }, (_, i) => ({ ...base.hotspots.all.files[0], path: `src/f${i}.py`, rank: i + 1 }))
+    const data = makeReportFixture({
+      hotspots: {
+        all: { ...base.hotspots.all, rankedFiles: 10, files: many },
+        d30: base.hotspots.d30,
+      },
+    })
+    const root = renderAt('#problems/files', data)
+    expect(cls(root, 'tm-files-avg-line').length).toBe(10)
+    expect(root.textContent).not.toContain('average 0.58')
+  })
+
+  test('the headline names the top file', () => {
+    const root = renderAt('#problems/files')
+    expect(root.textContent).toContain('src/cart/checkout.py had 0.58 trouble events per touch')
+    expect(root.textContent).toContain('the project average of 0.58.')
+  })
+
+  test('no ranked file: the empty state says so and the plain list follows', () => {
+    const base = makeReportFixture()
+    const unranked = base.hotspots.all.files.map((f) => ({ ...f, lowConfidence: true, rank: null }))
+    const data = makeReportFixture({
+      hotspots: {
+        all: { ...base.hotspots.all, rankedFiles: 0, files: unranked },
+        d30: { ...base.hotspots.d30, rankedFiles: 0, files: unranked },
+      },
+    })
+    const root = renderAt('#problems/files', data)
+    expect(root.textContent).toContain('No file is ranked yet.')
+    expect(root.textContent).toContain('The 2 files you touched are listed below with their counts.')
+    expect(cls(root, 'tm-files-low-row').length).toBe(2)
+  })
+
+  test('files with tasks < 3 or touches < 5 are shown, not ranked', () => {
     const base = makeReportFixture()
     const mislabeled = {
       ...base.hotspots.all.files[0],
       path: 'src/pricing/coupons.py',
       sessions: 2,
+      tasks: 2,
       touches: 46,
       troubleEvents: 19,
       perTouch: 19 / 46,
@@ -97,6 +119,7 @@ describe('ProblemsFilesPage', () => {
       ...base.hotspots.all.files[0],
       path: 'src/tiny.py',
       sessions: 4,
+      tasks: 4,
       touches: 4,
       troubleEvents: 3,
       perTouch: 0.75,
@@ -105,19 +128,17 @@ describe('ProblemsFilesPage', () => {
     }
     const data = makeReportFixture({
       hotspots: {
-        all: { ...base.hotspots.all, totalFiles: 2, rankedFiles: 2, files: [mislabeled, lowTouches] },
-        d30: { ...base.hotspots.d30, totalFiles: 2, rankedFiles: 2, files: [mislabeled, lowTouches] },
+        all: { ...base.hotspots.all, totalFiles: 2, rankedFiles: 0, files: [mislabeled, lowTouches] },
+        d30: { ...base.hotspots.d30, totalFiles: 2, rankedFiles: 0, files: [mislabeled, lowTouches] },
       },
     })
     const root = renderAt('#problems/files', data)
-    expect(root.textContent).toContain('No file has enough history to rank yet.')
-    expect(root.textContent).toContain('0 of 2')
-    const rows = cls(root, 'tm-file-row')
-    expect(rows.length).toBe(2)
-    for (const row of rows) {
-      expect(row.textContent).toContain('Low confidence')
-      expect(row.attributes['data-rank']).toBe('')
-    }
+    expect(root.textContent).toContain('No file is ranked yet.')
+    expect(root.textContent).toContain('src/pricing/coupons.py')
+    expect(root.textContent).toContain('46 touches, 2 tasks')
+    expect(root.textContent).toContain('4 touches, 4 tasks')
+    expect(cls(root, 'tm-files-low-row').length).toBe(2)
+    expect(cls(root, 'tm-file-row').length).toBe(0)
   })
 
   test('switches between All history and Last 30 days windows', () => {
@@ -137,7 +158,7 @@ describe('ProblemsFilesPage', () => {
     expect(root.textContent).toContain('src/recent-only.py')
   })
 
-  test('shows missing signals notice when signalsMissing is populated', () => {
+  test('footnote lists signalsMissing', () => {
     const base = makeReportFixture()
     const data = makeReportFixture({
       hotspots: {
@@ -147,6 +168,7 @@ describe('ProblemsFilesPage', () => {
     })
     const root = renderAt('#problems/files', data)
     expect(root.textContent).toContain('Not enough signal data for: corrections.')
+    expect(root.textContent).toContain('Files counts files named in tool events. It does not read your code.')
   })
 
   test('escapes hostile HTML in file path', () => {

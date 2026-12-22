@@ -4,6 +4,7 @@ import type { ProcessEvent } from '../../../hooks/process/event'
 import { OldTabScan } from '../../evidence/old-tab-scan'
 import { makeReportFixture } from '../fixtures/report-fixture'
 import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
+import { DEFAULT_CONFIG, type ProcessConfig } from '../../../hooks/process/config'
 import { CompareCostPage } from './compare-cost-page'
 import { DefaultPages } from './default-pages'
 import { ReportShell } from './report-shell'
@@ -37,12 +38,14 @@ function ev(overrides: Partial<ProcessEvent> & { id: string; ts: number }): Proc
   }
 }
 
+const at = (day: number, hour = 10): number => new Date(2026, 11, day, hour).getTime()
+
+/** three calendar days, day 2 empty */
 function makeCostEvents(): ProcessEvent[] {
-  const t0 = 1_700_000_000_000
   return [
-    ev({ id: 'c1', ts: t0, stage: 'Explore', event_type: 'model_turn', raw_tool: '', actor: { kind: 'main', model: 'claude-opus-5-5', agent_type: 'main' }, duration_ms: 60_000, tokens: { input: 100, output: 50_000, cache_read: 0, cache_write: 0 } }),
-    ev({ id: 'c2', ts: t0 + 1, stage: 'Build', event_type: 'tool_call', raw_tool: 'Edit', actor: { kind: 'main', model: 'claude-sonnet-5-5', agent_type: 'implementer' }, duration_ms: 30_000, tokens: { input: 100, output: 20_000, cache_read: 0, cache_write: 0 } }),
-    ev({ id: 'c3', ts: t0 + 2, stage: 'Test', event_type: 'tool_call', raw_tool: 'Bash', command_head: 'bun', command_sub: 'test', actor: { kind: 'agent', model: 'claude-haiku-5-5', agent_type: 'verifier' }, duration_ms: 10_000, tokens: { input: 100, output: 5_000, cache_read: 0, cache_write: 0 } }),
+    ev({ id: 'c1', ts: at(1), stage: 'Explore', event_type: 'model_turn', raw_tool: '', actor: { kind: 'main', model: 'claude-opus-5-5', agent_type: 'main' }, duration_ms: 60_000, tokens: { input: 100, output: 50_000, cache_read: 0, cache_write: 0 } }),
+    ev({ id: 'c2', ts: at(1, 12), stage: 'Build', event_type: 'tool_call', raw_tool: 'Edit', actor: { kind: 'main', model: 'claude-sonnet-5-5', agent_type: 'implementer' }, duration_ms: 30_000, tokens: { input: 100, output: 20_000, cache_read: 0, cache_write: 0 } }),
+    ev({ id: 'c3', ts: at(3), stage: 'Test', event_type: 'tool_call', raw_tool: 'Bash', command_head: 'bun', command_sub: 'test', actor: { kind: 'agent', model: 'claude-haiku-5-5', agent_type: 'verifier' }, duration_ms: 10_000, tokens: { input: 100, output: 5_000, cache_read: 0, cache_write: 0 } }),
   ]
 }
 
@@ -81,86 +84,32 @@ afterEach(() => {
 })
 
 describe('CompareCostPage', () => {
-  test('renders board 21 headline, subtitle, 4 dimension tabs, headers, and longest-first sorting', () => {
+  test('renders an SVG day strip with one bar group per day, the table view and the next link', () => {
     const root = renderAt('#compare/cost', { events: makeCostEvents() })
-    const text = root.textContent
-    expect(text).toContain('Where the calls, tokens and time went')
-    expect(text).toContain('Totals for the sessions and filters chosen above. Longest first.')
-    expect(text).toContain('By activity')
-    expect(text).toContain('By stage')
-    expect(text).toContain('By agent type')
-    expect(text).toContain('By model')
-    const headers = all(root, (n) => n.nodeName === 'th').map((h) => h.textContent)
-    expect(headers).toEqual(['ACTIVITY', 'CALLS', 'OUTPUT TOKENS', 'TIME', 'SHARE OF TIME'])
-
-    const rows = all(root, (n) => n.nodeName === 'tr' && n.attributes['data-ms'] !== undefined)
-    const times = rows.map((r) => Number(r.attributes['data-ms']))
-    expect(times).toEqual([60_000, 30_000, 10_000])
-    const shares = rows.map((r) => Number(r.attributes['data-share']))
-    expect(shares.reduce((a, b) => a + b, 0)).toBe(100)
+    const svg = all(root, (n) => n.nodeName === 'svg')
+    expect(svg.length).toBeGreaterThan(0)
+    const days = all(root, (n) => n.attributes.class === 'tm-cost-day')
+    expect(days.length).toBe(3)
+    expect(root.textContent).toContain('Time by day')
+    expect(root.textContent).toContain('Show as a table')
+    expect(root.textContent).toContain('Did a change help?')
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 
-  test('switching between all 4 dimension tabs updates header and sorts longest-first', () => {
+  test('the headline contains a percentage', () => {
     const root = renderAt('#compare/cost', { events: makeCostEvents() })
-
-    all(root, (n) => n.attributes['data-control'] === 'cost:stage')[0].dispatch('click')
-    expect(all(root, (n) => n.nodeName === 'th')[0].textContent).toBe('STAGE')
-    expect(all(root, (n) => n.nodeName === 'tr' && n.attributes['data-ms'] !== undefined).map((r) => r.children[0].textContent)).toEqual(['Explore', 'Build', 'Test'])
-
-    all(root, (n) => n.attributes['data-control'] === 'cost:agent_type')[0].dispatch('click')
-    expect(all(root, (n) => n.nodeName === 'th')[0].textContent).toBe('AGENT TYPE')
-    expect(all(root, (n) => n.nodeName === 'tr' && n.attributes['data-ms'] !== undefined).map((r) => r.children[0].textContent)).toEqual(['main', 'implementer', 'verifier'])
-
-    all(root, (n) => n.attributes['data-control'] === 'cost:model')[0].dispatch('click')
-    expect(all(root, (n) => n.nodeName === 'th')[0].textContent).toBe('MODEL')
-    expect(all(root, (n) => n.nodeName === 'tr' && n.attributes['data-ms'] !== undefined).map((r) => r.children[0].textContent)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'])
+    const headline = all(root, (n) => n.attributes.class === 'tm-answer-h')[0]
+    expect(headline.textContent).toContain('%')
+    expect(headline.textContent).toContain('Thinking took')
   })
 
-  test('zero total duration renders 0% share with no NaN%', () => {
-    const events = [ev({ id: 'z1', ts: 1, duration_ms: 0 })]
-    const root = renderAt('#compare/cost', { events })
-    expect(root.textContent).toContain('0%')
-    expect(root.textContent).not.toContain('NaN%')
+  test('with no cost mode there is no Costly steps list, and the page still renders', () => {
+    const root = renderAt('#compare/cost', { events: makeCostEvents() })
+    expect(root.textContent).not.toContain('Costly steps')
+    expect(all(root, (n) => n.attributes.class === 'tm-answer-h').length).toBe(1)
   })
 
-  test('By model hides zero-usage unknown and synthetic rows when a named model exists', () => {
-    const events = [
-      ev({ id: 'm1', ts: 1, event_type: 'model_turn', raw_tool: '', actor: { kind: 'main', model: 'claude-sonnet-5-5' }, duration_ms: 10_000, tokens: { input: 50, output: 1000, cache_read: 0, cache_write: 0 } }),
-      ev({ id: 'm2', ts: 2, event_type: 'tool_call', raw_tool: 'Read', actor: { kind: 'main' }, duration_ms: 0 }),
-      ev({ id: 'm3', ts: 3, event_type: 'model_turn', raw_tool: '', actor: { kind: 'main', model: '<synthetic>' }, duration_ms: 0 }),
-    ]
-    const root = renderAt('#compare/cost', { events })
-    all(root, (n) => n.attributes['data-control'] === 'cost:model')[0].dispatch('click')
-    const rows = all(root, (n) => n.nodeName === 'tr' && n.attributes['data-ms'] !== undefined)
-    expect(rows.map((r) => r.children[0].textContent)).toEqual(['claude-sonnet-5-5'])
-    expect(rows.map((r) => r.attributes['data-share'])).toEqual(['100'])
-    expect(root.textContent).not.toContain('unknown')
-    expect(root.textContent).not.toContain('<synthetic>')
-    expect(root.textContent).toContain('2 events without a recorded model name are not shown as a separate row.')
-  })
-
-  test('By model labels untagged rows Not recorded when they have real usage or are the only row', () => {
-    const onlyUntagged = [ev({ id: 'u1', ts: 1, actor: { kind: 'main' }, duration_ms: 5000 })]
-    const root1 = renderAt('#compare/cost', { events: onlyUntagged })
-    all(root1, (n) => n.attributes['data-control'] === 'cost:model')[0].dispatch('click')
-    const rows1 = all(root1, (n) => n.nodeName === 'tr' && n.attributes['data-ms'] !== undefined)
-    expect(rows1.map((r) => r.children[0].textContent)).toEqual(['Not recorded'])
-    expect(root1.textContent).not.toContain('unknown')
-    expect(root1.textContent).toContain('Model names were not recorded for these events.')
-
-    const mixedWithUsage = [
-      ev({ id: 'm1', ts: 1, actor: { kind: 'main', model: 'claude-sonnet-5-5' }, duration_ms: 7000 }),
-      ev({ id: 'm2', ts: 2, actor: { kind: 'main' }, duration_ms: 3000 }),
-    ]
-    const root2 = renderAt('#compare/cost', { events: mixedWithUsage })
-    all(root2, (n) => n.attributes['data-control'] === 'cost:model')[0].dispatch('click')
-    const rows2 = all(root2, (n) => n.nodeName === 'tr' && n.attributes['data-ms'] !== undefined)
-    expect(rows2.map((r) => r.children[0].textContent)).toEqual(['claude-sonnet-5-5', 'Not recorded'])
-    expect(root2.textContent).not.toContain('unknown')
-  })
-
-  test('shows clean empty state when zero events match filters', () => {
+  test('no events gives the designed empty state', () => {
     const host = (g.document as FakeDocument).createElement('div')
     const data = makeReportFixture({ events: makeCostEvents() })
     CompareCostPage.render(host as unknown as HTMLElement, {
@@ -171,18 +120,84 @@ describe('CompareCostPage', () => {
       navigate() {},
       rerender() {},
     })
-    expect(host.textContent).toContain('No events match these filters.')
+    expect(host.textContent).toContain('No sessions in this range.')
   })
 
-  test('renders hostile HTML in model, stage, and agent_type as literal text only', () => {
+  test('switching the By control re-sorts the ranked list, longest first', () => {
+    const root = renderAt('#compare/cost', { events: makeCostEvents() })
+    all(root, (n) => n.attributes['data-control'] === 'cost-by:stage')[0].dispatch('click')
+    const rows = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-cost-row'))
+    expect(rows.map((r) => r.children[0].textContent)).toEqual(['Explore', 'Build', 'Test'])
+  })
+
+  test('zero total time renders 0% with no NaN%', () => {
+    const root = renderAt('#compare/cost', { events: [ev({ id: 'z1', ts: at(1), duration_ms: 0 })] })
+    expect(root.textContent).not.toContain('NaN%')
+    expect(root.textContent).toContain('0%')
+  })
+
+  test('renders hostile HTML in stage, agent type and model as literal text only', () => {
     const hostile = '<script>alert(1)</script><img src=x onerror=alert(1)>'
-    const events = [ev({ id: 'h1', ts: 1, stage: hostile, actor: { kind: 'main', model: hostile, agent_type: hostile }, duration_ms: 5000 })]
+    const events = [ev({ id: 'h1', ts: at(1), stage: hostile, actor: { kind: 'main', model: hostile, agent_type: hostile }, duration_ms: 5000 })]
     const root = renderAt('#compare/cost', { events })
-    for (const dim of ['stage', 'agent_type', 'model']) {
-      all(root, (n) => n.attributes['data-control'] === `cost:${dim}`)[0].dispatch('click')
+    for (const by of ['stage', 'agent', 'model']) {
+      all(root, (n) => n.attributes['data-control'] === `cost-by:${by}`)[0].dispatch('click')
       expect(all(root, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
       expect(all(root, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
       expect(root.textContent).toContain(hostile)
     }
+  })
+
+  test('By model hides zero-usage unknown and synthetic rows when a named model exists', () => {
+    const events = [
+      ev({ id: 'm1', ts: at(1), event_type: 'model_turn', raw_tool: '', actor: { kind: 'main', model: 'claude-sonnet-5-5' }, duration_ms: 10_000, tokens: { input: 50, output: 1000, cache_read: 0, cache_write: 0 } }),
+      ev({ id: 'm2', ts: at(1, 11), event_type: 'tool_call', raw_tool: 'Read', actor: { kind: 'main' }, duration_ms: 0 }),
+      ev({ id: 'm3', ts: at(1, 12), event_type: 'model_turn', raw_tool: '', actor: { kind: 'main', model: '<synthetic>' }, duration_ms: 0 }),
+    ]
+    const root = renderAt('#compare/cost', { events })
+    all(root, (n) => n.attributes['data-control'] === 'cost-by:model')[0].dispatch('click')
+    const rows = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-cost-row'))
+    expect(rows.map((r) => r.children[0].textContent)).toEqual(['claude-sonnet-5-5'])
+    expect(root.textContent).not.toContain('unknown')
+    expect(root.textContent).not.toContain('<synthetic>')
+    expect(root.textContent).toContain('2 events without a recorded model name are not shown as a separate row.')
+  })
+
+  test('By model labels untagged rows Not recorded when they are the only rows', () => {
+    const root = renderAt('#compare/cost', { events: [ev({ id: 'u1', ts: at(1), actor: { kind: 'main' }, duration_ms: 5000 })] })
+    all(root, (n) => n.attributes['data-control'] === 'cost-by:model')[0].dispatch('click')
+    const rows = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-cost-row'))
+    expect(rows.map((r) => r.children[0].textContent)).toEqual(['Not recorded'])
+    expect(root.textContent).toContain('Model names were not recorded for these events.')
+  })
+
+  test('custom mapping from the report config renames activities on the page', () => {
+    const config: ProcessConfig = {
+      ...DEFAULT_CONFIG,
+      mapping: [{ tool: 'Edit', group: 'Writing code', step: 'edit' }, ...DEFAULT_CONFIG.mapping],
+    }
+    const root = renderAt('#compare/cost', { config, events: [ev({ id: 'x', ts: at(1), raw_tool: 'Edit', duration_ms: 4000 })] })
+    const names = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-cost-name')).map((n) => n.textContent)
+    expect(names).toContain('Writing code: edit')
+  })
+
+  test('below 5 finished tasks shows the real per-task number with the fewer-than-5 note', () => {
+    const events = [1, 2].flatMap((i) => [
+      ev({ id: `s${i}-e`, ts: at(1), session_id: `s${i}`, task_id: 't', raw_tool: 'Edit', tokens: { input: 0, output: 1000, cache_read: 0, cache_write: 0 } }),
+      ev({ id: `s${i}-c`, ts: at(1, 11), session_id: `s${i}`, task_id: 't', event_type: 'commit', raw_tool: '', commit_sha: 'abc' }),
+    ])
+    const root = renderAt('#compare/cost', { events })
+    expect(root.textContent).toContain('Cost per task: 1,000 output tokens (fewer than 5 finished tasks)')
+    expect(root.textContent).not.toContain('Shown from 5.')
+  })
+
+  test('5 or more finished tasks shows the cost per finished task panel', () => {
+    const events = [1, 2, 3, 4, 5].flatMap((i) => [
+      ev({ id: `f${i}-e`, ts: at(1), session_id: `f${i}`, task_id: 't', raw_tool: 'Edit', tokens: { input: 0, output: 2000, cache_read: 0, cache_write: 0 } }),
+      ev({ id: `f${i}-c`, ts: at(1, 11), session_id: `f${i}`, task_id: 't', event_type: 'commit', raw_tool: '', commit_sha: 'abc' }),
+    ])
+    const root = renderAt('#compare/cost', { events })
+    expect(root.textContent).toContain('2,000 output tokens')
+    expect(root.textContent).toContain('Based on 5 finished tasks. Shown from 5.')
   })
 })

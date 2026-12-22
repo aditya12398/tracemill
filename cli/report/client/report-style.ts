@@ -1,4 +1,14 @@
-export const REPORT_STYLE = `
+import { UI_STYLE } from './styles/ui-style'
+import { CAUSES_STYLE } from './styles/causes-style'
+import { SCORE_STYLE } from './styles/score-style'
+import { RUNS_STYLE } from './styles/runs-style'
+import { COST_STYLE } from './styles/cost-style'
+import { JUDGE_STYLE } from './styles/judge-style'
+import { FILES_STYLE } from './styles/files-style'
+import { EVIDENCE_STYLE } from './styles/evidence-style'
+import { OVERVIEW_ANSWERS_STYLE } from './styles/overview-answers-style'
+
+const BASE_STYLE = `
 .tm-app { display: flex; flex-direction: column; min-height: 100vh; background: var(--page); color: var(--ink); font: 400 14px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
 .tm-top { display: flex; flex-direction: column; background: var(--page); position: relative; z-index: 20; }
 .tm-top-brand { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 8px 32px 4px; border-bottom: 1px solid var(--hairline); }
@@ -361,3 +371,5 @@ export const REPORT_STYLE = `
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 `
+
+export const REPORT_STYLE = [BASE_STYLE, UI_STYLE, CAUSES_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_ANSWERS_STYLE].join('\n')

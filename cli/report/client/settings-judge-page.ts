@@ -1,74 +1,179 @@
 import { Dom } from '../../viewer/client/dom'
-import type { JudgeDisplayRow } from '../report-data'
+import { Format } from '../../viewer/client/format'
+import type { JudgeDisplayRow, JudgeStatusSnapshot } from '../report-data'
 import { CopyCommandBox } from './copy-command-box'
 import { HoverNote } from './hover-note'
 import type { PageContext } from './page-registry'
+import { ReportRouter } from './report-router'
+import { AnswerHeader } from './ui/answer-header'
+import { EmptyState } from './ui/empty-state'
+import { NextLink } from './ui/next-link'
+import { JUDGE_V093_WORDS } from './words/judge-v093-words'
 import { SETTINGS_WORDS } from './words/settings-words'
 
 const W = SETTINGS_WORDS.judge
+const V = JUDGE_V093_WORDS
 
-/** Read-only Settings page: AI check judge (Penpot board 22). */
+interface AnswerCounts {
+  yes: number
+  no: number
+  unsure: number
+}
+
+/** Settings · AI check: is the AI check on, and is it working? (v0.9.3, board J1). */
 export class SettingsJudgePage {
   static render(host: HTMLElement, ctx: PageContext): void {
     const judge = ctx.data.judge
     const rows = judge.rows.length > 0 ? judge.rows : W.fallbackRows
+    const off = SettingsJudgePage.isOff(judge)
+    const answers: AnswerCounts = judge.answers ?? { yes: 0, no: 0, unsure: 0 }
+    const total = answers.yes + answers.no + answers.unsure
+    const unsurePct = total > 0 ? Math.round((answers.unsure * 100) / total) : 0
+    const unsureHigh = total > 0 && answers.unsure / total > 0.15
 
-    const crumb = Dom.el('a', { class: 'tm-btn-link', href: '#overview' }, W.breadcrumb)
-    crumb.addEventListener('click', (e: Event) => {
-      e?.preventDefault?.()
-      ctx.state.set({ openMenu: 'settings' })
-      ctx.rerender()
-    })
+    const headline = off ? V.off.headline
+      : total === 0 ? V.noAnswers
+        : unsureHigh ? V.unsure(unsurePct)
+          : V.working(judge.activeLabel, total)
+    const tag = SettingsJudgePage.tag(off, total, unsureHigh)
 
+    const notice = judge.notice
+      ? [Dom.el('p', { class: 'tm-muted' }, judge.notice)]
+      : []
+    const answerBody = off
+      ? [EmptyState.render({ title: V.off.title, body: V.off.body })]
+      : [SettingsJudgePage.columns(judge, rows, answers, total, unsurePct)]
+
+    host.appendChild(Dom.el('section', {},
+      ...notice,
+      tag,
+      AnswerHeader.render({ question: V.question, headline }),
+      ...answerBody,
+      Dom.el('hr', { class: 'tm-divider' }),
+      SettingsJudgePage.changeSection(ctx),
+      Dom.el('hr', { class: 'tm-divider' }),
+      SettingsJudgePage.otherJudges(rows, judge.active),
+      NextLink.row(NextLink.render(V.nextQuestion, V.nextLabel, ReportRouter.link('problems', 'evidence')))))
+  }
+
+  private static isOff(judge: JudgeStatusSnapshot): boolean {
+    return judge.active === '' || judge.active === 'off' || judge.activeLabel === 'Off'
+  }
+
+  /** a small coloured dot plus a word, placed above the headline */
+  private static tag(off: boolean, total: number, unsureHigh: boolean): HTMLElement {
+    const kind = off ? 'node' : total === 0 ? 'node' : unsureHigh ? 'warn' : 'good'
+    const word = off ? V.tagOff : total === 0 ? V.tagNoAnswers : unsureHigh ? V.tagUnsure : V.tagWorking
+    return Dom.el('p', { class: 'tm-judge-tag' },
+      Dom.el('span', { class: `tm-judge-dot ${kind}`, 'aria-hidden': 'true' }),
+      word)
+  }
+
+  private static columns(judge: JudgeStatusSnapshot, rows: JudgeDisplayRow[], answers: AnswerCounts, total: number, unsurePct: number): HTMLElement {
+    const left = Dom.el('div', { class: 'tm-judge-col' },
+      ...(total > 0 ? SettingsJudgePage.answersBlock(answers, total, unsurePct) : []),
+      ...SettingsJudgePage.agreementBlock(judge, rows),
+      Dom.el('h3', {}, V.tokensHeading),
+      Dom.el('p', { class: 'tm-judge-value' }, Format.tokens(judge.tokensUsed)))
+    const right = total > 0 ? SettingsJudgePage.grid(answers, total) : null
+    return Dom.el('div', { class: 'tm-judge-cols' }, left, ...(right ? [right] : []))
+  }
+
+  private static answersBlock(answers: AnswerCounts, total: number, unsurePct: number): HTMLElement[] {
+    const seg = (n: number, kind: string): HTMLElement =>
+      Dom.el('span', { class: `tm-judge-seg ${kind}`, style: `width: ${((n * 100) / total).toFixed(2)}%` })
+    const segments = ([[answers.yes, 'yes'], [answers.no, 'no'], [answers.unsure, 'unsure']] as [number, string][])
+      .filter(([n]) => n > 0)
+      .map(([n, kind]) => seg(n, kind))
+    return [
+      Dom.el('h3', {}, V.answersHeading),
+      Dom.el('div', { class: 'tm-judge-bar', 'aria-hidden': 'true' }, ...segments),
+      Dom.el('p', {}, V.answersTotal(answers.yes, answers.no, answers.unsure, unsurePct)),
+      Dom.el('p', { class: 'tm-muted' }, V.answersNote),
+    ]
+  }
+
+  private static agreementBlock(judge: JudgeStatusSnapshot, rows: JudgeDisplayRow[]): HTMLElement[] {
+    const active = rows.find((r) => r.id === judge.active)
+    if (!active) return []
+    const tested = active.testedRight !== null && active.testedOf !== null
+    const body = tested
+      ? [
+        Dom.el('p', { class: 'tm-judge-value' }, `${active.testedRight} of ${active.testedOf}`),
+        (active.testedRight as number) >= V.passAt
+          ? Dom.el('p', { class: 'tm-good' }, V.agreePass)
+          : Dom.el('p', { class: 'tm-bad' }, V.agreeBelow),
+      ]
+      : [Dom.el('p', { class: 'tm-muted' }, V.notTested)]
+    return [Dom.el('h3', {}, V.agreeHeading), ...body]
+  }
+
+  private static grid(answers: AnswerCounts, total: number): HTMLElement {
+    const k = Math.max(1, Math.ceil(total / 400))
+    const dots = Math.ceil(total / k)
+    const yesDots = Math.round(answers.yes / k)
+    const noDots = Math.round(answers.no / k)
+    const perRow = 23
+    const pitch = 20
+    const radius = 6
+    const width = perRow * pitch - 8
+    const height = Math.ceil(dots / perRow) * pitch - 8
+
+    const circles: SVGElement[] = []
+    for (let i = 0; i < dots; i++) {
+      const kind = i < yesDots ? 'yes' : i < yesDots + noDots ? 'no' : 'unsure'
+      circles.push(Dom.svg('circle', {
+        cx: String((i % perRow) * pitch + radius),
+        cy: String(Math.floor(i / perRow) * pitch + radius),
+        r: String(radius),
+        class: `tm-judge-mark ${kind}`,
+      }))
+    }
+    const svg = Dom.svg('svg', {
+      class: 'tm-judge-grid',
+      width: String(width),
+      height: String(height),
+      viewBox: `0 0 ${width} ${height}`,
+      role: 'img',
+      'aria-label': V.gridLabel(total, answers.yes, answers.no, answers.unsure),
+    }, ...circles)
+
+    return Dom.el('div', { class: 'tm-judge-col' },
+      Dom.el('h3', {}, V.gridHeading),
+      Dom.el('p', { class: 'tm-muted' }, k > 1 ? V.perSteps(k) : V.perStep),
+      svg,
+      Dom.el('p', { class: 'tm-judge-legend' },
+        Dom.el('span', { class: 'tm-judge-key' }, Dom.el('span', { class: 'tm-judge-dot good', 'aria-hidden': 'true' }), `${answers.yes} ${V.legendYes}`),
+        Dom.el('span', { class: 'tm-judge-key' }, Dom.el('span', { class: 'tm-judge-dot bad', 'aria-hidden': 'true' }), `${answers.no} ${V.legendNo}`),
+        Dom.el('span', { class: 'tm-judge-key' }, Dom.el('span', { class: 'tm-judge-dot node', 'aria-hidden': 'true' }), `${answers.unsure} ${V.legendUnsure}`)))
+  }
+
+  private static changeSection(ctx: PageContext): HTMLElement {
+    const judge = ctx.data.judge
     const localStatus = judge.localFound
       ? `Local model ${judge.localFound} found on this machine — switch with /tracemill judge local`
       : W.noLocalModel
-
-    const statusLine = Dom.el('p', { class: 'tm-banner info', role: 'status' },
-      Dom.el('span', {},
-        Dom.el('strong', {}, `Using now: ${judge.activeLabel}. `),
-        localStatus, judge.answers ? ` Last build judged ${judge.answers.yes + judge.answers.no + judge.answers.unsure} steps (${judge.answers.yes} yes, ${judge.answers.no} no, ${judge.answers.unsure} unsure).` : '', judge.notice ? ` ${judge.notice}` : ''))
-
-    const thead = Dom.el('thead', {},
-      Dom.el('tr', {}, ...W.columns.map((col) => Dom.el('th', { scope: 'col' }, col))))
-
-    const tbody = Dom.el('tbody', {}, ...rows.map((row) => SettingsJudgePage.row(row, row.id === judge.active)))
-
-    const changeSection = Dom.el('section', {},
-      Dom.el('h3', {}, W.changeHeading),
+    return Dom.el('section', {},
+      Dom.el('h3', {}, V.changeHeading),
+      Dom.el('p', { class: 'tm-muted' }, localStatus),
+      Dom.el('p', { class: 'tm-muted' }, V.readOnly),
       CopyCommandBox.render(W.slashCommand),
       CopyCommandBox.render(`bun ${ctx.data.cliPath} config judge <name>`),
-      Dom.el('p', { class: 'tm-muted' }, W.changeNote),
       Dom.el('p', { class: 'tm-muted' }, W.confirmSendNote))
+  }
 
-    const whySection = Dom.el('section', {},
-      Dom.el('h3', {}, W.whyHeading),
-      Dom.el('p', { class: 'tm-muted' }, W.whyBody))
-
-    const footerRow = Dom.el('p', { class: 'tm-muted' },
-      Dom.el('strong', {}, `${W.evalToolsLink} `),
-      W.evalToolsPlanned)
-
-    host.appendChild(Dom.el('section', {},
-      Dom.el('nav', { 'aria-label': 'Breadcrumb' }, crumb),
-      Dom.el('h2', { class: 'tm-page-h' }, W.heading),
-      Dom.el('p', { class: 'tm-page-sub' }, W.subtitle),
-      statusLine,
-      Dom.el('table', { class: 'tm-table' }, thead, tbody),
-      Dom.el('hr', { class: 'tm-divider' }),
-      changeSection,
-      Dom.el('hr', { class: 'tm-divider' }),
-      whySection,
-      footerRow))
+  private static otherJudges(rows: JudgeDisplayRow[], active: string): HTMLElement {
+    const thead = Dom.el('thead', {},
+      Dom.el('tr', {}, ...W.columns.map((col) => Dom.el('th', { scope: 'col' }, col))))
+    const tbody = Dom.el('tbody', {}, ...rows.map((row) => SettingsJudgePage.row(row, row.id === active)))
+    return Dom.el('section', {},
+      Dom.el('h3', {}, V.otherHeading),
+      Dom.el('table', { class: 'tm-table tm-judge-table' }, thead, tbody))
   }
 
   private static row(row: JudgeDisplayRow, selected: boolean): HTMLElement {
-    const marker = Dom.el('span', {
-      class: selected ? 'tm-dot accent' : 'tm-dot',
-      'aria-hidden': 'true',
-    }, '')
     const judgeCell = Dom.el('td', {},
-      Dom.el('div', {}, marker, Dom.el('strong', {}, row.name)),
+      Dom.el('div', {}, Dom.el('strong', selected ? { class: 'tm-judge-active' } : {}, row.name)),
       Dom.el('div', { class: 'tm-muted' }, row.subtitle))
 
     const tested = row.testedRight !== null && row.testedOf !== null

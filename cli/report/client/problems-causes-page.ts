@@ -3,13 +3,22 @@ import type { FixOption } from '../../fixes/fix-option'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
 import type { FailureModeSummary } from '../report-data'
+import { AnswerHeader } from './ui/answer-header'
 import { CopyCommandBox } from './copy-command-box'
+import { EmptyState } from './ui/empty-state'
 import { HoverNote } from './hover-note'
+import { NextLink } from './ui/next-link'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
-import { PROBLEMS_WORDS } from './words/problems-words'
+import { CAUSES_V093_WORDS } from './words/causes-v093-words'
 
-const W = PROBLEMS_WORDS.causes
+const W = CAUSES_V093_WORDS
+
+const SPEND_ID = 'cost'
+const MINUTE_MS = 60_000
+const TOP_SHARE = 0.8
+const MAX_HEADLINE_PATTERNS = 3
+const MAX_EVENTS = 3
 
 const FIX_RANK_ORDER: Record<FixOption['kind'], number> = {
   tool: 0,
@@ -18,60 +27,86 @@ const FIX_RANK_ORDER: Record<FixOption['kind'], number> = {
   guard: 2,
 }
 
+type CauseMode = FailureModeSummary & { displayName: string; displayId: string }
+
 export class ProblemsCausesPage {
   static render(host: HTMLElement, ctx: PageContext): void {
     Dom.clear(host)
-    const modes = ctx.data.failureModes.map((m) => ProblemsCausesPage.normalize(m))
-    if (modes.length === 0) {
-      host.appendChild(Dom.el('div', { class: 'tm-causes-empty' },
-        Dom.el('h2', { class: 'tm-page-h' }, W.railTitle),
-        Dom.el('p', { class: 'tm-empty-note' }, W.empty)))
+    const all = ctx.data.failureModes.map((m) => ProblemsCausesPage.normalize(m))
+    const failures = all
+      .filter((m) => m.id !== SPEND_ID)
+      .sort((a, b) => b.lostMs - a.lostMs || b.count - a.count)
+    const spend = all.find((m) => m.id === SPEND_ID)
+    const sessions = new Set(ctx.events.map((e) => e.session_id)).size
+    const steps = ctx.events.length
+    const totalMs = ctx.events.reduce((sum, e) => sum + (e.duration_ms || 0), 0)
+    const nextLinks = NextLink.row(
+      NextLink.render(W.nextFilesQ, W.nextFilesLabel, ReportRouter.link('problems', 'files')),
+      NextLink.render(W.nextEvidenceQ, W.nextEvidenceLabel, ReportRouter.link('problems', 'evidence')),
+    )
+
+    if (failures.length === 0) {
+      host.appendChild(AnswerHeader.render({ question: W.question, headline: W.headlineEmpty }))
+      host.appendChild(EmptyState.render({
+        title: W.emptyTitle,
+        body: ProblemsCausesPage.fill(W.emptyBody, { sessions, steps }),
+      }))
+      if (spend) host.appendChild(ProblemsCausesPage.spendSection(spend))
+      host.appendChild(nextLinks)
       return
     }
 
-    let selectedId = ctx.route.id && modes.some((m) => m.id === ctx.route.id)
+    host.appendChild(AnswerHeader.render({
+      question: W.question,
+      headline: ProblemsCausesPage.headline(failures, ctx.data.periodLabel),
+      sub: ProblemsCausesPage.fill(ProblemsCausesPage.isMeasured(failures) ? W.sub : W.subUnmeasured, { sessions }),
+    }))
+
+    const selectedId = ctx.route.id && failures.some((m) => m.displayId === ctx.route.id)
       ? ctx.route.id
-      : modes[0].id
+      : failures[0].displayId
+    const selected = failures.find((m) => m.displayId === selectedId) ?? failures[0]
 
-    const railList = Dom.el('div', { class: 'tm-causes-list', role: 'list' })
+    const list = Dom.el('div', { class: 'tm-causes-list', role: 'list' })
+    const measured = ProblemsCausesPage.isMeasured(failures)
+    const maxLost = Math.max(...failures.map((m) => m.lostMs))
+    const maxCount = Math.max(...failures.map((m) => m.count))
+    failures.forEach((m, i) => {
+      const active = m.displayId === selectedId
+      const share = measured ? m.lostMs / maxLost : (maxCount > 0 ? m.count / maxCount : 0)
+      const btn = Dom.el('button', {
+        type: 'button',
+        class: active ? 'tm-cause-item active' : 'tm-cause-item',
+        'aria-current': active ? 'true' : 'false',
+      },
+        Dom.el('span', { class: i === 0 ? 'tm-causes-dot tm-causes-dot-top' : 'tm-causes-dot' }),
+        Dom.el('span', { class: 'tm-cause-name' }, m.displayName),
+        Dom.el('span', { class: 'tm-causes-track', 'aria-hidden': 'true' },
+          Dom.el('span', {
+            class: active ? 'tm-causes-fill active' : 'tm-causes-fill',
+            style: `width:${Math.round(share * 100)}%`,
+          })),
+        Dom.el('span', { class: 'tm-mono tm-cause-min' },
+          measured ? ProblemsCausesPage.minutesLabel(m.lostMs) : ProblemsCausesPage.fill(W.timesCount, { count: m.count })))
+      btn.addEventListener('click', () => ctx.navigate(ReportRouter.link('problems', 'causes', m.displayId)))
+      list.appendChild(btn)
+    })
+
+    const rail = Dom.el('aside', { class: 'tm-causes-rail' }, list)
+    if (spend) rail.appendChild(ProblemsCausesPage.spendSection(spend))
+
     const detail = Dom.el('section', { class: 'tm-causes-detail' })
-
-    const draw = (): void => {
-      Dom.clear(railList)
-      for (const mode of modes) {
-        const active = mode.id === selectedId
-        const dotClass = mode.count >= 6 ? 'tm-dot bad' : mode.count >= 4 ? 'tm-dot warn' : 'tm-dot accent'
-        const btn = Dom.el('button', {
-          type: 'button',
-          class: active ? 'tm-cause-item active' : 'tm-cause-item',
-          'aria-current': active ? 'true' : 'false',
-        },
-          Dom.el('span', { class: dotClass }),
-          Dom.el('span', { class: 'tm-cause-name' }, mode.displayName),
-          Dom.el('span', { class: 'tm-cause-count tm-muted' }, String(mode.count)))
-        btn.addEventListener('click', () => {
-          selectedId = mode.id
-          draw()
-        })
-        railList.appendChild(btn)
-      }
-
-      const activeMode = modes.find((m) => m.id === selectedId) ?? modes[0]
-      Dom.clear(detail)
-      ProblemsCausesPage.renderDetail(detail, activeMode, ctx.data.cliPath)
-    }
-
-    draw()
-
-    const rail = Dom.el('aside', { class: 'tm-causes-rail' },
-      Dom.el('h2', { class: 'tm-page-h' }, W.railTitle),
-      Dom.el('p', { class: 'tm-page-sub' }, W.railSub),
-      railList)
+    ProblemsCausesPage.renderDetail(detail, selected, {
+      cliPath: ctx.data.cliPath,
+      totalMs,
+      totalSessions: sessions,
+    })
 
     host.appendChild(Dom.el('div', { class: 'tm-grid-2 tm-causes-layout' }, rail, detail))
+    host.appendChild(nextLinks)
   }
 
-  private static normalize(mode: FailureModeSummary): FailureModeSummary & { displayName: string; displayId: string } {
+  private static normalize(mode: FailureModeSummary): CauseMode {
     const isUnclassified = !mode.id || mode.id === 'unclassified'
     const fallbackName = isUnclassified ? W.unclassifiedName : FailureModeTaxonomy.label(mode.id)
     const displayName = mode.name.trim() ? mode.name : fallbackName
@@ -83,80 +118,118 @@ export class ProblemsCausesPage {
     }
   }
 
+  private static isMeasured(failures: CauseMode[]): boolean {
+    return failures.some((m) => m.lostMs > 0)
+  }
+
+  private static minutesLabel(ms: number): string {
+    const minutes = Math.round(ms / MINUTE_MS)
+    return minutes === 0 ? W.underMinute : `${minutes} ${W.minuteUnit}`
+  }
+
+  private static headline(failures: CauseMode[], period: string): string {
+    const top = failures[0]
+    if (!ProblemsCausesPage.isMeasured(failures)) {
+      return ProblemsCausesPage.fill(W.headlineUnmeasured, { top: top.displayName, count: top.count, period })
+    }
+    const measured = failures.filter((m) => m.lostMs > 0)
+    const totalMs = measured.reduce((sum, m) => sum + m.lostMs, 0)
+    const total = Math.round(totalMs / MINUTE_MS)
+    if (measured.length === 1) {
+      return ProblemsCausesPage.fill(W.headlineOne, { top: top.displayName, lost: total, period })
+    }
+    let covered = 0
+    let n = 0
+    for (const m of measured.slice(0, MAX_HEADLINE_PATTERNS)) {
+      covered += m.lostMs
+      n += 1
+      if (covered >= TOP_SHARE * totalMs) break
+    }
+    const lost = Math.round(covered / MINUTE_MS)
+    if (n === 1) {
+      return ProblemsCausesPage.fill(W.headlineTop, { top: top.displayName, lost, total, period })
+    }
+    return ProblemsCausesPage.fill(lost === total ? W.headlineAll : W.headlineMany, { count: n, lost, total, top: top.displayName, period })
+  }
+
+  private static spendSection(spend: CauseMode): HTMLElement {
+    return Dom.el('div', { class: 'tm-causes-spend' },
+      Dom.el('h3', { class: 'tm-pop-title' }, W.spendTitle),
+      Dom.el('div', { class: 'tm-causes-spend-row' },
+        Dom.el('span', { class: 'tm-causes-dot' }),
+        Dom.el('span', { class: 'tm-cause-name' }, spend.displayName),
+        Dom.el('span', { class: 'tm-mono' }, Format.tokens(spend.tokens)),
+        Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('compare', 'cost') }, W.openCost)))
+  }
+
   private static renderDetail(
     host: HTMLElement,
-    mode: FailureModeSummary & { displayName: string; displayId: string },
-    cliPath: string,
+    mode: CauseMode,
+    info: { cliPath: string; totalMs: number; totalSessions: number },
   ): void {
-    const dotClass = mode.count >= 6 ? 'tm-dot bad' : mode.count >= 4 ? 'tm-dot warn' : 'tm-dot accent'
-    const titleKids: (Node | string)[] = [
-      Dom.el('span', { class: dotClass }),
-      mode.displayName,
-    ]
+    const titleKids: (Node | string)[] = [mode.displayName]
     if (mode.lowConfidence) {
-      titleKids.push(' ')
-      titleKids.push(HoverNote.trigger(W.lowConfLabel, mode.handcheckNote ?? W.lowConfFallback, W.lowConfTitle))
+      titleKids.push(Dom.el('span', { class: 'tm-causes-conf' },
+        Dom.el('span', { class: 'tm-dot' }),
+        HoverNote.trigger(W.lowConfLabel, mode.handcheckNote ?? W.lowConfFallback, W.lowConfTitle)))
     }
-
     host.appendChild(Dom.el('h2', { class: 'tm-page-h tm-cause-title' }, ...titleKids))
-    host.appendChild(Dom.el('p', { class: 'tm-page-sub' }, mode.summary))
 
-    const kpis = Dom.el('div', { class: 'tm-kpi-row tm-cause-kpis' },
-      Dom.el('div', { class: 'tm-kpi' },
-        Dom.el('span', { class: 'tm-kpi-val' }, String(mode.count)),
-        Dom.el('span', { class: 'tm-kpi-lbl' }, `times, in ${mode.sessions} ${mode.sessions === 1 ? 'session' : 'sessions'}`)),
-      Dom.el('div', { class: 'tm-kpi' },
-        Dom.el('span', { class: 'tm-kpi-val' }, mode.rateLabel),
-        Dom.el('span', { class: 'tm-kpi-lbl' }, 'rate')),
-      Dom.el('div', { class: 'tm-kpi' },
-        Dom.el('span', { class: 'tm-kpi-val' }, `about ${Format.duration(mode.lostMs)}`),
-        Dom.el('span', { class: 'tm-kpi-lbl' }, 'lost')))
-    host.appendChild(kpis)
+    const lostText = mode.lostMs <= 0
+      ? W.notMeasured
+      : info.totalMs > 0
+        ? ProblemsCausesPage.fill(W.anchorLost, {
+          lost: Format.duration(mode.lostMs),
+          total: Format.duration(info.totalMs),
+          pct: Math.round((mode.lostMs / info.totalMs) * 100),
+        })
+        : ProblemsCausesPage.fill(W.anchorLostOnly, { lost: Format.duration(mode.lostMs) })
+    host.appendChild(Dom.el('div', { class: 'tm-causes-anchors' },
+      Dom.el('span', {}, lostText),
+      Dom.el('span', {}, mode.rateLabel),
+      Dom.el('span', {}, ProblemsCausesPage.fill(W.anchorSessions, {
+        count: mode.count,
+        sessions: mode.sessions,
+        total: info.totalSessions,
+      }))))
 
-    host.appendChild(Dom.el('hr', { class: 'tm-divider' }))
     host.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, W.happenedTitle))
-
-    const shown = mode.sampleEvents.slice(0, 3)
-    const evList = Dom.el('div', { class: 'tm-cause-events' })
+    const shown = mode.sampleEvents.slice(0, MAX_EVENTS)
+    const evList = Dom.el('div', { class: 'tm-causes-happened' })
     for (const ev of shown) {
       const outcomeText = typeof ev.outcome === 'string'
         ? ev.outcome
         : (ev.outcome as unknown as { status?: string } | undefined)?.status ?? 'unknown'
       const outcomeCls = outcomeText === 'ok' ? 'tm-good' : 'tm-bad'
       evList.appendChild(Dom.el('a', {
-        class: 'tm-pop-link tm-cause-ev',
+        class: 'tm-causes-ev',
         href: ReportRouter.link('work', 'event', ev.id),
       },
-        Dom.el('span', { class: 'tm-mono tm-muted' }, String(ev.time ?? '')),
-        Dom.el('strong', {}, String(ev.tool ?? '')),
-        Dom.el('span', { class: 'tm-mono' }, String(ev.target ?? '')),
+        Dom.el('span', { class: 'tm-muted' }, String(ev.time ?? '')),
+        Dom.el('span', {}, String(ev.tool ?? '')),
+        Dom.el('span', {}, String(ev.target ?? '')),
         Dom.el('span', { class: outcomeCls }, outcomeText)))
     }
     host.appendChild(evList)
     host.appendChild(Dom.el('p', { class: 'tm-pop-note' },
-      `${shown.length} of ${mode.count} shown · `,
+      `${ProblemsCausesPage.fill(W.shownNote, { shown: shown.length, count: mode.count })} · `,
       Dom.el('a', {
         class: 'tm-btn-link',
         href: ReportRouter.link('work', 'tasks', undefined, { mode: mode.displayId }),
       }, W.openInTasks)))
 
-    host.appendChild(Dom.el('hr', { class: 'tm-divider' }))
     host.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, W.whyTitle))
-
     const costText = mode.whyTokens === 0 || mode.whySource === 'rule template'
       ? W.templateCost
-      : `Recording and counting cost 0 tokens. This analysis is written by ${mode.whySource} from these ${mode.count} events, about ${Format.count(mode.whyTokens)} tokens. It is an inference, so check it against the events.`
-    host.appendChild(Dom.el('p', { class: 'tm-page-sub' }, costText))
-
-    const chain = Dom.el('div', { class: 'tm-why-chain' })
-    for (let i = 0; i < W.whySteps.length; i++) {
-      const stepText = mode.why[i] ?? 'No detail recorded.'
-      chain.appendChild(Dom.el('div', { class: 'tm-pop-row tm-why-step' },
-        Dom.el('strong', { class: i === W.whySteps.length - 1 ? 'tm-cause-step-last' : '' }, W.whySteps[i]),
-        Dom.el('span', {}, stepText)))
+      : ProblemsCausesPage.fill(W.llmCost, {
+        source: mode.whySource,
+        count: mode.count,
+        tokens: Format.count(mode.whyTokens),
+      })
+    host.appendChild(Dom.el('p', { class: 'tm-muted' }, costText))
+    for (const line of mode.why) {
+      host.appendChild(Dom.el('p', { class: 'tm-causes-why' }, line))
     }
-    host.appendChild(chain)
-
     const rerunHost = Dom.el('div', { class: 'tm-rerun-box' })
     const rerunBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.rerunLabel)
     rerunBtn.addEventListener('click', () => {
@@ -165,85 +238,68 @@ export class ProblemsCausesPage {
     })
     host.appendChild(Dom.el('div', { class: 'tm-cause-rerun' }, rerunBtn, rerunHost))
 
-    host.appendChild(Dom.el('hr', { class: 'tm-divider' }))
-    host.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, W.fixesTitle))
-
+    host.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, W.fixTitle))
     const ranked = [...mode.fixOptions].sort(
       (a, b) => FIX_RANK_ORDER[a.kind] - FIX_RANK_ORDER[b.kind] || a.rank - b.rank,
     )
-    if (ranked.length === 0) {
-      host.appendChild(Dom.el('p', { class: 'tm-empty-note' }, 'No fix options proposed for this mode yet.'))
+    const primary = ranked.find((o) => !o.planned)
+    if (!primary) {
+      host.appendChild(Dom.el('p', { class: 'tm-muted' }, W.noFix))
     } else {
-      for (const opt of ranked) {
-        host.appendChild(ProblemsCausesPage.renderFixOption(opt, cliPath))
+      host.appendChild(ProblemsCausesPage.renderPrimaryFix(primary, info.cliPath))
+    }
+    const others = ranked.filter((o) => o !== primary)
+    if (others.length > 0) {
+      host.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, W.otherTitle))
+      for (const opt of others) {
+        host.appendChild(Dom.el('div', { class: 'tm-causes-other' },
+          Dom.el('p', {}, Dom.el('strong', {}, opt.title), opt.planned ? Dom.el('span', { class: 'tm-muted' }, ` · ${W.planned}`) : ''),
+          Dom.el('p', { class: 'tm-muted' }, opt.summary)))
       }
     }
     host.appendChild(Dom.el('p', { class: 'tm-pop-note' }, W.rejectNote))
   }
 
-  private static renderFixOption(opt: FixOption, cliPath: string): HTMLElement {
+  private static renderPrimaryFix(opt: FixOption, cliPath: string): HTMLElement {
+    const kids: (Node | string)[] = [
+      Dom.el('p', { class: 'tm-mono' },
+        Dom.el('span', { class: 'tm-causes-help' }, W.helpWord),
+        `: ${opt.title}`),
+      Dom.el('p', {}, opt.summary),
+    ]
+    if (opt.kind === 'hook') {
+      const text = opt.config_text || opt.copy_text
+      if (text) kids.push(Dom.el('div', { class: 'tm-causes-copy' }, CopyCommandBox.render(text, W.copyHook)))
+    } else if (opt.kind === 'claude_md') {
+      if (opt.copy_text) kids.push(Dom.el('div', { class: 'tm-causes-copy' }, CopyCommandBox.render(opt.copy_text, W.copyLine)))
+    } else if (opt.copy_text) {
+      kids.push(Dom.el('div', { class: 'tm-causes-copy' }, CopyCommandBox.render(opt.copy_text, W.copyCommand)))
+    }
+    kids.push(
+      Dom.el('p', { class: 'tm-muted' }, `${W.costLabel}: ${opt.cost}`),
+      Dom.el('p', { class: 'tm-muted' }, opt.evidence))
+
     const cmdSlot = Dom.el('div', { class: 'tm-fix-action-cmd' })
     const showCmd = (cmd: string): void => {
       Dom.clear(cmdSlot)
       cmdSlot.appendChild(CopyCommandBox.render(cmd))
     }
-
     const actions = Dom.el('div', { class: 'tm-pill-row tm-fix-actions' })
-    const acceptBtn = Dom.el('button', { type: 'button', class: 'tm-btn-primary' }, 'Accept')
+    const acceptBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.accept)
     acceptBtn.addEventListener('click', () => showCmd(`bun ${cliPath} fix accept ${opt.id}`))
-    const editBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, 'Edit')
+    const editBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.edit)
     editBtn.addEventListener('click', () => showCmd(`bun ${cliPath} fix edit ${opt.id}`))
-    const rejectBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, 'Reject')
+    const rejectBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.reject)
     rejectBtn.addEventListener('click', () => showCmd(`bun ${cliPath} fix reject ${opt.id}`))
     actions.appendChild(acceptBtn)
     actions.appendChild(editBtn)
     actions.appendChild(rejectBtn)
+    kids.push(actions, cmdSlot)
 
-    if (opt.kind === 'guard') {
-      return Dom.el('details', { class: 'tm-details tm-fix-item', 'data-fix-kind': opt.kind },
-        Dom.el('summary', {},
-          Dom.el('span', { class: 'tm-dot good' }),
-          `Block it: ${opt.title}`,
-          ' ',
-          Dom.el('span', { class: 'tm-muted' }, `· ${W.guardMeta}`)),
-        Dom.el('p', { class: 'tm-page-sub' }, opt.summary),
-        Dom.el('p', { class: 'tm-pop-note' }, `Cost: ${opt.cost} · ${opt.evidence}`))
-    }
+    return Dom.el('article', { class: 'tm-causes-fix', 'data-fix-kind': opt.kind }, ...kids)
+  }
 
-    if (opt.kind === 'claude_md') {
-      const kids: (Node | string)[] = [
-        Dom.el('p', {}, opt.summary),
-        ...(opt.target ? [Dom.el('p', { class: 'tm-pop-note' }, `Added to ${opt.target}`)] : []),
-        ...(opt.copy_text ? [CopyCommandBox.render(opt.copy_text)] : []),
-        Dom.el('p', { class: 'tm-pop-note' }, `Cost: ${opt.cost} · ${opt.evidence}`),
-        actions,
-        cmdSlot,
-      ]
-      return Dom.el('details', { class: 'tm-details tm-fix-item', 'data-fix-kind': opt.kind },
-        Dom.el('summary', {},
-          Dom.el('span', { class: 'tm-dot warn' }),
-          `Guide Claude: ${opt.title}`,
-          ' ',
-          Dom.el('span', { class: 'tm-muted' }, `· ${W.claudeMdMeta}`)),
-        ...kids)
-    }
-
-    const badge = opt.kind === 'tool' ? W.toolBadge : W.hookBadge
-    const kids: (Node | string)[] = [
-      Dom.el('div', { class: 'tm-fix-head' },
-        Dom.el('span', { class: 'tm-dot good' }),
-        Dom.el('strong', { class: 'tm-good' }, badge),
-        ' ',
-        Dom.el('span', { class: 'tm-muted' }, W.toolMeta)),
-      Dom.el('h4', { class: 'tm-pop-title' }, opt.title),
-      Dom.el('p', {}, opt.summary),
-      ...(opt.target ? [Dom.el('p', { class: 'tm-pop-note' }, `Added to ${opt.target}`)] : []),
-      ...(opt.config_text ? [Dom.el('pre', { class: 'tm-mono tm-fix-config' }, opt.config_text)] : []),
-      ...(opt.copy_text ? [CopyCommandBox.render(opt.copy_text)] : []),
-      Dom.el('p', { class: 'tm-pop-note' }, `Cost: ${opt.cost} · ${opt.evidence}`),
-      actions,
-      cmdSlot,
-    ]
-    return Dom.el('article', { class: 'tm-fix-item tm-fix-primary', 'data-fix-kind': opt.kind }, ...kids)
+  private static fill(template: string, values: Record<string, string | number>): string {
+    return Object.entries(values).reduce((text, [key, value]) => text.split(`{${key}}`).join(String(value)), template)
   }
 }

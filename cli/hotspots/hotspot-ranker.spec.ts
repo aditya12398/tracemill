@@ -38,7 +38,7 @@ test('H-01: ranked by perTouch, ties by troubleEvents, touches, path', () => {
   expect(r.rankedFiles).toBe(5)
 })
 
-test('H-01 boundaries: 3 sessions and 5 touches rank; 2 and 5, or 3 and 4, are low confidence', () => {
+test('H-01 boundaries: 3 tasks and 5 touches rank; 2 tasks and 5, or 3 tasks and 4, are low confidence', () => {
   const src = new StubSource(merge(
     [session('a', { 'ok.ts': tally(2, 1), 'two.ts': tally(3, 3), 'four.ts': tally(2, 2) }),
      session('b', { 'ok.ts': tally(2, 1), 'two.ts': tally(2, 2), 'four.ts': tally(1, 1) }),
@@ -46,9 +46,10 @@ test('H-01 boundaries: 3 sessions and 5 touches rank; 2 and 5, or 3 and 4, are l
   ))
   const r = HotspotRanker.rank(src, 'demo', 'all', 0)
   const by = Object.fromEntries(r.files.map((f) => [f.path, f]))
-  expect(by['ok.ts']).toMatchObject({ sessions: 3, touches: 5, lowConfidence: false, rank: 1 })
-  expect(by['two.ts']).toMatchObject({ sessions: 2, touches: 5, lowConfidence: true, rank: null })
-  expect(by['four.ts']).toMatchObject({ sessions: 3, touches: 4, lowConfidence: true, rank: null })
+  // no task ids in this stub, so tasks falls back to the session count
+  expect(by['ok.ts']).toMatchObject({ sessions: 3, tasks: 3, touches: 5, lowConfidence: false, rank: 1 })
+  expect(by['two.ts']).toMatchObject({ sessions: 2, tasks: 2, touches: 5, lowConfidence: true, rank: null })
+  expect(by['four.ts']).toMatchObject({ sessions: 3, tasks: 3, touches: 4, lowConfidence: true, rank: null })
   expect(r.rankedFiles).toBe(1)
 })
 
@@ -61,6 +62,24 @@ test('low-confidence files come last by troubleEvents, with rank null', () => {
   const r = HotspotRanker.rank(src, 'demo', 'all', 0)
   expect(r.files.map((f) => f.path)).toEqual(['good.ts', 'low3.ts', 'low1.ts', 'low2.ts'])
   expect(r.files.map((f) => f.rank)).toEqual([1, null, null, null])
+})
+
+test('a file with 6 touches in 3 tasks inside 1 session is ranked', () => {
+  const fx = new HotspotFixture().add(
+    Array.from({ length: 6 }, (_, i) => ({ id: `k${i}`, ts: i + 1, session: 's1', task: `t${i % 3}`, files: ['f.ts'] })),
+  )
+  const r = HotspotRanker.rank(new SqliteHotspotSource(fx.path), 'demo', 'all', 0)
+  expect(r.files[0]).toMatchObject({ path: 'f.ts', touches: 6, sessions: 1, tasks: 3, lowConfidence: false, rank: 1 })
+  expect(r.rankedFiles).toBe(1)
+})
+
+test('a file with 6 touches in 2 tasks is not ranked', () => {
+  const fx = new HotspotFixture().add(
+    Array.from({ length: 6 }, (_, i) => ({ id: `k${i}`, ts: i + 1, session: 's1', task: `t${i % 2}`, files: ['f.ts'] })),
+  )
+  const r = HotspotRanker.rank(new SqliteHotspotSource(fx.path), 'demo', 'all', 0)
+  expect(r.files[0]).toMatchObject({ path: 'f.ts', touches: 6, tasks: 2, lowConfidence: true, rank: null })
+  expect(r.rankedFiles).toBe(0)
 })
 
 test('one session only: nothing is ranked', () => {

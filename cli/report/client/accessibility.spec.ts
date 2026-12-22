@@ -163,8 +163,18 @@ describe('report accessibility audit', () => {
     expect(truncated[0].attributes.role).toBe('status')
   })
 
-  test('MiniRadarSvg on overview and score routes carries role="img" and descriptive aria-label', () => {
-    for (const hash of ['#overview', '#score/score']) {
+  // v0.9.3: the Score page replaced its radar with meters (approved board S1); the radar stays on Overview.
+  test('Score meters carry a descriptive aria-label for every scored area', () => {
+    const root = renderAt('#score/score')
+    const meters = all(root, (n) => hasClass(n, 'tm-meter-row'))
+    expect(meters.length).toBe(6)
+    const scored = meters.filter((m) => !all(m, (n) => hasClass(n, 'tm-meter-missing')).length)
+    expect(scored.length).toBeGreaterThanOrEqual(1)
+    for (const m of scored) expect(m.attributes['aria-label'] ?? '').toMatch(/ \d+ of 100/)
+  })
+
+  test('MiniRadarSvg on the overview route carries role="img" and descriptive aria-label', () => {
+    for (const hash of ['#overview']) {
       const root = renderAt(hash)
       const radars = all(root, (n) => hasClass(n, 'tm-radar-svg'))
       expect(radars.length).toBeGreaterThanOrEqual(1)

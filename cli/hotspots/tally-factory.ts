@@ -16,6 +16,6 @@ export class TallyFactory {
   }
 
   static tally(): FileTally {
-    return { touches: 0, troubleEvents: 0, ms: 0, tokens: 0, breakdown: TallyFactory.breakdown() }
+    return { touches: 0, troubleEvents: 0, ms: 0, tokens: 0, breakdown: TallyFactory.breakdown(), taskIds: new Set() }
   }
 }
