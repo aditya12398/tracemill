@@ -187,6 +187,7 @@ CLI commands (from the plugin folder or a clone, `bun cli/main.ts <command>`; fu
 - `doctor`: check recorder health, bun, database and permissions.
 - `flags`, `proposals`, `apply`, `hotspots`, `fix`: list findings, inspect or apply rule proposals, rank trouble files, and record fix outcomes.
 - `gaps`: list mistakes that come back, work you repeat, and what goes with failed tasks.
+- `guards`: propose guard rules for a case and try each on its past sessions before anything is turned on.
 - `compare`, `export`, `import`, `import-agy`, `backfill`, `totals`: compare setups/runs, export CSV/XES, import other logs (including Antigravity `agy` CLI transcripts) or past transcripts, and print event totals.
 - `samples`, `handcheck`, `baselines`, `statuscache`: check stored steps against logs, run 30-sample detector checks, store claim baselines, and refresh the status line cache.
 

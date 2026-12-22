@@ -11,6 +11,7 @@ import { CompareCommand } from './commands/compare-command'
 import { ExportCommand } from './commands/export-command'
 import { FlagsCommand } from './commands/flags-command'
 import { GapsCommand } from './commands/gaps-command'
+import { GuardsCommand } from './commands/guards-command'
 import { ImportCommand } from './commands/import-command'
 import { ImportAgyCommand } from './commands/import-agy-command'
 import { ImportRecentCommand } from './commands/import-recent-command'
@@ -49,6 +50,7 @@ const USAGE = [
   '  bun cli/main.ts demo [--out <file>]',
   '  bun cli/main.ts flags <case> [--root <eventsRoot>]',
   '  bun cli/main.ts gaps <case> [--root <eventsRoot>] [--json]',
+  '  bun cli/main.ts guards <case> [--root <eventsRoot>] [--json]',
   '  bun cli/main.ts proposals <case> [--root <eventsRoot>]',
   '  bun cli/main.ts proposals applied <id> --on <date> [--case <case>]',
   '  bun cli/main.ts import <file> --case <name> [--root <eventsRoot>]',
@@ -190,6 +192,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'demo') return DemoCommand.run(rest, viewerEnv(rest))
   if (command === 'flags') return FlagsCommand.run(rest, viewerEnv(rest))
   if (command === 'gaps') return GapsCommand.run(rest, viewerEnv(rest))
+  if (command === 'guards') return GuardsCommand.run(rest, viewerEnv(rest))
   if (command === 'proposals') return ProposalsCommand.run(rest, viewerEnv(rest))
   if (command === 'compare') return CompareCommand.run(rest, viewerEnv(rest))
   if (command === 'import') return ImportCommand.run(rest, viewerEnv(rest))
