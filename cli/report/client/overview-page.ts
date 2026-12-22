@@ -12,6 +12,9 @@ import { OVERVIEW_V1_WORDS as V1 } from './words/overview-v1-words'
 import { WorkFlowModel, type WorkFlowData } from './work-flow-model'
 import { OverviewWords } from './words/overview-words'
 
+/** a loop under this share of the time is not what the page should lead with */
+const LOOP_LEADS_PCT = 10
+
 /** Overview landing page: one screen with the score and what to fix, the steps with the loop, and every tool call. */
 export class OverviewPage {
 
@@ -47,19 +50,25 @@ export class OverviewPage {
     return classic ? V1.testLoop : band.label.toLowerCase()
   }
 
-  /** with a big score beside it, the headline is the loop sentence; otherwise the old full headline */
+  /** with a big score beside it: the loop when it takes real time, else the step that takes the most; otherwise the old full headline */
   private static headlineText(view: OverviewViewData, ctx: PageContext, flow: WorkFlowData): string {
     const phrase = OverviewPage.loopPhrase(flow)
     const composite = ctx.data.score?.composite
-    if (phrase === null || composite === null || composite === undefined) return view.headline
+    if (composite === null || composite === undefined) return view.headline
     const share = flow.loopBand?.sharePct ?? 0
+    if (phrase === null || share < LOOP_LEADS_PCT) {
+      const agent = flow.steps.filter((s) => V1.doing[s.id] !== undefined && s.totalMs > 0)
+      const total = agent.reduce((sum, s) => sum + s.totalMs, 0)
+      const top = [...agent].sort((a, b) => b.totalMs - a.totalMs)[0]
+      return top === undefined || agent.length < 2 ? view.headline : V1.timeSentence(V1.doing[top.id]!, Math.round((top.totalMs / total) * 100))
+    }
     return share >= 50 ? V1.loopSentence(phrase) : V1.loopBiggest(phrase, Math.round(share))
   }
 
   /** big plain score, its grade, and its anchor (out of 100, against your usual); null when not scored */
   private static renderScore(ctx: PageContext, flow: WorkFlowData): HTMLElement | null {
     const score = ctx.data.score
-    if (!score || score.composite === null || OverviewPage.loopPhrase(flow) === null) return null
+    if (!score || score.composite === null) return null
     const value = Math.round(score.composite)
     const big = Dom.el('span', { class: 'tm-ov-big' }, String(value))
     const row = Dom.el('div', { class: 'tm-ov-score' }, big)

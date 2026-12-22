@@ -44,7 +44,6 @@ export const FLOW_WORDS = {
   calmCalloutDetail: 'No repeated failure loops or post-commit rework appeared in the selected sessions.',
   calmCalloutLink: 'Browse all tasks ›',
   loopBandLabel: 'The test loop',
-  loopCalloutTitle: 'Most of the time goes to one loop.',
   loopCalloutLink: 'Show the loop ›',
   fullGraphHeading: 'Full state-space transition summary',
   fullGraphIntro: 'Every observed state and transition across the selected sessions, including helper-agent handoffs. This state-space view is only shown behind this toggle.',
@@ -72,18 +71,23 @@ export const DRAWER_WORDS = {
 } as const
 
 export class FlowText {
-  static loopHeadline(hasTestLoop: boolean): string {
-    return hasTestLoop
-      ? 'Claude loses most of its time in a test, fix, test loop.'
-      : 'Work loops back before finishing.'
+  /** "most" only when it is over half of the measured time */
+  static loopHeadline(sharePct: number | null): string {
+    if (sharePct === null) return 'Work loops back before finishing.'
+    return sharePct >= 50 ? 'Claude loses most of its time in a test, fix, test loop.' : `A test, fix, test loop takes ${FlowText.pct(sharePct)} of the time.`
   }
 
-  static loopSubtitle(dominantLabel: string, dominantPct: number): string {
-    return `${dominantLabel} takes ${dominantPct}% of the time. Each failure sends Claude back to editing.`
+  static pct(share: number): string {
+    return share < 1 ? 'under 1%' : `${share}%`
+  }
+
+  static loopSubtitle(dominantLabel: string, dominantPct: number, rounds: number): string {
+    const base = `${dominantLabel} takes ${dominantPct}% of the time.`
+    return rounds > 0 ? `${base} Tests were run again after a failure ${rounds} ${rounds === 1 ? 'time' : 'times'}.` : base
   }
 
   static loopBandShare(sharePct: number): string {
-    return `${sharePct}% of the time`
+    return `${FlowText.pct(sharePct)} of the time`
   }
 
   static stepMeta(count: number, avgMs: number): string {
@@ -103,14 +107,18 @@ export class FlowText {
     return `↑ ${count} ${count === 1 ? 'time' : 'times'}`
   }
 
-  static loopCalloutDetail(loopSharePct: number, testsSharePct: number): string {
-    return `Editing, testing and fixing take ${loopSharePct}% of the time. Running tests alone takes ${testsSharePct}%.`
+  static loopCalloutTitle(sharePct: number): string {
+    return sharePct >= 50 ? 'Most of the time goes to one loop.' : `One loop takes ${FlowText.pct(sharePct)} of the time.`
+  }
+
+  static loopCalloutDetail(rounds: number): string {
+    return `A test run failed and was run again ${rounds} ${rounds === 1 ? 'time' : 'times'}. The share is the time from a failure to the next runs, until one passed.`
   }
 
   /** "keeps going back" only when most failed runs were followed straight away by another edit */
-  static failCalloutTitle(everyN: number, editBack = 0, failed = 0): string {
-    const head = `Tests fail 1 run in ${Math.max(1, everyN)}`
-    return failed > 0 && editBack * 2 >= failed ? `${head}, and Claude keeps going back to edit.` : `${head}.`
+  static failCalloutTitle(failed: number, total: number, failedThenEdited: number): string {
+    const head = `Tests fail in ${Math.round((failed / Math.max(1, total)) * 100)}% of runs`
+    return failed > 1 && failedThenEdited * 2 >= failed ? `${head}, and Claude keeps going back to edit.` : `${head}.`
   }
 
   static failCalloutDetail(failed: number, total: number, pct: number, editBack: number): string {

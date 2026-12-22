@@ -5,6 +5,7 @@ import type { ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
 import type { BenchmarkFile } from '../benchmarks/benchmark-types'
 import type { FixOption } from '../fixes/fix-option'
+import type { GuardState } from '../guards/guard-status'
 import type { HarnessData } from '../harness/harness-data'
 import type { HotspotReport } from '../hotspots/hotspot-types'
 import type { QueryAnswer } from '../query/query-types'
@@ -107,6 +108,7 @@ export interface ReportBuildInput {
   pipelineDir: string
   health?: ReportHealth
   demo?: boolean
+  guards?: GuardState[]
 }
 
 export interface ReportData {
@@ -149,6 +151,8 @@ export interface ReportData {
   contentOn: boolean
   /** all tasks of the project, finished or not */
   scopeTasks?: number
+  /** the guards switched on for this project; absent when nobody looked */
+  guards?: GuardState[]
   /** how the harness itself is doing; absent until something was measured */
   harness?: HarnessData
 }

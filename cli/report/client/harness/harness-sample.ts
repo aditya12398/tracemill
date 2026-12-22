@@ -95,7 +95,7 @@ export class HarnessSample {
         v: 1, run_id: before ? 'round-0' : 'round-9', session_id: `${before ? 'b' : 'a'}-${task}`, task_id: task,
         case: 'sample', stage, event_type: 'tool_call', raw_tool: tool, command_head: head, command_sub: sub,
         file_paths: tool === 'Bash' ? [] : ['src/app.ts'], actor: { kind: 'main', model: 'qwen3.5:9b', agent_type: 'main' },
-        intent: '', outcome: { status: ok ? 'ok' : 'error' }, tokens: { input: 0, output: 400, cache_read: 0, cache_write: 0 },
+        intent: '', outcome: { status: ok ? 'ok' : 'fail' }, tokens: { input: 0, output: 400, cache_read: 0, cache_write: 0 },
         duration_ms: 4000, commit_sha: '', source: 'live', approximate: false, ts: START + n * 5000, id: `s${before ? 'b' : 'a'}${n}`,
       } as ProcessEvent)
     }

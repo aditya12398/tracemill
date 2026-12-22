@@ -32,6 +32,10 @@ export const OVERVIEW_V1_WORDS = {
   loopBiggest(loop: string, pct: number): string {
     return `Its biggest loop is ${loop}, at ${pct}% of its time.`
   },
+  doing: { 'Reads code': 'reading code', Plans: 'planning', 'Edits code': 'editing code', 'Runs tests': 'running tests', Fixes: 'fixing after a failure', Commits: 'committing' } as Record<string, string>,
+  timeSentence(doing: string, pct: number): string {
+    return pct >= 50 ? `Most of its time goes to ${doing}.` : `Its biggest share of time goes to ${doing}, at ${pct}%.`
+  },
   loopSentence(loop: string): string {
     return `Most of its time goes to one loop: ${loop}.`
   },
@@ -59,7 +63,7 @@ export const OVERVIEW_V1_WORDS = {
     return `↺ ${count}`
   },
   loopShare(sharePct: number): string {
-    return `${sharePct}% of the agent's time.`
+    return `${sharePct < 1 ? 'under 1%' : `${sharePct}%`} of the agent's time.`
   },
   openFlow: 'Open the full flow ›',
   tableSummary: 'Show as a table',

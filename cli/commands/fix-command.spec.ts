@@ -72,6 +72,12 @@ describe('FixCommand', () => {
     expect(await files.read(PATH)).toBeNull()
   })
 
+  test('takes the choice first too, as the report prints it', async () => {
+    const { env, out } = harness(new MemoryFileStore())
+    expect(await FixCommand.run(['accept', 'loop:claude_md:1'], env)).toBe(0)
+    expect(out).toEqual(['recorded accept for loop:claude_md:1'])
+  })
+
   test('recordCommand is the copyable command; a hostile text survives the shell unchanged', async () => {
     expect(FixCommand.recordCommand('loop:guard:1', 'reject')).toBe('tracemill fix loop:guard:1 reject')
     const text = `it's "x"; rm -rf ~ \n$(echo no)`

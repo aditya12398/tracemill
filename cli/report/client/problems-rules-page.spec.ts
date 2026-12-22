@@ -50,7 +50,7 @@ function renderAt(hash: string, data = makeReportFixture()): FakeNode {
 }
 
 describe('ProblemsRulesPage', () => {
-  test('renders rules headline, built-in rules table, config footer, and experimental Guards section', () => {
+  test('renders rules headline, built-in rules table, config footer and the Guards section', () => {
     const data = makeReportFixture()
     const root = renderAt('#problems/rules', data)
     const text = root.textContent
@@ -61,9 +61,7 @@ describe('ProblemsRulesPage', () => {
     expect(text).toContain('Stop after two failures')
     expect(text).toContain('~/.claude/pipeline/process-config.json')
     expect(text).toContain('Guards')
-    expect(text).toContain('Experimental')
-    expect(text).toContain('Test edited right after it failed')
-    expect(text).toContain('Tracemill never turns one on for you.')
+    expect(text).toContain('None is on until you switch it on.')
   })
 
   test('expands rule violations at #problems/rules/test-before-commit', () => {
@@ -73,21 +71,23 @@ describe('ProblemsRulesPage', () => {
     expect(expanded.length).toBeGreaterThanOrEqual(1)
   })
 
-  test('clicking guard mode button shows CopyCommandBox and never mutates config', () => {
-    const data = makeReportFixture()
+  test('with no guard switched on it says so and shows no figures about guards', () => {
+    const data = makeReportFixture({ guards: [] })
+    const root = renderAt('#problems/rules', data)
+    expect(root.textContent).toContain('No guard is switched on for this project.')
+    expect(root.textContent).not.toMatch(/spoke up|Never wrong|Wrong in \d+|412|Fired/)
+    expect(cls(root, 'tm-guard-row')).toHaveLength(0)
+    expect(cls(root, 'tm-cmd-box')[0].textContent).toContain(`guards ${data.caseName}`)
+  })
+
+  test('a live guard shows its own mode, counts and proof, and never a button that changes a setting', () => {
+    const data = makeReportFixture({ guards: [{ id: 'read-before-edit', title: 'Read a file first', mode: 'watch', fired: 7, failed: 4, worked: 2, proof: 'none' }] })
     const beforeConfig = JSON.stringify(data.config)
     const root = renderAt('#problems/rules', data)
-
-    const blockBtns = all(root, (n) => n.nodeName === 'button' && n.textContent === 'Block' && n.attributes['data-guard-mode'] === 'block')
-    expect(blockBtns.length).toBeGreaterThanOrEqual(1)
-    blockBtns[0].dispatch('click')
-
-    const cmdBoxes = cls(root, 'tm-cmd-box')
-    expect(cmdBoxes.length).toBeGreaterThanOrEqual(1)
-    expect(cmdBoxes[0].textContent).toContain('config rules.')
-    expect(cmdBoxes[0].textContent).toContain('block')
+    const row = cls(root, 'tm-guard-row')[0].textContent
+    for (const part of ['Read a file first', 'Watching', '7 times', '4 failed, 2 worked, 1 not known', 'not tested']) expect(row).toContain(part)
+    expect(all(root, (n) => n.attributes['data-guard-mode'] !== undefined)).toHaveLength(0)
     expect(JSON.stringify(data.config)).toBe(beforeConfig)
-    expect(blockBtns[0].attributes['aria-pressed']).toBe('false')
   })
 
   test('escapes hostile HTML in custom rule name', () => {

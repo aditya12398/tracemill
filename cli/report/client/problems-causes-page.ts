@@ -306,7 +306,7 @@ export class ProblemsCausesPage {
     const acceptBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.accept)
     acceptBtn.addEventListener('click', () => showCmd(`bun ${cliPath} fix accept ${opt.id}`))
     const editBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.edit)
-    editBtn.addEventListener('click', () => showCmd(`bun ${cliPath} fix edit ${opt.id}`))
+    editBtn.addEventListener('click', () => showCmd(`bun ${cliPath} fix edit ${opt.id} --text "your wording"`))
     const rejectBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.reject)
     rejectBtn.addEventListener('click', () => showCmd(`bun ${cliPath} fix reject ${opt.id}`))
     actions.appendChild(acceptBtn)

@@ -4,7 +4,8 @@ import { Dom } from '../../viewer/client/dom'
 import { CopyCommandBox } from './copy-command-box'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
-import { PROBLEMS_WORDS, type GuardMode, type GuardSpec } from './words/problems-words'
+import type { GuardState } from '../../guards/guard-status'
+import { PROBLEMS_WORDS } from './words/problems-words'
 
 const W = PROBLEMS_WORDS.rules
 const BREACH_PREVIEW = 3
@@ -14,11 +15,7 @@ export class ProblemsRulesPage {
     Dom.clear(host)
 
     const results = Conformance.of(ctx.events, ctx.data.config)
-    const guards = W.defaultGuards
-    const totalFired = guards.reduce((n, g) => n + g.fired7d, 0)
-    const headline = `${ChecksView.sentence(results)}${totalFired > 0 ? ` Guards spoke up ${totalFired} times this week.` : ''}`
-
-    host.appendChild(Dom.el('h2', { class: 'tm-page-h' }, headline))
+    host.appendChild(Dom.el('h2', { class: 'tm-page-h' }, ChecksView.sentence(results)))
 
     host.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, 'Rules'))
     const rulesWrap = Dom.el('div', { class: 'tm-rules-list' })
@@ -30,24 +27,9 @@ export class ProblemsRulesPage {
     host.appendChild(Dom.el('p', { class: 'tm-pop-note' }, W.footer))
 
     host.appendChild(Dom.el('hr', { class: 'tm-divider' }))
-    host.appendChild(Dom.el('div', { class: 'tm-guards-head' },
-      Dom.el('h3', { class: 'tm-pop-title' }, W.guardsTitle),
-      Dom.el('span', { class: 'tm-warn' }, W.experimental)))
+    host.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, W.guardsTitle))
     host.appendChild(Dom.el('p', { class: 'tm-page-sub' }, W.guardsSub))
-
-    const tbody = Dom.el('tbody', {})
-    for (const guard of guards) {
-      tbody.appendChild(ProblemsRulesPage.renderGuardRow(guard, ctx.data.cliPath))
-    }
-    host.appendChild(Dom.el('table', { class: 'tm-table tm-guards-table' },
-      Dom.el('thead', {}, Dom.el('tr', {},
-        Dom.el('th', {}, 'Guard'),
-        Dom.el('th', {}, 'Mode'),
-        Dom.el('th', {}, 'Fired, last 7 days'),
-        Dom.el('th', {}, 'Overridden'),
-        Dom.el('th', {}, 'Checked on your logs'))),
-      tbody))
-    host.appendChild(Dom.el('p', { class: 'tm-pop-note' }, W.guardsFooter))
+    ProblemsRulesPage.renderGuards(host, ctx)
   }
 
   private static renderRuleRow(r: RuleResult, openInitially: boolean): HTMLElement {
@@ -120,40 +102,27 @@ export class ProblemsRulesPage {
       Dom.el('span', {}, b.why))
   }
 
-  /** Guard mode buttons are strictly read-only: clicking shows a CopyCommandBox and NEVER mutates config. */
-  private static renderGuardRow(guard: GuardSpec, cliPath: string): HTMLElement {
-    const cmdSlot = Dom.el('div', { class: 'tm-guard-cmd' })
-    const modes: Array<{ key: GuardMode; label: string }> = [
-      { key: 'off', label: 'Off' },
-      { key: 'warn', label: 'Warn' },
-      { key: 'block', label: 'Block' },
-    ]
-    const modeButtons = modes.map((m) => {
-      const isCurrent = guard.defaultMode === m.key
-      const btn = Dom.el('button', {
-        type: 'button',
-        class: isCurrent ? 'tm-btn-subtle active' : 'tm-btn-subtle',
-        'data-guard-mode': m.key,
-        'aria-pressed': String(isCurrent),
-      },
-        ...(isCurrent ? [Dom.el('span', { class: m.key === 'block' ? 'tm-dot bad' : 'tm-dot warn' })] : []),
-        m.label)
-      btn.addEventListener('click', () => {
-        Dom.clear(cmdSlot)
-        cmdSlot.appendChild(CopyCommandBox.render(`bun ${cliPath} config rules.${guard.id} ${m.key}`))
-      })
-      return btn
-    })
+  /** only what is really switched on and what it really did; the page never changes a setting */
+  private static renderGuards(host: HTMLElement, ctx: PageContext): void {
+    const guards = ctx.data.guards
+    if (guards === undefined || guards.length === 0) {
+      host.appendChild(Dom.el('p', {}, guards === undefined ? W.guardsUnknown : W.guardsNone))
+    } else {
+      host.appendChild(Dom.el('table', { class: 'tm-table tm-guards-table' },
+        Dom.el('thead', {}, Dom.el('tr', {}, ...W.guardsHead.map((h) => Dom.el('th', {}, h)))),
+        Dom.el('tbody', {}, ...guards.map((g) => ProblemsRulesPage.renderGuardRow(g)))))
+      host.appendChild(Dom.el('p', { class: 'tm-pop-note' }, W.guardsFooter))
+    }
+    host.appendChild(Dom.el('p', { class: 'tm-muted' }, W.guardsSee))
+    host.appendChild(CopyCommandBox.render(`bun ${ctx.data.cliPath} guards ${ctx.data.caseName}`))
+  }
 
-    const checkedCls = guard.tone === 'good' ? 'tm-good' : 'tm-muted'
-    return Dom.el('tr', { class: 'tm-guard-row', 'data-guard-id': guard.id },
-      Dom.el('td', {},
-        Dom.el('strong', {}, guard.name),
-        Dom.el('div', { class: 'tm-muted' }, guard.description),
-        cmdSlot),
-      Dom.el('td', {}, Dom.el('div', { class: 'tm-pill-row', role: 'group', 'aria-label': `${guard.name} mode` }, ...modeButtons)),
-      Dom.el('td', { class: 'tm-mono' }, String(guard.fired7d)),
-      Dom.el('td', { class: 'tm-mono' }, String(guard.overridden)),
-      Dom.el('td', { class: checkedCls }, guard.checkedNote))
+  private static renderGuardRow(g: GuardState): HTMLElement {
+    return Dom.el('tr', { class: 'tm-guard-row', 'data-guard-id': g.id },
+      Dom.el('td', {}, Dom.el('strong', {}, g.title)),
+      Dom.el('td', {}, W.guardMode[g.mode]),
+      Dom.el('td', { class: 'tm-mono' }, W.guardTimes(g.fired)),
+      Dom.el('td', { class: 'tm-mono' }, W.guardAfter(g.failed, g.worked, g.fired - g.failed - g.worked)),
+      Dom.el('td', { class: g.proof === 'proven' ? 'tm-good' : 'tm-muted' }, W.guardProof[g.proof]))
   }
 }

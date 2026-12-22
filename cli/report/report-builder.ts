@@ -305,6 +305,7 @@ export class ReportBuilder {
       contentOn: input.config.signals?.content === true,
       scopeTasks: score === null ? undefined : projectTaskCount,
       harness: ObservedHarness.of(input.events),
+      guards: input.guards,
     }
   }
 

@@ -1,18 +1,5 @@
 export type AllowedFrictionKind = 'permission_denial' | 'hook_block' | 'tool_error'
 export type FindingCategory = 'all' | 'friction' | 'rework' | 'loop' | 'off_track' | 'high_cost'
-export type GuardMode = 'off' | 'warn' | 'block'
-
-export interface GuardSpec {
-  id: string
-  name: string
-  description: string
-  defaultMode: GuardMode
-  fired7d: number
-  overridden: number
-  checkedNote: string
-  tone: 'good' | 'warn' | 'bad'
-}
-
 export const ALLOWED_FRICTION_KINDS: readonly AllowedFrictionKind[] = [
   'permission_denial',
   'hook_block',
@@ -123,63 +110,18 @@ export const PROBLEMS_WORDS = {
   rules: {
     footer: 'Turn rules off or add your own under "rules" in ~/.claude/pipeline/process-config.json',
     guardsTitle: 'Guards',
-    experimental: '● Experimental',
-    guardsSub: 'They act while Claude works. Each one starts in Warn and only a rule proven on your logs can Block.',
-    guardsFooter: 'Every block tells Claude why, so it does not retry the same call. Turn guards on or off with the command shown; Tracemill never turns one on for you.',
+    guardsSub: 'A guard is a rule that acts while Claude works. None is on until you switch it on.',
+    guardsNone: 'No guard is switched on for this project.',
+    guardsUnknown: 'This report does not say which guards are on.',
+    guardsSee: 'See the ones that fit your logs, and how each would have done:',
+    guardsHead: ['Guard', 'Mode', 'Stepped in', 'Of those', 'Proof'],
+    guardMode: { on: 'On', watch: 'Watching, changes nothing' },
+    guardTimes: (n: number): string => `${n} ${n === 1 ? 'time' : 'times'}`,
+    guardAfter: (failed: number, worked: number, other: number): string => `${failed} failed, ${worked} worked, ${other} not known`,
+    guardProof: { proven: 'proven in a test', rejected: 'a test did not show that it helps', none: 'not tested' },
+    guardsFooter: 'The counts come from your real sessions since you switched each one on.',
     builtIn: 'Built in',
     custom: 'Yours, from process-config.json',
     months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const,
-    defaultGuards: [
-      {
-        id: 'test-edited-after-fail',
-        name: 'Test edited right after it failed',
-        description: 'Fires when a test file changes before any source file after a failure.',
-        defaultMode: 'warn',
-        fired7d: 5,
-        overridden: 1,
-        checkedNote: 'Wrong in 1 of 38 cases',
-        tone: 'warn',
-      },
-      {
-        id: 'stall-25-calls',
-        name: 'No edit, commit or passing test in 25 calls',
-        description: 'Fires once the 25th call passes without progress.',
-        defaultMode: 'warn',
-        fired7d: 3,
-        overridden: 0,
-        checkedNote: 'Wrong in 2 of 21 cases',
-        tone: 'warn',
-      },
-      {
-        id: 'reanchor-after-compaction',
-        name: 'Re-anchor after compaction',
-        description: 'Runs at session start after a compaction.',
-        defaultMode: 'warn',
-        fired7d: 2,
-        overridden: 0,
-        checkedNote: 'Adds your current stage and task',
-        tone: 'warn',
-      },
-      {
-        id: 'pkill-self-match',
-        name: 'pkill -f matches its own command',
-        description: 'Stops a command that would end its own shell.',
-        defaultMode: 'block',
-        fired7d: 1,
-        overridden: 0,
-        checkedNote: 'Never wrong in 412 sessions',
-        tone: 'good',
-      },
-      {
-        id: 'git-push-no-remote',
-        name: 'git push with no remote set',
-        description: 'Stops a push that cannot reach anything.',
-        defaultMode: 'block',
-        fired7d: 0,
-        overridden: 0,
-        checkedNote: 'Never wrong in 412 sessions',
-        tone: 'good',
-      },
-    ] as readonly GuardSpec[],
   },
 } as const

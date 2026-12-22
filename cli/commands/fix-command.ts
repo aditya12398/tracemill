@@ -5,12 +5,15 @@ import type { CliEnv } from './cli-env'
 
 const USAGE = 'usage: fix <option-id> accept|edit|reject [--text "<text>"] [--note "<text>"] | fix outcomes'
 
+const DECIDES = new Set(['accept', 'edit', 'reject'])
+
 /** records the user's choice for a fix option; applies nothing */
 export class FixCommand {
   static async run(args: string[], env: CliEnv): Promise<number> {
     const a = new CliArgs(args)
     const store = new JsonlProposalOutcomeStore(env.files, `${env.pipelineDir}/proposal-outcomes.jsonl`, env.now)
-    const [first, decision] = a.positional
+    // the report prints the choice first
+    const [first, decision] = DECIDES.has(a.positional[0] ?? '') ? [a.positional[1], a.positional[0]] : a.positional
     if (first === 'outcomes' && a.positional.length === 1) {
       const outcomes = await store.list()
       if (outcomes.length === 0) env.out('no outcomes recorded')

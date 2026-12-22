@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import { AppliedFile } from '../applied-file'
 import { DemoData } from '../demo/demo-data'
+import { GuardStatus } from '../guards/guard-status'
 import { ReportBuilder } from '../report/report-builder'
 import { ReportDatabase } from '../report/report-database'
 import { CaseData } from './case-data'
@@ -79,6 +80,7 @@ export class ReportCommand {
       eventsRoot: env.eventsRoot,
       pipelineDir: env.pipelineDir,
       judgeRun: env.judgeRun,
+      guards: await GuardStatus.of(env.files, env.pipelineDir, name, env.now),
     })
     await env.files.write(path, html)
     env.out(`wrote ${path}`)

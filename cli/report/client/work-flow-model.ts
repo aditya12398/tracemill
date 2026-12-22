@@ -50,7 +50,8 @@ export interface WorkFlowData {
   subtitle: string
   steps: FlowStepSummary[]
   edges: Array<{ from: string; to: string; count: number; back: boolean }>
-  loopBand: { label: string; sharePct: number; from: string; to: string } | null
+  /** set only when a failed test run was followed by another run; sharePct is the time from the failure to the next runs, until one passes */
+  loopBand: { label: string; sharePct: number; from: string; to: string; rounds: number } | null
   callouts: FlowCallout[]
   stateSummary: {
     states: FlowStateSummaryItem[]
@@ -97,14 +98,26 @@ export class WorkFlowModel {
     const sessionOrder = new Map<string, number>()
 
     let nextSessionNum = 1
+    let loopMs = 0
+    let loopRounds = 0
+    let failedThenEdited = 0
     for (const [sessionId, sessionEvents] of bySession) {
       if (!sessionOrder.has(sessionId)) sessionOrder.set(sessionId, nextSessionNum++)
       const seq: Array<{ step: FlowStepId; event: ProcessEvent }> = []
       let afterFailedTest = false
+      // time since the failure that only counts once the tests are run again
+      let pendingMs = 0
 
       for (const e of sessionEvents) {
         const step = WorkFlowModel.classify(e, afterFailedTest)
         if (step === null) continue
+        const ms = Math.max(0, e.duration_ms)
+        if (step === 'Runs tests') {
+          if (afterFailedTest) { loopMs += pendingMs + ms; loopRounds += 1; pendingMs = 0 }
+          else pendingMs = ms
+        } else if (afterFailedTest) pendingMs += ms
+        const last = seq[seq.length - 1]
+        if (last?.step === 'Runs tests' && last.event.outcome.status === 'fail' && (step === 'Edits code' || step === 'Fixes')) failedThenEdited += 1
         if (step === 'Runs tests' && e.outcome.status === 'fail') afterFailedTest = true
         else if (step === 'Runs tests' && e.outcome.status === 'ok') afterFailedTest = false
         else if (step === 'Commits' || e.event_type === 'user_prompt') afterFailedTest = false
@@ -229,15 +242,11 @@ export class WorkFlowModel {
     }
 
     const backEdges = edges.filter((e) => e.back)
-    const loopBackEdges = backEdges.filter(
-      (e) => LOOP_BAND_STEPS.has(e.from) || LOOP_BAND_STEPS.has(e.to),
-    )
 
     let loopBand: WorkFlowData['loopBand'] = null
-    if (loopBackEdges.length > 0) {
+    if (loopRounds > 0) {
       const bandSteps = steps.filter((s) => LOOP_BAND_STEPS.has(s.id))
-      const bandMs = bandSteps.reduce((sum, s) => sum + s.totalMs, 0)
-      const sharePct = totalMsAll > 0 ? Math.round((bandMs / totalMsAll) * 100) : 0
+      const sharePct = totalMsAll > 0 ? Math.round((loopMs / totalMsAll) * 100) : 0
       const firstId = bandSteps[0]?.id ?? 'Edits code'
       const lastId = bandSteps[bandSteps.length - 1]?.id ?? 'Fixes'
       loopBand = {
@@ -245,21 +254,22 @@ export class WorkFlowModel {
         sharePct,
         from: firstId,
         to: lastId,
+        rounds: loopRounds,
       }
     }
 
-    const callouts = WorkFlowModel.buildCallouts(steps, edges, loopBand)
+    const callouts = WorkFlowModel.buildCallouts(steps, edges, loopBand, failedThenEdited)
     const hasLoops = backEdges.length > 0
-    const testsStep = steps.find((s) => s.id === 'Runs tests')
     const dominant = [...steps].sort((a, b) => b.totalMs - a.totalMs)[0]
     const headline = !hasLoops
       ? FLOW_WORDS.noLoopsHeadline
-      : FlowText.loopHeadline(loopBand !== null)
+      : FlowText.loopHeadline(loopBand?.sharePct ?? null)
     const subtitle = !hasLoops
       ? FLOW_WORDS.noLoopsSubtitle
       : FlowText.loopSubtitle(
-          testsStep && testsStep.timeShare > 0 ? 'Running tests' : (dominant?.label ?? 'Working'),
-          Math.round((testsStep && testsStep.timeShare > 0 ? testsStep.timeShare : (dominant?.timeShare ?? 0)) * 100),
+          dominant?.label ?? 'Working',
+          Math.round((dominant?.timeShare ?? 0) * 100),
+          loopBand?.rounds ?? 0,
         )
 
     return {
@@ -277,6 +287,7 @@ export class WorkFlowModel {
     steps: FlowStepSummary[],
     edges: Array<{ from: string; to: string; count: number; back: boolean }>,
     loopBand: WorkFlowData['loopBand'],
+    failedThenEdited: number,
   ): FlowCallout[] {
     const out: FlowCallout[] = []
     const testsStep = steps.find((s) => s.id === 'Runs tests')
@@ -290,20 +301,19 @@ export class WorkFlowModel {
     if (loopBand !== null) {
       out.push({
         num: out.length + 1,
-        title: FLOW_WORDS.loopCalloutTitle,
-        detail: FlowText.loopCalloutDetail(loopBand.sharePct, Math.round((testsStep?.timeShare ?? 0) * 100)),
+        title: FlowText.loopCalloutTitle(loopBand.sharePct),
+        detail: FlowText.loopCalloutDetail(loopBand.rounds),
         linkLabel: FLOW_WORDS.loopCalloutLink,
         href: '#work/tasks?filter=loop',
       })
     }
 
     if (testsStep && testsStep.failed > 0) {
-      const everyN = Math.max(1, Math.round(testsStep.count / testsStep.failed))
       const pct = Math.round((testsStep.failed / testsStep.count) * 100)
       const failIds = testsStep.failedItems.map((f) => f.id).join(',')
       out.push({
         num: out.length + 1,
-        title: FlowText.failCalloutTitle(everyN, editBack, testsStep.failed),
+        title: FlowText.failCalloutTitle(testsStep.failed, testsStep.count, failedThenEdited),
         detail: FlowText.failCalloutDetail(testsStep.failed, testsStep.count, pct, editBack),
         linkLabel: FlowText.failCalloutLink(testsStep.failed),
         href: failIds

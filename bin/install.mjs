@@ -13,7 +13,7 @@ import { TerminalQuestion } from './terminal-question.mjs';
 
 const pkg = join(dirname(fileURLToPath(import.meta.url)), '..');
 const home = process.env.CLAUDE_PROCESS_VIEW_HOME || join(homedir(), '.claude', 'pipeline-plugin');
-const parts = ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'hooks', 'cli', 'types', 'tsconfig.json', 'LICENSE', 'README.md'];
+const parts = ['.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'package.json', 'bin', 'hooks', 'cli', 'types', 'tsconfig.json', 'LICENSE', 'README.md'];
 
 const exec = (c, a, o) => spawnSync(c, a, { encoding: 'utf8', ...o });
 const say = (m) => console.log(`tracemill: ${m}`);

@@ -1,3 +1,6 @@
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
 import type { ProcessConfig } from '../../hooks/process/config'
 import { AppliedFile } from '../applied-file'
 import { InstallLog } from '../installs/install-log'
@@ -29,6 +32,16 @@ export class ApplyCommand {
     const proposal = CaseAnalysis.proposals(events, config, await CaseData.dismissed(env)).find((p) => p.id === id)
     if (proposal === undefined) {
       env.err(`no proposal ${id} in ${name}`)
+      return 1
+    }
+    const path = join(homedir(), proposal.target.slice(2))
+    const current = await env.files.read(path)
+    if (current === null) {
+      env.err(`You have no ${proposal.target} yet, and Tracemill does not make one for you. Make an empty one with: touch ${proposal.target}\nThen run this command again.`)
+      return 1
+    }
+    if (current.split(/\r?\n/).includes(`- ${text}`)) {
+      env.err(`That line is already in ${proposal.target}. Nothing written.`)
       return 1
     }
     env.out(`target: ${proposal.target}`)

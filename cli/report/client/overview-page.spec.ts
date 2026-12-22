@@ -54,7 +54,7 @@ describe('OverviewPage', () => {
     // the score is the big number with its anchor; the h2 is the loop sentence beside it
     expect(cls(root, 'tm-ov-big')[0].textContent).toBe('72')
     expect(cls(root, 'tm-ov-anchor')[0].textContent).toContain('out of 100')
-    expect(all(root, (n) => n.nodeName === 'h2')[0].textContent).toBe('Most of its time goes to one loop: test, fix, test again.')
+    expect(all(root, (n) => n.nodeName === 'h2')[0].textContent).toBe('Its biggest loop is test, fix, test again, at 12% of its time.')
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Copy for an LLM')).toHaveLength(1)
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Download .md')).toHaveLength(1)
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'CSV')).toHaveLength(1)
@@ -130,10 +130,20 @@ describe('OverviewPage v1 rework', () => {
   test('headline names the loop when the flow has a loop band, and the strip comes before the tool-call field', () => {
     const root = withLoop()
     const h2 = all(root, (n) => n.nodeName === 'h2')[0].textContent
-    expect(h2).toContain('Most of its time goes to one loop')
+    expect(h2).toContain('Its biggest loop is test, fix, test again')
     const text = serialize(root)
     expect(text.indexOf('tm-ofs-svg')).toBeGreaterThan(-1)
     expect(text.indexOf('tm-ofs-svg')).toBeLessThan(text.indexOf('tm-ocf'))
+  })
+
+  test('with no real loop the headline says where the time went, and the score still shows', () => {
+    const events = demo.events.map((e) => (e.outcome.status === 'fail' ? { ...e, outcome: { ...e.outcome, status: 'ok' as const } } : e))
+    const root = renderOverview(makeReportFixture({ events }))
+    const h2 = all(root, (n) => n.nodeName === 'h2')[0].textContent
+    expect(h2).toMatch(/^(Most of its time goes to|Its biggest share of time goes to) \w+ing/)
+    expect(h2).not.toContain('loop')
+    expect(cls(root, 'tm-ov-big')[0].textContent).toBe('72')
+    expect(serialize(root)).not.toContain('The test loop')
   })
 
   test('a loop under half the time is named with its share, never as "most"', () => {

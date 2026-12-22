@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { AppliedFile } from '../applied-file'
+import { GuardStatus } from '../guards/guard-status'
 import { ReportBuilder } from '../report/report-builder'
 import { ReportDatabase } from '../report/report-database'
 import type { ReportBuildInput } from '../report/report-data'
@@ -82,6 +83,7 @@ export class ViewCommand {
       eventsRoot: env.eventsRoot,
       pipelineDir: env.pipelineDir,
       judgeRun: env.judgeRun,
+      guards: await GuardStatus.of(env.files, env.pipelineDir, name, env.now),
     }
     await ReportExporter.writeHtml(env, path, input)
     env.out(`wrote ${path}`)

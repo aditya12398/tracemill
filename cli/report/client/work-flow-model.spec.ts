@@ -98,6 +98,46 @@ describe('WorkFlowModel', () => {
     expect(data.callouts[0].title).toBe('Work stayed on the main path.')
   })
 
+  test('the loop share is the time from a failed test run to the run that passes, not all editing and testing', () => {
+    const run = (id: number, status: 'ok' | 'fail', ms: number): ProcessEvent =>
+      makeEvent(id, { raw_tool: 'Bash', command_head: 'pytest', stage: 'Test', outcome: { status }, duration_ms: ms })
+    const edit = (id: number, ms: number): ProcessEvent => makeEvent(id, { raw_tool: 'Edit', stage: 'Build', duration_ms: ms })
+    const data = WorkFlowModel.build([edit(0, 80_000), run(1, 'fail', 5_000), edit(2, 5_000), run(3, 'ok', 5_000), edit(4, 5_000)], demo.config)
+    expect(data.loopBand).toMatchObject({ sharePct: 15, rounds: 1 })
+    expect(data.headline).toBe('A test, fix, test loop takes 15% of the time.')
+    expect(data.callouts[0].title).not.toContain('Most')
+  })
+
+  test('editing and testing with no failed run is not a loop, however often it goes back', () => {
+    const events: ProcessEvent[] = []
+    for (let i = 0; i < 6; i += 2) {
+      events.push(makeEvent(i, { raw_tool: 'Edit', stage: 'Build', duration_ms: 9_000 }))
+      events.push(makeEvent(i + 1, { raw_tool: 'Bash', command_head: 'pytest', stage: 'Test', outcome: { status: 'ok' }, duration_ms: 1_000 }))
+    }
+    const data = WorkFlowModel.build(events, demo.config)
+    expect(data.loopBand).toBeNull()
+    expect(`${data.headline} ${data.subtitle}`).not.toMatch(/failure sends|most of its time/)
+    expect(data.subtitle).toBe('Edits code takes 90% of the time.')
+  })
+
+  test('a failed run that was never run again is a failure, not a loop', () => {
+    const data = WorkFlowModel.build([
+      makeEvent(0, { raw_tool: 'Bash', command_head: 'pytest', stage: 'Test', outcome: { status: 'fail' }, duration_ms: 1_000 }),
+      makeEvent(1, { raw_tool: 'Edit', stage: 'Build', duration_ms: 9_000 }),
+      makeEvent(2, { event_type: 'commit', raw_tool: '', stage: 'Ship', commit_sha: 'a', duration_ms: 0 }),
+      makeEvent(3, { raw_tool: 'Bash', command_head: 'pytest', stage: 'Test', outcome: { status: 'ok' }, duration_ms: 1_000 }),
+    ], demo.config)
+    expect(data.loopBand).toBeNull()
+  })
+
+  test('"keeps going back to edit" counts only failed runs followed by an edit', () => {
+    const t = (id: number, status: 'ok' | 'fail'): ProcessEvent => makeEvent(id, { raw_tool: 'Bash', command_head: 'pytest', stage: 'Test', outcome: { status }, duration_ms: 1_000 })
+    const e = (id: number): ProcessEvent => makeEvent(id, { raw_tool: 'Edit', stage: 'Build', duration_ms: 1_000 })
+    const data = WorkFlowModel.build([t(0, 'ok'), e(1), t(2, 'ok'), e(3), t(4, 'fail')], demo.config)
+    const c = data.callouts.find((x) => x.href.includes('filter=failed'))!
+    expect(c.title).toBe('Tests fail in 33% of runs.')
+  })
+
   test('handles empty events without throwing and produces zero steps', () => {
     const data = WorkFlowModel.build([], demo.config)
     expect(data.steps).toEqual([])
