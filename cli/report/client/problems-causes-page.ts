@@ -202,7 +202,8 @@ export class ProblemsCausesPage {
       const outcomeText = typeof ev.outcome === 'string'
         ? ev.outcome
         : (ev.outcome as unknown as { status?: string } | undefined)?.status ?? 'unknown'
-      const outcomeCls = outcomeText === 'ok' ? 'tm-good' : 'tm-bad'
+      // same rule as Work: only a recorded failure is red; no result is muted, not a failure
+      const outcomeCls = outcomeText === 'ok' ? 'tm-good' : outcomeText === 'fail' ? 'tm-bad' : 'tm-muted'
       evList.appendChild(Dom.el('a', {
         class: 'tm-causes-ev',
         href: ReportRouter.link('work', 'event', ev.id),

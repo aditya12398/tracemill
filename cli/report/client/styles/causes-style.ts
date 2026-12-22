@@ -18,6 +18,7 @@ export const CAUSES_STYLE = `
 .tm-causes-anchors { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 14px; color: var(--muted); font-size: 14px; }
 .tm-causes-conf { margin-left: 10px; font-size: 13px; color: var(--muted); }
 .tm-causes-happened { margin: 8px 0 0; padding-left: 12px; border-left: 2px solid var(--bad); }
+.tm-causes-detail .tm-pop-title { margin-top: 26px; }
 .tm-causes-ev { display: grid; grid-template-columns: 74px 100px minmax(0, 1fr) auto; gap: 10px; padding: 3px 0; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 13px; color: var(--ink); text-decoration: none; }
 .tm-causes-ev:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tm-causes-why { margin: 6px 0; }

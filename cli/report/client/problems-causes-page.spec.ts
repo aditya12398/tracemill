@@ -229,4 +229,20 @@ describe('ProblemsCausesPage fix terminal', () => {
     btn.dispatch('click')
     expect(btn.textContent).toBe('Copied')
   })
+
+  test('an evidence step with no recorded result is muted, not painted as a failure', () => {
+    const base = makeReportFixture()
+    const mode = { ...base.failureModes[0], sampleEvents: [
+      { id: 'a', time: '09:10:00', tool: 'Bash', target: 'x', outcome: 'unknown' },
+      { id: 'b', time: '09:11:00', tool: 'Bash', target: 'y', outcome: 'fail' },
+      { id: 'c', time: '09:12:00', tool: 'Bash', target: 'z', outcome: 'ok' },
+    ] }
+    const root = renderAt('#problems/causes', makeReportFixture({ failureModes: [mode] }))
+    const rows = all(root, (n) => n.attributes.class === 'tm-causes-ev')
+    const last = (i: number): FakeNode => rows[i].children[rows[i].children.length - 1]
+    expect(rows).toHaveLength(3)
+    expect(last(0).attributes.class).toBe('tm-muted')
+    expect(last(1).attributes.class).toBe('tm-bad')
+    expect(last(2).attributes.class).toBe('tm-good')
+  })
 })
