@@ -236,17 +236,32 @@ test('a session that grew in an import without tasks (ingest, hotspots) gets its
   expect(store.tasksOfSession('s1').map((t) => t.type_tag)).toEqual(['bugfix', 'docs'])
 })
 
-test('tasks whose log was rotated away keep their stored row when the session is written again', async () => {
+test('a rules change leaves the tasks of a session alone when part of its log was rotated away, and asks once', async () => {
   const one = task({ task: 'T-1', prompt: 'fix the login bug', edits: 2, t0: 1000 })
   const two = task({ task: 'T-2', prompt: 'update the README', edits: 2, t0: 100000 })
+  const ingest = () => new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  const older = () => { const db = new Database(join(dir, 't.db')); db.run('DELETE FROM task_rules'); db.close() }
   await put([...one, ...two])
-  await indexer().index([target])
+  await ingest()
   const before = store.tasksOfSession('s1')
-  await put(two)
-  await indexer().index([target])
-  expect(store.tasksOfSession('s1')).toEqual(before)
-  expect(store.sessionRow('s1')!.started).toBe(before[0]!.started)
-  await put(two.slice(0, -1)) // part of a task is gone
-  await indexer().index([target])
-  expect(store.tasksOfSession('s1')).toEqual(before)
+  expect(before).toHaveLength(2)
+  for (const left of [two, [...one.slice(1), ...two], null]) {
+    // the log is not read again: only the rules changed
+    if (left === null) await files.remove(folderPath('s1'))
+    else await files.write(folderPath('s1'), logOf(left))
+    store.setCursor({ ...store.cursor(folderPath('s1'))!, size: await files.size(folderPath('s1')) })
+    older()
+    expect((await ingest()).tasks).toBe(0)
+    expect(store.tasksOfSession('s1')).toEqual(before)
+    expect(store.unindexedSessions()).toEqual([])
+  }
+})
+
+test('a log that was read again replaces the tasks, so new numbering leaves none twice', async () => {
+  await put(task({ task: 'T-1', prompt: 'update the README', edits: 2, t0: 100000 }))
+  const ingest = () => new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  await ingest()
+  await put([...task({ task: 'T-1', prompt: 'fix the login bug', t0: 1000 }), ...task({ task: 'T-2', prompt: 'update the README', edits: 2, t0: 100000 })])
+  await ingest()
+  expect(store.tasksOfSession('s1').map((t) => [t.task_id, t.type_tag])).toEqual([['T-1', 'bugfix'], ['T-2', 'docs']])
 })

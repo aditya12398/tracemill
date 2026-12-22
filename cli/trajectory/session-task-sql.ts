@@ -27,12 +27,16 @@ export class SessionTaskSql implements TaskStore {
     const put = this.db.prepare(`INSERT INTO task (${TASK_COLUMNS.join(', ')}) VALUES (${TASK_COLUMNS.map(() => '?').join(', ')})`)
     this.db.transaction(() => {
       putSession.run(...SESSION_COLUMNS.map((c) => session[c as keyof SessionRow]))
-      this.db.query('INSERT OR REPLACE INTO task_rules (session_id, version) VALUES (?, ?)').run(session.id, TASK_RULES)
+      this.keepTasks(session.id)
       drop.run(session.id)
       for (const t of tasks) {
         put.run(...TASK_COLUMNS.map((c) => (c === 'finished' ? (t.finished ? 1 : 0) : t[c as keyof TaskRow])) as (string | number)[])
       }
     })()
+  }
+
+  keepTasks(sessionId: string): void {
+    this.db.query('INSERT OR REPLACE INTO task_rules (session_id, version) VALUES (?, ?)').run(sessionId, TASK_RULES)
   }
 
   sessionRow(id: string): SessionRow | null {

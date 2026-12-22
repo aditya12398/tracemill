@@ -48,6 +48,10 @@ export class SessionTaskIndexer implements SessionIndexer {
 
   private async indexOne(target: IndexTarget): Promise<number> {
     const events = await this.reader.read(target.folder, target.session)
+    if (target.refresh === true && this.lostSome(target.session, events)) {
+      this.store.keepTasks(target.session)
+      return 0
+    }
     if (events.length === 0) return 0
     const mapper = ActivityMapper.shared(this.config.mapping)
     const traces = new Map<string, Trace>(TraceBuilder.build(events, 'task').map((t) => [t.id, t]))
@@ -58,13 +62,15 @@ export class SessionTaskIndexer implements SessionIndexer {
       if (trace) rows.push(this.taskRow(profile, trace.events, endings.get(profile.key) ?? 'none', mapper))
     }
     const session = await this.sessionRow(target.session, events)
-    // logs only grow, so fewer steps than stored means that part of the log was rotated away
-    const found = new Map(rows.map((r) => [r.id, r]))
-    const kept = this.store.tasksOfSession(target.session).filter((old) => (found.get(old.id)?.step_count ?? -1) < old.step_count)
-    for (const old of kept) found.set(old.id, old)
-    session.started = Math.min(session.started, ...kept.map((t) => t.started))
-    this.store.transaction(() => this.store.replaceSessionTasks(session, [...found.values()]))
+    this.store.transaction(() => this.store.replaceSessionTasks(session, rows))
     return rows.length
+  }
+
+  /** the session has tasks, and steps that its log no longer holds: written again, they would come out poorer */
+  private lostSome(session: string, events: ProcessEvent[]): boolean {
+    if (this.store.sessionRow(session) === null) return false
+    const have = new Set(events.map((e) => e.id))
+    return this.store.stepsBySession(session).some((s) => !have.has(s.id))
   }
 
   private taskRow(profile: TaskProfile, events: ProcessEvent[], outcome: TaskRow['outcome'], mapper: ActivityMapper): TaskRow {

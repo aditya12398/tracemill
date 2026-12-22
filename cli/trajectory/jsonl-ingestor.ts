@@ -56,7 +56,8 @@ export class JsonlIngestor implements Ingestor {
     if (logs.length > 0 && failed === logs.length) throw lastError
     for (const s of this.store.unindexedSessions()) {
       const target = { folder: SessionEventReader.folderOf(s.case_name), session: s.session_id }
-      touched.set(`${target.folder}\n${target.session}`, target)
+      const key = `${target.folder}\n${target.session}`
+      if (!touched.has(key)) touched.set(key, { ...target, refresh: true })
     }
     report.tasks = await this.indexer.index([...touched.values()])
     return report
