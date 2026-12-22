@@ -139,7 +139,7 @@ export class WorkFlowPage {
     host.appendChild(page)
   }
 
-  private static renderDiagram(
+  static renderDiagram(
     data: WorkFlowData,
     mode: 'main' | 'loops',
     selectedId: string | null,
