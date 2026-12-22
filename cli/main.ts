@@ -149,8 +149,9 @@ function readStdinLine(): Promise<string | null> {
   return new Promise((resolve) => {
     const rl = createInterface({ input: process.stdin })
     rl.once('line', (line) => {
-      rl.close()
+      // first: closing answers null at once
       resolve(line)
+      rl.close()
     })
     rl.once('close', () => resolve(null))
   })

@@ -4,6 +4,7 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 
 ## Unreleased
 
+- `apply` and `judge` marking now take the answer you type. Before, every answer was read as none and nothing was written.
 - `undo` lists the rule lines and guards you installed, and `undo <id>` takes one back. If nothing else changed since, the file is byte for byte what it was.
 
 ## 0.9.0-beta.2
