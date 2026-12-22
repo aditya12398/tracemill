@@ -12,7 +12,7 @@ export class TaskSeals {
   /** remembers the folders not seen before; returns those that changed since they were */
   async open(tasks: LabTask[]): Promise<string[]> {
     this.saved = await this.files.read(this.path)
-    this.known = TaskSeals.parse(this.saved)
+    this.known = this.parse(this.saved)
     const changed = await this.changed(tasks)
     for (const dir of TaskSeals.dirs(tasks)) {
       const seal = this.known[dir] ?? await TaskSeals.seal(dir)
@@ -46,10 +46,15 @@ export class TaskSeals {
     return TaskFolder.seal(dir).catch(() => null)
   }
 
-  private static parse(text: string | null): Record<string, string> {
+  private parse(text: string | null): Record<string, string> {
     if (text === null) return {}
-    const v: unknown = JSON.parse(text)
-    if (typeof v !== 'object' || v === null || Object.values(v).some((x) => typeof x !== 'string')) throw new Error('the list of task folders is damaged')
+    let v: unknown = null
+    try {
+      v = JSON.parse(text)
+    } catch {
+      // said below
+    }
+    if (typeof v !== 'object' || v === null || Object.values(v).some((x) => typeof x !== 'string')) throw new Error(`${this.path} is damaged. Put it back from a copy, or give the plan a new name.`)
     return v as Record<string, string>
   }
 }

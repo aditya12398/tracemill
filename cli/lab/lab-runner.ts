@@ -40,12 +40,16 @@ export class LabRunner {
     let runs = (await this.deps.ledger.read()).runs
     const result: LabRunResult = { done: 0, skipped: jobs.filter((j) => LabRunner.finished(j.id, runs)).length, broken: 0, left: 0, stopped: false }
     await mkdir(this.deps.workRoot, { recursive: true })
-    const tasks = [...new Set(jobs.map((j) => j.task))]
+    // every task of the plan, also the sealed ones that are not run now: a run may prepare them
+    const tasks = plan.tasks
     const stop = (reason: string): void => {
       result.stopped = true
       this.deps.log(`stopped: ${reason}`)
     }
-    const before = await this.deps.seals.open(tasks)
+    const before = await this.deps.seals.open(tasks).catch((e: unknown) => {
+      stop(LabRunner.message(e))
+      return []
+    })
     if (before.length > 0) stop(`these task folders are not as they were when the lab first saw them: ${before.join(', ')}. Put them back. If you changed them yourself, give the plan a new name: runs before and after would not be of the same task.`)
     let attempts = 0
     let streak = 0

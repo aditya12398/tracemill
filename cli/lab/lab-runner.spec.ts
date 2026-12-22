@@ -406,4 +406,38 @@ describe('LabRunner', () => {
     expect((await lab.run(plan())).stopped).toBe(true)
     expect(runner.agentCalls().length).toBe(1)
   })
+
+  test('a normal run that changes a sealed task is caught, although that task is not run', async () => {
+    const closed = join(base, 'closed')
+    rmSync(closed, { recursive: true, force: true })
+    mkdirSync(closed)
+    writeFileSync(join(closed, 'test.ts'), 'ORIGINAL')
+    const ledger = freshLedger()
+    const { lab, log } = make(ledger, (argv) => {
+      if (argv[0] === 'agent') writeFileSync(join(closed, 'test.ts'), 'CHEATED')
+      return ok()
+    })
+    const r = await lab.run(plan({ tasks: [task('t1'), task('z', { set: 'sealed', dir: closed })], harnesses: [harness('h')], repeats: 1 }))
+    expect(r.stopped).toBe(true)
+    expect(log.join('\n')).toContain(closed)
+    expect((await ledger.read()).runs.map((x) => x.passed)).toEqual([null])
+  })
+
+  test('a damaged list of task folders is said in words and nothing runs', async () => {
+    const files = new MemoryFileStore()
+    await files.write('/s.json', '{ half')
+    const { lab, runner, log } = make(freshLedger(), passAll, new TaskSeals(files, '/s.json'))
+    expect((await lab.run(plan())).stopped).toBe(true)
+    expect(runner.calls).toEqual([])
+    expect(log.join('\n')).toContain('/s.json is damaged')
+  })
+
+  test('a task with a link to a folder that holds the task is broken, and says which link', async () => {
+    symlinkSync('..', join(src, 'up'))
+    const { lab, runner, log } = make(freshLedger(), passAll)
+    await lab.run(plan({ tasks: [task('t1')], harnesses: [harness('h')], repeats: 1 }))
+    expect(runner.agentCalls()).toEqual([])
+    expect(log.join('\n')).toContain('up links to a folder that holds the task itself')
+    expect(log.join('\n')).not.toContain('changed the task folder')
+  })
 })

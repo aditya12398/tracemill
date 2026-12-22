@@ -49,6 +49,7 @@ export class TaskFolder {
         yield { rel, kind: 'link', path, mode: 0, to: relative(dirname(rel), join(home.rel, relative(home.real, real))) || '.' }
         return
       }
+      if (TaskFolder.within(real, places[0]!.real)) throw new Error(`${rel} links to a folder that holds the task itself`)
       yield* TaskFolder.walk(real, rel, [...places, { real, rel }])
     } else if (st.isDirectory()) {
       yield { rel, kind: 'dir', path, mode: st.mode, to: '' }
