@@ -179,6 +179,7 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
 
   replaceSessionTasks(session: SessionRow, tasks: TaskRow[]): void { this.sql().replaceSessionTasks(session, tasks) }
   keepTasks(sessionId: string): void { this.sql().keepTasks(sessionId) }
+  onlyRulesChanged(sessionId: string): boolean { return this.sql().onlyRulesChanged(sessionId) }
   sessionRow(id: string): SessionRow | null { return this.sql().sessionRow(id) }
   tasksOfSession(sessionId: string): TaskRow[] { return this.sql().tasksOfSession(sessionId) }
   countTasks(): number { return this.sql().countTasks() }

@@ -39,6 +39,10 @@ export class SessionTaskSql implements TaskStore {
     this.db.query('INSERT OR REPLACE INTO task_rules (session_id, version) VALUES (?, ?)').run(sessionId, TASK_RULES)
   }
 
+  onlyRulesChanged(sessionId: string): boolean {
+    return this.db.query('SELECT 1 FROM task_rules WHERE session_id = ? AND version < ?').get(sessionId, TASK_RULES) !== null
+  }
+
   sessionRow(id: string): SessionRow | null {
     return (this.db.query(`SELECT ${SESSION_COLUMNS.join(', ')} FROM session WHERE id = ?`).get(id) as SessionRow | null) ?? null
   }

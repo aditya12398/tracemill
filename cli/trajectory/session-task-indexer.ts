@@ -48,7 +48,7 @@ export class SessionTaskIndexer implements SessionIndexer {
 
   private async indexOne(target: IndexTarget): Promise<number> {
     const events = await this.reader.read(target.folder, target.session)
-    if (target.refresh === true && this.lostSome(target.session, events)) {
+    if (this.store.onlyRulesChanged(target.session) && this.lostSome(target.session, events)) {
       this.store.keepTasks(target.session)
       return 0
     }
@@ -66,9 +66,8 @@ export class SessionTaskIndexer implements SessionIndexer {
     return rows.length
   }
 
-  /** the session has tasks, and steps that its log no longer holds: written again, they would come out poorer */
+  /** steps are stored that the log no longer holds: written again, the tasks would come out poorer */
   private lostSome(session: string, events: ProcessEvent[]): boolean {
-    if (this.store.sessionRow(session) === null) return false
     const have = new Set(events.map((e) => e.id))
     return this.store.stepsBySession(session).some((s) => !have.has(s.id))
   }

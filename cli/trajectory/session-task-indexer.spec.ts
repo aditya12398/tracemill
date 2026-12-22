@@ -218,7 +218,7 @@ test('tasks stored by older rules are written again by the next import, once, th
   try {
     db.run("UPDATE task SET type_tag = 'general'")
     expect((await ingest()).tasks).toBe(0)
-    db.run('DELETE FROM task_rules') // what an upgraded database looks like
+    db.run('UPDATE task_rules SET version = 0') // what an upgraded database looks like
     expect((await ingest()).tasks).toBe(1)
     expect(store.tasksOfSession('s1')[0]!.type_tag).toBe('bugfix')
     expect((await ingest()).tasks).toBe(0)
@@ -240,7 +240,7 @@ test('a rules change leaves the tasks of a session alone when part of its log wa
   const one = task({ task: 'T-1', prompt: 'fix the login bug', edits: 2, t0: 1000 })
   const two = task({ task: 'T-2', prompt: 'update the README', edits: 2, t0: 100000 })
   const ingest = () => new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
-  const older = () => { const db = new Database(join(dir, 't.db')); db.run('DELETE FROM task_rules'); db.close() }
+  const older = () => { const db = new Database(join(dir, 't.db')); db.run('UPDATE task_rules SET version = 0'); db.close() }
   await put([...one, ...two])
   await ingest()
   const before = store.tasksOfSession('s1')
@@ -264,4 +264,14 @@ test('a log that was read again replaces the tasks, so new numbering leaves none
   await put([...task({ task: 'T-1', prompt: 'fix the login bug', t0: 1000 }), ...task({ task: 'T-2', prompt: 'update the README', edits: 2, t0: 100000 })])
   await ingest()
   expect(store.tasksOfSession('s1').map((t) => [t.task_id, t.type_tag])).toEqual([['T-1', 'bugfix'], ['T-2', 'docs']])
+})
+
+test('new steps always become tasks, also when an older part of the log was rotated away', async () => {
+  const two = task({ task: 'T-2', prompt: 'update the README', edits: 2, t0: 100000 })
+  await put([...task({ task: 'T-1', prompt: 'fix the login bug', edits: 2, t0: 1000 }), ...two])
+  await new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  await put([...two, ...task({ task: 'T-3', prompt: 'deploy to production', t0: 200000 })])
+  await new JsonlIngestor(files, store, ROOT).ingestAll()
+  await new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  expect(store.tasksOfSession('s1').map((t) => t.task_id)).toContain('T-3')
 })

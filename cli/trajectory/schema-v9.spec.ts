@@ -18,3 +18,11 @@ test('version 9 clears the cost marks of a version 8 database and keeps the othe
   const marks = m.db.query("SELECT id, failure_mode_id FROM step WHERE id IN ('k1', 'k2') ORDER BY id").all()
   expect(marks).toEqual([{ id: 'k1', failure_mode_id: '' }, { id: 'k2', failure_mode_id: 'loop' }])
 })
+
+test('version 9 marks every session it finds as sorted by older rules', () => {
+  m.db.run('DROP TABLE task_rules')
+  m.db.run("INSERT OR REPLACE INTO session (id, case_name, project, started, ended, branch, title) VALUES ('old', 'c', 'c', 1, 2, '', '')")
+  m.db.run('PRAGMA user_version = 8')
+  new ForwardMigrator().migrate(m.db)
+  expect(m.db.query("SELECT version FROM task_rules WHERE session_id = 'old'").get()).toEqual({ version: 0 })
+})
