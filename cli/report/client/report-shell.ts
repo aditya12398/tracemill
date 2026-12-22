@@ -17,14 +17,12 @@ const TOP_TABS: Array<{ id: ReportTab; label: string; section?: string }> = [
   { id: 'score', label: 'Score', section: 'score' },
   { id: 'work', label: 'Work', section: 'flow' },
   { id: 'problems', label: 'Diagnostics', section: 'causes' },
-  { id: 'compare', label: 'Compare', section: 'setups' },
+  { id: 'compare', label: 'Compare', section: 'runs' },
 ]
 
 const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>> = {
   score: [
     { id: 'score', label: 'Score' },
-    { id: 'benchmarks', label: 'Benchmarks' },
-    { id: 'method', label: 'Method' },
   ],
   work: [
     { id: 'flow', label: 'Flow' },
@@ -34,13 +32,11 @@ const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>>
   ],
   problems: [
     { id: 'causes', label: 'Causes and fixes' },
-    { id: 'findings', label: 'All findings' },
+    { id: 'evidence', label: 'Evidence' },
     { id: 'files', label: 'Files' },
-    { id: 'rules', label: 'Rules' },
   ],
   compare: [
-    { id: 'setups', label: 'Setups' },
-    { id: 'runs', label: 'Runs' },
+    { id: 'runs', label: 'Before and after' },
     { id: 'cost', label: 'Cost' },
   ],
 }
@@ -276,6 +272,9 @@ export class ReportShell {
     if (tab === 'work' && (section === 'step')) return 'flow'
     if (tab === 'work' && (section === 'event')) return 'tasks'
     if (tab === 'work' && (section === 'agent')) return 'helpers'
+    if (tab === 'score' && (section === 'method' || section === 'benchmarks')) return 'score'
+    if (tab === 'problems' && (section === 'findings' || section === 'rules')) return 'evidence'
+    if (tab === 'compare' && section === 'setups') return 'runs'
     return section
   }
 }
