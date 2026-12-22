@@ -100,6 +100,7 @@ export class WorkFlowModel {
 
     let nextSessionNum = 1
     let loopMs = 0
+    let talkMs = 0
     let loopRounds = 0
     let failedThenEdited = 0
     for (const [sessionId, sessionEvents] of bySession) {
@@ -111,8 +112,15 @@ export class WorkFlowModel {
 
       for (const e of sessionEvents) {
         const step = WorkFlowModel.classify(e, afterFailedTest)
-        if (step === null) continue
         const ms = Math.max(0, e.duration_ms)
+        if (step === null) {
+          // no step, but the time was spent
+          if (e.event_type === 'model_turn') {
+            talkMs += ms
+            if (afterFailedTest) pendingMs += ms
+          }
+          continue
+        }
         if (step === 'Runs tests') {
           if (afterFailedTest) { loopMs += pendingMs + ms; loopRounds += 1; pendingMs = 0 }
           else pendingMs = ms
@@ -157,13 +165,13 @@ export class WorkFlowModel {
     const edges = [...edgeCounts.values()].sort((a, b) => b.count - a.count || a.from.localeCompare(b.from))
     const totalMsAll = [...buckets.values()].reduce(
       (sum, evs) => sum + evs.reduce((s, e) => s + Math.max(0, e.duration_ms), 0),
-      0,
+      talkMs,
     )
 
     const backFrom = new Map<string, number>()
     const backTo = new Map<string, number>()
     for (const edge of edges) {
-      if (!edge.back) continue
+      if (!WorkFlowModel.wentBack(edge)) continue
       backFrom.set(edge.from, (backFrom.get(edge.from) ?? 0) + edge.count)
       backTo.set(edge.to, (backTo.get(edge.to) ?? 0) + edge.count)
     }
@@ -242,7 +250,7 @@ export class WorkFlowModel {
       })
     }
 
-    const backEdges = edges.filter((e) => e.back)
+    const backEdges = edges.filter(WorkFlowModel.wentBack)
 
     let loopBand: WorkFlowData['loopBand'] = null
     if (loopRounds > 0) {
@@ -419,6 +427,11 @@ export class WorkFlowModel {
     return map
   }
 
+  /** your next request starts new work; that is not the agent going back */
+  static wentBack(e: { to: string; back: boolean }): boolean {
+    return e.back && e.to !== 'You ask'
+  }
+
   private static classify(e: ProcessEvent, afterFailedTest: boolean): FlowStepId | null {
     if (e.event_type === 'session_start' || e.event_type === 'session_end' || e.event_type === 'stage_move') {
       return null
@@ -449,7 +462,8 @@ export class WorkFlowModel {
       if (PLAN_STAGES.has(stage) || stage === '') return 'Plans'
       if (FIX_STAGES.has(stage)) return 'Fixes'
       if (EXPLORE_STAGES.has(stage)) return 'Reads code'
-      return 'Edits code'
+      // words without a tool call are no step of the work
+      return null
     }
     if (e.event_type === 'friction') return 'Fixes'
     if (EDIT_TOOLS.has(e.raw_tool)) {

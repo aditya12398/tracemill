@@ -13,6 +13,11 @@ const DEFAULT_SEED = 1
 export class SamplesCommand {
   static async run(args: string[], env: CliEnv): Promise<number> {
     const a = new CliArgs(args)
+    const wrong = ['--count', '--seed'].find((f) => a.flag(f) !== undefined && !/^-?\d+$/.test(a.flag(f)!.trim()))
+    if (wrong !== undefined) {
+      env.err(`${wrong} must be a whole number`)
+      return 2
+    }
     const count = Math.min(COUNT_MAX, Math.max(1, SamplesCommand.int(a.flag('--count'), DEFAULT_COUNT)))
     const seed = SamplesCommand.int(a.flag('--seed'), DEFAULT_SEED)
     const store = new SqliteTrajectoryStore()

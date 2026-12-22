@@ -229,7 +229,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'lab') return LabCommand.run(rest, viewerEnv(rest))
   if (command === 'fix') return FixCommand.run(rest, viewerEnv(rest))
   if (command === 'config') return ConfigCommand.run(rest, viewerEnv(rest))
-  return fail('unknown command')
+  return fail(command === undefined ? 'Which command?' : `unknown command: ${command}`)
 }
 
 process.exitCode = await main(process.argv.slice(2))

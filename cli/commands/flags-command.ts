@@ -17,7 +17,12 @@ export class FlagsCommand {
     }
     const { config, warning } = await CaseData.config(env)
     if (warning !== null) env.err(warning)
-    const flags = CaseAnalysis.flags(await CaseData.events(env, name, config), config)
+    const events = await CaseData.events(env, name, config)
+    if (events.length === 0) {
+      await CaseData.unknown(env, name)
+      return 1
+    }
+    const flags = CaseAnalysis.flags(events, config)
     for (const f of flags) env.out(`${f.kind} | ${f.trace_id} | ${f.label} | ${f.measure} ${f.unit}`)
     env.out(`summary: ${KINDS.map((k) => `${k}=${flags.filter((f) => f.kind === k).length}`).join(' ')}`)
     return 0

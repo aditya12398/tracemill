@@ -123,7 +123,7 @@ What this tells you: where your time goes from Start to End, and where work loop
 
 The top headline names the main pattern (for example, a test, fix, test loop). Boxes are steps such as Reads code, Edits code, Runs tests and Commits, read from top down. Solid lines show what came next (thicker means more often); dashed red lines show where Claude went back.
 
-A shaded **loop band** highlights the repeat cycle and numbered callouts point to the biggest losses. Switch between:
+A shaded **loop band** shows how much time went from a failed test run to the next runs, until one passed. It appears only when tests failed and were run again. Numbered callouts point to the biggest losses. Switch between:
 
 - **Main path**: the clean forward route.
 - **With loops**: adds the return arrows and failure counts.
@@ -334,6 +334,10 @@ That catches changes, not reading: the agent's command runs with your own rights
 
 - Every test of a project makes the next one stricter, so trying many guards does not let a useless one through by luck. A verdict is final for that exact rule; a rule that changed has to be tested again.
 - `prove` gives no result before every run is finished.
+- Do not change the plan `prove` wrote. A changed plan gives no result, and once a plan has results, a second one for the same guard is refused. Tasks picked after a look at the results prove nothing.
+- Two tasks with the same files and the same request or check are one task, and are refused.
+- A run that breaks three times with the guard counts against the guard. A task that keeps breaking without the guard is left out. If too few tasks are left, no test is spent and you can make a new plan.
+- `prove` cannot see everything: near copies of one task, or a list of runs that was deleted, are not found.
 - A guard that was tested and not proven cannot be switched on, only watched. You can still switch on an untested one; `guards` then says there is no proof yet.
 - A guard that asks you (such as running tests before a commit) cannot be tested: nobody is there to answer.
 - In these runs Tracemill loads only the guard under test and adds nothing to your own logs.
@@ -388,7 +392,7 @@ An MCP server giving coding agents the same four read-only queries (`claude mcp 
 
 What this tells you: how to narrow any report tab (except Compare) to the exact work you care about.
 
-On the section line, **Filters** opens a pop-over to narrow by stage, actor, outcome, or tasks with a correction, failure, commit or agent. Active filters show as chips; click one to remove it or click **Reset all**.
+On the section line, **Filters** opens a pop-over to narrow by stage, by kind of problem (tasks with a correction, a failure, a tool error or a blocked step) and by period. **Clear all** shows everything again. The score is always for the whole project.
 
 **Sessions** lists a project's sessions by git branch or day. Tick the ones that made up a piece of work and choose **Show as one process**. **Save as group** stores the selection in your browser only, so Compare can set a group or branch against another. Press **Escape** to close any pop-over or menu.
 

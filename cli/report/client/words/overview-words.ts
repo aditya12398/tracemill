@@ -12,6 +12,11 @@ const MODE_SHORT_NAMES: Record<string, string> = {
 }
 
 export class OverviewWords {
+  /** "the last 7 days", but "all history" without "the" */
+  static inPeriod(label: string): string {
+    return label.startsWith('last ') ? `the ${label}` : label
+  }
+
   static readonly NO_SCORE = 'Your sessions are recorded. More tasks will firm up your score.'
   static readonly COPY_LLM = 'Copy for an LLM'
   static readonly COPIED = 'Copied'

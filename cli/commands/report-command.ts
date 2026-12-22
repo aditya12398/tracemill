@@ -58,6 +58,10 @@ export class ReportCommand {
     const { config, warning } = await CaseData.config(env)
     if (warning !== null) env.err(warning)
     const events = await CaseData.events(env, name, config)
+    if (events.length === 0) {
+      await CaseData.unknown(env, name)
+      return 1
+    }
     const dismissed = await CaseData.dismissed(env)
     const applied = await AppliedFile.read(env)
     const ids = [...new Set(events.map((e) => e.session_id))]

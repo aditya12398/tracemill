@@ -115,9 +115,9 @@ export class OverviewCallField {
     return root
   }
 
-  /** "09:28" in the viewer's time zone */
+  /** "09:28", in UTC like every time in the report */
   static clock(ts: number): string {
     const d = new Date(ts)
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+    return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`
   }
 }

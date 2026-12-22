@@ -31,10 +31,10 @@ export const SCORE_V093_WORDS = {
   sourceHeading(label: string, score: number): string {
     return `Where ${label} ${score} comes from:`
   },
-  /** "26 steps, counted from your logs" or "… and judged by the AI check" */
+  /** "26 tasks, counted from your logs" or "… and judged by the AI check" */
   sourceLine(n: number, trustWord: string): string {
     const how = trustWord === 'counted' ? 'counted from your logs' : trustWord
-    return `${n} ${n === 1 ? 'step' : 'steps'}, ${how}.`
+    return `${n} ${n === 1 ? 'task' : 'tasks'}, ${how}.`
   },
   notEnoughData: 'Not enough recorded data yet.',
   emptyTitle: 'Not scored yet.',

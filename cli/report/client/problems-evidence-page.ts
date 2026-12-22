@@ -1,4 +1,5 @@
 import { Conformance } from '../../../hooks/process/conformance/conformance'
+import { OverviewWords } from './words/overview-words'
 import { Dom } from '../../viewer/client/dom'
 import { EvidenceModel, type EvidenceItem } from './evidence-model'
 import type { PageContext } from './page-registry'
@@ -27,7 +28,7 @@ export class ProblemsEvidencePage {
     const groups = EvidenceModel.groups(items)
     host.appendChild(AnswerHeader.render({
       question: W.question,
-      headline: ProblemsEvidencePage.headline(items, groups, ctx.data.periodLabel),
+      headline: ProblemsEvidencePage.headline(items, groups, OverviewWords.inPeriod(ctx.data.periodLabel)),
       sub: W.sub,
     }))
 

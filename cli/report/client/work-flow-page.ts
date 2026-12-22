@@ -16,7 +16,7 @@ const PITCH = BOX_H + BOX_GAP
 const START_Y = 16
 const START_H = 26
 const FIRST_BOX_Y = START_Y + START_H + 18
-const SVG_W = 820
+const SVG_W = 840
 const MAX_FULL_STATES = 60
 const MAX_FULL_TRANSITIONS = 60
 
@@ -323,7 +323,7 @@ export class WorkFlowPage {
 
     // Dashed red back-arrows (ONLY in With loops mode)
     if (mode === 'loops') {
-      const backs = data.edges.filter((e) => e.back).slice(0, 6)
+      const backs = data.edges.filter(WorkFlowModel.wentBack).slice(0, 6)
       const labels: Array<{ text: string; x: number; w: number; y: number; lo: number; hi: number }> = []
       backs.forEach((edge, idx) => {
         const yFrom = pos.get(edge.from)

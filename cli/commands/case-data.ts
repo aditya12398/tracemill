@@ -18,6 +18,12 @@ export class CaseData {
     return StageInferrer.apply(events, config)
   }
 
+  /** says that a project has no logs, and which ones have */
+  static async unknown(env: CliEnv, caseName: string): Promise<void> {
+    const known = (await env.files.list(env.eventsRoot)).filter((x) => !x.includes('.')).sort()
+    env.err(`no events found for ${caseName}.${known.length === 0 ? '' : ` Projects here: ${known.slice(0, 12).join(', ')}${known.length > 12 ? ` and ${known.length - 12} more` : ''}`}`)
+  }
+
   static async dismissed(env: CliEnv): Promise<string[]> {
     const text = await env.files.read(`${env.pipelineDir}/proposals-dismissed.json`)
     if (text === null) return []

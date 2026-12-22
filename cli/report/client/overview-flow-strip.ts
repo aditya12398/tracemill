@@ -4,7 +4,7 @@ import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { Motion } from './ui/motion'
 import { OVERVIEW_V1_WORDS as W } from './words/overview-v1-words'
-import type { FlowStepSummary, WorkFlowData } from './work-flow-model'
+import { WorkFlowModel, type FlowStepSummary, type WorkFlowData } from './work-flow-model'
 
 type FlowEdge = WorkFlowData['edges'][number]
 
@@ -175,14 +175,11 @@ export class OverviewFlowStrip {
 
   /**
    * back edges whose share of all transitions is at least the Flow page's minimum, drawn between steps we show.
-   * The last step back to the first (commit, then the next request) is the next task starting, not the agent going back.
    */
   private static keptBacks(data: WorkFlowData, index: Map<string, number>): FlowEdge[] {
     const total = data.edges.reduce((s, e) => s + e.count, 0)
     const min = data.stateSummary.minEdgeShare
-    const last = data.steps.length - 1
-    const nextTask = (e: FlowEdge): boolean => index.get(e.from) === last && index.get(e.to) === 0
-    return data.edges.filter((e) => e.back && !nextTask(e) && index.has(e.from) && index.has(e.to) && total > 0 && e.count / total >= min)
+    return data.edges.filter((e) => WorkFlowModel.wentBack(e) && index.has(e.from) && index.has(e.to) && total > 0 && e.count / total >= min)
   }
 
   private static width(count: number, max: number): number {

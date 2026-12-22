@@ -50,9 +50,9 @@ if (cmd === 'uninstall') {
   const inst = run(['plugin', 'install', 'pipeline@pipeline']);
   if (inst.status !== 0) die(`plugin install failed:\n${inst.stderr || inst.stdout}`);
   say(cmd === 'update' ? 'updated. Start a new Claude Code session to use it.' : 'installed. Start a new Claude Code session; every project is now recorded.');
-  say('Run /process-view in a project to open its process graph.');
   const question = new TerminalQuestion();
   const bun = await new BunPrerequisite(exec, say, (q) => question.yes(q)).ensure();
+  if (bun) say('Run /process-view in a project to open its process graph.');
   if (cmd === 'install' && bun) await new HistoryOffer(exec, say, (q) => question.yes(q)).offer(home);
   else if (cmd === 'install') say(`To import past sessions later: bun ${join(home, 'cli', 'main.ts')} backfill --recent 30`);
 } else {

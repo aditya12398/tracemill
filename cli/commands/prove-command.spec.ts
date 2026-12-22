@@ -279,3 +279,12 @@ test('a damaged record of tests: the guard cannot be switched on, watching it is
   expect(err.join('\n')).toContain('is damaged')
   expect(await guards('--watch', ID)).toBe(0)
 })
+
+test('switched on twice: said, and only one entry to undo', async () => {
+  await guards('--on', ID)
+  const log = await files.read('/p/installs.jsonl')
+  out = []
+  expect(await guards('--on', ID)).toBe(0)
+  expect(out.join('\n')).toContain('already on')
+  expect(await files.read('/p/installs.jsonl')).toBe(log)
+})

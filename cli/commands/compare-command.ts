@@ -43,7 +43,7 @@ export class CompareCommand {
     const [ea, eb] = [await CaseData.events(env, first, config), await CaseData.events(env, second, config)]
     for (const [name, events] of [[first, ea], [second, eb]] as const) {
       if (events.length > 0) continue
-      env.err(`no events found for ${name}`)
+      await CaseData.unknown(env, name)
       return 1
     }
     const sa = CaseAnalysis.summary(ea, config)

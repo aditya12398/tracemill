@@ -11,7 +11,7 @@ export class BunPrerequisite {
     if (this.#present()) return true;
     this.say('bun is needed to build the graph and was not found.');
     if (!(await this.confirm('Install it now with: npm install -g bun ?'))) {
-      this.say('Nothing installed. Recording works without bun; to see the graph, run npm install -g bun or see https://bun.sh');
+      this.say('bun was not installed. Recording works without bun; to see the graph, run npm install -g bun or see https://bun.sh');
       return false;
     }
     // npm is a .cmd file on Windows, which only a shell can start

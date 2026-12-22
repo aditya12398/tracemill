@@ -32,6 +32,10 @@ export class ViewCommand {
     const applied = await AppliedFile.read(env)
     const compare = a.flag('--compare')
     const other = compare === undefined ? undefined : { caseName: compare, events: await CaseData.events(env, compare, config) }
+    if (other !== undefined && other.events.length === 0) {
+      await CaseData.unknown(env, other.caseName)
+      return 1
+    }
     const ids = [...new Set(events.map((e) => e.session_id))]
     const sessionNames = await env.sessionNames?.(ids)
     const sessionBranches = await env.sessionBranches?.(ids)

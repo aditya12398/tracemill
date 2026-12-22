@@ -67,7 +67,7 @@ export class ProblemsCausesPage {
 
     host.appendChild(AnswerHeader.render({
       question: W.question,
-      headline: ProblemsCausesPage.headline(failures, ctx.data.periodLabel),
+      headline: ProblemsCausesPage.headline(failures, OverviewWords.inPeriod(ctx.data.periodLabel)),
       sub: ProblemsCausesPage.fill(ProblemsCausesPage.isMeasured(failures) ? W.sub : W.subUnmeasured, { sessions }),
     }))
 

@@ -142,6 +142,11 @@ export class GuardsCommand {
     }
     const book = new ProofBook(env.files, env.pipelineDir, name, env.now)
     const proof = await book.status(f.rule)
+    const now = live.find((g) => g.rule.id === id)
+    if (now?.mode === mode && ProofBook.fixId(now.rule) === ProofBook.fixId(f.rule)) {
+      env.out(`${id} is already ${mode === 'on' ? 'on' : 'watched'}. Nothing changed.`)
+      return 0
+    }
     if (mode === 'on' && await book.damaged()) {
       env.err(`The record of tests of ${name} is damaged, so it is not known whether ${id} failed one. Put it back from a copy. --watch ${id} is still possible.`)
       return 1

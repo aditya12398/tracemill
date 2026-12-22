@@ -82,7 +82,7 @@ const BASE_STYLE = `
 .tm-hover-body { display: block; color: var(--muted); }
 .tm-mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
 .tm-cmd-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--hairline); margin: 6px 0; }
-.tm-cmd-code { font: 400 12px/1.4 "IBM Plex Mono", ui-monospace, monospace; color: var(--ink); overflow-x: auto; white-space: nowrap; min-width: 0; }
+.tm-cmd-code { font: 400 12px/1.4 "IBM Plex Mono", ui-monospace, monospace; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 .tm-cmd-box { min-width: 0; }
 .tm-page-h { margin: 0 0 4px; font-size: 21px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
 .tm-page-sub { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
@@ -218,7 +218,7 @@ const BASE_STYLE = `
 .tm-event-trace { display: flex; flex-direction: column; gap: 8px; }
 .tm-event-trace-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .tm-trace-list { display: flex; flex-direction: column; border-top: 1px solid var(--hairline); }
-.tm-trace-row { display: grid; grid-template-columns: 74px 110px minmax(0, 1fr) 52px; gap: 10px; padding: 8px 6px; border-bottom: 1px solid var(--hairline); font-size: 12px; color: var(--ink); text-decoration: none; }
+.tm-trace-row { display: grid; grid-template-columns: 66px 10px 150px minmax(0, 1fr) 52px; gap: 10px; padding: 8px 6px; overflow-wrap: anywhere; border-bottom: 1px solid var(--hairline); font-size: 12px; color: var(--ink); text-decoration: none; }
 .tm-trace-row:hover, .tm-trace-row.selected { background: var(--panel); }
 .tm-event-drawer, .tm-step-drawer { background: transparent; border-left: 1px solid var(--hairline); padding: 4px 0 4px 24px; display: flex; flex-direction: column; gap: 12px; }
 .tm-event-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -355,7 +355,8 @@ const BASE_STYLE = `
 }
 @media (max-width: 960px) {
   .tm-event-split, .tm-full-graph-layout, .tm-findings-layout, .tm-files-layout, .tm-first-run, .tm-overview-split { grid-template-columns: 1fr; }
-  .tm-task-event, .tm-trace-row { grid-template-columns: 64px 92px minmax(0, 1fr) 48px; gap: 8px; }
+  .tm-task-event { grid-template-columns: 64px 92px minmax(0, 1fr) 48px; gap: 8px; }
+  .tm-trace-row { grid-template-columns: 62px 10px 110px minmax(0, 1fr) 48px; gap: 8px; }
   .tm-attn-row { grid-template-columns: 1fr auto; }
   .tm-file-breakdown { border-left: 0; border-top: 1px solid var(--hairline); padding: 14px 0 0; }
   .tm-sticky-panel { position: static; max-height: none; overflow: visible; }
