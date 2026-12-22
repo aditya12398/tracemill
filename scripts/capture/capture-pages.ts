@@ -457,6 +457,18 @@ export const PAGES: CapturePage[] = [
     pin: true,
     rows: ['Q-05'],
   },
+  // 30 Harness (labelled sample data until 1.0 records rounds)
+  {
+    board: 30,
+    name: 'harness_growth',
+    state: 'sample',
+    fixture: 'demo',
+    route: '#harness/growth?sample=1',
+    steps: [],
+    themes: BOTH,
+    pin: false,
+    rows: [],
+  },
 
   // 25 First run states
   {
