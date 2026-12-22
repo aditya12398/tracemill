@@ -47,6 +47,13 @@ describe('OverviewCallField', () => {
     expect(root.textContent).toContain(`passed ${m.passed}`)
   })
 
+  test('"no result" is in the legend only when some call has no result', () => {
+    const root = OverviewCallField.render(ctx()) as unknown as FakeNode
+    expect(OverviewCallField.model(demo.events).none).toBe(0)
+    expect(cls(root, 'tm-ocf-key')).toHaveLength(2)
+    expect(root.textContent).not.toContain('no result 0')
+  })
+
   test('the callout opens on a failed call with test counts, and says which of the failures it is', () => {
     const root = OverviewCallField.render(ctx()) as unknown as FakeNode
     const callout = cls(root, 'tm-ocf-callout')[0]

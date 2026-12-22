@@ -37,13 +37,13 @@ export class ReportMarkdown {
       const s = data.score
       const rounded = Math.round(s.composite)
       const flags = [
-        s.earlyEstimate ? 'Early estimate' : 'Calibrated',
-        ...(s.smallSample ? ['Small sample'] : []),
+        s.earlyEstimate ? 'early estimate' : 'score curve calibrated',
+        ...(s.smallSample ? ['small sample'] : []),
       ].join(', ')
       out.push(`- Score: **${rounded}**`)
       out.push(`- Grade: ${s.grade ?? '—'}`)
       out.push(`- Mode: ${s.mode}`)
-      out.push(`- Judge: ${data.judge.activeLabel || data.judge.active}`)
+      out.push(`- Judge: ${data.judge.activeLabel || data.judge.active}${data.judge.answers && data.judge.answers.yes + data.judge.answers.no + data.judge.answers.unsure > 0 ? '' : ', has not checked any steps yet'}`)
       if (data.judge.answers) { const x = data.judge.answers; out.push(`- AI check: ${x.yes + x.no + x.unsure} steps judged (${x.yes} yes, ${x.no} no, ${x.unsure} unsure)${data.judge.notice ? '. ' + data.judge.notice : ''}`) }
       out.push(`- Confidence: ${s.confidence} (${flags})`)
       out.push(`- Finished tasks: ${s.counts.finishedTotal} (in scope: ${s.counts.inScope})`)
@@ -56,7 +56,7 @@ export class ReportMarkdown {
       if (s.curveVersion) out.push(`- Curve: ${s.curveVersion}`)
     } else {
       out.push('Not enough data yet.')
-      out.push(`- Judge: ${data.judge.activeLabel || data.judge.active}`)
+      out.push(`- Judge: ${data.judge.activeLabel || data.judge.active}${data.judge.answers && data.judge.answers.yes + data.judge.answers.no + data.judge.answers.unsure > 0 ? '' : ', has not checked any steps yet'}`)
       if (data.judge.answers) { const x = data.judge.answers; out.push(`- AI check: ${x.yes + x.no + x.unsure} steps judged (${x.yes} yes, ${x.no} no, ${x.unsure} unsure)${data.judge.notice ? '. ' + data.judge.notice : ''}`) }
     }
     out.push('')

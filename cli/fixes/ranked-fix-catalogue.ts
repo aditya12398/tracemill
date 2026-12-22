@@ -107,7 +107,7 @@ export class RankedFixCatalogue implements FixCatalogue {
       return this.claudeDraft(proposal.target, EventLine.cut(proposal.finding, TEXT_MAX), text, proposal.evidence)
     }
     const text = LINE[modeId]
-    return this.claudeDraft(CLAUDE, 'New wording: no recorded proposal covers this yet.', text)
+    return this.claudeDraft(CLAUDE, 'A general rule for this pattern. None of your own sessions has suggested a closer wording yet.', text)
   }
 
   private claudeDraft(target: string, summary: string, text: string, steps?: string[]): Draft {

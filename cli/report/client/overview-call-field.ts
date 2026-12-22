@@ -97,7 +97,8 @@ export class OverviewCallField {
     root.appendChild(grid)
 
     const legend = Dom.el('p', { class: 'tm-ocf-legend' },
-      ...(['ok', 'fail', 'none'] as const).map((r) => Dom.el('span', { class: 'tm-ocf-key' },
+      // passed and failed always show; "no result" only when some call has none
+      ...(['ok', 'fail', 'none'] as const).filter((r) => r !== 'none' || m.none > 0).map((r) => Dom.el('span', { class: 'tm-ocf-key' },
         Dom.el('span', { class: `tm-ocf-swatch ${r}`, 'aria-hidden': 'true' }),
         V1.calls.key(r, r === 'ok' ? m.passed : r === 'fail' ? m.failed : m.none))))
     root.appendChild(legend)

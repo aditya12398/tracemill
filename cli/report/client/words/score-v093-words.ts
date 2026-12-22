@@ -42,8 +42,8 @@ export const SCORE_V093_WORDS = {
     let text = grade !== null ? `${rounded}, a ${grade}` : `${rounded}`
     if (usual !== null) {
       const diff = rounded - Math.round(usual)
-      if (diff > 0) text += `, and ${diff} points above your usual ${Math.round(usual)}`
-      else if (diff < 0) text += `, and ${Math.abs(diff)} points below your usual ${Math.round(usual)}`
+      if (diff > 0) text += `, and ${diff} ${diff === 1 ? 'point' : 'points'} above your usual ${Math.round(usual)}`
+      else if (diff < 0) text += `, and ${Math.abs(diff)} ${diff === -1 ? 'point' : 'points'} below your usual ${Math.round(usual)}`
       else text += `, level with your usual ${Math.round(usual)}`
     }
     text += '.'
