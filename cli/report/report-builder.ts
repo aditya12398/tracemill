@@ -29,6 +29,7 @@ import { EventCodec, type Packed } from '../viewer/client/event-codec'
 import { Format } from '../viewer/client/format'
 import { STYLE } from '../viewer/client/style'
 import { Theme } from '../viewer/client/theme'
+import { SpendSource } from '../spend/spend-source'
 import { TemplateWhy } from '../why/template-why'
 import { REPORT_STYLE } from './client/report-style'
 import type { FailureModeSummary, JudgeStatusSnapshot, ReportBuildInput, ReportData, ReportDbStats } from './report-data'
@@ -145,6 +146,7 @@ export class ReportBuilder {
     const scoresByScope: ReportData['scoresByScope'] = { session: {}, week: {}, project: {}, path: {}, task: {} }
     let usualScore: number | null = null
     let failureModes: FailureModeSummary[] = []
+    let spend: ReportData['spend']
     const evidenceRefs = new Set<string>()
     let evidenceAudit: ReportData['evidenceAudit'] = { shown: 0, total: 0, missing: [] }
 
@@ -196,6 +198,7 @@ export class ReportBuilder {
           }
 
           failureModes = await ReportBuilder.collectFailureModes(db, input.caseName, distinctTaskRow.c, resolveRef)
+          spend = new SpendSource(db).summary(input.caseName, input.config)
           for (const m of failureModes) {
             for (const r of m.evidenceRefs ?? []) evidenceRefs.add(r)
           }
@@ -276,6 +279,7 @@ export class ReportBuilder {
       hotspots,
       failures,
       failureModes,
+      spend,
       benchmarks: loaded.file,
       judge,
       dbStats,

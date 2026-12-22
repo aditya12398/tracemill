@@ -51,6 +51,7 @@ export class ScoreEngine {
       const left = AXIS_IDS.filter((a) => noData.includes(a)).map((a) => AXIS_LABELS[a]).join(', ')
       notes.push(`Worked out from ${possible - noData.length} of ${possible} areas. Left out: ${left} (not enough data).`)
     }
+    for (const a of axes) if (a.dropped === 'no-data' && a.missingReason) notes.push(a.missingReason)
     if (earlyEstimate) notes.push(`Early estimate: you have ${input.finishedTotal} finished tasks; ${MIN_FINISHED_TASKS} are needed to use your own history.`)
     if (smallSample) notes.push(`Small sample: ${input.tasksInScope} tasks in this scope; ${below} are needed.`)
     for (const a of axes) if (a.floorApplied) notes.push(`${AXIS_LABELS[a.axis]} is held down by a fixed floor because many tasks failed.`)
@@ -80,7 +81,7 @@ export class ScoreEngine {
       floorApplied: false, dropped: null, evidenceRefs: m?.evidenceRefs ?? [], judgeId: m?.judgeId ?? null,
     }
     if (notInMode) return { ...out, dropped: 'not-in-mode' }
-    if (!m || !m.enough || m.raw === null) return { ...out, dropped: 'no-data' }
+    if (!m || !m.enough || m.raw === null) return { ...out, dropped: 'no-data', ...(m?.missingReason ? { missingReason: m.missingReason } : {}) }
     const curveScore = input.curve.map(axis, m.raw)
     const ceiling = Number.isFinite(m.raw) ? AxisFloor.ceiling(axis, m.raw) : 100
     out.score = round1(Math.min(curveScore, ceiling))

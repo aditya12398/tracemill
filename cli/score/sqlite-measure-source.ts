@@ -21,6 +21,7 @@ interface TaskRow {
   active_ms: number; corrections: number; signals: number
 }
 interface AggRow { session_id: string; task_id: string; unfocused: number; perm: number; questions: number; reverts: number; last_id: string }
+interface ProjectRow { project: string; commits: number; results: number }
 interface TestRow { session_id: string; task_id: string; tests_passed: number; tests_failed: number; outcome: string }
 interface EvRow { id: string; session_id: string; task_id: string; event_type: string; outcome: string; failure_mode_id: string; perm_answer: string; tool: string; cmd_head: string; cmd_sub: string }
 interface SeqRow { id: string; session_id: string; task_id: string; tool: string; cmd_head: string; cmd_sub: string; outcome: string; files: string | null }
@@ -103,6 +104,14 @@ export class SqliteMeasureSource implements MeasureSource {
        FROM step WHERE ${inScope} GROUP BY session_id, task_id`,
     ).all(...params) as AggRow[]) agg.set(key(r.session_id, r.task_id), r)
 
+    // per project, over the whole project (not only the scope): commits and test results recorded
+    const recorded = new Map<string, ProjectRow>()
+    for (const r of this.db.query(
+      `SELECT s.project AS project, MAX(p.event_type = 'commit') AS commits,
+        MAX(p.event_type = 'commit' OR p.tests_passed + p.tests_failed > 0 OR (${TestStep.SQL} AND p.outcome <> 'unknown')) AS results
+       FROM step p JOIN session s ON s.id = p.session_id GROUP BY s.project`,
+    ).all() as ProjectRow[]) recorded.set(r.project, r)
+
     const tests = new Map<string, TestRow>()
     for (const r of this.db.query(
       `SELECT session_id, task_id, tests_passed, tests_failed, outcome, MAX(ts) AS last_ts
@@ -168,6 +177,7 @@ export class SqliteMeasureSource implements MeasureSource {
         permissionPrompts: a?.perm ?? 0, questions: a?.questions ?? 0, reverts: a?.reverts ?? 0,
         finalTests: !tr ? 'none' : tr.tests_failed > 0 ? 'fail' : tr.tests_passed > 0 ? 'pass' : tr.outcome === 'fail' ? 'fail' : 'pass',
         signalsRecorded: r.signals === 1, lastStepId: a?.last_id ?? '',
+        resultsRecorded: recorded.get(r.project)?.results === 1, commitsRecorded: recorded.get(r.project)?.commits === 1,
         evidence: evidence.get(k) ?? empty(),
       }
     })

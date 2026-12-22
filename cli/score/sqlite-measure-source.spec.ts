@@ -143,3 +143,18 @@ test('real work (3+ steps) counts even when it did not finish; a question does n
   expect(tasks.map((t) => [t.finished, t.verified])).toEqual([[true, false], [false, false]])
   src.close()
 })
+
+test('resultsRecorded and commitsRecorded are per project, over the whole project', () => {
+  seed()
+  m.task({ session: 'sd', task: 'T-1', project: 'p3', steps: 3 })
+  m.task({ session: 'se', task: 'T-1', project: 'p3', steps: 3 })
+  m.step({ id: 'd1', session: 'se', task: 'T-1', ts: MON + 20, event: 'commit', tool: '' })
+  const s = new SqliteMeasureSource(m.path)
+  const one = s.tasksInScope({ kind: 'session', id: 'sd' })
+  expect(one[0]).toMatchObject({ resultsRecorded: true, commitsRecorded: true })
+  const sa = s.tasksInScope({ kind: 'session', id: 'sa' })
+  expect(sa.every((t) => t.resultsRecorded === true && t.commitsRecorded === false)).toBe(true)
+  const sc = s.tasksInScope({ kind: 'session', id: 'sc' })
+  expect(sc.every((t) => t.resultsRecorded === false && t.commitsRecorded === false)).toBe(true)
+  s.close()
+})

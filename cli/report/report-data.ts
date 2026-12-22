@@ -8,6 +8,7 @@ import type { HarnessData } from '../harness/harness-data'
 import type { HotspotReport } from '../hotspots/hotspot-types'
 import type { QueryAnswer } from '../query/query-types'
 import type { ScoreResult } from '../score/score-result'
+import type { SpendItem } from '../spend/spend-item'
 import type { TaskMode } from '../score/task-mode'
 
 export type ReportTab = 'overview' | 'score' | 'work' | 'problems' | 'compare' | 'settings'
@@ -126,6 +127,8 @@ export interface ReportData {
   hotspots: { all: HotspotReport; d30: HotspotReport }
   failures: QueryAnswer
   failureModes: FailureModeSummary[]
+  /** tasks that spent a lot without a yield; absent when the case has no database */
+  spend?: { tasks: number; tokens: number; ms: number; items: SpendItem[] }
   benchmarks: BenchmarkFile | null
   judge: JudgeStatusSnapshot
   dbStats: ReportDbStats | null
