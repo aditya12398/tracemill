@@ -22,7 +22,7 @@ const ms = (hms: string): number => Date.parse(at(hms))
 
 interface Fixture { root: string; projects: string; pipeline: string; events: string; live: string }
 
-/** a project with a main session (two commits, one already logged), an agent commit, and a logged session with no transcript */
+/** a project with a main session (two commits, one already logged), an agent commit, and a commit whose step was never logged, and a logged session with no transcript */
 async function fixture(): Promise<Fixture> {
   const root = mkdtempSync(join(tmpdir(), 'recover-cmd-'))
   const project = join(root, 'work', CASE)
@@ -42,6 +42,9 @@ async function fixture(): Promise<Fixture> {
     logged('s1', 'user_prompt', ms('10:00:00'), 'T1', 'R1', 'Build', 's1:p1'),
     logged('s1', 'commit', ms('10:00:20'), 'T1', 'R1', 'Build', 's1:commit', SHA1),
     logged('s1', 'tool_call', ms('10:00:30'), 'T2', 'R2', 'Test', 's1:t1'),
+    logged('s1', 'tool_call', ms('10:00:45'), 'T2', 'R2', 'Test', 's1:ab1'),
+    logged('s1', 'tool_call', ms('10:00:50'), 'T2', 'R2', 'Test', 's1:b2'),
+    logged('s1', 'tool_call', ms('10:00:52'), 'T3', 'R3', 'Late', 's1:t3'),
   ])
   await store.append(CASE, 's2', [logged('s2', 'tool_call', ms('10:00:00'), 'T9', 'R9', 'Build', 's2:t1')])
   return { root, projects, pipeline, events, live: join(events, CASE, 's1.jsonl') }
@@ -56,6 +59,8 @@ function main(cwd: string): string {
     .toolResult({ id: 'spawn', ts: at('10:00:40'), content: 'done\nagentId: a1' })
     .assistant({ msgId: 'm3', ts: at('10:00:50'), tools: [{ id: 'b2', name: 'Bash', input: { command: 'git commit -m two' } }] })
     .toolResult({ id: 'b2', ts: at('10:00:51'), content: `[main ${SHA2.slice(0, 7)}] two\n 1 file changed` })
+    .assistant({ msgId: 'm4', ts: at('10:00:55'), tools: [{ id: 'b3', name: 'Bash', input: { command: 'git commit -qm never-logged' } }] })
+    .toolResult({ id: 'b3', ts: at('10:00:56'), content: '' })
     .toString()
 }
 
@@ -139,6 +144,7 @@ test('preview: writes nothing and says what it would add', async () => {
   expect(await RecoverCommand.run(['commits'], e, f.projects)).toBe(0)
   expect(snapshot(f.root)).toBe(before)
   expect(out).toContain(`${CASE}: 2 commits missing in 1 sessions; 1 sessions have no transcript left`)
+  expect(out).toContain('1 more commits belong to work that was never logged. They are left out.')
   expect(out).toContain('Nothing was changed. To add them: tracemill recover commits --apply')
   rmSync(f.root, { recursive: true, force: true })
 })
@@ -158,7 +164,7 @@ test('second apply adds none', async () => {
   const once = await caseEvents(f)
   const { env: e, out } = env(f)
   expect(await RecoverCommand.run(['commits', '--apply'], e, f.projects)).toBe(0)
-  expect(out).toEqual(['No missing commits found.', '1 sessions could not be checked: their transcripts are gone.'])
+  expect(out).toEqual(['No missing commits found.', '1 more commits belong to work that was never logged. They are left out.', '1 sessions could not be checked: their transcripts are gone.'])
   expect(await caseEvents(f)).toEqual(once)
   rmSync(f.root, { recursive: true, force: true })
 })
@@ -196,7 +202,7 @@ test('unwritable backup target changes nothing', async () => {
   rmSync(f.root, { recursive: true, force: true })
 })
 
-test('a recovered commit carries the task, run and stage of the latest stored event before it', async () => {
+test('a recovered commit carries the task, run and stage of its own step', async () => {
   const f = await fixture()
   await RecoverCommand.run(['commits', '--apply'], env(f).env, f.projects)
   const recovered = (await caseEvents(f)).find((e) => e.event_type === 'commit' && e.commit_sha === SHA2.slice(0, 7))

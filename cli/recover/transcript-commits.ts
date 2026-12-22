@@ -11,6 +11,9 @@ import { TranscriptReader } from '../../hooks/process/transcript-reader'
 
 /** the commit events in the main and agent transcripts of some sessions, read the way Backfill reads them */
 export class TranscriptCommits {
+  /** looked up once: finding the projects reads every transcript folder */
+  private projects: ReturnType<ProjectFinder['find']> | null = null
+
   constructor(private readonly projectsDir: string, private readonly config: ProcessConfig) {}
 
   async read(sessionIds: string[]): Promise<{ events: ReadEvent[]; missing: string[] }> {
@@ -25,7 +28,7 @@ export class TranscriptCommits {
   private async sessions(sessionIds: string[]): Promise<Map<string, SessionEntry>> {
     const wanted = new Set(sessionIds)
     const folders = new Set<string>()
-    for (const p of await new ProjectFinder(this.projectsDir).find(0)) {
+    for (const p of await (this.projects ??= new ProjectFinder(this.projectsDir).find(0))) {
       if (p.ids.some((id) => wanted.has(id))) folders.add(p.folder)
     }
     const found = new Map<string, SessionEntry>()

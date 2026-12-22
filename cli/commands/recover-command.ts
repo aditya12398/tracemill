@@ -12,7 +12,7 @@ import type { CliEnv } from './cli-env'
 const USAGE = 'usage: recover commits [<case>] [--apply] [--root <eventsRoot>]'
 const KNOWN_FLAGS = ['--root']
 
-interface Plan { name: string; stored: ProcessEvent[]; missing: MissingCommit[]; gone: number }
+interface Plan { name: string; stored: ProcessEvent[]; missing: MissingCommit[]; unlogged: number; gone: number }
 
 /** adds commit events that old versions failed to record, from the transcripts still on disk */
 export class RecoverCommand {
@@ -36,20 +36,27 @@ export class RecoverCommand {
     for (const name of caseName === undefined ? await store.cases() : [caseName]) {
       const stored = await store.readCase(name)
       const read = await transcripts.read([...new Set(stored.map((e) => e.session_id))])
-      const missing = MissingCommitFinder.find(stored, read.events, name)
-      if (missing.length > 0 || read.missing.length > 0) plan.push({ name, stored, missing, gone: read.missing.length })
+      const found = MissingCommitFinder.find(stored, read.events, name)
+      const ids = new Set(stored.map((e) => e.id))
+      // a commit without its step would land in the wrong task, or in a second project that shares the session
+      const missing = found.filter((m) => ids.has(RecoverCommand.stepId(m)))
+      const unlogged = found.length - missing.length
+      if (found.length > 0 || read.missing.length > 0) plan.push({ name, stored, missing, unlogged, gone: read.missing.length })
     }
     const total = plan.reduce((n, p) => n + p.missing.length, 0)
+    const unlogged = plan.reduce((n, p) => n + p.unlogged, 0)
     if (total === 0) {
       const gone = plan.reduce((n, p) => n + p.gone, 0)
       env.out('No missing commits found.')
+      if (unlogged > 0) env.out(RecoverCommand.leftOut(unlogged))
       if (gone > 0) env.out(`${gone} sessions could not be checked: their transcripts are gone.`)
       return 0
     }
-    for (const p of plan) {
+    for (const p of plan.filter((x) => x.missing.length > 0)) {
       const sessions = new Set(p.missing.map((m) => m.sessionId)).size
       env.out(`${p.name}: ${p.missing.length} commits missing in ${sessions} sessions; ${p.gone} sessions have no transcript left`)
     }
+    if (unlogged > 0) env.out(RecoverCommand.leftOut(unlogged))
     if (!apply) {
       env.out('Nothing was changed. To add them: tracemill recover commits --apply')
       return 0
@@ -87,10 +94,18 @@ export class RecoverCommand {
     return out
   }
 
-  /** the task, run and stage of the latest stored event of the session at or before the commit; else the earliest one */
+  private static leftOut(n: number): string {
+    return `${n} more commits belong to work that was never logged. They are left out.`
+  }
+
+  /** the id of the shell step that made the commit */
+  private static stepId(m: MissingCommit): string {
+    return m.event.id.replace(/:commit\d*$/, '')
+  }
+
+  /** the task, run and stage of the step that made the commit */
   private static enrich(enricher: EventEnricher, m: MissingCommit, stored: ProcessEvent[]): ProcessEvent {
-    const own = stored.filter((e) => e.session_id === m.sessionId).sort((x, y) => x.ts - y.ts)
-    const from = own.filter((e) => e.ts <= m.event.ts).pop() ?? own[0]
+    const from = stored.find((e) => e.id === RecoverCommand.stepId(m))!
     return { ...enricher.complete(m.event), task_id: from.task_id, run_id: from.run_id, stage: from.stage }
   }
 }
