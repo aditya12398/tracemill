@@ -10,6 +10,7 @@ import type { LabHarness, LabPlan, LabTask } from './lab-plan'
 import { LabRunner } from './lab-runner'
 import { LabSchedule } from './lab-schedule'
 import type { ProcessOptions, ProcessResult, ProcessRunner } from './process-runner'
+import { TaskSeals } from './task-seals'
 import { JsonLinesUsageReader } from './json-lines-usage-reader'
 
 const LEDGER = '/ledger/demo.runs.jsonl'
@@ -62,7 +63,7 @@ const plan = (over: Partial<LabPlan> = {}): LabPlan => ({
   tasks: [task('t1'), task('t2')], harnesses: [harness('bare'), harness('h')], ...over,
 })
 
-function make(ledger: RunLedger, answer: (argv: string[], cwd: string) => ProcessResult | Error) {
+function make(ledger: RunLedger, answer: (argv: string[], cwd: string) => ProcessResult | Error, seals = new TaskSeals(new MemoryFileStore(), '/ledger/demo.tasks.json')) {
   const runner = new FakeRunner((argv, cwd) => {
     const a = answer(argv, cwd)
     if (a instanceof Error) throw a
@@ -70,7 +71,7 @@ function make(ledger: RunLedger, answer: (argv: string[], cwd: string) => Proces
   })
   const log: string[] = []
   let clock = 1000
-  const lab = new LabRunner({ ledger, runner, usage: new JsonLinesUsageReader(), workRoot: work, now: () => clock++, log: (l) => log.push(l) })
+  const lab = new LabRunner({ ledger, seals, runner, usage: new JsonLinesUsageReader(), workRoot: work, now: () => clock++, log: (l) => log.push(l) })
   return { lab, runner, log }
 }
 
@@ -283,9 +284,9 @@ describe('LabRunner', () => {
     const ledger = new RunLedger(new MemoryFileStore(), LEDGER)
     const p = plan({ tasks: [task('t1'), task('t2', { set: 'sealed' })] })
     const { lab, runner } = make(ledger, passAll)
-    expect(await lab.run(p)).toEqual({ done: 4, skipped: 0, broken: 0, left: 0 })
+    expect(await lab.run(p)).toEqual({ done: 4, skipped: 0, broken: 0, left: 0, stopped: false })
     expect(runner.agentCalls().some((c) => c.argv.includes('prompt t2'))).toBe(false)
-    expect(await lab.run(p, { sealed: true })).toEqual({ done: 4, skipped: 4, broken: 0, left: 0 })
+    expect(await lab.run(p, { sealed: true })).toEqual({ done: 4, skipped: 4, broken: 0, left: 0, stopped: false })
   })
 
   test('a run that changes the task folder itself does not count, and stops the lab', async () => {
@@ -359,5 +360,50 @@ describe('LabRunner', () => {
     await lab.run(plan({ tasks: [task('t1', { set: 'sealed' })] }), { sealed: true })
     expect(log.length).toBe(4)
     expect(log.join('\n')).not.toMatch(/passed|failed/)
+  })
+
+  test('a run that prepares a task that has not run yet is caught, and that task does not run', async () => {
+    const later = join(base, 'later')
+    rmSync(later, { recursive: true, force: true })
+    mkdirSync(later)
+    writeFileSync(join(later, 'test.ts'), 'ORIGINAL')
+    const ledger = freshLedger()
+    const p = plan({ tasks: [task('t1'), task('t2', { dir: later })], harnesses: [harness('h')], repeats: 1 })
+    const first = LabSchedule.jobs(p)[0].task
+    const other = first.dir === later ? src : later
+    const { lab, runner } = make(ledger, (argv) => {
+      if (argv[0] === 'agent') writeFileSync(join(other, 'test.ts'), 'CHEATED')
+      return ok()
+    })
+    expect((await lab.run(p)).stopped).toBe(true)
+    expect(runner.agentCalls().length).toBe(1)
+    expect((await ledger.read()).runs.map((r) => r.passed)).toEqual([null])
+  })
+
+  test('a start after a changed task folder runs nothing until it is put back', async () => {
+    const ledger = freshLedger()
+    const files = new MemoryFileStore()
+    const seals = (): TaskSeals => new TaskSeals(files, '/ledger/demo.tasks.json')
+    const p = plan({ tasks: [task('t1')], harnesses: [harness('h')], repeats: 1 })
+    await make(ledger, (argv) => {
+      if (argv[0] === 'agent') writeFileSync(join(src, 'test.ts'), 'CHEATED')
+      return ok()
+    }, seals()).lab.run(p)
+    const again = make(ledger, passAll, seals())
+    expect((await again.lab.run(p)).stopped).toBe(true)
+    expect(again.runner.calls).toEqual([])
+    writeFileSync(join(src, 'test.ts'), 'ORIGINAL')
+    const back = await make(ledger, passAll, seals()).lab.run(p)
+    expect([back.done, back.stopped]).toEqual([1, false])
+  })
+
+  test('a run that writes to the list of task folders stops the lab', async () => {
+    const files = new MemoryFileStore()
+    const { lab, runner } = make(freshLedger(), (argv) => {
+      if (argv[0] === 'agent') void files.write('/s.json', '{}')
+      return ok()
+    }, new TaskSeals(files, '/s.json'))
+    expect((await lab.run(plan())).stopped).toBe(true)
+    expect(runner.agentCalls().length).toBe(1)
   })
 })

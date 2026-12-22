@@ -8,6 +8,7 @@ import { JsonLinesUsageReader } from '../lab/json-lines-usage-reader'
 import { LabPlanReader } from '../lab/lab-plan-reader'
 import { LabReport } from '../lab/lab-report'
 import { LabRunner } from '../lab/lab-runner'
+import { TaskSeals } from '../lab/task-seals'
 import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
 
@@ -58,6 +59,7 @@ export class LabCommand {
     const workRoot = await mkdtemp(join(tmpdir(), 'tracemill-lab-'))
     const lab = new LabRunner({
       ledger,
+      seals: new TaskSeals(env.files, join(dirname(planPath), `${plan.name}.tasks.json`)),
       runner: new BunProcessRunner(),
       usage: new JsonLinesUsageReader(),
       workRoot,
@@ -67,6 +69,7 @@ export class LabCommand {
     try {
       const r = await lab.run(plan, { maxRuns, stopAt, sealed })
       env.out(`done ${r.done}, skipped ${r.skipped}, broken ${r.broken}, left ${r.left}`)
+      if (r.stopped) return 1
     } finally {
       await rm(workRoot, { recursive: true, force: true })
     }

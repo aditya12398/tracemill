@@ -63,6 +63,8 @@ export class BunProcessRunner implements ProcessRunner {
         signal('SIGKILL')
         // a helper that moved to its own session is out of reach, and may hold the output open for ever
         setTimeout(() => {
+          // what was still to be read is lost
+          if (!done) cut = true
           child.stdout.destroy()
           finish(code)
         }, DRAIN_MS).unref()

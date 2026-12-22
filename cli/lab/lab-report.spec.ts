@@ -11,6 +11,7 @@ import { JsonLinesUsageReader } from './json-lines-usage-reader'
 import type { LabPlan } from './lab-plan'
 import { LabReport } from './lab-report'
 import { LabRunner } from './lab-runner'
+import { TaskSeals } from './task-seals'
 import { LabSchedule } from './lab-schedule'
 import type { ProcessOptions, ProcessResult, ProcessRunner } from './process-runner'
 
@@ -51,7 +52,7 @@ async function simulate(p: LabPlan, chance: { bare: number; h: number }): Promis
     },
   }
   let clock = 1
-  await new LabRunner({ ledger, runner, usage: new JsonLinesUsageReader(), workRoot: join(base, 'work'), now: () => clock++, log: () => {} }).run(p)
+  await new LabRunner({ seals: new TaskSeals(new MemoryFileStore(), '/seals.json'), ledger, runner, usage: new JsonLinesUsageReader(), workRoot: join(base, 'work'), now: () => clock++, log: () => {} }).run(p)
   return ledger
 }
 
