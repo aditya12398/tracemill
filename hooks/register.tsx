@@ -229,7 +229,8 @@ export const register: Register = on => {
 
   on('tool.check', async ($, e, next) => {
     const verdict = await next(e)
-    await quietly(async () => recorder.onToolCheck(await $.clock.now(), e, verdict))
+    // the time is kept only for a question or a refusal
+    await quietly(async () => recorder.onToolCheck(verdict.decision === 'allow' ? 0 : await $.clock.now(), e, verdict))
     // a rule only ever tightens: a refusal or a question that already stands is left as it is
     const ask = guards?.rules.takeAsk(e.tool_use_id) ?? null
     return ask !== null && verdict.decision === 'allow' ? { decision: 'ask', reason: ask } : verdict
@@ -272,7 +273,8 @@ export const register: Register = on => {
       return refusal
     }
     const ran = await next(e)
-    await quietly(async () => recorder.onToolCall(await $.clock.now(), e, ran))
+    // only a refusal is recorded here, and asking the host for the time costs something on every call
+    if (typeof ran.deny === 'string') await quietly(async () => recorder.onToolCall(await $.clock.now(), e, ran))
     if (said !== null) {
       await quietly(async () => {
         const refused = typeof ran.deny === 'string'
