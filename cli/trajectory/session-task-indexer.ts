@@ -58,7 +58,12 @@ export class SessionTaskIndexer implements SessionIndexer {
       if (trace) rows.push(this.taskRow(profile, trace.events, endings.get(profile.key) ?? 'none', mapper))
     }
     const session = await this.sessionRow(target.session, events)
-    this.store.transaction(() => this.store.replaceSessionTasks(session, rows))
+    // logs only grow, so fewer steps than stored means that part of the log was rotated away
+    const found = new Map(rows.map((r) => [r.id, r]))
+    const kept = this.store.tasksOfSession(target.session).filter((old) => (found.get(old.id)?.step_count ?? -1) < old.step_count)
+    for (const old of kept) found.set(old.id, old)
+    session.started = Math.min(session.started, ...kept.map((t) => t.started))
+    this.store.transaction(() => this.store.replaceSessionTasks(session, [...found.values()]))
     return rows.length
   }
 

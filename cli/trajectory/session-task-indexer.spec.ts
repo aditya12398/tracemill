@@ -235,3 +235,18 @@ test('a session that grew in an import without tasks (ingest, hotspots) gets its
   await new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
   expect(store.tasksOfSession('s1').map((t) => t.type_tag)).toEqual(['bugfix', 'docs'])
 })
+
+test('tasks whose log was rotated away keep their stored row when the session is written again', async () => {
+  const one = task({ task: 'T-1', prompt: 'fix the login bug', edits: 2, t0: 1000 })
+  const two = task({ task: 'T-2', prompt: 'update the README', edits: 2, t0: 100000 })
+  await put([...one, ...two])
+  await indexer().index([target])
+  const before = store.tasksOfSession('s1')
+  await put(two)
+  await indexer().index([target])
+  expect(store.tasksOfSession('s1')).toEqual(before)
+  expect(store.sessionRow('s1')!.started).toBe(before[0]!.started)
+  await put(two.slice(0, -1)) // part of a task is gone
+  await indexer().index([target])
+  expect(store.tasksOfSession('s1')).toEqual(before)
+})
