@@ -94,7 +94,7 @@ bun cli/main.ts report [<case>] [--root <eventsRoot>] [--db <path>] [--out <file
 bun cli/main.ts demo [--out <file>]                                                      # build report from made-up data
 bun cli/main.ts flags <case> [--root <eventsRoot>]                                       # list findings
 bun cli/main.ts gaps <case> [--root <eventsRoot>] [--json]                                # repeated mistakes, repeated work, what goes with failed tasks
-bun cli/main.ts guards <case> [--root <eventsRoot>] [--json]                              # guards that would have fitted a case, tried on past sessions
+bun cli/main.ts guards <case> [--watch <id> | --on <id> | --off <id>] [--root <eventsRoot>] [--json]   # guards that would have fitted a case, tried on past sessions; switch one
 bun cli/main.ts proposals <case> [--root <eventsRoot>]                                   # list drafted rule proposals
 bun cli/main.ts proposals applied <id> --on <date> [--case <case>]                       # record a proposal applied by hand
 bun cli/main.ts import <file> --case <name> [--root <eventsRoot>]                        # import a log from another harness

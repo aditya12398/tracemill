@@ -227,7 +227,7 @@ Three rules are built in: test before commit, read a file before editing it, and
 
 While you work, a notice appears when a step fails twice running or keeps going round. Only you see it: nothing is sent to the model, so it costs 0 tokens. Set `"warnings": false` to turn it off.
 
-The **Guards** section lists planned live checks (experimental, wave 2). Each starts in Warn mode, and only a rule proven on your logs can Block.
+The **Guards** section lists planned live checks. The ones that work today are in [Guards](#guards-rules-tried-on-past-sessions), from the terminal.
 
 ## Compare
 
@@ -279,7 +279,13 @@ A failed step is named by its one-word reason where the logs have it (for exampl
 
 `guards <case>` proposes a few guard rules from the mistakes in your logs, such as reading a file before editing it. Each one is tried on your past sessions first: how often it would have stepped in on a step that then failed, and how often on a step that worked. For a habit, such as running tests before a commit, it says how often it would have asked, and leaves the choice to you.
 
-Nothing is turned on. The verdict says whether those past numbers look worth trying, and a live run can differ. `--json` prints the rules and their numbers.
+Every rule is off until you switch it on, and a change counts from the next session:
+
+- `guards <case> --watch <id>` counts what the rule would have done in real sessions and changes nothing.
+- `guards <case> --on <id>` lets it act: a refusal with the reason, a question to you, or a hint after the step. A rule that refuses steps can only be switched on when its past or watched numbers earned it.
+- `guards <case> --off <id>` stops it. Its record is kept.
+
+A question needs someone to answer it: with nobody at the screen, the step does not run. If a rule breaks, the step goes through. Rules are kept in `~/.claude/pipeline/guards/<case>.json`, which the agent could also edit: they help it work, they are not a security barrier. `--json` prints the rules and their numbers.
 
 ## Settings
 

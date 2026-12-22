@@ -1,5 +1,8 @@
 import { TraceBuilder } from '../../hooks/process/analysis/trace-builder'
+import { GuardFile, type GuardMode, type LiveGuard } from '../../hooks/process/guard/guard-file'
+import { GuardFireLog, type LiveCount } from '../../hooks/process/guard/guard-fire-log'
 import type { GuardRule } from '../../hooks/process/guard/guard-rule'
+import { HandCheck } from '../handcheck/hand-check'
 import { GuardProposer } from '../guards/guard-proposer'
 import { GuardReplay, type ReplayResult } from '../guards/guard-replay'
 import { MistakeMiner } from '../mining/mistake-miner'
@@ -7,11 +10,12 @@ import { CaseData } from './case-data'
 import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
 
-const USAGE = 'usage: guards <case> [--root <eventsRoot>] [--json]'
+const USAGE = 'usage: guards <case> [--watch <id> | --on <id> | --off <id>] [--root <eventsRoot>] [--json]'
 const MIN_CASES = 5
+const WORTH_TRYING = 'worth trying'
 const WORTH = 0.6
 const IN_THE_WAY = 0.5
-const FOOTER = 'Nothing is turned on. These numbers come from past logs; a live run can differ, because a stopped step changes what comes next.'
+const FOOTER = 'A rule does nothing until you switch it on: --watch <id> only counts, --on <id> lets it act. These numbers come from past logs; a live run can differ, because a stopped step changes what comes next.'
 const NONE = 'No guard fits what the logs show.'
 
 interface Found { rule: GuardRule; replay: ReplayResult; verdict: string }
@@ -26,6 +30,10 @@ export class GuardsCommand {
       env.err(USAGE)
       return 2
     }
+    const path = GuardFile.path(env.pipelineDir, name)
+    const live = GuardFile.parse(await env.files.read(path))
+    const off = a.flag('--off')
+    if (off !== undefined) return GuardsCommand.switchOff(off, live, path, env)
     const { config, warning } = await CaseData.config(env)
     if (warning !== null) env.err(warning)
     const events = await CaseData.events(env, name, config)
@@ -40,24 +48,73 @@ export class GuardsCommand {
       const replay = GuardReplay.run(rule, sessions)
       return { rule, replay, verdict: GuardsCommand.verdict(rule, replay) }
     })
+    const watch = a.flag('--watch')
+    const on = a.flag('--on')
+    if (watch !== undefined && on !== undefined) {
+      env.err(USAGE)
+      return 2
+    }
+    const counts = await new GuardFireLog(env.files, env.pipelineDir).counts(name)
+    if (watch !== undefined || on !== undefined) return GuardsCommand.switchOn((on ?? watch)!, on !== undefined ? 'on' : 'watch', found, live, counts, path, env)
     if (json) {
-      env.out(JSON.stringify({ case: name, guards: found.map((f) => ({ rule: f.rule, replay: f.replay, verdict: f.verdict })) }, null, 2))
+      env.out(JSON.stringify({ case: name, guards: found.map((f) => ({ rule: f.rule, replay: f.replay, verdict: f.verdict })), live: live.map((g) => ({ id: g.rule.id, mode: g.mode, ...GuardsCommand.count(counts, g) })) }, null, 2))
       return 0
     }
-    if (found.length === 0) {
+    if (found.length === 0 && live.length === 0) {
       env.out(NONE)
       return 0
     }
     const lines: string[] = [`Guards that would fit ${name}`]
     found.forEach((f, i) => {
       const r = f.replay
-      lines.push(`${i + 1}. ${f.rule.title}`)
+      lines.push(`${i + 1}. ${f.rule.title} (${f.rule.id})`)
       if (f.rule.action === 'ask') lines.push(`   In your past sessions it would have asked on ${r.fired} of ${r.applied} such steps.`)
       else lines.push(`   In your past sessions it would have stepped in ${r.fired} ${r.fired === 1 ? 'time' : 'times'}: ${r.caught} on ${r.caught === 1 ? 'a step' : 'steps'} that failed, ${r.falseAlarms} on ${r.falseAlarms === 1 ? 'a step' : 'steps'} that worked.`)
       lines.push(`   Verdict: ${f.verdict}.`)
     })
+    if (found.length === 0) lines[0] = NONE
+    for (const g of live) {
+      const c = GuardsCommand.count(counts, g)
+      lines.push(`Live: ${g.rule.title} (${g.rule.id}), ${g.mode === 'on' ? 'on' : 'watching'}. Fired ${c.fired} ${c.fired === 1 ? 'time' : 'times'} in real sessions: ${c.failed} failed, ${c.worked} worked, ${c.fired - c.failed - c.worked} did not run or unknown.`)
+    }
     lines.push(FOOTER)
     env.out(lines.join('\n'))
+    return 0
+  }
+
+  private static count(counts: Map<string, LiveCount>, g: LiveGuard): LiveCount {
+    return counts.get(g.rule.id) ?? { fired: 0, failed: 0, worked: 0 }
+  }
+
+  /** the same bar as for past sessions, met by what was seen while watching */
+  private static earned(c: LiveCount | undefined): boolean {
+    const sum = c === undefined ? 0 : c.failed + c.worked
+    return c !== undefined && sum >= MIN_CASES && HandCheck.wilsonLower(c.failed, sum) >= WORTH
+  }
+
+  private static async switchOff(id: string, live: LiveGuard[], path: string, env: CliEnv): Promise<number> {
+    if (!live.some((g) => g.rule.id === id)) {
+      env.err(`${id} is not switched on.`)
+      return 1
+    }
+    await env.files.write(path, GuardFile.text(live.filter((g) => g.rule.id !== id)))
+    env.out(`${id} is off from the next session. Its record is kept.`)
+    return 0
+  }
+
+  /** a rule that refuses calls may act only when its past numbers earned it; watching is always allowed */
+  private static async switchOn(id: string, mode: GuardMode, found: Found[], live: LiveGuard[], counts: Map<string, LiveCount>, path: string, env: CliEnv): Promise<number> {
+    const f = found.find((x) => x.rule.id === id)
+    if (f === undefined) {
+      env.err(`No guard called ${id} fits what the logs show. Run guards <case> for the list.`)
+      return 1
+    }
+    if (mode === 'on' && f.rule.action === 'deny' && f.verdict !== WORTH_TRYING && !GuardsCommand.earned(counts.get(id))) {
+      env.err(`${id} would refuse steps, and its verdict is: ${f.verdict}. Use --watch ${id} to collect real numbers first.`)
+      return 1
+    }
+    await env.files.write(path, GuardFile.text([...live.filter((g) => g.rule.id !== id), { mode, rule: f.rule }]))
+    env.out(mode === 'on' ? `${id} is on from the next session.` : `${id} is watched from the next session: it counts, and changes nothing.`)
     return 0
   }
 
@@ -65,7 +122,7 @@ export class GuardsCommand {
   private static verdict(rule: GuardRule, r: ReplayResult): string {
     if (rule.action === 'ask') return r.fired === 0 ? 'you already do this' : 'your choice, the logs cannot say if it helps'
     if (r.caught + r.falseAlarms < MIN_CASES) return 'too few cases to say'
-    if (r.rightLow !== null && r.rightLow >= WORTH) return 'worth trying'
+    if (r.rightLow !== null && r.rightLow >= WORTH) return WORTH_TRYING
     if (r.right !== null && r.right < IN_THE_WAY) return 'would get in your way'
     return 'not clear yet'
   }

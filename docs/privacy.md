@@ -25,6 +25,7 @@ One event per step, appended to `~/.claude/pipeline/events/<project>/<session>.j
 - outcome, token counts, cache hits, response delay, duration and timestamp
 - for a failed step, one word for the reason from a fixed list (for example `file_not_read`), never the error text
 - agent type, model and task name
+- for a guard you switched on, which rule fired, on which tool and whether the step then worked, in `~/.claude/pipeline/guards/`
 - stage moves, commits, decisions, interruptions and context losses
 - permission prompts and answers, hook decisions and MCP call names
 - names of the slash commands and skills used

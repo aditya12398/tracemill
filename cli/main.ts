@@ -50,7 +50,7 @@ const USAGE = [
   '  bun cli/main.ts demo [--out <file>]',
   '  bun cli/main.ts flags <case> [--root <eventsRoot>]',
   '  bun cli/main.ts gaps <case> [--root <eventsRoot>] [--json]',
-  '  bun cli/main.ts guards <case> [--root <eventsRoot>] [--json]',
+  '  bun cli/main.ts guards <case> [--watch <id> | --on <id> | --off <id>] [--root <eventsRoot>] [--json]',
   '  bun cli/main.ts proposals <case> [--root <eventsRoot>]',
   '  bun cli/main.ts proposals applied <id> --on <date> [--case <case>]',
   '  bun cli/main.ts import <file> --case <name> [--root <eventsRoot>]',
