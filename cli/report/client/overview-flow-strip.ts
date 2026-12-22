@@ -60,9 +60,11 @@ export class OverviewFlowStrip {
     const maxCount = Math.max(1, ...data.edges.map((e) => e.count))
     const arcs = OverviewFlowStrip.arcs(backs, placed, index, maxCount)
 
+    // crop the empty sky: start the view just above the highest arc label (or the loop band when there are no arcs)
+    const top = Math.max(0, Math.min(BOX_Y - 40, ...arcs.map((a) => a.apexY - LABEL_H - 12)))
     const svg = Dom.svg('svg', {
       class: 'tm-ofs-svg',
-      viewBox: `0 0 ${VIEW_W} ${VIEW_H}`,
+      viewBox: `0 ${top} ${VIEW_W} ${VIEW_H - top}`,
       role: 'group',
       'aria-label': W.stripAria,
     })
@@ -75,7 +77,7 @@ export class OverviewFlowStrip {
 
     const tip = Dom.el('span', { class: 'tm-hover-tip tm-ofs-tip', role: 'tooltip', hidden: '' })
     const totalMs = data.steps.reduce((s, st) => s + st.totalMs, 0)
-    for (const p of placed) svg.appendChild(OverviewFlowStrip.drawBox(p, tip, totalMs, ctx))
+    for (const p of placed) svg.appendChild(OverviewFlowStrip.drawBox(p, tip, totalMs, ctx, top))
 
     if (animate) {
       for (const r of reveals) {
@@ -212,7 +214,7 @@ export class OverviewFlowStrip {
     return { el, length: arc.length, label }
   }
 
-  private static drawBox(p: PlacedStep, tip: HTMLElement, totalMs: number, ctx: PageContext): SVGElement {
+  private static drawBox(p: PlacedStep, tip: HTMLElement, totalMs: number, ctx: PageContext, top = 0): SVGElement {
     const s = p.step
     const avg = Format.duration(s.avgMs)
     const sharePct = Math.round((totalMs > 0 ? s.totalMs / totalMs : 0) * 100)
@@ -238,7 +240,7 @@ export class OverviewFlowStrip {
 
     const show = (): void => {
       tip.textContent = `${s.label}: ${W.tipBody(s.count, sharePct, s.failed)}`
-      tip.setAttribute('style', `left: ${((p.x + BOX_W / 2) / VIEW_W) * 100}%; top: ${((BOX_Y + BOX_H + 38) / VIEW_H) * 100}%;`)
+      tip.setAttribute('style', `left: ${((p.x + BOX_W / 2) / VIEW_W) * 100}%; top: ${((BOX_Y + BOX_H + 38 - top) / (VIEW_H - top)) * 100}%;`)
       tip.removeAttribute('hidden')
     }
     const hide = (): void => { tip.setAttribute('hidden', '') }
