@@ -1,0 +1,40 @@
+/** v0.9.3 wording for Settings · AI check (spec 05). Plain words, sentence case, no all-caps. */
+export const JUDGE_V093_WORDS = {
+  question: 'Is the AI check on, and is it working?',
+  passAt: 29,
+  off: {
+    headline: 'The AI check is off.',
+    title: 'The AI check is off.',
+    body: 'Turn it on to have each step checked by your own Claude. Your steps go to Anthropic, as in normal use.',
+  },
+  working: (label: string, total: number): string =>
+    `On, and working. ${label} has checked ${total} ${total === 1 ? 'step' : 'steps'}.`,
+  unsure: (pct: number): string => `On, but unsure on ${pct}% of steps.`,
+  noAnswers: 'On. No steps checked yet; they are checked in the background after the next report.',
+  tagWorking: 'Working',
+  tagUnsure: 'Unsure',
+  tagNoAnswers: 'No answers yet',
+  tagOff: 'Off',
+  answersHeading: 'Answers',
+  answersTotal: (yes: number, no: number, unsure: number, pct: number): string =>
+    `${yes} yes · ${no} no · ${unsure} unsure (${pct}%)`,
+  answersNote: 'Unsure should stay under 15%.',
+  agreeHeading: 'Agrees with your marks',
+  agreePass: 'passes; we want 29 or more',
+  agreeBelow: 'below 29',
+  notTested: 'Not tested on your marks yet.',
+  tokensHeading: 'Tokens used',
+  gridHeading: 'One dot per checked step',
+  perStep: 'one dot per step',
+  perSteps: (k: number): string => `one dot per ${k} steps`,
+  legendYes: 'yes',
+  legendNo: 'no',
+  legendUnsure: 'unsure',
+  gridLabel: (total: number, yes: number, no: number, unsure: number): string =>
+    `${total} steps checked: ${yes} yes, ${no} no, ${unsure} unsure`,
+  changeHeading: 'Change it',
+  readOnly: 'The report is read-only. Paste a command in Claude Code or your terminal.',
+  otherHeading: 'Other judges and how each was tested',
+  nextQuestion: 'What did it flag?',
+  nextLabel: 'Evidence',
+}
