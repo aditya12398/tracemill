@@ -34,6 +34,9 @@ export const OVERVIEW_ANSWERS_WORDS = {
   judgeAgreement(right: number, of: number): string {
     return ` Agrees with your marks on ${right} of ${of} steps.`
   },
+  harnessMissing: 'Not measured yet. The curve starts at round 3.',
+  harnessAnswer: (round: number, pct: number, base: number): string => `Round ${round}: ${pct}% of unseen tasks finished, against ${base}% for the bare agent.`,
+  harnessAnswerNoBase: (round: number, pct: number): string => `Round ${round}: ${pct}% of unseen tasks finished. No baseline run yet.`,
   lines: {
     score: { question: 'How am I doing?', label: 'Score' },
     causes: { question: 'What is going wrong?', label: 'Causes and fixes' },
@@ -41,5 +44,6 @@ export const OVERVIEW_ANSWERS_WORDS = {
     beforeAfter: { question: 'Did my last change help?', label: 'Before and after' },
     cost: { question: 'Where did the time go?', label: 'Cost' },
     judge: { question: 'Can I trust the AI check?', label: 'AI check' },
+    harness: { question: 'Is my harness getting better?', label: 'Harness' },
   },
 } as const

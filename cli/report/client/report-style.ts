@@ -1,4 +1,5 @@
 import { UI_STYLE } from './styles/ui-style'
+import { HARNESS_ALL_STYLE } from './styles/harness-all-style'
 import { CAUSES_STYLE } from './styles/causes-style'
 import { SCORE_STYLE } from './styles/score-style'
 import { RUNS_STYLE } from './styles/runs-style'
@@ -7,6 +8,7 @@ import { JUDGE_STYLE } from './styles/judge-style'
 import { FILES_STYLE } from './styles/files-style'
 import { EVIDENCE_STYLE } from './styles/evidence-style'
 import { OVERVIEW_ANSWERS_STYLE } from './styles/overview-answers-style'
+import { OVERVIEW_FLOW_STYLE } from './styles/overview-flow-style'
 
 const BASE_STYLE = `
 .tm-app { display: flex; flex-direction: column; min-height: 100vh; background: var(--page); color: var(--ink); font: 400 14px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
@@ -372,4 +374,4 @@ const BASE_STYLE = `
 }
 `
 
-export const REPORT_STYLE = [BASE_STYLE, UI_STYLE, CAUSES_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_ANSWERS_STYLE].join('\n')
+export const REPORT_STYLE = [BASE_STYLE, UI_STYLE, CAUSES_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_ANSWERS_STYLE, OVERVIEW_FLOW_STYLE, HARNESS_ALL_STYLE].join('\n')

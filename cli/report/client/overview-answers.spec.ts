@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { makeReportFixture } from '../fixtures/report-fixture'
 import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
 import { DefaultPages } from './default-pages'
+import { HarnessSample } from './harness/harness-sample'
 import { OverviewAnswers } from './overview-answers'
 import { OverviewPage } from './overview-page'
 import type { PageContext } from './page-registry'
@@ -111,9 +112,9 @@ describe('OverviewAnswers', () => {
     expect(line6.answer).toBe('The AI check is off.')
   })
 
-  test('six lines link to the answering pages in order', () => {
+  test('seven lines link to the answering pages in order', () => {
     const lines = OverviewAnswers.lines(ctxFor(makeReportFixture()))
-    expect(lines).toHaveLength(6)
+    expect(lines).toHaveLength(7)
     expect(lines.map((l) => l.href)).toEqual([
       '#score',
       '#problems/causes',
@@ -121,6 +122,7 @@ describe('OverviewAnswers', () => {
       '#compare/runs',
       '#compare/cost',
       '#settings/judge',
+      '#harness/growth',
     ])
   })
 
@@ -136,6 +138,7 @@ describe('OverviewAnswers', () => {
       '#compare/runs',
       '#compare/cost',
       '#settings/judge',
+      '#harness/growth',
     ])
   })
 
@@ -144,5 +147,13 @@ describe('OverviewAnswers', () => {
     const root = (g.document as FakeDocument).createElement('div')
     ReportShell.render(root as unknown as HTMLElement, makeReportFixture(), pages)
     expect(cls(root as unknown as FakeNode, 'tm-answers')).toHaveLength(1)
+  })
+
+  test('harness line: real data gives the latest round against the baseline; sample data never shows here', () => {
+    const real = { ...HarnessSample.data(), source: 'recorded' as const }
+    const withReal = OverviewAnswers.lines(ctxFor(makeReportFixture({ harness: real } as Partial<ReportData>)))
+    expect(withReal[withReal.length - 1].answer).toBe('Round 9: 61% of unseen tasks finished, against 18% for the bare agent.')
+    const withSample = OverviewAnswers.lines(ctxFor(makeReportFixture({ harness: HarnessSample.data() } as Partial<ReportData>)))
+    expect(withSample[withSample.length - 1].answer).toBe(null)
   })
 })

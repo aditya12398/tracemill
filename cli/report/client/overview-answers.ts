@@ -4,6 +4,7 @@ import type { ProcessEvent } from '../../../hooks/process/event'
 import { AXIS_LABELS } from '../../score/axis-id'
 import { Dom } from '../../viewer/client/dom'
 import type { FailureModeSummary, JudgeStatusSnapshot, ReportData } from '../report-data'
+import type { HarnessData } from './harness/harness-data'
 import { ReportRouter } from './report-router'
 import type { PageContext } from './page-registry'
 import { COMPARE_WORDS } from './words/compare-words'
@@ -36,6 +37,7 @@ export class OverviewAnswers {
       OverviewAnswers.beforeAfterLine(),
       OverviewAnswers.costLine(ctx.events, data),
       OverviewAnswers.judgeLine(data),
+      OverviewAnswers.harnessLine(data),
     ]
   }
 
@@ -153,6 +155,21 @@ export class OverviewAnswers {
     const agreement = OverviewAnswers.judgeAgreement(judge)
     if (agreement) answer += agreement
     return { question, answer, missing: W.judgeMissing, label, href }
+  }
+
+  /** `harness` is optional (it lands with 1.0); absent, or fewer than 3 measured rounds, means not measured. Sample data never shows here. */
+  private static harnessLine(data: ReportData): AnswerLine {
+    const { question, label } = W.lines.harness
+    const href = '#harness/growth'
+    const harness = (data as ReportData & { harness?: HarnessData | null }).harness
+    const measured = harness?.rounds.filter((r) => r.finished !== null) ?? []
+    if (!harness || harness.source === 'sample' || measured.length < 3) return { question, answer: null, missing: W.harnessMissing, label, href }
+    const last = measured[measured.length - 1]
+    const pct = (v: number): number => Math.round(v * 100)
+    const answer = harness.baseline
+      ? W.harnessAnswer(last.round, pct(last.finished!.mean), pct(harness.baseline.finished.mean))
+      : W.harnessAnswerNoBase(last.round, pct(last.finished!.mean))
+    return { question, answer, missing: W.harnessMissing, label, href }
   }
 
   private static judgeAgreement(judge: JudgeStatusSnapshot): string | null {

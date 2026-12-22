@@ -3,10 +3,16 @@ import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
 import { HeaderMenus } from './header-menus'
 import { MiniRadarSvg } from './mini-radar-svg'
+import { JudgeTrust } from './judge-trust'
 import { OverviewAnswers } from './overview-answers'
+import { OverviewFlowStrip } from './overview-flow-strip'
 import { OverviewModel, type OverviewViewData } from './overview-model'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
+import { DotField } from './ui/dot-field'
+import { Motion } from './ui/motion'
+import { OVERVIEW_V1_WORDS as V1 } from './words/overview-v1-words'
+import { WorkFlowModel, type WorkFlowData } from './work-flow-model'
 import { OverviewWords, type OverviewSubTab } from './words/overview-words'
 
 const WARN_MODES = new Set(['cost', 'wrong_file'])
@@ -21,24 +27,56 @@ export class OverviewPage {
 
     Dom.clear(host)
 
-    host.appendChild(OverviewPage.renderHeadline(view, ctx))
-    host.appendChild(OverviewAnswers.render(ctx))
+    const flow = WorkFlowModel.build(ctx.events, ctx.data.config)
+
+    host.appendChild(OverviewPage.renderHeadline(view, ctx, flow))
+    if (flow.steps.length >= 2) {
+      host.appendChild(Dom.el('hr', { class: 'tm-divider' }))
+      host.appendChild(Dom.el('section', { 'data-block-id': 'overview.flow', 'data-evidence-meaning': V1.meaning.flow },
+        Dom.el('h3', { class: 'tm-ofs-title' }, V1.stripTitle),
+        Dom.el('p', { class: 'tm-ofs-sub' }, V1.stripSub),
+        OverviewFlowStrip.render(flow, ctx)))
+    }
+
+    host.appendChild(Dom.el('hr', { class: 'tm-divider' }))
+    host.appendChild(Dom.el('div', { class: 'tm-ov-cols' },
+      OverviewAnswers.render(ctx),
+      OverviewPage.renderLive(ctx, view)))
+
     host.appendChild(OverviewPage.renderKpis(view))
     host.appendChild(Dom.el('p', { class: 'tm-page-sub', style: 'margin: 0 0 18px;' }, OverviewWords.KPI_HINT))
 
     const leftCol = Dom.el('div', { style: 'min-width: 0;' })
     OverviewPage.renderLeftColumn(leftCol, view, active, ctx)
-
-    const rightCol = OverviewPage.renderRadar(view)
-    host.appendChild(Dom.el('div', { class: 'tm-grid-2 tm-overview-split', style: 'margin-top: 4px;' }, leftCol, rightCol))
+    host.appendChild(Dom.el('div', { style: 'margin-top: 4px;' }, leftCol))
 
     host.appendChild(Dom.el('hr', { class: 'tm-divider' }))
     host.appendChild(OverviewPage.renderGoDeeper())
   }
 
-  private static renderHeadline(view: OverviewViewData, ctx: PageContext): HTMLElement {
+  /** the loop named in the headline; null when the flow has no loop band */
+  private static loopPhrase(flow: WorkFlowData): string | null {
+    const band = flow.loopBand
+    if (band === null) return null
+    const ids = flow.steps.map((s) => s.id)
+    const lo = Math.min(ids.indexOf(band.from), ids.indexOf(band.to))
+    const hi = Math.max(ids.indexOf(band.from), ids.indexOf(band.to))
+    const inBand = new Set(lo >= 0 ? ids.slice(lo, hi + 1) : [])
+    const classic = ['Edits code', 'Runs tests', 'Fixes'].every((id) => inBand.has(id))
+    return classic ? V1.testLoop : band.label.toLowerCase()
+  }
+
+  private static headlineText(view: OverviewViewData, ctx: PageContext, flow: WorkFlowData): string {
+    const phrase = OverviewPage.loopPhrase(flow)
+    const composite = ctx.data.score?.composite
+    if (phrase === null || composite === null || composite === undefined) return view.headline
+    return V1.loopHeadline(Math.round(composite), phrase)
+  }
+
+  private static renderHeadline(view: OverviewViewData, ctx: PageContext, flow: WorkFlowData): HTMLElement {
     const textWrap = Dom.el('div', { style: 'min-width: 0; flex: 1 1 auto;' },
-      Dom.el('h2', { class: 'tm-page-h', style: 'margin: 0 0 8px;' }, view.headline),
+      Dom.el('p', { class: 'tm-ofs-question' }, V1.question),
+      Dom.el('h2', { class: 'tm-page-h', style: 'margin: 0 0 8px; font-size: 26px;' }, OverviewPage.headlineText(view, ctx, flow)),
       Dom.el('p', { class: 'tm-page-sub', style: 'margin: 0;' }, view.meta))
 
     const copyBtn = Dom.el('button', { type: 'button', class: 'tm-btn-primary' }, OverviewWords.COPY_LLM)
@@ -225,6 +263,27 @@ export class OverviewPage {
     block.appendChild(Dom.el('div', { style: 'padding-top: 14px;' },
       Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'paths') }, 'Open paths ›')))
     return block
+  }
+
+  private static renderLive(ctx: PageContext, view: OverviewViewData): HTMLElement {
+    const judge = ctx.data.judge
+    const col = Dom.el('div', { class: 'tm-ov-live', 'data-block-id': 'overview.live', 'data-evidence-meaning': V1.meaning.live },
+      Dom.el('h3', { class: 'tm-ov-live-title' }, V1.live.title),
+      Dom.el('p', { class: 'tm-ov-live-sub' }, V1.live.sub))
+    const a = judge.answers
+    if (!a || a.yes + a.no + a.unsure === 0) {
+      col.appendChild(Dom.el('p', { class: 'tm-ov-live-none' }, V1.live.none))
+    } else {
+      const field = DotField.render({ yes: a.yes, no: a.no, unsure: a.unsure, label: V1.live.aria(a.yes, a.no, a.unsure) })
+      col.appendChild(field.el)
+      Motion.onVisible(field.el, () => field.play())
+      col.appendChild(Dom.el('p', { class: 'tm-ov-live-counts' }, V1.live.counts(a.yes, a.no, a.unsure)))
+      const tested = JudgeTrust.of(judge).tested
+      const tone = tested === 'untested' ? 'warn' : tested === 'passed' ? 'good' : tested === 'failed' ? 'bad' : 'unknown'
+      col.appendChild(Dom.el('a', { class: `tm-ov-live-trust tm-btn-link ${tone}`, href: ReportRouter.link('settings', 'judge') }, V1.live[tested]))
+    }
+    col.appendChild(OverviewPage.renderRadar(view))
+    return col
   }
 
   private static renderRadar(view: OverviewViewData): HTMLElement {

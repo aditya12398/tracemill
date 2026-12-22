@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
+import { DemoData } from '../../demo/demo-data'
 import { OldTabScan } from '../../evidence/old-tab-scan'
 import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
 import { makeReportFixture } from '../fixtures/report-fixture'
@@ -49,7 +50,7 @@ describe('OverviewPage', () => {
     const root = renderOverview()
 
     expect(all(root, (n) => n.attributes['data-block-id'] === 'overview.headline')).toHaveLength(1)
-    expect(all(root, (n) => n.nodeName === 'h2')[0].textContent).toContain('Your harness scores 72 out of 100, up 6.')
+    expect(all(root, (n) => n.nodeName === 'h2')[0].textContent).toContain('72 out of 100. Most of its time goes to one loop: test, fix, test again.')
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Copy for an LLM')).toHaveLength(1)
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Download .md')).toHaveLength(1)
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'CSV')).toHaveLength(1)
@@ -137,7 +138,7 @@ describe('OverviewPage', () => {
     const root = renderOverview(data)
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'script')).toHaveLength(0)
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'img')).toHaveLength(0)
-    expect(all(root, (n) => n.nodeName.toLowerCase() === 'svg')).toHaveLength(1)
+    expect(all(root, (n) => n.nodeName.toLowerCase() === 'svg')).toHaveLength(2) // radar and process strip; an injected svg would make 3
     expect(root.textContent).toContain(hostile)
   })
 
@@ -154,3 +155,42 @@ describe('OverviewPage', () => {
     }
   })
 })
+describe('OverviewPage v1 rework', () => {
+  const demo = DemoData.build()
+  const withLoop = (): FakeNode => renderOverview(makeReportFixture({ events: demo.events }))
+
+  test('headline names the loop when the flow has a loop band, and the strip comes before the answers', () => {
+    const root = withLoop()
+    const h2 = all(root, (n) => n.nodeName === 'h2')[0].textContent
+    expect(h2).toContain('Most of its time goes to one loop')
+    const text = serialize(root)
+    expect(text.indexOf('tm-ofs-svg')).toBeGreaterThan(-1)
+    expect(text.indexOf('tm-ofs-svg')).toBeLessThan(text.indexOf('tm-answers'))
+  })
+
+  test('without a loop band the old headline stays', () => {
+    const reads = makeReportFixture().events.filter((e) => e.raw_tool === 'Read')
+    expect(reads.length).toBeGreaterThan(0)
+    const root = renderOverview(makeReportFixture({ events: reads }))
+    expect(all(root, (n) => n.nodeName === 'h2')[0].textContent).toContain('Your harness scores 72 out of 100, up 6.')
+    expect(serialize(root)).not.toContain('tm-ofs-svg')
+  })
+
+  test('harness row says Not measured yet without harness data and links to the growth page', () => {
+    const root = renderOverview()
+    const row = cls(root, 'tm-answers-row').find((r) => r.textContent.includes('Is my harness getting better?'))
+    expect(row).toBeDefined()
+    expect(row!.textContent).toContain('Not measured yet')
+    expect(all(row!, (n) => n.nodeName === 'a')[0].attributes.href).toBe('#harness/growth')
+  })
+
+  test('dot field shows with answers and "No steps checked yet." without', () => {
+    const judge = { ...makeReportFixture().judge, answers: { yes: 5, no: 2, unsure: 1 } }
+    const withAnswers = renderOverview(makeReportFixture({ judge }))
+    expect(cls(withAnswers, 'tm-dotfield')).toHaveLength(1)
+    const none = renderOverview(makeReportFixture({ judge: { ...judge, answers: undefined } }))
+    expect(cls(none, 'tm-dotfield')).toHaveLength(0)
+    expect(serialize(none)).toContain('No steps checked yet.')
+  })
+})
+

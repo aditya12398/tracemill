@@ -1,0 +1,288 @@
+import { Dom } from '../../viewer/client/dom'
+import { Format } from '../../viewer/client/format'
+import type { PageContext } from './page-registry'
+import { ReportRouter } from './report-router'
+import { Motion } from './ui/motion'
+import { OVERVIEW_V1_WORDS as W } from './words/overview-v1-words'
+import type { FlowStepSummary, WorkFlowData } from './work-flow-model'
+
+type FlowEdge = WorkFlowData['edges'][number]
+
+interface PlacedStep {
+  step: FlowStepSummary
+  x: number
+  inLoop: boolean
+}
+
+interface PlacedArc {
+  edge: FlowEdge
+  d: string
+  apexX: number
+  apexY: number
+  label: string
+  width: number
+  length: number
+}
+
+interface Reveal {
+  /** elements to draw, in order */
+  el: SVGElement
+  length: number
+  label?: SVGElement
+}
+
+const VIEW_W = 1376
+const VIEW_H = 330
+const BOX_W = 150
+const BOX_H = 58
+const BOX_Y = 170
+const MAX_PITCH = 230
+const MIN_W = 2
+const MAX_W = 6
+const TOP_PAD = 22
+const ARC_BASE = 34
+const ARC_SPAN = 22
+const ARC_LEVEL = 22
+const LABEL_W = 92
+const LABEL_H = 16
+const PLAY_MS = 1200
+
+/** The Flow graph condensed to one horizontal row of steps with arcs for going back. */
+export class OverviewFlowStrip {
+  static render(data: WorkFlowData, ctx: PageContext): HTMLElement {
+    const wrap = Dom.el('div', { class: 'tm-ofs' })
+    if (data.steps.length < 2) return wrap
+
+    const placed = OverviewFlowStrip.place(data)
+    const index = new Map(placed.map((p, i) => [p.step.id, i]))
+    const forward = data.edges.filter((e) => !e.back && (index.get(e.to) ?? -9) - (index.get(e.from) ?? 0) === 1)
+    const backs = OverviewFlowStrip.keptBacks(data, index)
+    const maxCount = Math.max(1, ...data.edges.map((e) => e.count))
+    const arcs = OverviewFlowStrip.arcs(backs, placed, index, maxCount)
+
+    const svg = Dom.svg('svg', {
+      class: 'tm-ofs-svg',
+      viewBox: `0 0 ${VIEW_W} ${VIEW_H}`,
+      role: 'group',
+      'aria-label': W.stripAria,
+    })
+    const reveals: Reveal[] = []
+    const animate = !Motion.reduced()
+
+    OverviewFlowStrip.drawBand(svg, data, placed)
+    for (const e of forward) reveals.push(OverviewFlowStrip.drawForward(svg, e, placed, index, maxCount))
+    for (const arc of arcs) reveals.push(OverviewFlowStrip.drawArc(svg, arc))
+
+    const tip = Dom.el('span', { class: 'tm-hover-tip tm-ofs-tip', role: 'tooltip', hidden: '' })
+    const totalMs = data.steps.reduce((s, st) => s + st.totalMs, 0)
+    for (const p of placed) svg.appendChild(OverviewFlowStrip.drawBox(p, tip, totalMs, ctx))
+
+    if (animate) {
+      for (const r of reveals) {
+        r.el.setAttribute('stroke-dasharray', String(r.length))
+        r.el.setAttribute('stroke-dashoffset', String(r.length))
+        r.label?.setAttribute('opacity', '0')
+      }
+    }
+
+    wrap.appendChild(Dom.el('div', { class: 'tm-ofs-stage' }, svg, tip))
+    wrap.appendChild(OverviewFlowStrip.caption(data))
+    wrap.appendChild(OverviewFlowStrip.table(data, backs))
+
+    if (animate) {
+      Motion.onVisible(wrap, () => {
+        Motion.run(reveals.length, PLAY_MS, (i) => {
+          const r = reveals[i]
+          r.el.setAttribute('stroke-dashoffset', '0')
+          r.label?.setAttribute('opacity', '1')
+        })
+      })
+    }
+    return wrap
+  }
+
+  private static place(data: WorkFlowData): PlacedStep[] {
+    const n = data.steps.length
+    const pitch = Math.min(MAX_PITCH, (VIEW_W - BOX_W) / (n - 1))
+    const x0 = (VIEW_W - (BOX_W + (n - 1) * pitch)) / 2
+    const ids = data.steps.map((s) => s.id)
+    const band = data.loopBand
+    const from = band ? ids.indexOf(band.from) : -1
+    const to = band ? ids.indexOf(band.to) : -1
+    return data.steps.map((step, i) => ({
+      step,
+      x: x0 + i * pitch,
+      inLoop: from >= 0 && to >= 0 && i >= Math.min(from, to) && i <= Math.max(from, to),
+    }))
+  }
+
+  /**
+   * back edges whose share of all transitions is at least the Flow page's minimum, drawn between steps we show.
+   * The last step back to the first (commit, then the next request) is the next task starting, not the agent going back.
+   */
+  private static keptBacks(data: WorkFlowData, index: Map<string, number>): FlowEdge[] {
+    const total = data.edges.reduce((s, e) => s + e.count, 0)
+    const min = data.stateSummary.minEdgeShare
+    const last = data.steps.length - 1
+    const nextTask = (e: FlowEdge): boolean => index.get(e.from) === last && index.get(e.to) === 0
+    return data.edges.filter((e) => e.back && !nextTask(e) && index.has(e.from) && index.has(e.to) && total > 0 && e.count / total >= min)
+  }
+
+  private static width(count: number, max: number): number {
+    return MIN_W + (MAX_W - MIN_W) * Math.min(1, count / max)
+  }
+
+  private static drawBand(svg: SVGElement, data: WorkFlowData, placed: PlacedStep[]): void {
+    const loop = placed.filter((p) => p.inLoop)
+    if (!data.loopBand || loop.length === 0) return
+    const x = loop[0].x - 22
+    const w = loop[loop.length - 1].x + BOX_W + 22 - x
+    svg.appendChild(Dom.svg('rect', {
+      x: String(x), y: String(BOX_Y - 26), width: String(w), height: String(BOX_H + 26 + 74), rx: '10',
+      class: 'tm-ofs-band', 'data-role': 'loop-band',
+    }))
+  }
+
+  private static drawForward(svg: SVGElement, e: FlowEdge, placed: PlacedStep[], index: Map<string, number>, max: number): Reveal {
+    const a = placed[index.get(e.from) as number]
+    const b = placed[index.get(e.to) as number]
+    const x1 = a.x + BOX_W
+    const x2 = b.x
+    const y = BOX_Y + BOX_H / 2
+    const d = `M ${x1} ${y} L ${x2} ${y}`
+    const el = Dom.svg('path', {
+      d, fill: 'none', class: 'tm-ofs-fwd', 'stroke-width': String(OverviewFlowStrip.width(e.count, max)),
+      'data-edge-kind': 'forward', 'data-from': e.from, 'data-to': e.to,
+    })
+    svg.appendChild(el)
+    const length = Math.abs(x2 - x1)
+    return { el, length }
+  }
+
+  private static arcs(backs: FlowEdge[], placed: PlacedStep[], index: Map<string, number>, max: number): PlacedArc[] {
+    const maxSpan = Math.max(1, placed.length - 1)
+    const taken: Array<{ x: number; y: number }> = []
+    const sorted = [...backs].sort((a, b) => spanOf(a) - spanOf(b) || b.count - a.count)
+    function spanOf(e: FlowEdge): number {
+      return Math.abs((index.get(e.from) as number) - (index.get(e.to) as number))
+    }
+    const smallest = Math.min(...sorted.map((e) => e.count), Infinity)
+    const out: PlacedArc[] = []
+    for (const edge of sorted) {
+      const a = placed[index.get(edge.from) as number]
+      const b = placed[index.get(edge.to) as number]
+      const sx = a.x + BOX_W / 2
+      const ex = b.x + BOX_W / 2
+      const span = spanOf(edge)
+      let level = 0
+      let apexY = 0
+      const mid = (sx + ex) / 2
+      for (; level < 6; level++) {
+        apexY = Math.max(TOP_PAD, BOX_Y - (ARC_BASE + (span / maxSpan) * ARC_SPAN * 3 + level * ARC_LEVEL))
+        const clash = taken.some((t) => Math.abs(t.x - mid) < LABEL_W && Math.abs(t.y - apexY) < LABEL_H + 4)
+        if (!clash) break
+      }
+      taken.push({ x: mid, y: apexY })
+      const h = (BOX_Y - apexY) * (4 / 3)
+      const short = edge.count === smallest && sorted.length > 2
+      out.push({
+        edge,
+        d: `M ${sx} ${BOX_Y} C ${sx} ${BOX_Y - h}, ${ex} ${BOX_Y - h}, ${ex} ${BOX_Y - 4}`,
+        apexX: mid,
+        apexY,
+        label: short ? W.arcLabelShort(edge.count) : W.arcLabel(edge.count),
+        width: OverviewFlowStrip.width(edge.count, max),
+        length: Math.abs(ex - sx) + 2 * (BOX_Y - apexY),
+      })
+    }
+    return out
+  }
+
+  private static drawArc(svg: SVGElement, arc: PlacedArc): Reveal {
+    const el = Dom.svg('path', {
+      d: arc.d, fill: 'none', class: 'tm-ofs-arc', 'stroke-width': String(arc.width),
+      'data-edge-kind': 'back', 'data-from': arc.edge.from, 'data-to': arc.edge.to,
+    })
+    svg.appendChild(el)
+    const label = Dom.svg('text', {
+      x: String(arc.apexX), y: String(arc.apexY - 6), 'text-anchor': 'middle', class: 'tm-ofs-arc-label',
+    })
+    label.appendChild(document.createTextNode(arc.label))
+    svg.appendChild(label)
+    return { el, length: arc.length, label }
+  }
+
+  private static drawBox(p: PlacedStep, tip: HTMLElement, totalMs: number, ctx: PageContext): SVGElement {
+    const s = p.step
+    const avg = Format.duration(s.avgMs)
+    const sharePct = Math.round((totalMs > 0 ? s.totalMs / totalMs : 0) * 100)
+    const href = ReportRouter.link('work', 'step', s.id)
+    const g = Dom.svg('g', {
+      class: p.inLoop ? 'tm-ofs-node loop' : 'tm-ofs-node',
+      'data-step-id': s.id,
+      role: 'button',
+      tabindex: '0',
+      'aria-label': W.stepAria(s.label, s.count, avg, sharePct, s.failed),
+    })
+    const rect = (cls: string): SVGElement => Dom.svg('rect', {
+      x: String(p.x), y: String(BOX_Y), width: String(BOX_W), height: String(BOX_H), rx: '6', class: cls,
+    })
+    g.appendChild(rect('tm-ofs-box'))
+    if (p.inLoop) g.appendChild(rect('tm-ofs-box-tint'))
+    const label = Dom.svg('text', { x: String(p.x + BOX_W / 2), y: String(BOX_Y + BOX_H / 2 + 5), 'text-anchor': 'middle', class: 'tm-ofs-label' })
+    label.appendChild(document.createTextNode(s.label))
+    const meta = Dom.svg('text', { x: String(p.x + BOX_W / 2), y: String(BOX_Y + BOX_H + 24), 'text-anchor': 'middle', class: 'tm-ofs-meta' })
+    meta.appendChild(document.createTextNode(W.stepMeta(s.count, avg)))
+    g.appendChild(label)
+    g.appendChild(meta)
+
+    const show = (): void => {
+      tip.textContent = `${s.label}: ${W.tipBody(s.count, sharePct, s.failed)}`
+      tip.setAttribute('style', `left: ${((p.x + BOX_W / 2) / VIEW_W) * 100}%; top: ${((BOX_Y + BOX_H + 38) / VIEW_H) * 100}%;`)
+      tip.removeAttribute('hidden')
+    }
+    const hide = (): void => { tip.setAttribute('hidden', '') }
+    g.addEventListener('mouseenter', show)
+    g.addEventListener('mouseleave', hide)
+    g.addEventListener('focus', show)
+    g.addEventListener('blur', hide)
+    g.addEventListener('click', () => ctx.navigate(href))
+    g.addEventListener('keydown', (e: Event) => {
+      const key = (e as KeyboardEvent | undefined)?.key
+      if (key === 'Enter' || key === ' ') ctx.navigate(href)
+      else if (key === 'Escape') hide()
+    })
+    return g
+  }
+
+  private static caption(data: WorkFlowData): HTMLElement {
+    const link = Dom.el('a', { class: 'tm-btn-link tm-ofs-open', href: ReportRouter.link('work', 'flow') }, W.openFlow)
+    const band = data.loopBand
+    const left = band
+      ? Dom.el('span', { class: 'tm-ofs-loopnote' },
+        Dom.el('span', { class: 'tm-dot bad', 'aria-hidden': 'true' }),
+        Dom.el('strong', { class: 'tm-ofs-loopname' }, band.label),
+        Dom.el('span', { class: 'tm-ofs-loopshare' }, W.loopShare(band.sharePct)))
+      : Dom.el('span', {})
+    return Dom.el('div', { class: 'tm-ofs-caption' }, left, link)
+  }
+
+  private static table(data: WorkFlowData, backs: FlowEdge[]): HTMLElement {
+    const totalMs = data.steps.reduce((s, st) => s + st.totalMs, 0)
+    const cell = (tag: string, text: string): HTMLElement => Dom.el(tag, {}, text)
+    const head = (cols: readonly string[]): HTMLElement => Dom.el('tr', {}, ...cols.map((c) => cell('th', c)))
+    const stepRows = data.steps.map((s) => Dom.el('tr', {},
+      cell('td', s.label), cell('td', String(s.count)), cell('td', Format.duration(s.avgMs)),
+      cell('td', `${Math.round((totalMs > 0 ? s.totalMs / totalMs : 0) * 100)}%`), cell('td', String(s.failed))))
+    const backRows = backs.map((e) => Dom.el('tr', {}, cell('td', e.from), cell('td', e.to), cell('td', String(e.count))))
+    const kids: HTMLElement[] = [
+      Dom.el('summary', {}, W.tableSummary),
+      Dom.el('table', { class: 'tm-ofs-table' }, Dom.el('thead', {}, head(W.tableStepHead)), Dom.el('tbody', {}, ...stepRows)),
+    ]
+    if (backRows.length > 0) {
+      kids.push(Dom.el('table', { class: 'tm-ofs-table' },
+        Dom.el('caption', {}, W.tableBackTitle), Dom.el('thead', {}, head(W.tableBackHead)), Dom.el('tbody', {}, ...backRows)))
+    }
+    return Dom.el('details', { class: 'tm-ofs-details' }, ...kids)
+  }
+}
