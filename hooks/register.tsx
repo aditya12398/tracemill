@@ -24,6 +24,8 @@ const live: Live = { stage: new ManifestStage(), folder: '', cwd: '' }
 const recorder = new HookRecorder()
 // the status line's extra text; null until a session has started
 let statusLine: StatusLineHook | null = null
+// whether this session has found the project it belongs to
+let placed = false
 // the rules the user switched on for this project; null, and free, when there are none
 let guards: { rules: LiveGuards; record: GuardRecorder } | null = null
 
@@ -195,7 +197,7 @@ export const register: Register = on => {
     }
     // this session's own choice (kept across reloads), else the folder it runs in
     const mine = await read($, chosen)
-    if (!(mine && (await open($, mine)))) await open($, e.cwd)
+    placed = (mine !== '' && (await open($, mine))) || (await open($, e.cwd))
     // once per session: looking at another project's manifest must not change the rules, or forget what was read
     await quietly(() => loadGuards($))
     // after the project is chosen, so the build names the same folder as the log
@@ -285,7 +287,14 @@ export const register: Register = on => {
     if (path.endsWith('/PROJECT_MANIFEST.md')) {
       const dir = path.slice(0, -'/PROJECT_MANIFEST.md'.length)
       // the home folder is not a project
-      if (dir !== (await $.env.get('HOME'))) await open($, dir)
+      if (dir !== (await $.env.get('HOME'))) {
+        const opened = await open($, dir)
+        // started above its project: the first one opened is where its steps are filed, so its rules apply
+        if (opened && !placed) {
+          placed = true
+          if (guards === null) await quietly(() => loadGuards($))
+        }
+      }
     }
     if (said !== null && said.hints.length > 0 && typeof ran.deny !== 'string') return { ...ran, context: [...(ran.context ?? []), ...said.hints] }
     return ran

@@ -102,3 +102,31 @@ test('a slow older write never lands on a newer one', async () => {
   await store.flush()
   expect(files['/l/a.jsonl']).toBe('one\ntwo\n')
 })
+
+test('a log that is there but cannot be read is never written over, and its lines wait', async () => {
+  const files: Record<string, string> = { '/l/a.jsonl': 'old\n' }
+  const fs = disk(files, [])
+  let refused = true
+  const store = new ModFileStore({ ...fs, read: async (p, o) => { if (refused) throw new Error('over 4 MiB'); return fs.read(p, o) } })
+  await store.append('/l/a.jsonl', 'one\n')
+  await store.append('/l/a.jsonl', 'two\n')
+  await store.append('/l/b.jsonl', 'other\n')
+  await expect(store.flush()).rejects.toThrow('cannot be read')
+  expect(files).toEqual({ '/l/a.jsonl': 'old\n', '/l/b.jsonl': 'other\n' })
+  expect(store.dirty()).toBe(true)
+  refused = false
+  await store.flush()
+  expect(files['/l/a.jsonl']).toBe('old\none\ntwo\n')
+})
+
+test('a write that hangs does not keep other files from being written', async () => {
+  const files: Record<string, string> = {}
+  const fs = disk(files, [])
+  const store = new ModFileStore({ ...fs, write: (p, d) => (p === '/l/hang' ? new Promise(() => undefined) : fs.write(p, d)) })
+  await store.append('/l/hang', 'x')
+  void store.flush()
+  await store.append('/l/a.jsonl', 'one\n')
+  void store.flush()
+  for (let i = 0; i < 50; i++) await Promise.resolve()
+  expect(files['/l/a.jsonl']).toBe('one\n')
+})

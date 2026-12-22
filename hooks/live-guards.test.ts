@@ -140,3 +140,13 @@ test('a step the person declined is not counted as failed on a watched rule', as
   await $.tool.call({ tool: 'Edit', file_path: '/a.ts', old_string: 'a', new_string: 'b' })
   expect(fires(files)).toMatchObject([{ ok: null }])
 })
+
+test('a session started above the project gets the rules of the first project it opens, and keeps them', async ($, on) => {
+  const files: Record<string, string> = { [FILE]: saved(rule({}), 'on'), '/work/app/PROJECT_MANIFEST.md': 'Stage: Build', '/work/other/PROJECT_MANIFEST.md': 'Stage: Build' }
+  world(on, files, { ran: [] })
+  await $.session.start({ ...start, cwd: '/work' } as any)
+  await $.tool.call({ tool: 'Read', file_path: '/work/app/PROJECT_MANIFEST.md' } as any)
+  expect(await $.tool.call({ tool: 'Edit', file_path: '/b.ts', old_string: 'a', new_string: 'b' })).toEqual({ deny: 'read it first' })
+  await $.tool.call({ tool: 'Read', file_path: '/work/other/PROJECT_MANIFEST.md' } as any)
+  expect(await $.tool.call({ tool: 'Edit', file_path: '/b.ts', old_string: 'a', new_string: 'b' })).toEqual({ deny: 'read it first' })
+})
