@@ -117,4 +117,15 @@ describe('OverviewFlowStrip', () => {
     const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
     expect(all(root, (n) => n.attributes['data-flow'] === 'dot')).toHaveLength(0)
   })
+
+  test('direction reads both ways: every edge ends in an arrowhead, and moving marks turn to face their path', () => {
+    g.matchMedia = () => ({ matches: false })
+    const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
+    const fwd = all(root, (n) => n.attributes['data-edge-kind'] === 'forward')
+    const back = all(root, (n) => n.attributes['data-edge-kind'] === 'back')
+    for (const e of fwd) expect(e.attributes['marker-end']).toBe('url(#tm-ofs-arrow-fwd)')
+    for (const e of back) expect(e.attributes['marker-end']).toBe('url(#tm-ofs-arrow-back)')
+    expect(all(root, (n) => n.nodeName === 'marker')).toHaveLength(2)
+    for (const a of all(root, (n) => n.nodeName === 'animateMotion')) expect(a.attributes.rotate).toBe('auto')
+  })
 })

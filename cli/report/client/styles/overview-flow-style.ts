@@ -10,7 +10,9 @@ export const OVERVIEW_FLOW_STYLE = `
 .tm-ofs-fwd { stroke: var(--asagi); stroke-linecap: round; transition: stroke-dashoffset 0.25s ease-out, opacity 0.2s; }
 .tm-ofs-arc { stroke: var(--bad); stroke-linecap: round; transition: stroke-dashoffset 0.3s ease-out, opacity 0.2s; }
 .tm-ofs-arc-label { fill: var(--bad); font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; font-weight: 600; transition: opacity 0.3s; }
-.tm-ofs-flow { fill: var(--accent); opacity: 0.75; pointer-events: none; }
+.tm-ofs-flow { fill: var(--accent); opacity: 0.85; pointer-events: none; }
+.tm-ofs-arrow.fwd { fill: var(--asagi); }
+.tm-ofs-arrow.back { fill: var(--bad); }
 .tm-ofs-loopdot { fill: var(--bad); pointer-events: none; }
 .tm-ofs-node { cursor: pointer; outline: none; transition: opacity 0.2s; }
 .tm-ofs-hit { fill: transparent; }

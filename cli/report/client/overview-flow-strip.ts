@@ -50,6 +50,8 @@ const LABEL_W = 92
 const LABEL_H = 16
 const PLAY_MS = 1200
 const NODE_MIN_R = 10
+const ARROW_FWD = 'tm-ofs-arrow-fwd'
+const ARROW_BACK = 'tm-ofs-arrow-back'
 const CY = BOX_Y + BOX_H / 2
 const BRACKET_Y = CY + 82
 const NODE_SPAN_R = 15
@@ -80,6 +82,16 @@ export class OverviewFlowStrip {
     })
     const reveals: Reveal[] = []
     const animate = !Motion.reduced()
+    // static arrowheads at the end of every edge, so direction reads without motion too
+    const marker = (id: string, cls: string): SVGElement => {
+      const m = Dom.svg('marker', { id, viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '7', markerHeight: '7', markerUnits: 'userSpaceOnUse', orient: 'auto-start-reverse' })
+      m.appendChild(Dom.svg('path', { d: 'M 0 0 L 10 5 L 0 10 Z', class: cls }))
+      return m
+    }
+    const defs = Dom.svg('defs', {})
+    defs.appendChild(marker(ARROW_FWD, 'tm-ofs-arrow fwd'))
+    defs.appendChild(marker(ARROW_BACK, 'tm-ofs-arrow back'))
+    svg.appendChild(defs)
 
     OverviewFlowStrip.drawBand(svg, data, placed)
     for (const e of forward) reveals.push(OverviewFlowStrip.drawForward(svg, e, placed, index, maxCount))
@@ -174,7 +186,7 @@ export class OverviewFlowStrip {
     const d = `M ${x1} ${y} L ${x2} ${y}`
     const el = Dom.svg('path', {
       d, fill: 'none', class: 'tm-ofs-fwd', 'stroke-width': String(OverviewFlowStrip.width(e.count, max)),
-      'data-edge-kind': 'forward', 'data-from': e.from, 'data-to': e.to,
+      'data-edge-kind': 'forward', 'data-from': e.from, 'data-to': e.to, 'marker-end': `url(#${ARROW_FWD})`,
     })
     svg.appendChild(el)
     if (!Motion.reduced()) OverviewFlowStrip.flowDots(svg, `M ${x1} ${y} L ${x2} ${y}`, Math.max(1, Math.round((e.count / max) * MAX_FLOW)), 'tm-ofs-flow')
@@ -182,13 +194,17 @@ export class OverviewFlowStrip {
     return { el, length }
   }
 
-  /** small dots that keep moving along a path: more dots where the step happens more */
+  /**
+   * small arrowheads that keep moving along a path, turned to face the way they travel
+   * (forward along an edge, backwards round a loop): more of them where the step happens more
+   */
   private static flowDots(svg: SVGElement, path: string, n: number, cls: string, seconds = FLOW_S): void {
+    const head = cls === 'tm-ofs-flow' ? 'M -4 -4 L 5 0 L -4 4 Z' : 'M -5 -5 L 6 0 L -5 5 Z'
     for (let i = 0; i < n; i++) {
-      const dot = Dom.svg('circle', { r: cls === 'tm-ofs-flow' ? '3.5' : '4.5', class: cls, 'data-flow': 'dot' })
+      const dot = Dom.svg('path', { d: head, class: cls, 'data-flow': 'dot' })
       dot.appendChild(Dom.svg('animateMotion', {
-        // a negative start puts each dot part-way along its path from the first frame, never parked at 0,0
-        dur: `${seconds}s`, repeatCount: 'indefinite', path, begin: `-${((seconds / n) * i).toFixed(2)}s`,
+        // a negative start puts each mark part-way along its path from the first frame, never parked at 0,0
+        dur: `${seconds}s`, repeatCount: 'indefinite', path, rotate: 'auto', begin: `-${((seconds / n) * i).toFixed(2)}s`,
       }))
       svg.appendChild(dot)
     }
@@ -238,7 +254,7 @@ export class OverviewFlowStrip {
   private static drawArc(svg: SVGElement, arc: PlacedArc): Reveal {
     const el = Dom.svg('path', {
       d: arc.d, fill: 'none', class: 'tm-ofs-arc', 'stroke-width': String(arc.width),
-      'data-edge-kind': 'back', 'data-from': arc.edge.from, 'data-to': arc.edge.to,
+      'data-edge-kind': 'back', 'data-from': arc.edge.from, 'data-to': arc.edge.to, 'marker-end': `url(#${ARROW_BACK})`,
     })
     svg.appendChild(el)
     const label = Dom.svg('text', {
