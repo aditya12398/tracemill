@@ -303,10 +303,12 @@ export class TranscriptReader {
         })
       })
     }
-    // a commit is often one step of a chain: `git add -A && git commit -m ...`; the sha in git's own output confirms it
-    if (p.name === 'Bash' && result && ((head === 'git' && sub === 'commit') || /(?:^|[;&|(]\s*)(?:\w+=\S+\s+)*git\s+(?:-\S+\s+)*commit\b/.test(command ?? ''))) {
-      const sha = CommitExtractor.sha(text)
-      if (sha) out.push({ ...this.event('commit', `${p.id}:commit`, ts, actor, intent), raw_tool: 'Bash', command_head: 'git', command_sub: 'commit', commit_sha: sha })
+    // a commit is often one step of a chain: `git add -A && git commit -qm ...`
+    if (p.name === 'Bash' && result && command) {
+      CommitExtractor.commits(command, text, result.isError).forEach((sha, i) => {
+        const id = i === 0 ? `${p.id}:commit` : `${p.id}:commit${i + 1}`
+        out.push({ ...this.event('commit', id, ts, actor, intent), raw_tool: 'Bash', command_head: 'git', command_sub: 'commit', commit_sha: sha })
+      })
     }
     const filePath = typeof input.file_path === 'string' ? input.file_path : ''
     if ((p.name === 'Write' || p.name === 'Edit') && HANDOFF.test(filePath.split('/').pop() ?? '')) {

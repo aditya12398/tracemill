@@ -37,6 +37,23 @@ bun cli/main.ts doctor --json
 | Logs contain truncated/corrupt lines | `[fail] warnings: N malformed event line(s) skipped` | Malformed lines are safely skipped when reading and never printed by `doctor`. If caused by a sudden crash or full disk, free disk space and run `bun cli/main.ts restore`. |
 | Event files cannot be opened | `[fail] warnings: N unreadable event file(s)` | Check file ownership and permissions under `~/.claude/pipeline/events/` and verify the disk is healthy. |
 
+## Recover commits that older versions missed
+
+Older versions sometimes did not record a git commit. The transcripts on disk still hold it. To see what is missing (nothing is changed):
+
+```sh
+bun cli/main.ts recover commits
+```
+
+To add the missing commits, for one case or for every case:
+
+```sh
+bun cli/main.ts recover commits --apply
+bun cli/main.ts recover commits <case> --apply
+```
+
+Before it writes, the command backs up the whole event folder under `~/.claude/pipeline/backups/` and prints where. If the backup fails, nothing is changed. Afterwards, run `bun cli/main.ts migrate`. Existing events are never changed or removed.
+
 ## Still stuck?
 
 Open a [bug report](https://github.com/ytann/tracemill/issues/new?template=bug_report.md) with:

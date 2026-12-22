@@ -317,3 +317,14 @@ test('git add alone, with a commit-looking word in a message, is not a commit', 
     .toString()
   expect(ofType(run(text), 'commit').length).toBe(0)
 })
+
+test('a quiet commit emits a commit event, and a refused one does not', () => {
+  const text = new TranscriptFixture()
+    .assistant({ msgId: 'm1', ts: at(0), tools: [{ id: 'b1', name: 'Bash', input: { command: 'git add -A && git commit -qm "msg"' } }] })
+    .toolResult({ id: 'b1', ts: at(1), content: '' })
+    .assistant({ msgId: 'm2', ts: at(2), tools: [{ id: 'b2', name: 'Bash', input: { command: 'git commit -qm "msg"; true' } }] })
+    .toolResult({ id: 'b2', ts: at(3), content: 'nothing to commit, working tree clean' })
+    .toString()
+  const commits = ofType(run(text), 'commit')
+  expect(commits.map((c) => [c.id, c.commit_sha])).toEqual([['s1:b1:commit', '']])
+})

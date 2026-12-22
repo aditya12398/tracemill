@@ -2,6 +2,11 @@
 
 All notable changes to Tracemill are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+- **Quiet commits count.** `git commit -q` prints nothing, and Tracemill only looked for git's printed line, so it missed nearly every commit made that way. It now records them. It leaves out commits that git refused or that may never have run.
+- `recover commits` finds the commits older versions missed, from the transcripts on your disk. It shows them first, and backs up your logs before it adds any with `--apply`.
+
 ## 0.9.0-beta.2
 
 - The AI check runs in the background after every report build (`judge run <project>`, one at a time per project) and the report reads its cached answers, so builds stay fast and the next report is fuller. Judge rubric v2 reads step context and answers "unsure" far less.
