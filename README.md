@@ -17,7 +17,7 @@ and lets you see where time goes, why, what to change, and whether it helped.</p
 
 ```
 npx tracemill        # stable 0.8
-npx tracemill@beta   # 0.9.0-beta.2 (five-tab report)
+npx tracemill@beta   # 1.0.0-beta.1 (new report, gaps, guards, prove, undo)
 ```
 
 Live recording works with Claude Code. Logs from other tools can be [imported](docs/import-format.md). Logs stay in `~/.claude/pipeline` on your machine. Recording and viewing them call no model and cost 0 tokens. The AI check, off until you say yes, uses your own Claude.

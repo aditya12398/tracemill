@@ -2,7 +2,7 @@
 
 All notable changes to Tracemill are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 1.0.0-beta.1
 
 - `report` and `view` bring the database up to date before they read it. After an upgrade the report used to say "not scored yet" and "no failure modes" until `migrate` was run by hand.
 - When the database cannot be read, the terminal and the report say "not read" and what to run, in place of an empty list.
@@ -23,7 +23,7 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - Installed copies run: the installer left out `bin/` and `package.json`.
 - The page shows only guards that are really on. A test loop counts only when a test failed and tests ran again.
 - `compare` covers whole projects and names a project it does not know. `forget` removes the page made by `report` and names what it keeps. `backfill` no longer puts commits made while no session was open on the agent. `config judge agy` says what is sent and where.
-- The report names why steps fail (a module could not be found, the file was not read first) in Diagnostics, `gaps` and Overview. To see it for sessions recorded before this version, run `backfill` in the project.
+- The report names why steps fail (a module could not be found, the file was not read first) in Diagnostics, `gaps` and Overview. To see it for sessions recorded before this version, run `backfill <project folder>`.
 - One count per thing. A failed call was counted twice on some pages, task totals included other projects, and "your usual" for the total and for the areas came from different sessions.
 - Search finds commands and files, and the filters for stage, kind of problem and period work. They did nothing before. The page says "all history", which is what it shows; it used to say "last 30 days".
 - In the flow, your next request is no longer drawn as Claude going back.
