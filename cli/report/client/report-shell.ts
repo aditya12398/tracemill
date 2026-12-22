@@ -18,6 +18,7 @@ const TOP_TABS: Array<{ id: ReportTab; label: string; section?: string }> = [
   { id: 'work', label: 'Work', section: 'flow' },
   { id: 'problems', label: 'Diagnostics', section: 'causes' },
   { id: 'compare', label: 'Compare', section: 'runs' },
+  { id: 'harness', label: 'Harness', section: 'growth' },
 ]
 
 const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>> = {
@@ -38,6 +39,12 @@ const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>>
   compare: [
     { id: 'runs', label: 'Before and after' },
     { id: 'cost', label: 'Cost' },
+  ],
+  harness: [
+    { id: 'growth', label: 'Growth' },
+    { id: 'gaps', label: 'Gaps' },
+    { id: 'fixes', label: 'Fixes' },
+    { id: 'process', label: 'How it works now' },
   ],
 }
 
@@ -77,6 +84,16 @@ export class ReportShell {
 
     Dom.clear(root)
     root.setAttribute('class', 'tm-app')
+
+    // the stage view is full screen: no header, tabs or filters, one idea per screen
+    if (route.tab === 'harness' && route.section === 'stage' && registry) {
+      root.setAttribute('class', 'tm-app tm-stage-app')
+      const stageHost = Dom.el('main', { class: 'tm-stage-host' })
+      root.appendChild(stageHost)
+      const stageCtx: PageContext = { data, events: data.events, route, state, navigate, rerender }
+      registry.get('harness', 'stage')?.(stageHost, stageCtx)
+      return
+    }
 
     const allRows = SessionList.rows(data.events, data.sessionNames, data.sessionBranches, data.config.thresholds.idleMs)
     const chosen = state.sessions.filter((id) => allRows.some((r) => r.id === id))

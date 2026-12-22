@@ -3,6 +3,11 @@ import { CompareCostPage } from './compare-cost-page'
 import { CompareRunsPage } from './compare-runs-page'
 import { CompareSetupsPage } from './compare-setups-page'
 import { FirstRunPage } from './first-run-page'
+import { HarnessFixesPage } from './harness/harness-fixes-page'
+import { HarnessGapsPage } from './harness/harness-gaps-page'
+import { HarnessGrowthPage } from './harness/harness-growth-page'
+import { HarnessProcessPage } from './harness/harness-process-page'
+import { HarnessStagePage } from './harness/harness-stage-page'
 import { OverviewPage } from './overview-page'
 import type { PageRegistry, PageRenderer } from './page-registry'
 import { ProblemsCausesPage } from './problems-causes-page'
@@ -59,6 +64,11 @@ export class DefaultPages implements PageRegistry {
       .register('compare', 'setups', CompareSetupsPage.render)
       .register('compare', 'runs', CompareRunsPage.render)
       .register('compare', 'cost', CompareCostPage.render)
+      .register('harness', 'growth', HarnessGrowthPage.render)
+      .register('harness', 'gaps', HarnessGapsPage.render)
+      .register('harness', 'fixes', HarnessFixesPage.render)
+      .register('harness', 'process', HarnessProcessPage.render)
+      .register('harness', 'stage', HarnessStagePage.render)
       .register('settings', 'judge', SettingsJudgePage.render)
       .register('settings', 'thresholds', SettingsThresholdsPage.render)
       .register('settings', 'privacy', SettingsPrivacyPage.render)

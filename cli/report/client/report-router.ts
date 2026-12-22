@@ -6,6 +6,7 @@ const DEFAULT_SECTION: Record<ReportTab, string> = {
   work: 'flow',
   problems: 'causes',
   compare: 'runs',
+  harness: 'growth',
   settings: 'judge',
 }
 
@@ -15,6 +16,7 @@ const VALID_SECTIONS: Record<ReportTab, Set<string>> = {
   work: new Set(['flow', 'tasks', 'paths', 'helpers', 'event', 'step', 'agent']),
   problems: new Set(['causes', 'evidence', 'findings', 'files', 'rules']),
   compare: new Set(['setups', 'runs', 'cost']),
+  harness: new Set(['growth', 'gaps', 'fixes', 'process', 'stage']),
   settings: new Set(['judge', 'thresholds', 'privacy', 'access']),
 }
 

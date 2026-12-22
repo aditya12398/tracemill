@@ -36,6 +36,10 @@ const ROUTES: Array<{ label: string; hash: string; tab: string; section: string 
   { label: 'compare:setups', hash: '#compare/setups', tab: 'compare', section: 'setups' },
   { label: 'compare:runs', hash: '#compare/runs', tab: 'compare', section: 'runs' },
   { label: 'compare:cost', hash: '#compare/cost', tab: 'compare', section: 'cost' },
+  { label: 'harness:growth', hash: '#harness/growth?sample=1', tab: 'harness', section: 'growth' },
+  { label: 'harness:gaps', hash: '#harness/gaps?sample=1', tab: 'harness', section: 'gaps' },
+  { label: 'harness:fixes', hash: '#harness/fixes?sample=1', tab: 'harness', section: 'fixes' },
+  { label: 'harness:process', hash: '#harness/process?sample=1', tab: 'harness', section: 'process' },
   { label: 'settings:judge', hash: '#settings/judge', tab: 'settings', section: 'judge' },
   { label: 'settings:thresholds', hash: '#settings/thresholds', tab: 'settings', section: 'thresholds' },
   { label: 'settings:privacy', hash: '#settings/privacy', tab: 'settings', section: 'privacy' },
@@ -98,16 +102,16 @@ describe('report accessibility audit', () => {
       expect(tablists.length).toBe(1)
 
       const tabs = all(tablists[0], (n) => n.attributes.role === 'tab')
-      expect(tabs.length).toBe(5)
+      expect(tabs.length).toBe(6)
 
       const selected = tabs.filter((t) => t.attributes['aria-selected'] === 'true')
       const unselected = tabs.filter((t) => t.attributes['aria-selected'] === 'false')
       if (route.tab === 'settings') {
         expect(selected.length).toBe(0)
-        expect(unselected.length).toBe(5)
+        expect(unselected.length).toBe(6)
       } else {
         expect(selected.length).toBe(1)
-        expect(unselected.length).toBe(4)
+        expect(unselected.length).toBe(5)
       }
 
       // Every tooltip trigger rendered on the route links to an existing role="tooltip" node via aria-describedby.
@@ -127,7 +131,7 @@ describe('report accessibility audit', () => {
     const tablists = all(root, (n) => n.attributes.role === 'tablist' && hasClass(n, 'tm-tabs'))
     expect(tablists.length).toBe(1)
     const tabs = all(tablists[0], (n) => n.attributes.role === 'tab')
-    expect(tabs.length).toBe(5)
+    expect(tabs.length).toBe(6)
     expect(tabs.filter((t) => t.attributes['aria-selected'] === 'true').length).toBe(1)
   })
 
