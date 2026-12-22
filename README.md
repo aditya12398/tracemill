@@ -192,6 +192,7 @@ CLI commands (from the plugin folder or a clone, `bun cli/main.ts <command>`; fu
 - `undo`: list the rule lines and guards you installed, or take one back in one command.
 - `compare`, `export`, `import`, `import-agy`, `backfill`, `totals`: compare setups/runs, export CSV/XES, import other logs (including Antigravity `agy` CLI transcripts) or past transcripts, and print event totals.
 - `samples`, `handcheck`, `baselines`, `statuscache`: check stored steps against logs, run 30-sample detector checks, store claim baselines, and refresh the status line cache.
+- `lab`: run the same tasks with and without a harness, many times, keep every result, and report the lift (resumes after a stop). See [Compare two harnesses](docs/guide.md#compare-two-harnesses).
 
 Signals (`signals` in `process-config.json`): counts, names and times are on by default; free-text signals (`content`, `thinking`) are off until you turn them on.
 
