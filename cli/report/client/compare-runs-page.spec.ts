@@ -52,7 +52,19 @@ function makeTwoRunEvents(): ProcessEvent[] {
   ]
 }
 
+/** `count` tasks in one run and session, each with a build and a test, each task its own task_id */
+function makeTasks(runId: string, sessionId: string, count: number, t0: number): ProcessEvent[] {
+  const out: ProcessEvent[] = []
+  for (let i = 0; i < count; i++) {
+    const at = t0 + i * 600_000
+    out.push(ev({ id: `${runId}-${i}-build`, ts: at, run_id: runId, session_id: sessionId, task_id: `${runId}-task-${i}`, stage: 'Build' }))
+    out.push(ev({ id: `${runId}-${i}-test`, ts: at + 60_000, run_id: runId, session_id: sessionId, task_id: `${runId}-task-${i}`, stage: 'Test', raw_tool: 'Bash', command_head: 'bun', command_sub: 'test' }))
+  }
+  return out
+}
+
 const all = (root: FakeNode, pred: (n: FakeNode) => boolean): FakeNode[] => [...(pred(root) ? [root] : []), ...root.children.flatMap((c) => all(c, pred))]
+const hasClass = (n: FakeNode, name: string): boolean => (n.attributes.class ?? '').split(' ').includes(name)
 const serialize = (n: FakeNode): string => {
   if (n.nodeName === '#text') return n.textContent
   const attrs = Object.entries(n.attributes).map(([k, v]) => ` ${k}="${v.replace(/"/g, '&quot;')}"`).join('')
@@ -87,7 +99,7 @@ afterEach(() => {
 })
 
 describe('CompareRunsPage', () => {
-  test('renders board 20 paired metrics, diverging bars, and board 26 exact-figures table at #compare/runs', () => {
+  test('opens with the question and a headline, and keeps the stage table under Where the difference is', () => {
     const events = makeTwoRunEvents()
     const root = renderAt('#compare/runs', {
       events,
@@ -95,26 +107,21 @@ describe('CompareRunsPage', () => {
       sessionBranches: { s1: 'feature/checkout', s2: 'fix/rounding' },
     })
     const text = root.textContent
-    expect(text).toContain('Each pair is A over B; a shorter bar is better. Green: B is lower than A. Red: B is higher.')
-    expect(text).toContain('Active time')
-    expect(text).toContain('Output tokens')
-    expect(text).toContain('Loops')
-    expect(text).toContain('Rework rounds')
+    expect(text).toContain('Did this change make things better?')
+    expect(text).toContain('Per task, so sides of different size compare fairly.')
+    expect(text).toContain('Compare by')
     expect(text).toContain('Where the difference is')
-    expect(text).toContain('Measure')
-    expect(text).toContain('◂ A')
-    expect(text).toContain('STAGE')
-    expect(text).toContain('B ▸')
-    expect(text).toContain('B AGAINST A')
     expect(text).toContain('Exact figures: time, output and loops for A and B by stage')
 
-    // Board 26 table headers inside <details>
+    // stage table headers inside <details>
     const tableHeaders = all(root, (n) => n.nodeName === 'th').map((h) => h.textContent)
-    expect(tableHeaders).toEqual(['Stage', 'Time A', 'Time B', 'Change', 'Output A', 'Output B', 'Change', 'Loops A', 'Loops B', 'Time, A over B'])
+    expect(tableHeaders).toContain('Stage')
+    expect(tableHeaders).toContain('Time A')
+    expect(tableHeaders).toContain('Time, A over B')
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 
-  test('handles only in A and only in B stages with dash and never NaN%', () => {
+  test('stage table shows a dash and never NaN for stages in only one run', () => {
     const events = makeTwoRunEvents()
     const root = renderAt('#compare/runs', {
       events,
@@ -122,30 +129,9 @@ describe('CompareRunsPage', () => {
       sessionBranches: { s1: 'feature/checkout', s2: 'fix/rounding' },
     })
     const text = root.textContent
-    expect(text).toContain('only in A')
-    expect(text).toContain('only in B')
-    expect(text).toContain('not done')
     expect(text).toContain('—')
     expect(text).not.toContain('NaN%')
     expect(text).not.toContain('NaN')
-  })
-
-  test('Measure dropdown switches diverging bars between Active time, Output tokens, and Loops', () => {
-    const events = makeTwoRunEvents()
-    const root = renderAt('#compare/runs', {
-      events,
-      config: { ...DEFAULT_CONFIG, stageOrder: ['Explore', 'Plan', 'Build', 'Test', 'Ship'] },
-      sessionBranches: { s1: 'feature/checkout', s2: 'fix/rounding' },
-    })
-    const measure = all(root, (n) => n.attributes['data-control'] === 'measure')[0]
-    measure.value = 'output'
-    measure.dispatch('change')
-    expect(root.textContent).toContain('10k')
-    expect(root.textContent).toContain('20k')
-    expect(root.textContent).not.toContain('NaN')
-    measure.value = 'loops'
-    measure.dispatch('change')
-    expect(root.textContent).toContain('0')
   })
 
   test('includes data.other runs from --compare as selectable options', () => {
@@ -202,5 +188,42 @@ describe('CompareRunsPage', () => {
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
     expect(root.textContent).toContain(hostile)
+  })
+
+  test('with 6 and 6 tasks, one dumbbell row per measure renders', () => {
+    const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
+    const events = [...makeTasks('run-a', 's1', 6, t0), ...makeTasks('run-b', 's2', 6, t0 + 86_400_000)]
+    const root = renderAt('#compare/runs', { events, sessionBranches: {} })
+    const rows = all(root, (n) => hasClass(n, 'tm-db-row'))
+    expect(rows.length).toBeGreaterThan(0)
+    expect(root.textContent).not.toContain('Too early to call.')
+  })
+
+  test('with 3 and 2 tasks, too early to call renders and no dumbbell row', () => {
+    const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
+    const events = [...makeTasks('run-a', 's1', 3, t0), ...makeTasks('run-b', 's2', 2, t0 + 86_400_000)]
+    const root = renderAt('#compare/runs', { events, sessionBranches: {} })
+    expect(root.textContent).toContain('Too early to call.')
+    expect(root.textContent).toContain('A has 3 tasks and B has 2. Each side needs 5.')
+    expect(all(root, (n) => hasClass(n, 'tm-db-row')).length).toBe(0)
+  })
+
+  test('links to the old setups page', () => {
+    const root = renderAt('#compare/runs', { events: makeTwoRunEvents(), sessionBranches: {} })
+    const links = all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#compare/setups')
+    expect(links.length).toBeGreaterThan(0)
+  })
+
+  test('Compare by shows Week', () => {
+    const root = renderAt('#compare/runs', { events: makeTwoRunEvents(), sessionBranches: {} })
+    expect(root.textContent).toContain('Week')
+  })
+
+  test('picking the same side for A and B shows Pick two different sides.', () => {
+    const root = renderAt('#compare/runs', { events: makeTwoRunEvents(), sessionBranches: {} })
+    const selB = all(root, (n) => n.attributes['data-control'] === 'run-b')[0]
+    selB.value = 'run-a'
+    selB.dispatch('change')
+    expect(root.textContent).toContain('Pick two different sides.')
   })
 })

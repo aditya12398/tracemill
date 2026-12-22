@@ -1,8 +1,8 @@
 import { ActivityMapper } from '../../../hooks/process/activity-map'
 import { DEFAULT_CONFIG, type ProcessConfig } from '../../../hooks/process/config'
 import type { ProcessEvent } from '../../../hooks/process/event'
-import { TaskProfiler } from '../../../hooks/process/analysis/task-profiler'
 import { TaskTags } from '../../../hooks/process/analysis/task-tags'
+import { FinishedTasks } from './finished-tasks'
 
 export interface DayBar { day: string /* YYYY-MM-DD local */; thinkingMs: number; waitingMs: number; otherMs: number }
 export interface ActivityShare { name: string; ms: number; output: number; calls: number; share: number /* 0..1 of the chosen measure */ }
@@ -11,8 +11,6 @@ export interface PerFinishedTask { output: number /* total output tokens */; fin
 type Kind = 'thinking' | 'waiting' | 'other'
 
 const WAITING = new Set(['Prompt/prompt', 'Ask user/decision'])
-/** the score's floor for a task with no verified end: cli/score/sqlite-measure-source.ts MIN_REAL_STEPS */
-const MIN_REAL_STEPS = 3
 const MODEL_TURN_OR_TOOL = new Set<ProcessEvent['event_type']>(['model_turn', 'tool_call'])
 
 /** Numbers behind the Compare · Cost page. Activity names follow the config passed in (default: shipped config). */
@@ -59,21 +57,9 @@ export class CostModel {
   static perFinishedTask(events: ProcessEvent[], config: ProcessConfig = DEFAULT_CONFIG): PerFinishedTask | null {
     const tasks = new Set(events.map((e) => TaskTags.key(e)))
     if (tasks.size === 0) return null
-    const finished = CostModel.finishedCount(events, config)
+    const finished = FinishedTasks.count(events, config)
     const output = events.reduce((sum, e) => sum + e.tokens.output, 0)
     return { output, finished, perTask: finished === 0 ? 0 : output / finished, tasks: tasks.size, perAnyTask: output / tasks.size }
-  }
-
-  /** the score's rule (cli/score/sqlite-measure-source.ts): task.finished === 1 OR step_count >= MIN_REAL_STEPS.
-   *  task.finished is TaskProfiler's finished (a verified end); step_count is the task's tool_call events. */
-  private static finishedCount(events: ProcessEvent[], config: ProcessConfig): number {
-    const calls = new Map<string, number>()
-    for (const e of events) {
-      if (e.event_type !== 'tool_call') continue
-      const key = TaskTags.key(e)
-      calls.set(key, (calls.get(key) ?? 0) + 1)
-    }
-    return TaskProfiler.of(events, config).filter((p) => p.finished || (calls.get(p.key) ?? 0) >= MIN_REAL_STEPS).length
   }
 
   private static kind(e: ProcessEvent, config: ProcessConfig): Kind {
