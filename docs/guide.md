@@ -273,6 +273,8 @@ View one breakdown at a time: **By activity**, **By stage**, **By agent type**, 
 
 `gaps <case>` reads the logs you already have and lists three things: mistakes that came back in several tasks, sequences of steps you repeat, and steps that show up more with failed tasks than with finished ones. It uses no model. The last list shows what happens together, not what causes it. The contrast needs at least 10 failed and 10 finished tasks. `--json` prints everything.
 
+A failed step is named by its one-word reason where the logs have it (for example "the file was not read first"), and the likely gap is named to match.
+
 ## Settings
 
 What this tells you: which AI check judge is active, your thresholds, what is recorded and sent, and where your trajectory database lives.

@@ -75,3 +75,13 @@ test('config: signals default, partial and malformed', () => {
   expect(ConfigLoader.merge({ signals: 'x' }).signals.content).toBe(false)
   expect(ConfigLoader.merge({ signals: { mcp: 'no' } }).signals.mcp).toBe(true)
 })
+
+test('error kind: a known kind survives; an unknown one is dropped and the rest of the line is kept', () => {
+  const kept = EventLine.parse(EventLine.serialize(base({ error_kind: 'timeout' })))!
+  expect(kept.error_kind).toBe('timeout')
+  const unknown = EventLine.parse(JSON.stringify({ ...base({ error_kind: 'made_up' } as never), id: 's:3' }))!
+  expect('error_kind' in unknown).toBe(false)
+  expect(unknown.intent).toBe('run it')
+  expect(unknown.raw_tool).toBe('Bash')
+  expect(unknown.outcome).toEqual({ status: 'ok' })
+})

@@ -89,3 +89,42 @@ test('mistake: a command is the same mistake whatever file it names, and an MCP 
     call({ tool: 'Bash', head: 'cat', path, status: 'fail' }), call({ tool: 'mcp__maps__find_place', status: 'fail' })]))
   expect(MistakeMiner.mine(tasks).map((p) => p.label).sort()).toEqual(['Bash cat failed', 'maps: find_place failed'])
 })
+
+test('mistake: the same tool failing for two reasons is two mistakes', () => {
+  const made = ['a', 'b'].map((name) => trace(`task-${name}`, [
+    call({ tool: 'Edit', path: 'a.ts', status: 'fail', error: 'file_not_read' }),
+    call({ tool: 'Edit', path: 'a.ts', status: 'fail', error: 'text_not_found' }),
+    call({ tool: 'Edit', path: 'a.ts' }),
+  ]))
+  const found = MistakeMiner.mine(made)
+  expect(found.map((p) => [p.signature, p.label]).sort()).toEqual([
+    ['failed|Edit|||ts|file_not_read', 'Edit on .ts files: the file was not read first'],
+    ['failed|Edit|||ts|text_not_found', 'Edit on .ts files: the text to replace was not there'],
+  ])
+})
+
+test('mistake: a pattern with an error kind finds the next success of its step', () => {
+  const made = ['a', 'b'].map((name) => trace(`task-${name}`, [
+    call({ tool: 'Edit', path: 'src/x.ts', status: 'fail', tokens: 15, error: 'file_not_read' }),
+    call({ tool: 'Read', path: 'src/x.ts', tokens: 100 }),
+    call({ tool: 'Edit', path: 'src/x.ts', tokens: 3 }),
+  ]))
+  const found = MistakeMiner.mine(made)
+  expect(found.map((p) => [p.signature, p.tokensSpent])).toEqual([['failed|Edit|||ts|file_not_read', 236]])
+})
+
+test('mistake: a cancelled call is the user choice, not a mistake', () => {
+  const made = ['a', 'b'].map((name) => trace(`task-${name}`, [
+    call({ tool: 'Edit', path: 'a.ts', status: 'fail', friction: 'tool_error', error: 'cancelled' }),
+    call({ tool: 'Edit', path: 'a.ts' }),
+  ]))
+  expect(MistakeMiner.mine(made)).toEqual([])
+})
+
+test('mistake: a denied call with the permission kind keeps the words it always had', () => {
+  const made = ['a', 'b'].map((name) => trace(`task-${name}`, [
+    call({ tool: 'Bash', head: 'git', sub: 'push', status: 'fail', friction: 'permission_denial', error: 'permission' }),
+    call({ tool: 'Bash', head: 'git', sub: 'push' }),
+  ]))
+  expect(MistakeMiner.mine(made).map((p) => [p.signature, p.label])).toEqual([['denied|Bash|git|push||permission', 'Bash git push was denied']])
+})

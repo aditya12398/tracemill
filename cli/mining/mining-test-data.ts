@@ -1,4 +1,5 @@
 import type { FrictionKind, Outcome, ProcessEvent } from '../../hooks/process/event'
+import type { ErrorKind } from '../../hooks/process/error-kind'
 import type { Trace } from '../../hooks/process/analysis/trace-builder'
 
 const NOW = 1_700_000_000_000
@@ -13,6 +14,7 @@ export interface CallOptions {
   status?: Outcome['status']
   friction?: FrictionKind
   tokens?: number
+  error?: ErrorKind
 }
 
 let seq = 0
@@ -28,6 +30,7 @@ export function call(o: CallOptions = {}): ProcessEvent {
     tokens: { input: o.tokens ?? 0, output: 0, cache_read: 0, cache_write: 0 },
     duration_ms: 0, commit_sha: '', source: 'live', approximate: false,
     ...(o.friction === undefined ? {} : { friction_kind: o.friction }),
+    ...(o.error === undefined ? {} : { error_kind: o.error }),
   }
 }
 

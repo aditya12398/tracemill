@@ -94,3 +94,12 @@ test('gaps: escape codes in log text print clean', async () => {
   expect(await GapsCommand.run(['demo', '--root', ROOT], env())).toBe(0)
   expect(out.join('\n')).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f]/)
 })
+
+test('gaps: a known error kind gives the label words and the specific gap', async () => {
+  const fail = (): ProcessEvent => call({ tool: 'Edit', path: 'src/a.ts', status: 'fail', friction: 'tool_error', error: 'file_not_read', tokens: 5 })
+  await seed(Array.from({ length: 12 }, () => [readOk(), fail(), testOk(), editOk()]))
+  expect(await GapsCommand.run(['demo', '--root', ROOT], env())).toBe(0)
+  const text = out.join('\n')
+  expect(text).toContain('1. Edit on .ts files: the file was not read first. Seen 12 times in 12 tasks.')
+  expect(text).toContain('   Likely missing: a guard that reads the file before an edit.')
+})

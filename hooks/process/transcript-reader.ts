@@ -1,5 +1,6 @@
 import { CommitExtractor } from './commit-extractor'
 import { DecisionExtractor } from './decision-extractor'
+import { ErrorKinds } from './error-kind'
 import { EventLine } from './event'
 import type { Actor, EventType, Outcome, ReadEvent, Tokens } from './event'
 import { FrictionClassifier } from './friction-classifier'
@@ -277,6 +278,7 @@ export class TranscriptReader {
       outcome,
       ...this.take(msg),
       duration_ms: result ? result.ts - ts : 0,
+      ...(failed && !isAgent ? { error_kind: ErrorKinds.of(text, (counts?.failed ?? 0) > 0) } : {}),
       ...this.callSignals(p, result, text),
     }
     if (isAgent) {

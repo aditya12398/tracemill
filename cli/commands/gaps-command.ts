@@ -1,7 +1,7 @@
 import { ActivityMapper } from '../../hooks/process/activity-map'
 import { TaskEndings } from '../../hooks/process/analysis/task-endings'
 import { TraceBuilder } from '../../hooks/process/analysis/trace-builder'
-import type { GapPart } from '../harness/harness-data'
+import { GapAdvice } from '../mining/gap-advice'
 import { GapFinder } from '../mining/gap-finder'
 import { MistakeMiner } from '../mining/mistake-miner'
 import { OutcomeContrast } from '../mining/outcome-contrast'
@@ -13,14 +13,6 @@ import type { CliEnv } from './cli-env'
 
 const USAGE = 'usage: gaps <case> [--root <eventsRoot>] [--json]'
 const TOP = 5
-const PHRASES: Record<GapPart, string> = {
-  tool: 'a safer tool for this step',
-  check: 'a check that runs before this step',
-  guard: 'a guard that explains the rule earlier',
-  context: 'the right command or permission, known in advance',
-  unknown: 'not clear from the logs',
-  'model-limit': 'not clear from the logs',
-}
 
 /** the repeated mistakes, repeated work and outcome contrast of one case */
 export class GapsCommand {
@@ -54,7 +46,7 @@ export class GapsCommand {
     if (mistakes.length === 0) lines.push('No mistake came back in more than one task.')
     mistakes.slice(0, TOP).forEach((m, i) => {
       lines.push(`${i + 1}. ${JudgeText.clean(m.label)}. Seen ${m.occurrences} times in ${m.tasksHit} tasks. About ${GapsCommand.count(m.tokensSpent)} tokens spent on it.`)
-      lines.push(`   Likely missing: ${PHRASES[gaps[i].part]}.`)
+      lines.push(`   Likely missing: ${GapAdvice.for(m, gaps[i].part)}.`)
     })
     lines.push('Work you repeat')
     if (routines.length === 0) lines.push('No repeated work found.')

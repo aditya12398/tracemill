@@ -1,3 +1,4 @@
+import { ErrorKinds } from '../../hooks/process/error-kind'
 import type { FrictionKind, ProcessEvent } from '../../hooks/process/event'
 import type { Trace } from '../../hooks/process/analysis/trace-builder'
 import { JudgeText } from '../judge/judge-text'
@@ -6,7 +7,7 @@ import { StepSignature } from './step-signature'
 export type MistakeKind = 'failed' | 'blocked' | 'denied' | 'tool_error'
 
 export interface MistakePattern {
-  signature: string           // kind + '|' + StepSignature
+  signature: string           // kind + '|' + StepSignature, plus '|' + error kind when it is known
   kind: MistakeKind
   label: string               // plain words, for example 'Edit on .ts files failed'
   occurrences: number; tasksHit: number; sessionsHit: number
@@ -20,9 +21,15 @@ export interface MistakePattern {
 const LIST_MAX = 20
 const KINDS: Record<string, MistakeKind> = { permission_denial: 'denied', hook_block: 'blocked', tool_error: 'tool_error' }
 const VERBS: Record<MistakeKind, string> = { failed: 'failed', blocked: 'was blocked', denied: 'was denied', tool_error: 'hit a tool error' }
+const WORDS: Record<string, string> = {
+  file_not_read: 'the file was not read first', text_not_found: 'the text to replace was not there', text_not_unique: 'the text to replace was there more than once',
+  file_changed: 'the file had changed', not_found: 'the file or module was not there', command_not_found: 'the command is not installed', too_large: 'the file was too large to read',
+  timeout: 'it took too long', permission: 'no permission', blocked: 'a hook blocked it', network: 'no connection', syntax: 'a syntax error', tests_failed: 'tests failed',
+  type_error: 'type errors', bad_input: 'wrong options', cancelled: 'you stopped it', conflict: 'a merge conflict',
+}
 
 interface Hit { index: number; end: number; key: string }
-interface Acc { kind: MistakeKind; sig: string; occurrences: number; tasksHit: number; sessions: Set<string>; firstSeen: number; lastSeen: number; tokensSpent: number; evidence: { ts: number; id: string }[]; tasks: string[] }
+interface Acc { kind: MistakeKind; sig: string; errorKind: string; occurrences: number; tasksHit: number; sessions: Set<string>; firstSeen: number; lastSeen: number; tokensSpent: number; evidence: { ts: number; id: string }[]; tasks: string[] }
 
 export class MistakeMiner {
   /** patterns seen in at least `minTasks` tasks, most tasks first */
@@ -34,7 +41,7 @@ export class MistakeMiner {
       .map(([signature, a]) => ({
         signature,
         kind: a.kind,
-        label: MistakeMiner.label(a.sig, a.kind),
+        label: MistakeMiner.label(a.sig, a.kind, a.errorKind),
         occurrences: a.occurrences,
         tasksHit: a.tasksHit,
         sessionsHit: a.sessions.size,
@@ -98,7 +105,7 @@ export class MistakeMiner {
       const e = events[i]
       const sig = StepSignature.of(e)
       const kind = MistakeMiner.kindOf(e)
-      if (kind !== null) out.push({ index: i, end: nextSuccess.get(sig) ?? i, key: `${kind}|${sig}` })
+      if (kind !== null) out.push({ index: i, end: nextSuccess.get(sig) ?? i, key: `${kind}|${sig}${ErrorKinds.known(e.error_kind) ? `|${e.error_kind}` : ''}` })
       if (MistakeMiner.succeeded(e)) nextSuccess.set(sig, i)
     }
     return out
@@ -121,6 +128,8 @@ export class MistakeMiner {
   }
 
   private static kindOf(e: ProcessEvent): MistakeKind | null {
+    // the user chose to stop it: not a mistake
+    if (e.error_kind === 'cancelled') return null
     if (e.friction_kind !== undefined && KINDS[e.friction_kind] !== undefined) return KINDS[e.friction_kind]
     return e.outcome.status === 'fail' ? 'failed' : null
   }
@@ -130,17 +139,25 @@ export class MistakeMiner {
   }
 
   private static fresh(key: string): Acc {
-    const bar = key.indexOf('|')
+    const [kind = '', tool = '', head = '', sub = '', ext = '', errorKind = ''] = key.split('|')
     return {
-      kind: key.slice(0, bar) as MistakeKind,
-      sig: key.slice(bar + 1),
+      kind: kind as MistakeKind,
+      sig: [tool, head, sub, ext].join('|'),
+      errorKind,
       occurrences: 0, tasksHit: 0, sessions: new Set(), firstSeen: Infinity, lastSeen: -Infinity, tokensSpent: 0, evidence: [], tasks: [],
     }
   }
 
-  private static label(sig: string, kind: MistakeKind): string {
+  private static label(sig: string, kind: MistakeKind, errorKind: string): string {
     const [tool = '', head = '', sub = '', ext = ''] = sig.split('|')
     const step = head !== '' ? `${tool} ${head}${sub === '' ? '' : ` ${sub}`}` : ext !== '' ? `${tool} on .${ext} files` : StepSignature.tool(tool)
-    return JudgeText.clean(`${step === '' ? 'Step' : step} ${VERBS[kind]}`)
+    return JudgeText.clean(`${step === '' ? 'Step' : step}${MistakeMiner.ending(kind, errorKind)}`)
+  }
+
+  /** a denied or blocked call keeps its words unless the error kind says more */
+  private static ending(kind: MistakeKind, errorKind: string): string {
+    const friction = kind === 'denied' || kind === 'blocked'
+    if (!ErrorKinds.known(errorKind) || (friction && ['permission', 'blocked'].includes(errorKind))) return ` ${VERBS[kind]}`
+    return `: ${WORDS[errorKind]}`
   }
 }

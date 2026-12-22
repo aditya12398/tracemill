@@ -49,3 +49,20 @@ test('gap: runs are the tasks the mistake was seen in', () => {
   const pattern = { ...mistake('failed', 'failed|Read|||ts'), tasks: ['task-a', 'task-b'] }
   expect(GapFinder.find([pattern])[0].runs).toEqual(['task-a', 'task-b'])
 })
+
+test('gap: a known error kind sets the part before the old rules', () => {
+  expect(partOf('failed', 'failed|Read|||ts|file_not_read')).toBe('tool')
+  expect(partOf('tool_error', 'tool_error|Edit|||ts|text_not_unique')).toBe('tool')
+  expect(partOf('failed', 'failed|Bash|ls|||not_found')).toBe('context')
+  expect(partOf('failed', 'failed|Bash|ls|||blocked')).toBe('guard')
+  expect(partOf('failed', 'failed|Bash|ls|||timeout')).toBe('tool')
+  expect(partOf('failed', 'failed|Bash|git|push||conflict')).toBe('context')
+  expect(partOf('failed', 'failed|Bash|bun|test||tests_failed')).toBe('check')
+  expect(partOf('failed', 'failed|Bash|tsc|||type_error')).toBe('check')
+  expect(partOf('denied', 'denied|Bash|git|push||permission')).toBe('context')
+})
+
+test('gap: an other error kind keeps the old rules', () => {
+  expect(partOf('failed', 'failed|Read|||ts|other')).toBe('unknown')
+  expect(partOf('tool_error', 'tool_error|Edit|||ts|other')).toBe('tool')
+})
