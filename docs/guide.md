@@ -289,7 +289,9 @@ A question needs someone to answer it: with nobody at the screen, the step does 
 
 After a resume or a reload the rules start with an empty memory, so a file may have to be read once more. A command inside `bash -c "..."` is not seen. Past sessions are read from logs that hold only the first command of a chain, while a live rule sees every part, so the two counts can differ.
 
-`undo` lists every rule line and guard you installed, and `undo <id>` takes the latest one of that name back. If nothing else changed since, the file is byte for byte what it was; if you edited it, only that change goes and the rest stays. The list is in `~/.claude/pipeline/installs.jsonl`. When it is not certain what is yours and what is ours (the same line was there before, a file or the list was edited by hand or damaged), it changes nothing and says why. Rules installed before this list existed are taken out by hand.
+`undo` lists every rule line and guard you installed, and `undo <id>` takes the latest one of that name back. If nothing else changed since, the file is byte for byte what it was; if you edited it, only that change goes and the rest stays. The list is in `~/.claude/pipeline/installs.jsonl`.
+
+When it is not certain what is yours and what is ours (the same line was there before, a file or the list was edited by hand or damaged), it changes nothing and says why. Rules installed before this list existed are taken out by hand.
 
 Rules are kept in `~/.claude/pipeline/guards/<case>.json`, which the agent could also edit: they help it work, they are not a security barrier. `--json` prints the rules and their numbers.
 
