@@ -8,7 +8,6 @@ import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
 import { ContrastCheck } from './contrast-check'
 import { DefaultPages } from './default-pages'
 import { HoverNote } from './hover-note'
-import { MiniRadarSvg } from './mini-radar-svg'
 import { ReportRouter } from './report-router'
 import { ReportShell } from './report-shell'
 import { REPORT_STYLE } from './report-style'
@@ -175,31 +174,6 @@ describe('report accessibility audit', () => {
     const scored = meters.filter((m) => !all(m, (n) => hasClass(n, 'tm-meter-missing')).length)
     expect(scored.length).toBeGreaterThanOrEqual(1)
     for (const m of scored) expect(m.attributes['aria-label'] ?? '').toMatch(/ \d+ of 100/)
-  })
-
-  test('MiniRadarSvg carries role="img" and a descriptive aria-label (none on the one-screen overview)', () => {
-    for (const hash of ['#overview']) {
-      const root = renderAt(hash)
-      const radars = all(root, (n) => hasClass(n, 'tm-radar-svg'))
-      // the one-screen Overview carries no radar; the radar's own labelling is checked on a direct render below
-      expect(radars.length).toBe(0)
-      for (const svg of radars) {
-        expect(svg.attributes.role).toBe('img')
-        expect(svg.attributes['aria-label']?.length ?? 0).toBeGreaterThan(0)
-        expect(svg.attributes['aria-label']).toContain('Score radar:')
-        const titles = all(svg, (n) => n.nodeName === 'title')
-        expect(titles.length).toBeGreaterThanOrEqual(1)
-      }
-    }
-
-    const direct = MiniRadarSvg.render([
-      { axis: 'success', label: 'Success', value: 80, usual: 70 },
-      { axis: 'focus', label: 'Focus', value: null, usual: null },
-      { axis: 'quality', label: 'Quality', value: 90, usual: 85 },
-    ]) as unknown as FakeNode
-    expect(direct.attributes.role).toBe('img')
-    expect(direct.attributes['aria-label']).toContain('Success 80')
-    expect(direct.attributes['aria-label']).toContain('Focus not enough data yet')
   })
 
   test('WorkFlowPage diagram SVG exposes role="img" and aria-label', () => {

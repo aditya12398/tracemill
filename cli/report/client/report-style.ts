@@ -7,7 +7,6 @@ import { COST_STYLE } from './styles/cost-style'
 import { JUDGE_STYLE } from './styles/judge-style'
 import { FILES_STYLE } from './styles/files-style'
 import { EVIDENCE_STYLE } from './styles/evidence-style'
-import { OVERVIEW_ANSWERS_STYLE } from './styles/overview-answers-style'
 import { OVERVIEW_FLOW_STYLE } from './styles/overview-flow-style'
 
 const BASE_STYLE = `
@@ -147,7 +146,6 @@ const BASE_STYLE = `
 .tm-attn-stat { font-size: 12px; white-space: nowrap; }
 .tm-attn-action { font-weight: 600; white-space: nowrap; text-align: right; }
 .tm-overview-radar { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-.tm-overview-radar .tm-radar-svg { margin: 0 auto; }
 .tm-overview-radar-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 4px; }
 .tm-subtabs { display: flex; align-items: center; gap: 20px; border-bottom: 1px solid var(--hairline); margin-bottom: 16px; }
 .tm-subtab { appearance: none; background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 10px 0; font: 500 13px "IBM Plex Sans", system-ui, sans-serif; color: var(--muted); cursor: pointer; }
@@ -245,7 +243,6 @@ const BASE_STYLE = `
 .tm-full-graph-canvas[data-zoomed="true"] .graph-svg { margin: 0; max-width: none; max-height: none; }
 .tm-zoom-group { gap: 4px; }
 .tm-zoom-label { display: inline-block; min-width: 40px; text-align: center; font-size: 12px; }
-.tm-radar-hover-def { margin: 2px 0 0; min-height: 34px; text-align: center; font-size: 12px; line-height: 1.35; color: var(--muted); }
 .tm-score-mode-hint { font-size: 11px; color: var(--muted); max-width: 280px; line-height: 1.35; }
 .tm-sticky-panel { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
 .tm-tasks-context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 9px 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); font-size: 13px; color: var(--ink); }
@@ -352,8 +349,6 @@ const BASE_STYLE = `
 .tm-first-step-num { font-weight: 700; color: var(--accent); font-family: "IBM Plex Mono", ui-monospace, monospace; }
 .tm-first-cmd-item { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
 .tm-first-preview { display: flex; flex-direction: column; gap: 8px; }
-.tm-radar-svg { display: block; max-width: 100%; height: auto; }
-.tm-radar-label.clickable, .tm-radar-dot.clickable { cursor: pointer; }
 @media (max-width: 1120px) {
   .tm-score-layout { grid-template-columns: 1fr; }
   .tm-score-radar { border-left: 0; border-right: 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); padding: 18px 0; }
@@ -377,4 +372,4 @@ const BASE_STYLE = `
 }
 `
 
-export const REPORT_STYLE = [BASE_STYLE, UI_STYLE, CAUSES_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_ANSWERS_STYLE, OVERVIEW_FLOW_STYLE, HARNESS_ALL_STYLE].join('\n')
+export const REPORT_STYLE = [BASE_STYLE, UI_STYLE, CAUSES_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_FLOW_STYLE, HARNESS_ALL_STYLE].join('\n')

@@ -42,7 +42,6 @@ export const OVERVIEW_FLOW_STYLE = `
 .tm-ofs-table th, .tm-ofs-table td { padding: 4px 16px 4px 0; text-align: left; border-bottom: 1px solid var(--hairline); }
 .tm-ofs-table caption { text-align: left; font-family: inherit; color: var(--muted); padding: 6px 0 2px; }
 .tm-ov-cols { display: grid; grid-template-columns: minmax(0, 860px) minmax(280px, 1fr); gap: 32px; align-items: start; }
-.tm-ov-cols .tm-answers { max-width: none; margin-bottom: 0; border-top: 0; padding-top: 0; }
 .tm-ov-live-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
 .tm-ov-live-sub { margin: 4px 0 6px; font-size: 13px; color: var(--muted); }
 .tm-ov-live-counts { margin: 0; font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; color: var(--muted); }
@@ -101,7 +100,7 @@ export const OVERVIEW_FLOW_STYLE = `
 .tm-ov-onescreen .tm-ocf-legend { margin: 8px 0 0; }
 .tm-otp { min-width: 0; }
 .tm-otp-title { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--ink); }
-.tm-otp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 9px 0; border-bottom: 1px solid var(--hairline); animation: tm-answers-in 0.4s ease-out both; animation-delay: calc(var(--i, 0) * 80ms + 150ms); }
+.tm-otp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 9px 0; border-bottom: 1px solid var(--hairline); animation: tm-ofs-pop 0.4s ease-out both; animation-delay: calc(var(--i, 0) * 80ms + 150ms); }
 .tm-otp-name { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; min-width: 0; }
 .tm-otp-name.bad { color: var(--bad); }
 .tm-otp-name.warn { color: var(--warn); }
