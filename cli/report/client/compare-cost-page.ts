@@ -1,116 +1,313 @@
-import { ActivityMapper } from '../../../hooks/process/activity-map'
-import { CostReport, type CostDimension, type CostRow } from '../../../hooks/process/analysis/cost'
+import type { ProcessEvent } from '../../../hooks/process/event'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
+import { CostModel, type ActivityShare, type DayBar, type PerFinishedTask } from './cost-model'
+import { ReportRouter } from './report-router'
 import type { PageContext } from './page-registry'
-import { COMPARE_WORDS } from './words/compare-words'
+import { AnswerHeader } from './ui/answer-header'
+import { EmptyState } from './ui/empty-state'
+import { NextLink } from './ui/next-link'
+import { COST_V093_WORDS as W } from './words/cost-v093-words'
 
+type Measure = 'time' | 'output' | 'calls'
+type By = 'activity' | 'stage' | 'agent' | 'model'
+
+interface Totals { thinking: number; waiting: number; other: number; total: number }
+
+const MAX_DAYS = 60
+const COL = 14
+const BAR = 10
+const PLOT_H = 110
+const AXIS_H = 18
+const TOP_STEPS = 3
+const COSTLY_MODE = 'cost'
+const SHOWN_FROM = 5
 const PLACEHOLDER_MODELS = new Set(['unknown', '<synthetic>'])
 
-/** Compare → Cost (Penpot board 21): usage breakdown across 4 dimensions, longest first. */
+/** Compare → Cost (v0.9.3): where the tokens and time went, by day and by activity. */
 export class CompareCostPage {
-  private static readonly dims = new WeakMap<object, CostDimension>()
+  private static readonly measures = new WeakMap<object, Measure>()
+  private static readonly bys = new WeakMap<object, By>()
 
   static render(host: HTMLElement, ctx: PageContext): void {
     Dom.clear(host)
     if (ctx.events.length === 0) {
-      host.appendChild(Dom.el('p', { class: 'tm-empty-note' }, COMPARE_WORDS.emptyFilters))
+      host.appendChild(EmptyState.render({ title: W.emptyTitle, body: W.emptyBody }))
       return
     }
 
-    const activeDim = CompareCostPage.dims.get(ctx.state) ?? 'activity'
-    const mapper = new ActivityMapper(ctx.data.config.mapping)
-    const rawRows = CostReport.by(ctx.events, activeDim, mapper)
-      .sort((a, b) => b.ms - a.ms || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-    const { rows, note } = CompareCostPage.cleanRows(rawRows, activeDim)
-    const totalMs = rows.reduce((sum, r) => sum + r.ms, 0)
+    const measure = CompareCostPage.measures.get(ctx.state) ?? 'time'
+    const by = CompareCostPage.bys.get(ctx.state) ?? 'activity'
+    const to = ctx.events.reduce((max, e) => Math.max(max, e.ts), -Infinity)
+    const first = ctx.events.reduce((min, e) => Math.min(min, e.ts), Infinity)
+    const from = Math.max(first, CompareCostPage.startBack(to, MAX_DAYS - 1))
+    const events = ctx.events.filter((e) => e.ts >= from && e.ts <= to)
+    const prevEvents = CompareCostPage.previous(ctx, from, to - from)
+
+    const config = ctx.data.config
+    const bars = CostModel.days(events, from, to, config)
+    const totals = CompareCostPage.totals(bars)
+    const perTask = CostModel.perFinishedTask(events, config)
+    const prevTask = prevEvents.length > 0 ? CostModel.perFinishedTask(prevEvents, config) : null
+    const { shares, omittedCalls, noNamedModel } = CompareCostPage.cleanShares(CostModel.activities(events, measure, by, config), measure, by)
 
     const root = Dom.el('section', { class: 'tm-compare-cost' })
     host.appendChild(root)
+    root.appendChild(AnswerHeader.render({
+      question: W.question,
+      headline: CompareCostPage.headline(totals, perTask, prevTask),
+      sub: W.sub(Format.duration(totals.total), bars.length),
+    }))
+    root.appendChild(CompareCostPage.switches(host, ctx, measure, by))
 
-    root.appendChild(Dom.el('h2', { class: 'tm-page-h', style: 'font-size:17px;' }, COMPARE_WORDS.cost.headline))
-    root.appendChild(Dom.el('p', { class: 'tm-page-sub' }, COMPARE_WORDS.cost.subtitle))
+    root.appendChild(CompareCostPage.daysSection(bars))
+    root.appendChild(Dom.el('div', { class: 'tm-cost-rule' }))
 
-    const chips = COMPARE_WORDS.cost.dimensions.map(([dim, label]) => {
-      const active = dim === activeDim
+    root.appendChild(Dom.el('div', { class: 'tm-cost-cols' },
+      CompareCostPage.listSection(shares, measure, by, omittedCalls, noNamedModel),
+      Dom.el('div', {},
+        CompareCostPage.perTaskBlock(perTask, prevTask),
+        CompareCostPage.waitingBlock(totals),
+        ...CompareCostPage.costlyBlock(ctx))))
+
+    root.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('compare', 'runs'))))
+  }
+
+  private static switches(host: HTMLElement, ctx: PageContext, measure: Measure, by: By): HTMLElement {
+    const choice = (control: string, label: string, active: boolean, pick: () => void): HTMLElement => {
       const btn = Dom.el('button', {
         type: 'button',
-        class: active ? 'tm-btn-subtle active' : 'tm-btn-subtle',
-        'data-control': `cost:${dim}`,
+        class: active ? 'tm-cost-switch-btn active' : 'tm-cost-switch-btn',
+        'data-control': control,
         'aria-pressed': String(active),
-        ...(active ? { style: 'background:var(--accent);color:var(--page);border-color:var(--accent);' } : {}),
       }, label)
       btn.addEventListener('click', () => {
-        CompareCostPage.dims.set(ctx.state, dim)
+        pick()
         CompareCostPage.render(host, ctx)
       })
       return btn
-    })
-    root.appendChild(Dom.el('div', { class: 'tm-pill-row' }, ...chips))
-
-    const dimHeader = COMPARE_WORDS.cost.dimensions.find(([d]) => d === activeDim)![2]
-    const head = [dimHeader, ...COMPARE_WORDS.cost.headers]
-    const body = rows.map((r) => CompareCostPage.row(r, activeDim, totalMs))
-
-    root.appendChild(Dom.el('div', { style: 'overflow-x:auto;' },
-      Dom.el('table', { class: 'tm-table' },
-        Dom.el('thead', {}, Dom.el('tr', {}, ...head.map((h) => Dom.el('th', {}, h)))),
-        Dom.el('tbody', {}, ...body))))
-
-    if (note !== null) {
-      root.appendChild(Dom.el('p', { class: 'tm-muted', style: 'font-size:12px;margin-top:10px;' }, note))
     }
+    return Dom.el('div', {},
+      Dom.el('p', { class: 'tm-cost-switch' }, W.measureLabel, ' ',
+        ...W.measures.map(([id, label]) => choice(`cost-measure:${id}`, label, id === measure,
+          () => CompareCostPage.measures.set(ctx.state, id as Measure)))),
+      Dom.el('p', { class: 'tm-cost-switch' }, W.byLabel, ' ',
+        ...W.byOptions.map(([id, label]) => choice(`cost-by:${id}`, label, id === by,
+          () => CompareCostPage.bys.set(ctx.state, id as By)))))
   }
 
-  /** Hides zero-usage unknown/synthetic model rows when named models exist, and uses plain labels otherwise. */
-  private static cleanRows(rows: CostRow[], dim: CostDimension): { rows: CostRow[]; note: string | null } {
-    if (dim !== 'model') return { rows, note: null }
-    const hasNamedModel = rows.some((r) => !PLACEHOLDER_MODELS.has(r.key))
-    if (!hasNamedModel) {
-      return { rows, note: COMPARE_WORDS.cost.noModelsNote }
+  private static daysSection(bars: DayBar[]): HTMLElement {
+    const busiest = bars.reduce((best, b) => (CompareCostPage.dayTotal(b) > CompareCostPage.dayTotal(best) ? b : best), bars[0])
+    const emptyDays = bars.filter((b) => CompareCostPage.dayTotal(b) === 0).length
+    const table = Dom.el('table', { class: 'tm-table' },
+      Dom.el('thead', {}, Dom.el('tr', {}, ...W.dayHeaders.map((h) => Dom.el('th', {}, h)))),
+      Dom.el('tbody', {}, ...bars.map((b) => Dom.el('tr', {},
+        Dom.el('td', { class: 'tm-mono' }, W.dayLabel(b.day, W.months)),
+        Dom.el('td', { class: 'tm-mono' }, Format.duration(b.thinkingMs)),
+        Dom.el('td', { class: 'tm-mono' }, Format.duration(b.waitingMs)),
+        Dom.el('td', { class: 'tm-mono' }, Format.duration(b.otherMs)),
+        Dom.el('td', { class: 'tm-mono' }, Format.duration(CompareCostPage.dayTotal(b)))))))
+    return Dom.el('section', {},
+      Dom.el('h3', { class: 'tm-cost-h' }, W.dayTitle),
+      CompareCostPage.strip(bars),
+      Dom.el('p', { class: 'tm-cost-legend' },
+        Dom.el('span', {}, Dom.el('span', { class: 'tm-cost-dot tm-cost-thinking', 'aria-hidden': 'true' }), W.legend.thinking),
+        Dom.el('span', {}, Dom.el('span', { class: 'tm-cost-dot tm-cost-waiting', 'aria-hidden': 'true' }), W.legend.waiting),
+        Dom.el('span', {}, Dom.el('span', { class: 'tm-cost-dot tm-cost-other', 'aria-hidden': 'true' }), W.legend.other)),
+      Dom.el('p', { class: 'tm-cost-busiest' },
+        W.busiest(W.dayLabel(busiest.day, W.months), Format.duration(CompareCostPage.dayTotal(busiest)), emptyDays)),
+      Dom.el('details', { class: 'tm-cost-details' }, Dom.el('summary', {}, W.tableToggle), table))
+  }
+
+  private static strip(bars: DayBar[]): SVGElement {
+    const max = Math.max(1, ...bars.map((b) => CompareCostPage.dayTotal(b)))
+    const height = PLOT_H + AXIS_H
+    const groups = bars.map((b, i) => CompareCostPage.dayGroup(b, i, max))
+    const last = bars.length - 1
+    const labels = bars
+      .map((b, i) => ({ b, i }))
+      .filter(({ i }) => i === 0 || i === last || i % 7 === 0)
+      .map(({ b, i }) => Dom.svg('text', {
+        class: 'tm-cost-axis',
+        x: String(i * COL + BAR / 2),
+        y: String(height - 4),
+        'text-anchor': i === 0 ? 'start' : i === last ? 'end' : 'middle',
+      }, document.createTextNode(W.dayLabel(b.day, W.months))))
+    return Dom.svg('svg', {
+      class: 'tm-cost-strip',
+      viewBox: `0 0 ${bars.length * COL} ${height}`,
+      role: 'img',
+      'aria-label': W.dayTitle,
+    }, ...groups, ...labels)
+  }
+
+  private static dayGroup(b: DayBar, i: number, max: number): SVGElement {
+    const x = String(i * COL + (COL - BAR) / 2)
+    const tip = W.dayTip(W.dayLabel(b.day, W.months),
+      Format.duration(b.thinkingMs), Format.duration(b.waitingMs), Format.duration(b.otherMs))
+    const nodes: SVGElement[] = [Dom.svg('title', {}, document.createTextNode(tip))]
+    if (CompareCostPage.dayTotal(b) === 0) {
+      nodes.push(Dom.svg('rect', { class: 'tm-cost-stub', x, y: String(PLOT_H - 1), width: String(BAR), height: '1' }))
     }
-    let omittedCalls = 0
-    const kept: CostRow[] = []
-    for (const r of rows) {
-      if (PLACEHOLDER_MODELS.has(r.key) && r.output === 0 && r.ms === 0) {
-        omittedCalls += r.calls
-        continue
+    let bottom = PLOT_H
+    const segments: Array<['thinking' | 'waiting' | 'other', number]> = [['thinking', b.thinkingMs], ['waiting', b.waitingMs], ['other', b.otherMs]]
+    for (const [kind, ms] of segments) {
+      if (ms <= 0) continue
+      const h = Math.max(1, (ms / max) * PLOT_H)
+      bottom -= h
+      nodes.push(Dom.svg('rect', { class: `tm-cost-seg tm-cost-${kind}`, x, y: String(bottom), width: String(BAR), height: String(h) }))
+    }
+    return Dom.svg('g', { class: 'tm-cost-day', 'data-day': b.day }, ...nodes)
+  }
+
+  private static listSection(shares: ActivityShare[], measure: Measure, by: By, omittedCalls: number, noNamedModel: boolean): HTMLElement {
+    const value = (s: ActivityShare): number => (measure === 'time' ? s.ms : measure === 'output' ? s.output : s.calls)
+    const text = (s: ActivityShare): string => (measure === 'time' ? Format.duration(s.ms) : measure === 'output' ? Format.count(s.output) : Format.thousands(s.calls))
+    const top = shares.length > 0 ? value(shares[0]) : 0
+    const rows = shares.map((s, i) => Dom.el('div', { class: i === 0 ? 'tm-cost-row tm-cost-top' : 'tm-cost-row' },
+      Dom.el('span', { class: 'tm-cost-name' }, CompareCostPage.label(s.name, by)),
+      Dom.el('span', { class: 'tm-cost-track' },
+        Dom.el('span', { class: 'tm-cost-bar', style: `width:${top === 0 ? 0 : Math.round((value(s) / top) * 100)}%;` })),
+      Dom.el('span', { class: 'tm-cost-num' }, text(s)),
+      Dom.el('span', { class: 'tm-cost-share' }, `${Math.round(s.share * 100)}%`)))
+    const table = Dom.el('table', { class: 'tm-table' },
+      Dom.el('thead', {}, Dom.el('tr', {}, ...W.activityHeaders.map((h) => Dom.el('th', {}, h)))),
+      Dom.el('tbody', {}, ...shares.map((s) => Dom.el('tr', {},
+        Dom.el('td', {}, CompareCostPage.label(s.name, by)),
+        Dom.el('td', { class: 'tm-mono' }, text(s)),
+        Dom.el('td', { class: 'tm-mono' }, `${Math.round(s.share * 100)}%`)))))
+    return Dom.el('section', {},
+      Dom.el('h3', { class: 'tm-cost-h' }, W.listHeading(W.measureNoun[measure], W.byNoun[by])),
+      ...rows,
+      ...CompareCostPage.modelNote(omittedCalls, noNamedModel),
+      Dom.el('details', { class: 'tm-cost-details' }, Dom.el('summary', {}, W.tableToggle), table))
+  }
+
+  private static perTaskBlock(perTask: PerFinishedTask | null, prevTask: PerFinishedTask | null): HTMLElement {
+    const children: Array<HTMLElement | string> = [Dom.el('h3', { class: 'tm-cost-h' }, W.perTaskTitle)]
+    if (!perTask) return Dom.el('section', {}, ...children)
+    const k = Math.round(perTask.perTask)
+    if (perTask.finished < SHOWN_FROM) {
+      children.push(Dom.el('p', { class: 'tm-cost-note' }, W.fewTasks(Format.count(Math.round(perTask.perAnyTask)))))
+      return Dom.el('section', {}, ...children)
+    }
+    children.push(Dom.el('p', { class: 'tm-cost-big' }, W.perTaskBig(Format.count(k))))
+    const anchor = CompareCostPage.anchor(k, prevTask)
+    if (anchor) children.push(anchor)
+    children.push(Dom.el('p', { class: 'tm-cost-note' }, W.basedOn(perTask.finished)))
+    return Dom.el('section', {}, ...children)
+  }
+
+  private static anchor(now: number, prevTask: PerFinishedTask | null): HTMLElement | null {
+    if (!prevTask || prevTask.finished < SHOWN_FROM || prevTask.perTask <= 0) return null
+    const before = Math.round(prevTask.perTask)
+    const prev = Format.count(before)
+    const pct = Math.round((Math.abs(now - before) / before) * 100)
+    if (now < before) return Dom.el('p', { class: 'tm-cost-anchor good' }, W.lastPeriodLess(prev, pct))
+    if (now > before) return Dom.el('p', { class: 'tm-cost-anchor bad' }, W.lastPeriodMore(prev, pct))
+    return Dom.el('p', { class: 'tm-cost-anchor' }, W.lastPeriodSame(prev))
+  }
+
+  private static waitingBlock(totals: Totals): HTMLElement {
+    return Dom.el('section', {},
+      Dom.el('h3', { class: 'tm-cost-h' }, W.waitingTitle),
+      Dom.el('p', { class: 'tm-cost-note' }, W.waitingBody(Format.duration(totals.waiting), CompareCostPage.pct(totals.waiting, totals.total))))
+  }
+
+  private static costlyBlock(ctx: PageContext): HTMLElement[] {
+    const mode = ctx.data.failureModes.find((m) => m.id === COSTLY_MODE)
+    if (!mode) return []
+    const items = mode.sampleEvents.slice(0, TOP_STEPS).map((s) => {
+      const event = ctx.events.find((e) => e.id === s.id)
+      const tokens = event && event.tokens.output > 0 ? ` · ${W.tokensOut(Format.count(event.tokens.output))}` : ''
+      return Dom.el('li', {}, Dom.el('span', { class: 'tm-cost-num' }, `${s.target || s.tool}${tokens}`))
+    })
+    return [Dom.el('section', {},
+      Dom.el('h3', { class: 'tm-cost-h' }, W.costlyTitle),
+      Dom.el('p', { class: 'tm-cost-note' }, W.costlyNote),
+      Dom.el('ul', { class: 'tm-cost-steps' }, ...items),
+      Dom.el('a', { class: 'tm-cost-link', href: ReportRouter.link('problems', 'causes', 'cost') }, W.openCauses))]
+  }
+
+  /** events in the same-length window before this one, only from the same project */
+  private static previous(ctx: PageContext, from: number, span: number): ProcessEvent[] {
+    const other = ctx.data.other
+    if (!other || other.caseName !== ctx.data.caseName || span <= 0) return []
+    return other.events.filter((e) => e.ts >= from - span && e.ts < from)
+  }
+
+  private static totals(bars: DayBar[]): Totals {
+    const t: Totals = { thinking: 0, waiting: 0, other: 0, total: 0 }
+    for (const b of bars) {
+      t.thinking += b.thinkingMs
+      t.waiting += b.waitingMs
+      t.other += b.otherMs
+    }
+    t.total = t.thinking + t.waiting + t.other
+    return t
+  }
+
+  private static headline(totals: Totals, perTask: PerFinishedTask | null, prevTask: PerFinishedTask | null): string {
+    let text = W.headline(CompareCostPage.pct(totals.thinking, totals.total), CompareCostPage.pct(totals.waiting, totals.total))
+    if (perTask && perTask.finished >= SHOWN_FROM) {
+      const k = Math.round(perTask.perTask)
+      let change = ''
+      if (prevTask && prevTask.finished >= SHOWN_FROM && Math.round(prevTask.perTask) > 0 && k !== Math.round(prevTask.perTask)) {
+        change = W.changeClause(k < Math.round(prevTask.perTask) ? 'down' : 'up', Format.count(Math.round(prevTask.perTask)))
       }
-      kept.push(r)
+      text += W.perTaskClause(Format.count(k), change)
     }
-    return {
-      rows: kept,
-      note: omittedCalls > 0 ? COMPARE_WORDS.cost.omittedUnrecordedModels(omittedCalls) : null,
-    }
+    return text
   }
 
-  private static row(r: CostRow, dim: CostDimension, totalMs: number): HTMLElement {
-    const share = totalMs === 0 ? 0 : Math.round((r.ms / totalMs) * 100)
-    const label = dim === 'activity'
-      ? CompareCostPage.activityLabel(r.key)
-      : dim === 'model' && PLACEHOLDER_MODELS.has(r.key)
-        ? COMPARE_WORDS.cost.unrecordedModel
-        : r.key
-    const barFill = Dom.el('span', {
-      style: `display:inline-block;height:10px;width:${Math.max(0, share)}%;background:var(--bar-a, #cdbfa3);border-radius:2px;`,
+  /** hides zero-usage unknown and synthetic model rows when a named model exists (old cleanRows behaviour) */
+  private static cleanShares(shares: ActivityShare[], measure: Measure, by: By): { shares: ActivityShare[]; omittedCalls: number; noNamedModel: boolean } {
+    if (by !== 'model') return { shares, omittedCalls: 0, noNamedModel: false }
+    if (!shares.some((s) => !PLACEHOLDER_MODELS.has(s.name))) return { shares, omittedCalls: 0, noNamedModel: true }
+    let omittedCalls = 0
+    const kept = shares.filter((s) => {
+      if (PLACEHOLDER_MODELS.has(s.name) && s.output === 0 && s.ms === 0) {
+        omittedCalls += s.calls
+        return false
+      }
+      return true
     })
-    const shareCell = Dom.el('td', { style: 'min-width:180px;' },
-      Dom.el('div', { style: 'display:flex;align-items:center;gap:10px;' },
-        Dom.el('span', { style: 'display:block;flex:1 1 auto;max-width:360px;height:10px;' }, barFill),
-        Dom.el('span', { class: 'tm-muted tm-mono', style: 'font-size:12px;white-space:nowrap;' }, `${share}%`)))
-
-    return Dom.el('tr', { 'data-ms': String(r.ms), 'data-share': String(share) },
-      Dom.el('td', { style: 'font-weight:600;' }, label),
-      Dom.el('td', { class: 'tm-mono' }, String(r.calls)),
-      Dom.el('td', { class: 'tm-mono' }, Format.count(r.output)),
-      Dom.el('td', { class: 'tm-mono' }, Format.duration(r.ms)),
-      shareCell)
+    const value = (s: ActivityShare): number => (measure === 'time' ? s.ms : measure === 'output' ? s.output : s.calls)
+    const total = kept.reduce((sum, s) => sum + value(s), 0)
+    return {
+      shares: kept.map((s) => ({ ...s, share: total === 0 ? 0 : value(s) / total })),
+      omittedCalls,
+      noNamedModel: false,
+    }
   }
 
-  private static activityLabel(key: string): string {
-    const waiting = COMPARE_WORDS.cost.waitingLabels[key]
+  private static modelNote(omittedCalls: number, noNamedModel: boolean): HTMLElement[] {
+    if (noNamedModel) return [Dom.el('p', { class: 'tm-muted', style: 'font-size:12px;margin-top:10px;' }, W.noModelsNote)]
+    if (omittedCalls > 0) return [Dom.el('p', { class: 'tm-muted', style: 'font-size:12px;margin-top:10px;' }, W.omittedUnrecordedModels(omittedCalls))]
+    return []
+  }
+
+  private static dayTotal(b: DayBar): number {
+    return b.thinkingMs + b.waitingMs + b.otherMs
+  }
+
+  private static pct(part: number, total: number): number {
+    return total === 0 ? 0 : Math.round((part / total) * 100)
+  }
+
+  private static startBack(to: number, days: number): number {
+    const d = new Date(to)
+    d.setHours(0, 0, 0, 0)
+    d.setDate(d.getDate() - days)
+    return d.getTime()
+  }
+
+  private static label(name: string, by: By): string {
+    if (by === 'model' && name === 'unknown') return W.unrecordedModel
+    if (by !== 'activity') return name
+    const waiting = W.waitingLabels[name]
     if (waiting) return waiting
-    const [group, step] = key.split('/')
+    const [group, step] = name.split('/')
     return step === undefined || step.toLowerCase() === group.toLowerCase() ? group : `${group}: ${step}`
   }
 }
