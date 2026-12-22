@@ -58,7 +58,7 @@ export class ProblemsCausesPage {
 
     host.appendChild(AnswerHeader.render({
       question: W.question,
-      headline: ProblemsCausesPage.headline(failures),
+      headline: ProblemsCausesPage.headline(failures, ctx.data.periodLabel),
       sub: ProblemsCausesPage.fill(ProblemsCausesPage.isMeasured(failures) ? W.sub : W.subUnmeasured, { sessions }),
     }))
 
@@ -79,7 +79,7 @@ export class ProblemsCausesPage {
         class: active ? 'tm-cause-item active' : 'tm-cause-item',
         'aria-current': active ? 'true' : 'false',
       },
-        Dom.el('span', { class: i === 0 ? 'tm-causes-dot top' : 'tm-causes-dot' }),
+        Dom.el('span', { class: i === 0 ? 'tm-causes-dot tm-causes-dot-top' : 'tm-causes-dot' }),
         Dom.el('span', { class: 'tm-cause-name' }, m.displayName),
         Dom.el('span', { class: 'tm-causes-track', 'aria-hidden': 'true' },
           Dom.el('span', {
@@ -127,16 +127,16 @@ export class ProblemsCausesPage {
     return minutes === 0 ? W.underMinute : `${minutes} ${W.minuteUnit}`
   }
 
-  private static headline(failures: CauseMode[]): string {
+  private static headline(failures: CauseMode[], period: string): string {
     const top = failures[0]
     if (!ProblemsCausesPage.isMeasured(failures)) {
-      return ProblemsCausesPage.fill(W.headlineUnmeasured, { top: top.displayName, count: top.count })
+      return ProblemsCausesPage.fill(W.headlineUnmeasured, { top: top.displayName, count: top.count, period })
     }
     const measured = failures.filter((m) => m.lostMs > 0)
     const totalMs = measured.reduce((sum, m) => sum + m.lostMs, 0)
     const total = Math.round(totalMs / MINUTE_MS)
     if (measured.length === 1) {
-      return ProblemsCausesPage.fill(W.headlineOne, { top: top.displayName, lost: total })
+      return ProblemsCausesPage.fill(W.headlineOne, { top: top.displayName, lost: total, period })
     }
     let covered = 0
     let n = 0
@@ -147,9 +147,9 @@ export class ProblemsCausesPage {
     }
     const lost = Math.round(covered / MINUTE_MS)
     if (n === 1) {
-      return ProblemsCausesPage.fill(W.headlineTop, { top: top.displayName, lost, total })
+      return ProblemsCausesPage.fill(W.headlineTop, { top: top.displayName, lost, total, period })
     }
-    return ProblemsCausesPage.fill(W.headlineMany, { count: n, lost, total, top: top.displayName })
+    return ProblemsCausesPage.fill(lost === total ? W.headlineAll : W.headlineMany, { count: n, lost, total, top: top.displayName, period })
   }
 
   private static spendSection(spend: CauseMode): HTMLElement {

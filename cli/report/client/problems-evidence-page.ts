@@ -27,7 +27,7 @@ export class ProblemsEvidencePage {
     const groups = EvidenceModel.groups(items)
     host.appendChild(AnswerHeader.render({
       question: W.question,
-      headline: ProblemsEvidencePage.headline(items, groups),
+      headline: ProblemsEvidencePage.headline(items, groups, ctx.data.periodLabel),
       sub: W.sub,
     }))
 
@@ -122,13 +122,14 @@ export class ProblemsEvidencePage {
     host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'files'))))
   }
 
-  private static headline(items: EvidenceItem[], groups: Array<{ label: string; count: number }>): string {
+  private static headline(items: EvidenceItem[], groups: Array<{ label: string; count: number }>, period: string): string {
     const top = groups.slice(1).reduce((best, g) => (g.count > best.count ? g : best), groups[1])
     const kinds = new Map<string, number>()
     for (const item of items) if (item.group === top.label) kinds.set(item.kind, (kinds.get(item.kind) ?? 0) + 1)
     const [topKind, topKindCount] = [...kinds].reduce((best, k) => (k[1] > best[1] ? k : best), ['', 0])
-    const most = topKindCount * 2 > top.count ? W.headlineMost(EvidenceModel.kindLabel(topKind).toLowerCase()) : ''
-    return `${items.length} findings ${W.headlineSuffix} ${top.count} were ${top.label.toLowerCase()}${most}.`
+    const kindLabel = EvidenceModel.kindLabel(topKind).toLowerCase()
+    const most = topKindCount * 2 > top.count && kindLabel !== top.label.toLowerCase() ? W.headlineMost(kindLabel) : ''
+    return `${items.length} findings ${W.headlineSuffix(period)} ${top.count} were ${top.label.toLowerCase()}${most}.`
   }
 
   private static pane(ctx: PageContext, item: EvidenceItem, items: EvidenceItem[], sessionLabels: Map<string, string>): HTMLElement {

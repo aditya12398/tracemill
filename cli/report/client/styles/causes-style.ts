@@ -1,10 +1,14 @@
 /** Diagnostics · Causes page (v0.9.3). Variables only, no boxes: areas are split by hairlines and whitespace. */
 export const CAUSES_STYLE = `
-.tm-causes-rail .tm-cause-item { display: grid; grid-template-columns: 10px minmax(0, 1fr) 90px 84px; align-items: center; gap: 4px 12px; width: 100%; padding: 10px 0; background: transparent; border: 0; border-bottom: 1px solid var(--hairline); text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.tm-causes-rail .tm-cause-item { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; grid-template-areas: 'dot name min' '. track track'; align-items: center; gap: 4px 12px; width: 100%; padding: 10px 0; background: transparent; border: 0; border-bottom: 1px solid var(--hairline); text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
 .tm-cause-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tm-cause-item.active .tm-cause-name { color: var(--accent); font-weight: 600; }
+.tm-causes-rail .tm-causes-dot { grid-area: dot; }
+.tm-causes-rail .tm-cause-name { grid-area: name; }
+.tm-causes-rail .tm-causes-track { grid-area: track; }
+.tm-causes-rail .tm-cause-min { grid-area: min; }
 .tm-causes-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: var(--node-outline); }
-.tm-causes-dot.top { background: var(--bad); }
+.tm-causes-dot-top { background: var(--bad); }
 .tm-causes-track { display: block; height: 4px; background: var(--track); }
 .tm-causes-fill { display: block; height: 100%; background: var(--node-outline); }
 .tm-causes-fill.active { background: var(--bad); }

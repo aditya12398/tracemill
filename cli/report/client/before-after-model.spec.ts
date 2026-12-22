@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import type { ProcessEvent } from '../../../hooks/process/event'
 import { BeforeAfterModel, type SideFigures } from './before-after-model'
 
 function side(over: Partial<SideFigures> = {}): SideFigures {
@@ -21,7 +22,25 @@ function row(a: SideFigures, b: SideFigures, id: string) {
   return found
 }
 
+
+// the same task id reused in two sessions is two tasks, as FinishedTasks counts them
+function call(id: string, session: string, task: string, ts: number): ProcessEvent {
+  return {
+    v: 1, run_id: 'r', session_id: session, task_id: task, case: 'demo', stage: 'Build', event_type: 'tool_call',
+    raw_tool: 'Read', command_head: '', command_sub: '', file_paths: [], actor: { kind: 'main' }, intent: '',
+    outcome: { status: 'ok' }, tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 }, duration_ms: 1000,
+    commit_sha: '', source: 'live', approximate: false, ts, id,
+  } as ProcessEvent
+}
+
 describe('BeforeAfterModel', () => {
+  test('finished never exceeds tasks when a task id repeats across sessions', () => {
+    const events = ['s1', 's2'].flatMap((s) => [1, 2, 3].map((i) => call(`${s}-${i}`, s, 't', 1000 + i)))
+    const f = BeforeAfterModel.figures(events)
+    expect(f.tasks).toBe(2)
+    expect(f.finished).toBe(2)
+  })
+
   test('time 73s to 47s is better and reads 36% faster', () => {
     const r = row(side({ activeMsPerTask: 73_000 }), side({ activeMsPerTask: 47_000 }), 'time')
     expect(r.verdict).toBe('better')

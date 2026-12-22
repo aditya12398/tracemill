@@ -3,6 +3,7 @@ import { RunComparison, type FlagInputBase } from '../../../hooks/process/analys
 import { DEFAULT_CONFIG, type ProcessConfig } from '../../../hooks/process/config'
 import type { ProcessEvent } from '../../../hooks/process/event'
 import { Format } from '../../viewer/client/format'
+import { TaskTags } from '../../../hooks/process/analysis/task-tags'
 import { FinishedTasks } from './finished-tasks'
 import { RUNS_V093_WORDS } from './words/runs-v093-words'
 
@@ -89,7 +90,8 @@ export class BeforeAfterModel {
   }
 
   private static taskCount(events: ProcessEvent[]): number {
-    const tasks = new Set(events.map((e) => e.task_id).filter((id) => id !== ''))
+    // same key as FinishedTasks and the Cost page (session/task), so the finish rate can never pass 100%
+    const tasks = new Set(events.filter((e) => e.task_id !== '').map((e) => TaskTags.key(e)))
     if (tasks.size > 0) return tasks.size
     return new Set(events.map((e) => e.session_id)).size
   }

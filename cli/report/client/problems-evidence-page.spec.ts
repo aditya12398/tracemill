@@ -54,7 +54,7 @@ describe('ProblemsEvidencePage', () => {
     const root = renderAt('#problems/evidence')
     const text = root.textContent
     expect(text).toContain('What exactly was flagged, and why?')
-    expect(text).toContain('findings this month.')
+    expect(text).toContain('findings in the last 30 days.')
     expect(all(root, (n) => n.nodeName === 'button' && n.textContent.startsWith('All ')).length).toBe(1)
     expect(cls(root, 'tm-evidence-row').length).toBeGreaterThan(0)
     expect(cls(root, 'tm-evidence-group-head').length).toBeGreaterThan(0)

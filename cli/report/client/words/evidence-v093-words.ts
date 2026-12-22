@@ -2,7 +2,7 @@
 export const EVIDENCE_V093_WORDS = {
   question: 'What exactly was flagged, and why?',
   sub: 'Each one was found by a rule on a recorded event, not guessed. Pick one to see the rule behind it.',
-  headlineSuffix: 'this month.',
+  headlineSuffix: (period: string): string => `in the ${period}.`,
   headlineMost: (kind: string): string => `, most of them ${kind}`,
   groups: {
     all: 'All',

@@ -15,8 +15,9 @@ type By = 'activity' | 'stage' | 'agent' | 'model'
 interface Totals { thinking: number; waiting: number; other: number; total: number }
 
 const MAX_DAYS = 60
-const COL = 14
-const BAR = 10
+/** the strip is drawn on a fixed 1000-unit width, so it fills the page at a steady height whatever the day count */
+const STRIP_W = 1000
+const MAX_BAR = 28
 const PLOT_H = 110
 const AXIS_H = 18
 const TOP_STEPS = 3
@@ -122,32 +123,34 @@ export class CompareCostPage {
   private static strip(bars: DayBar[]): SVGElement {
     const max = Math.max(1, ...bars.map((b) => CompareCostPage.dayTotal(b)))
     const height = PLOT_H + AXIS_H
-    const groups = bars.map((b, i) => CompareCostPage.dayGroup(b, i, max))
+    const col = STRIP_W / Math.max(1, bars.length)
+    const bar = Math.min(MAX_BAR, col * 0.7)
+    const groups = bars.map((b, i) => CompareCostPage.dayGroup(b, i, max, col, bar))
     const last = bars.length - 1
     const labels = bars
       .map((b, i) => ({ b, i }))
       .filter(({ i }) => i === 0 || i === last || i % 7 === 0)
       .map(({ b, i }) => Dom.svg('text', {
         class: 'tm-cost-axis',
-        x: String(i * COL + BAR / 2),
+        x: String(i === 0 ? i * col + (col - bar) / 2 : i === last ? i * col + (col + bar) / 2 : i * col + col / 2),
         y: String(height - 4),
         'text-anchor': i === 0 ? 'start' : i === last ? 'end' : 'middle',
       }, document.createTextNode(W.dayLabel(b.day, W.months))))
     return Dom.svg('svg', {
       class: 'tm-cost-strip',
-      viewBox: `0 0 ${bars.length * COL} ${height}`,
+      viewBox: `0 0 ${STRIP_W} ${height}`,
       role: 'img',
       'aria-label': W.dayTitle,
     }, ...groups, ...labels)
   }
 
-  private static dayGroup(b: DayBar, i: number, max: number): SVGElement {
-    const x = String(i * COL + (COL - BAR) / 2)
+  private static dayGroup(b: DayBar, i: number, max: number, col: number, bar: number): SVGElement {
+    const x = String(i * col + (col - bar) / 2)
     const tip = W.dayTip(W.dayLabel(b.day, W.months),
       Format.duration(b.thinkingMs), Format.duration(b.waitingMs), Format.duration(b.otherMs))
     const nodes: SVGElement[] = [Dom.svg('title', {}, document.createTextNode(tip))]
     if (CompareCostPage.dayTotal(b) === 0) {
-      nodes.push(Dom.svg('rect', { class: 'tm-cost-stub', x, y: String(PLOT_H - 1), width: String(BAR), height: '1' }))
+      nodes.push(Dom.svg('rect', { class: 'tm-cost-stub', x, y: String(PLOT_H - 1), width: String(bar), height: '1' }))
     }
     let bottom = PLOT_H
     const segments: Array<['thinking' | 'waiting' | 'other', number]> = [['thinking', b.thinkingMs], ['waiting', b.waitingMs], ['other', b.otherMs]]
@@ -155,7 +158,7 @@ export class CompareCostPage {
       if (ms <= 0) continue
       const h = Math.max(1, (ms / max) * PLOT_H)
       bottom -= h
-      nodes.push(Dom.svg('rect', { class: `tm-cost-seg tm-cost-${kind}`, x, y: String(bottom), width: String(BAR), height: String(h) }))
+      nodes.push(Dom.svg('rect', { class: `tm-cost-seg tm-cost-${kind}`, x, y: String(bottom), width: String(bar), height: String(h) }))
     }
     return Dom.svg('g', { class: 'tm-cost-day', 'data-day': b.day }, ...nodes)
   }

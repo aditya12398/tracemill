@@ -1,6 +1,7 @@
 import { ActivityMapper } from '../../../hooks/process/activity-map'
 import { RunComparison, type FlagInputBase, type RunExtras, type RunSummary } from '../../../hooks/process/analysis/comparison'
 import type { ProcessEvent } from '../../../hooks/process/event'
+import { TaskTags } from '../../../hooks/process/analysis/task-tags'
 import { StageInferrer } from '../../../hooks/process/stages/stage-inferrer'
 import { CompareView } from '../../viewer/client/compare-view'
 import { Dom } from '../../viewer/client/dom'
@@ -289,7 +290,7 @@ export class CompareRunsPage {
 
   /** the task count of a side, or its session count when the events carry no task ids */
   private static units(events: ProcessEvent[]): { count: number; unit: string } {
-    const tasks = new Set(events.map((e) => e.task_id).filter((id) => id !== '')).size
+    const tasks = new Set(events.filter((e) => e.task_id !== '').map((e) => TaskTags.key(e))).size
     if (tasks > 0) return { count: tasks, unit: W.unitTasks }
     return { count: new Set(events.map((e) => e.session_id)).size, unit: W.unitSessions }
   }

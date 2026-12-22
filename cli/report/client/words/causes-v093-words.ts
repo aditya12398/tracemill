@@ -1,10 +1,11 @@
 /** Wording for the Diagnostics · Causes page (v0.9.3). Placeholders in {braces} are filled by the page. */
 export const CAUSES_V093_WORDS = {
   question: 'What is going wrong?',
-  headlineMany: '{count} patterns cost {lost} of the {total} minutes lost this month. {top} costs the most.',
-  headlineTop: '{top} costs {lost} of the {total} minutes lost this month.',
-  headlineOne: '{top} cost {lost} minutes this month.',
-  headlineUnmeasured: '{top} happened {count} times this month.',
+  headlineMany: '{count} patterns cost {lost} of the {total} minutes lost in the {period}. {top} costs the most.',
+  headlineAll: '{count} patterns cost all {total} minutes lost in the {period}. {top} costs the most.',
+  headlineTop: '{top} costs {lost} of the {total} minutes lost in the {period}.',
+  headlineOne: '{top} cost {lost} minutes in the {period}.',
+  headlineUnmeasured: '{top} happened {count} times in the {period}.',
   headlineEmpty: 'Nothing is ranked yet.',
   sub: 'Ranked by time lost. Based on {sessions} sessions.',
   subUnmeasured: 'Ranked by count. Time lost not measured. Based on {sessions} sessions.',
