@@ -131,3 +131,11 @@ test('a write that hangs does not keep other files from being written', async ()
   for (let i = 0; i < 50; i++) await Promise.resolve()
   expect(files['/l/a.jsonl']).toBe('one\n')
 })
+
+test('a log line that was cut short by a crash is not glued to the next', async () => {
+  const files: Record<string, string> = { '/l/a.jsonl': '{"a":1}\n{"b":' }
+  const store = new ModFileStore(disk(files, []))
+  await store.append('/l/a.jsonl', '{"c":3}\n')
+  await store.flush()
+  expect(files['/l/a.jsonl']).toBe('{"a":1}\n{"b":\n{"c":3}\n')
+})

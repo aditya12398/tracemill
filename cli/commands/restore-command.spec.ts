@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
-import { readdir, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 
 import { MigrateFixture } from '../trajectory/migrate-fixture'
 import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
@@ -79,4 +79,19 @@ test('--logs with a missing folder: exit 2, no such backup', async () => {
   const fx = await MigrateFixture.create()
   expect(await RestoreCommand.run(['--logs', join(fx.pipelineDir, 'nope')], fx.env())).toBe(2)
   expect(fx.err.join('\n')).toContain('no such backup')
+})
+
+test('--logs refuses the event folder itself, a folder inside it, one that is no backup, and one that was cut short', async () => {
+  const fx = await MigrateFixture.create()
+  await MigrateCommand.run([], fx.env())
+  const [name] = await readdir(fx.backups)
+  const other = join(fx.pipelineDir, 'holiday')
+  await mkdir(join(other, 'photos'), { recursive: true })
+  await writeFile(join(other, 'photos', 'a.jpg'), 'x')
+  await cp(join(fx.backups, name!), join(fx.backups, `${name}.part`), { recursive: true })
+  const before = (await readdir(fx.eventsRoot, { recursive: true })).sort()
+  for (const from of [fx.eventsRoot, join(fx.eventsRoot, 'case-0'), `${fx.eventsRoot}/../${basename(fx.eventsRoot)}`, other, join(fx.backups, `${name}.part`)]) {
+    expect([from, await RestoreCommand.run(['--logs', from, '--force'], fx.env())]).toEqual([from, 2])
+  }
+  expect((await readdir(fx.eventsRoot, { recursive: true })).sort()).toEqual(before)
 })

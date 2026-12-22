@@ -1,4 +1,4 @@
-import { chmod, cp, mkdir, readdir, rm, stat } from 'node:fs/promises'
+import { chmod, cp, mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
 
 export interface BackupResult { path: string; files: number; bytes: number }
 
@@ -12,6 +12,9 @@ interface Totals { files: number; bytes: number }
 
 /** copies the event logs to a stamped backup folder and proves the copy equals the source */
 export class BackupCopier {
+  /** ends the name of a backup that is still being made, or was cut short */
+  static readonly PART = '.part'
+
   constructor(
     private readonly now: () => number,
     private readonly copyTree: TreeCopy = (from, to) => cp(from, to, { recursive: true }),
@@ -23,16 +26,19 @@ export class BackupCopier {
     await mkdir(backupsDir, { recursive: true, mode: DIR_MODE })
     await chmod(backupsDir, DIR_MODE)
     const path = await this.freshPath(backupsDir)
+    const part = `${path}${BackupCopier.PART}`
     try {
-      await this.copyTree(eventsRoot, path)
-      await BackupCopier.lock(path)
-      const copy = await BackupCopier.measure(path)
-      if (copy.files !== source.files || copy.bytes !== source.bytes) throw new Error(MISMATCH)
+      await this.copyTree(eventsRoot, part)
+      await BackupCopier.lock(part)
+      const copy = await BackupCopier.measure(part)
+      // a session may add lines while the copy is made: more is fine, less is not
+      if (copy.files < source.files || copy.bytes < source.bytes) throw new Error(MISMATCH)
+      await rename(part, path)
+      return { path, ...copy }
     } catch (e) {
-      await rm(path, { recursive: true, force: true })
+      await rm(part, { recursive: true, force: true })
       throw e
     }
-    return { path, ...source }
   }
 
   /** events-YYYYMMDD-HHMMSS in local time; -2, -3 ... when the name is taken */

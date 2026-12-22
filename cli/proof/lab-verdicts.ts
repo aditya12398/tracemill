@@ -16,7 +16,8 @@ export class LabVerdicts {
     }
     const out: LabSides = { base: [], other: [], left: 0, dropped: [] }
     for (const j of jobs) {
-      const all = tries.get(j.id) ?? []
+      // a line that carries the id of a run but says it was another setup, model or task is not that run
+      const all = (tries.get(j.id) ?? []).filter((r) => r.harnessId === j.harness.id && r.model === j.harness.model && r.taskId === j.task.id)
       const done = all.find((r) => r.passed !== null)
       const isBase = j.harness.id === base.id
       if (done !== undefined) (isBase ? out.base : out.other).push(done)

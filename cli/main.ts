@@ -102,6 +102,7 @@ const HELP = [
   '  bun cli/main.ts doctor                       check that all is well',
   '  bun cli/main.ts forget <project>             delete the data of one project (shows it first)',
   'All commands: bun cli/main.ts help all',
+  'From any folder, `npx tracemill@beta <command>` does the same. Where a message says `tracemill <command>`, use that.',
 ].join('\n')
 
 const home = homedir()
@@ -249,4 +250,10 @@ async function main(argv: string[]): Promise<number> {
   return fail(`unknown command: ${command}`)
 }
 
-process.exitCode = await main(process.argv.slice(2))
+try {
+  process.exitCode = await main(process.argv.slice(2))
+} catch (e) {
+  // a person sees what went wrong, not a stack trace; TRACEMILL_DEBUG=1 shows it
+  console.error(process.env.TRACEMILL_DEBUG === '1' ? e : `Not finished: ${e instanceof Error ? e.message : String(e)}`)
+  process.exitCode = 1
+}

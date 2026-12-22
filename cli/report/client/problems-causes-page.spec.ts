@@ -72,6 +72,12 @@ const threeAndCost = () => makeReportFixture({
 })
 
 describe('ProblemsCausesPage', () => {
+  test('less than a minute lost is said so, not as 0 minutes', () => {
+    const text = renderAt('#problems/causes', makeReportFixture({ failureModes: [mode('hook_block', 'Gamma loop', 8000), mode('syntax_edit', 'Alpha syntax', 4000)] })).textContent
+    expect(text).toContain('Gamma loop costs the most. Less than a minute was lost')
+    expect(text).not.toContain('0 minutes')
+  })
+
   test('lists failure patterns by time lost, with cost under "Spend, not failure"', () => {
     const root = renderAt('#problems/causes', threeAndCost())
     const items = cls(root, 'tm-cause-item')

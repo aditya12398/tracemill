@@ -45,11 +45,13 @@ Saved session groups in the viewer live in your browser's local storage; clear s
 
 ### Delete one project
 
-Use `forget` (when available in your version):
+This shows what would go; add `--yes` to delete it:
 
 ```sh
-tracemill forget <case>
+npx tracemill@beta forget <project>
 ```
+
+Close any Claude Code session in that project first: an open session can write its lines again.
 
 Or remove that project's event folder directly:
 

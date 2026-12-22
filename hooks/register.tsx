@@ -228,7 +228,12 @@ export const register: Register = on => {
     })
     await quietly(() => recorder.start(hostOf($), projectFolder))
     // the mod cannot set a file's mode, so the logs and pages are closed to other users here
-    void quietly(async () => $.process.run(['chmod', '-R', 'go-rwx', `${(await $.env.get('HOME')) ?? ''}/.claude/pipeline`], { cwd: $.plugin.root }))
+    // and the folder is there and closed before the first log is, so later files are out of reach too
+    void quietly(async () => {
+      const dir = `${(await $.env.get('HOME')) ?? ''}/.claude/pipeline`
+      await quietly(() => $.process.run(['mkdir', '-p', dir], { cwd: $.plugin.root }))
+      await $.process.run(['chmod', '-R', 'go-rwx', dir], { cwd: $.plugin.root })
+    })
     if (e.isInteractive) {
       await quietly(() => welcome($))
       void quietly(() => firstUse($, e.cwd))

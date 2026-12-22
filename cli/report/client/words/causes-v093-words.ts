@@ -4,6 +4,7 @@ export const CAUSES_V093_WORDS = {
   headlineMany: '{count} patterns cost {lost} of the {total} minutes lost in {period}. {top} costs the most.',
   headlineAll: '{count} patterns make up the {total} minutes lost in {period}. {top} costs the most.',
   headlineTop: '{top} costs {lost} of the {total} minutes lost in {period}.',
+  headlineSmall: '{top} costs the most. Less than a minute was lost in {period}.',
   headlineOne: '{top} cost {lost} minutes in {period}.',
   headlineUnmeasured: '{top} happened {count} times in {period}.',
   headlineEmpty: 'Nothing is ranked yet.',

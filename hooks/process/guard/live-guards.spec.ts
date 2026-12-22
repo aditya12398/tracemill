@@ -23,6 +23,17 @@ describe('LiveGuards', () => {
     expect(g.before('Edit', { file_path: '/a.ts' }, 'agent-1').deny).toBe('read it first')
   })
 
+  test('a test run behind a wrapper counts as one, and a commit behind one is still seen', () => {
+    for (const run of ['timeout 60 bun test', 'CI=1 timeout -k 5 2m bun test src', 'bun run test', 'time bun test']) {
+      const g = new LiveGuards([live(tests)])
+      g.after('Bash', sh(run), 'main', true)
+      expect([run, g.before('Bash', sh('git commit -m x'), 'main').ask]).toEqual([run, null])
+    }
+    for (const commit of ['command git commit -m x', 'if true; then git commit -m x; fi', 'timeout 9 git commit']) {
+      expect([commit, new LiveGuards([live(tests)]).before('Bash', sh(commit), 'main').ask]).toEqual([commit, 'no test ran'])
+    }
+  })
+
   test('a watched rule fires for the record and changes nothing', () => {
     const d = new LiveGuards([live(rule({}), 'watch'), live(tests, 'watch')]).before('Edit', { file_path: '/a.ts' }, 'main', 'id1')
     expect(d).toMatchObject({ deny: null, ask: null, hints: [] })

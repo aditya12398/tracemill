@@ -21,6 +21,7 @@ export interface ForgetPlan {
 
 const USAGE = 'usage: forget <case> [--yes] [--root <eventsRoot>]'
 const NO_PROJECT = 'no such project'
+const DB_DAMAGED = 'Nothing deleted: the database cannot be read. Build it again from the logs with: restore'
 const DB_BUSY = 'the database is busy; try again in a minute'
 
 function isHostileName(name: string): boolean {
@@ -83,7 +84,8 @@ export class ForgetCommand {
           env.err(DB_BUSY)
           return 1
         }
-        throw e
+        env.err(`${DB_DAMAGED} (${e instanceof Error ? e.message : String(e)})`)
+        return 1
       } finally {
         db?.close()
       }
@@ -121,7 +123,7 @@ export class ForgetCommand {
           env.err(DB_BUSY)
           return 1
         }
-        env.err(e instanceof Error ? e.message : String(e))
+        env.err(`${DB_DAMAGED} (${e instanceof Error ? e.message : String(e)})`)
         return 1
       } finally {
         db?.close()
@@ -223,6 +225,8 @@ export class ForgetCommand {
       join(pipelineDir, 'viewer', `${folderName}-report.html`),
       join(pipelineDir, 'viewer', `${folderName}-report.md`),
       join(pipelineDir, 'reports', folderName),
+      // the status line's file ranks: they hold file names
+      join(pipelineDir, 'hotspot-ranks', `${folderName}.json`),
     ]
     return candidates.filter((p) => existsSync(p))
   }

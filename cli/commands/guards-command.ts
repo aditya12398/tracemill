@@ -53,7 +53,7 @@ export class GuardsCommand {
     if (warning !== null) env.err(warning)
     const events = await CaseData.events(env, name, config)
     if (events.length === 0) {
-      env.err(`No events for ${name}.`)
+      env.err(`No events for ${name}.${await CaseData.known(env)}`)
       return 1
     }
     const tasks = TraceBuilder.build(events, 'task')

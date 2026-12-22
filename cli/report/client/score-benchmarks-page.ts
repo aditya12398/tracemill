@@ -92,7 +92,7 @@ export class ScoreBenchmarksPage {
       Dom.el('section', {},
         Dom.el('h3', { class: 'tm-pop-title' }, 'Both together'),
         Dom.el('p', {}, 'What happens on your own tasks'),
-        Dom.el('p', { class: 'tm-muted' }, `${taskCount} finished tasks recorded.`),
+        Dom.el('p', { class: 'tm-muted' }, `${taskCount} finished tasks recorded, all projects together.`),
         Dom.el('p', {}, Dom.el('a', { href: ReportRouter.link('work', 'tasks'), class: 'tm-btn-link' }, 'Open the tasks ›'))))
   }
 

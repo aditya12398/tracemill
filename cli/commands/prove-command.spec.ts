@@ -339,3 +339,24 @@ test('undo does not switch a guard back on whose test has results but no verdict
   expect(await UndoCommand.run([ID], env())).toBe(1)
   expect(err.join('\n')).toContain('has results but no verdict')
 })
+
+test('two plans made before any run: the one with results counts, not the one picked after', async () => {
+  await files.write('/lab/second.json', JSON.stringify(base(20, { name: 'second' })))
+  await prove('demo', ID, '--plan', PLAN)
+  expect(await prove('demo', ID, '--plan', '/lab/second.json')).toBe(0)
+  await finish(() => true, () => true)
+  await finish((n) => n >= 9, () => true, 0, '/lab/second-read-before-edit.json')
+  err = []
+  expect(await prove('demo', ID, '--plan', '/lab/second-read-before-edit.json')).toBe(1)
+  expect(err.join('\n')).toContain(`already has a test with results: ${READY}`)
+  expect(await files.read('/p/proofs/demo.jsonl')).toBeNull()
+})
+
+test('run records of another model do not count', async () => {
+  await prove('demo', ID, '--plan', PLAN)
+  await finish((n) => n >= 9, () => true)
+  const log = '/lab/base-read-before-edit.runs.jsonl'
+  await files.write(log, (await files.read(log))!.replaceAll('"model":"m"', '"model":"other"'))
+  expect(await prove('demo', ID, '--plan', READY)).toBe(1)
+  expect(err.join('\n')).toContain('runs are not finished')
+})

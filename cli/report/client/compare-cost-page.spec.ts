@@ -228,4 +228,20 @@ describe('CompareCostPage', () => {
     expect(root.textContent).toContain('2,000 output tokens')
     expect(root.textContent).toContain('Based on 5 finished tasks. Shown from 5.')
   })
+
+  test('tokens the logs do not hold are not measured, never 0; the rule for finished is said', () => {
+    const tasks = (output: number) => [1, 2, 3, 4, 5].flatMap((i) => [1, 2, 3].map((n) =>
+      ev({ id: `n${i}-${n}`, ts: at(1), session_id: `n${i}`, task_id: 't', raw_tool: 'Read', tokens: { input: 0, output, cache_read: 0, cache_write: 0 } })))
+    const none = renderAt('#compare/cost', { events: tasks(0) }).textContent
+    expect(none).toContain('Not measured: the logs hold no token counts for this period.')
+    expect(none).not.toContain('cost 0 output tokens')
+    expect(none).not.toContain('Shown from 5.')
+    expect(renderAt('#compare/cost', { events: tasks(10) }).textContent).toContain('Finished here means a commit, a passing test, or 3 steps or more.')
+  })
+
+  test('a day is a UTC day, as on the other pages', () => {
+    const root = renderAt('#compare/cost', { events: [ev({ id: 'u', ts: Date.UTC(2026, 11, 2, 23, 30), duration_ms: 4000 })] })
+    expect(root.textContent).toContain('2 Dec')
+    expect(root.textContent).not.toContain('3 Dec')
+  })
 })

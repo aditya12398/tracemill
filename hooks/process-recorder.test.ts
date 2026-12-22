@@ -27,7 +27,10 @@ function world(on: any, files: Record<string, string>, seen: Seen, failWrites = 
   on('fs.read', (_: unknown, e: { path: string; offset?: number; length?: number }) => {
     const text = files[e.path]
     if (text === undefined) throw new Error('missing')
-    return { value: e.offset ? text.slice(e.offset) : text }
+    // like the real host: bytes, and never more than was asked for
+    const from = e.offset ?? 0
+    const bytes = new TextEncoder().encode(text).slice(from, e.length === undefined ? undefined : from + e.length)
+    return { value: new TextDecoder().decode(bytes) }
   })
   on('fs.write', (_: unknown, e: { path: string; text: string }) => {
     if (failWrites && e.path.includes('/events/')) throw new Error('disk full')
@@ -166,4 +169,22 @@ test('isRunning is false before start and true after a successful start', async 
   expect(recorder.isRunning()).toBe(false)
   await recorder.start(host, () => '/work/app')
   expect(recorder.isRunning()).toBe(true)
+})
+
+test('a line longer than one read of the file does not end the recording', async ($, on) => {
+  const files: Record<string, string> = {
+    [MANIFEST]: 'Stage: Plan and build',
+    [TRANSCRIPT]: new TranscriptFixture()
+      .prompt(at(0), 'build it')
+      .assistant({ msgId: 'm1', ts: at(1), text: 'reading', tools: [{ id: 't1', name: 'Bash', input: { command: 'pytest -q' } }] })
+      // three-byte characters, so reads end inside one
+      .toolResult({ id: 't1', ts: at(3), content: '€'.repeat(900_000) })
+      .assistant({ msgId: 'm2', ts: at(4), text: 'again', tools: [{ id: 't2', name: 'Bash', input: { command: 'ls -la' } }] })
+      .toolResult({ id: 't2', ts: at(5), content: 'ok' })
+      .toString(),
+  }
+  world(on, files, { toasts: [], denied: false })
+  await $.session.start(start)
+  await $.turn.complete(done)
+  expect(lines(files).filter((l) => l.event_type === 'tool_call').map((l) => l.command_head)).toEqual(['pytest', 'ls'])
 })

@@ -67,6 +67,8 @@ const OPTIONS_SHRUNK = 4
 const SKIPPED_PREFIX = new Set(['sudo', 'env', 'time'])
 const SIGNAL_KEYS = ['permission', 'hook_decision', 'mcp_server', 'error_kind', 'cache_hit', 'response_delay_ms', 'interrupted', 'request_word', 'git_branch', 'test_report', 'thinking_chars', 'thinking'] as const
 const NAME_MAX = 100
+/** the year 2100; a later time is a damaged line */
+const TS_MAX = 4102444800000
 
 export class EventLine {
   static serialize(e: ProcessEvent, intentMax = 200): string {
@@ -164,10 +166,10 @@ export class EventLine {
     }
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
     const o = raw as Record<string, unknown>
-    if (typeof o.id !== 'string' || typeof o.ts !== 'number' || typeof o.event_type !== 'string' || typeof o.session_id !== 'string') return null
+    if (typeof o.id !== 'string' || typeof o.ts !== 'number' || !(o.ts >= 0 && o.ts <= TS_MAX) || typeof o.event_type !== 'string' || typeof o.session_id !== 'string') return null
     const tokens = (typeof o.tokens === 'object' && o.tokens !== null ? o.tokens : {}) as Partial<Tokens>
     const outcome = (typeof o.outcome === 'object' && o.outcome !== null ? o.outcome : { status: 'unknown' }) as Outcome
-    const actor = (typeof o.actor === 'object' && o.actor !== null ? o.actor : { kind: 'main' }) as Actor
+    const actor = EventLine.actorOf(o.actor)
     // spread first, then drop a harness that is not a plain name
     const { harness, ...kept } = o
     const rest: Record<string, unknown> = { ...kept }
@@ -187,13 +189,13 @@ export class EventLine {
       raw_tool: typeof o.raw_tool === 'string' ? o.raw_tool : '',
       command_head: typeof o.command_head === 'string' ? o.command_head : '',
       command_sub: typeof o.command_sub === 'string' && Redactor.text(o.command_sub) === o.command_sub ? o.command_sub : '',
-      file_paths: Array.isArray(o.file_paths) ? (o.file_paths as string[]) : [],
+      file_paths: Array.isArray(o.file_paths) ? o.file_paths.filter((p): p is string => typeof p === 'string') : [],
       actor,
       intent: typeof o.intent === 'string' ? Redactor.text(o.intent) : '',
       ...(typeof o.agent_task === 'string' ? { agent_task: Redactor.text(o.agent_task) } : {}),
       ...(o.decision ? { decision: EventLine.redacted(o.decision as ProcessEvent['decision']) } : {}),
       outcome,
-      tokens: { input: tokens.input ?? 0, output: tokens.output ?? 0, cache_read: tokens.cache_read ?? 0, cache_write: tokens.cache_write ?? 0 },
+      tokens: { input: EventLine.amount(tokens.input), output: EventLine.amount(tokens.output), cache_read: EventLine.amount(tokens.cache_read), cache_write: EventLine.amount(tokens.cache_write) },
       duration_ms: typeof o.duration_ms === 'number' ? o.duration_ms : 0,
       commit_sha: typeof o.commit_sha === 'string' ? o.commit_sha : '',
       source: o.source === 'backfill' ? 'backfill' : 'live',
@@ -229,6 +231,16 @@ export class EventLine {
     const word = words[i]
     if (word === undefined) return { head: '', args: [] }
     return { head: word.split('/').pop() ?? '', args: words.slice(i + 1) }
+  }
+
+  private static amount(n: unknown): number {
+    return typeof n === 'number' && Number.isFinite(n) ? n : 0
+  }
+
+  private static actorOf(raw: unknown): Actor {
+    if (typeof raw !== 'object' || raw === null) return { kind: 'main' }
+    const kept = Object.entries(raw).filter(([, v]) => typeof v === 'string')
+    return { kind: 'main', ...Object.fromEntries(kept) }
   }
 
   private static redacted(d: ProcessEvent['decision']): ProcessEvent['decision'] {

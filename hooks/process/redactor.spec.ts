@@ -28,6 +28,18 @@ describe('Redactor', () => {
     expect(Redactor.text(fake('-----BEGIN ', 'PRIVATE KEY----- MIIE cut off'))).toBe('[redacted]')
   })
 
+  test('replaces options, environment names, basic auth, webhooks and quoted values with spaces', () => {
+    const word = fake('hun', 'ter2')
+    expect(Redactor.text(`mysql --password ${word} -u me`)).toBe('mysql --password [redacted] -u me')
+    expect(Redactor.text(`tool --api-key="${word} x" run`)).toBe('tool --api-key="[redacted]" run')
+    for (const name of ['DB_PASS', 'STRIPE_KEY', 'PRIVATE_KEY']) expect(Redactor.text(`${name}=${word} make`)).toBe(`${name}=[redacted] make`)
+    expect(Redactor.text(`password = "my ${word} words"`)).toBe('password = "[redacted]"')
+    expect(Redactor.text(fake('Authorization: Basic ', 'dXNlcjpwYXNz'))).toBe('Authorization: Basic [redacted]')
+    expect(Redactor.text(fake('use wh', 'sec_', BODY))).toBe('use [redacted]')
+    expect(Redactor.text(fake('post https://hooks.sl', 'ack.com/services/', 'T0/B0/abc'))).toBe('post [redacted]')
+    for (const plain of ['git commit --no-verify', 'run it with --token -v', 'SORT_KEY= is empty', 'press the ANY_KEY now', 'basic auth is on']) expect(Redactor.text(plain)).toBe(plain)
+  })
+
   test('leaves ordinary writing alone', () => {
     for (const s of [
       'fix the task-management-system page', 'the token: count is wrong', 'tokens: 1500 used', 'set max_tokens=2000', 'why is the password field empty',

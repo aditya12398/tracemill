@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { chmodSync, mkdtempSync, rmSync, existsSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, existsSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -122,4 +122,36 @@ test('node file store: what it creates is for its owner only, and an open older 
   chmodSync(join(dir, 'old.html'), 0o664)
   await store.write(join(dir, 'old.html'), 'y')
   expect([dir, join(dir, 'a.gz'), join(dir, 'b.html'), join(dir, 'old.html')].map(mode)).toEqual([0o700, 0o600, 0o600, 0o600])
+})
+
+test('node file store: a write is swapped in whole: a link stays a link, nothing is left beside it, a failed one keeps the old text', async () => {
+  const store = new NodeFileStore()
+  const dir = join(root, 'swap')
+  await store.write(join(dir, 'real.json'), 'old')
+  symlinkSync(join(dir, 'real.json'), join(dir, 'link.json'))
+  await store.write(join(dir, 'link.json'), 'new')
+  expect(lstatSync(join(dir, 'link.json')).isSymbolicLink()).toBe(true)
+  expect(readFileSync(join(dir, 'real.json'), 'utf8')).toBe('new')
+  await Promise.all(Array.from({ length: 20 }, (_, i) => store.write(join(dir, 'real.json'), `text ${i}`)))
+  expect(readFileSync(join(dir, 'real.json'), 'utf8')).toMatch(/^text \d+$/)
+  expect(readdirSync(dir).sort()).toEqual(['link.json', 'real.json'])
+  chmodSync(join(dir, 'real.json'), 0o400)
+  await expect(store.write(join(dir, 'real.json'), 'no')).rejects.toThrow()
+  expect(readFileSync(join(dir, 'real.json'), 'utf8')).toMatch(/^text/)
+})
+
+test('node file store: a log line that was cut short stays alone, other files are only added to, a file is no folder', async () => {
+  const store = new NodeFileStore()
+  const log = join(root, 'cut.jsonl')
+  writeFileSync(log, '{"a":1}\n{"b":')
+  await store.append(log, '{"c":3}\n')
+  await store.append(log, '{"d":4}\n')
+  expect(readFileSync(log, 'utf8')).toBe('{"a":1}\n{"b":\n{"c":3}\n{"d":4}\n')
+  const mine = join(root, 'mine.md')
+  writeFileSync(mine, '# Mine')
+  await store.append(mine, ' more')
+  expect(readFileSync(mine, 'utf8')).toBe('# Mine more')
+  expect(await store.list(mine)).toEqual([])
+  writeFileSync(join(root, 'bad.jsonl.gz'), 'not gzip')
+  await expect(store.readGz(join(root, 'bad.jsonl.gz'))).rejects.toThrow('bad.jsonl.gz cannot be read')
 })

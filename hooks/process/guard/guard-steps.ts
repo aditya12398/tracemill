@@ -2,6 +2,11 @@ import { EventLine } from '../event'
 import { ShellChain } from '../shell-chain'
 import type { GuardCall } from './guard-history'
 
+/** words in front of the command that is really run: `timeout 60 bun test`, `then git commit` */
+const WRAPPERS = /^(?:(?:then|do|else|if|while|!|\{|time|command|exec|nohup)\s+|[A-Za-z_]\w*=\S*\s+|timeout\s+(?:-[ks]\s+\S+\s+|-\S+\s+)*\d+(?:\.\d+)?[smhd]?\s+)+/
+const MODULE = /^(?:python[\d.]*|uv\s+run|poetry\s+run)\s+(?:-m\s+)?(?=pytest\b)/
+const SCRIPT = /^(bun|npm)\s+run\s+(?=test(?:\s|$))/
+
 export interface GuardStep { step: Omit<GuardCall, 'ok'>; before: string }
 
 /** git's own options before its command: `git -C dir commit`, `git --no-pager commit` */
@@ -16,11 +21,12 @@ export class GuardSteps {
       return [{ step: { tool, head: '', sub: '', files: path === undefined ? [] : [path] }, before: '' }]
     }
     return ShellChain.parts(fields.command)
-      .map((p) => ({ step: { tool, head: EventLine.commandHead(p.text), sub: EventLine.commandSub(GuardSteps.plain(p.text)), files: [] }, before: p.before }))
+      .map((p) => ({ text: GuardSteps.plain(p.text), before: p.before }))
+      .map((p) => ({ step: { tool, head: EventLine.commandHead(p.text), sub: EventLine.commandSub(p.text), files: [] }, before: p.before }))
       .filter((s) => s.step.head !== '' && s.step.head !== 'cd')
   }
 
   private static plain(command: string): string {
-    return command.replace(GIT_OPTIONS, '$1')
+    return command.replace(WRAPPERS, '').replace(MODULE, '').replace(SCRIPT, '$1 ').replace(GIT_OPTIONS, '$1')
   }
 }

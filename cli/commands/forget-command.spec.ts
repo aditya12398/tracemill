@@ -216,3 +216,21 @@ describe('ForgetCommand', () => {
     expect(w.out.join('\n')).toContain(join(altRoot, 'alt-case'))
   })
 })
+
+test('forget takes the file ranks of the status line too, and says so when the database is damaged', async () => {
+  const w = makeWorld()
+  const ranks = join(w.pipelineDir, 'hotspot-ranks', 'demo-shop.json')
+  mkdirSync(join(w.pipelineDir, 'hotspot-ranks'))
+  writeFileSync(ranks, '{"files":{"src/a.ts":1}}')
+  expect(await ForgetCommand.run(['demo-shop'], w.env)).toBe(2)
+  expect(w.out.join('\n')).toContain(ranks)
+  expect(await ForgetCommand.run(['demo-shop', '--yes'], w.env)).toBe(0)
+  expect(existsSync(ranks)).toBe(false)
+  const bad = makeWorld({ withDb: false })
+  writeFileSync(bad.dbPath, 'this is no database, '.repeat(300))
+  for (const args of [['demo-shop'], ['demo-shop', '--yes']]) {
+    expect(await ForgetCommand.run(args, bad.env)).toBe(1)
+    expect(bad.err.at(-1)).toContain('restore')
+  }
+  expect(existsSync(join(bad.eventsRoot, 'demo-shop', 's1.jsonl'))).toBe(true)
+})

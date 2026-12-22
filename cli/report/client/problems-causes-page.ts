@@ -144,6 +144,7 @@ export class ProblemsCausesPage {
     const measured = failures.filter((m) => m.lostMs > 0)
     const totalMs = measured.reduce((sum, m) => sum + m.lostMs, 0)
     const total = Math.round(totalMs / MINUTE_MS)
+    if (total === 0) return ProblemsCausesPage.fill(W.headlineSmall, { top: top.displayName, period })
     if (measured.length === 1) {
       return ProblemsCausesPage.fill(W.headlineOne, { top: top.displayName, lost: total, period })
     }

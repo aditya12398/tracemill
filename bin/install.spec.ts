@@ -34,3 +34,33 @@ for (const step of ['install', 'update']) {
     expect(doctor.stdout).toMatch(/ok.*version: \d/)
   }, 60_000)
 }
+
+const npx = (...args: string[]) => run('node', [join(REPO, 'bin', 'install.mjs'), ...args])
+const claude = (body: string): void => {
+  writeFileSync(join(root, 'bin', 'claude'), `#!/bin/sh\n${body}\n`)
+  chmodSync(join(root, 'bin', 'claude'), 0o755)
+}
+
+test('any other command goes to the installed program, with its exit code', () => {
+  const ok = npx('help', 'all')
+  expect(ok.status).toBe(0)
+  expect(ok.stdout).toContain('migrate')
+  const bad = npx('nosuchcommand')
+  expect(bad.status).toBe(2)
+  expect(bad.stderr).toContain('unknown command: nosuchcommand')
+}, 60_000)
+
+test('uninstall says removed only when claude took the plugin out', () => {
+  claude('[ "$1" = "--version" ] && exit 0; echo "settings are read-only" >&2; exit 1')
+  const failed = npx('uninstall')
+  expect(failed.status).toBe(1)
+  expect(failed.stderr).toContain('settings are read-only')
+  expect(failed.stdout).not.toContain('removed.')
+  expect(existsSync(plugin)).toBe(true)
+  claude('[ "$1" = "--version" ] && exit 0; echo "Plugin not found in installed plugins" >&2; exit 1')
+  expect(npx('uninstall').stdout).toContain('removed.')
+  expect(existsSync(plugin)).toBe(false)
+  const gone = npx('migrate')
+  expect(gone.status).toBe(1)
+  expect(gone.stderr).toContain('install')
+}, 60_000)

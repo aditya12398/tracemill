@@ -57,7 +57,9 @@ export class ModFileStore implements FileStore {
   /** '' only when the file is not there; one that is there but cannot be read (the host refuses over 4 MiB) must not be written over */
   private async existing(path: string): Promise<string> {
     try {
-      return String(await this.fs.read(path))
+      const text = String(await this.fs.read(path))
+      // a crash can leave the last line without its end; what follows must not be glued to it
+      return text === '' || text.endsWith('\n') || !path.endsWith('.jsonl') ? text : `${text}\n`
     } catch {
       if ((await this.onDisk(path)) > 0) throw new Error(`${path} is there but cannot be read, so nothing was written to it`)
       return ''

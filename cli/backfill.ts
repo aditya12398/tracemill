@@ -96,10 +96,16 @@ export class Backfill {
     }
 
     const manifest = await files.read(`${o.projectFolder}/PROJECT_MANIFEST.md`)
+    if (sessions.length === 0 && [...bySession.values()].every((e) => e.length === 0) && (await files.list(dir)).length === 0) {
+      // nothing found and nothing there: a mistyped folder must not become a project
+      return { sessions: 0, events: 0, agentRuns, gaps }
+    }
     const enricher = new EventEnricher({ caseName: name, manifest, stages: timeline, source: 'backfill', approximate: false })
     const store = new EventStore({ files, root: o.eventsRoot, config: o.config, warn: (m) => console.error(m) })
+    const fresh = new Set(ranges.map((r) => r.id).filter((id) => (bySession.get(id) ?? []).length > 0))
     for (const old of await files.list(dir)) {
-      if (old.endsWith(BACKFILL_SUFFIX)) await files.remove(join(dir, old))
+      // only what is written anew below: Claude Code deletes old transcripts, and then the import is the only copy left
+      if (old.endsWith(BACKFILL_SUFFIX) && fresh.has(old.slice(0, -BACKFILL_SUFFIX.length))) await files.remove(join(dir, old))
     }
     let events = 0
     for (const r of ranges) {

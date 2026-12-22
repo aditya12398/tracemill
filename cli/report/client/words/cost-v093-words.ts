@@ -57,8 +57,9 @@ export const COST_V093_WORDS = {
   lastPeriodSame(prev: string): string {
     return `last period ${prev}, about the same`
   },
+  notMeasured: 'Not measured: the logs hold no token counts for this period.',
   basedOn(finished: number): string {
-    return `Based on ${finished} finished tasks. Shown from 5.`
+    return `Based on ${finished} finished tasks. Shown from 5. Finished here means a commit, a passing test, or 3 steps or more.`
   },
   fewTasks(k: string): string {
     return `Cost per task: ${k} output tokens (fewer than 5 finished tasks)`

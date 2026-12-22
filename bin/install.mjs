@@ -24,13 +24,18 @@ const found = new ClaudeFinder(exec).find();
 const claudeBin = found ? found.path : 'claude';
 const run = (args) => spawnSync(claudeBin, args, { encoding: 'utf8' });
 const removeHome = () => {
-  if (!new InstallFolder(home).mayReplace()) die(`${home} is not empty and is not an earlier install, so it is left alone. Set CLAUDE_PROCESS_VIEW_HOME to a new folder.`);
+  if (!new InstallFolder(home).mayReplace()) die(`${home} is not empty and is not an earlier install, so it is left alone. If it is a broken Tracemill install, delete that folder and run this again; or set CLAUDE_PROCESS_VIEW_HOME to a new folder.`);
   rmSync(home, { recursive: true, force: true });
 };
 
 if (cmd === 'uninstall') {
-  run(['plugin', 'uninstall', 'pipeline@pipeline']);
-  run(['plugin', 'marketplace', 'remove', 'pipeline']);
+  if (!found) die('Claude Code was not found, so nothing was removed: it has to take the plugin out of its own settings. Put claude on your PATH, or set CLAUDE_BIN=/path/to/claude, and run this again.');
+  for (const args of [['plugin', 'uninstall', 'pipeline@pipeline'], ['plugin', 'marketplace', 'remove', 'pipeline']]) {
+    const done = run(args);
+    const said = `${done.stderr ?? ''}${done.stdout ?? ''}${done.error?.message ?? ''}`.trim();
+    // already gone is what was asked for
+    if (done.status !== 0 && !/not found/i.test(said)) die(`not removed, claude ${args.join(' ')} failed:\n${said}`);
+  }
   removeHome();
   say('removed. Your event logs in ~/.claude/pipeline are untouched.');
 } else if (cmd === 'install' || cmd === 'update') {
@@ -57,6 +62,14 @@ if (cmd === 'uninstall') {
   if (cmd === 'install' && bun) await new HistoryOffer(exec, say, (q) => question.yes(q)).offer(home);
   else if (cmd === 'install') say(`To import past sessions later: bun ${join(home, 'cli', 'main.ts')} backfill --recent 30`);
 } else {
-  console.log('usage: npx tracemill [install|update|uninstall]');
-  process.exit(cmd === 'help' || cmd === '--help' ? 0 : 1);
+  const program = join(home, 'cli', 'main.ts');
+  const help = cmd === 'help' || cmd === '--help' || cmd === '-h';
+  if (help) console.log('usage: npx tracemill@beta [install|update|uninstall], or any command of the installed program\n');
+  if (!existsSync(program)) {
+    if (!help) console.error(`tracemill: ${cmd} needs the installed program. Run first: npx tracemill@beta install`);
+    process.exit(help ? 0 : 1);
+  }
+  const done = spawnSync('bun', [program, ...process.argv.slice(2)], { stdio: 'inherit' });
+  if (done.error) die('bun was not found. Install it with: npm install -g bun');
+  process.exit(done.status ?? 1);
 }

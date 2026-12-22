@@ -1,4 +1,4 @@
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 import { TraceBuilder } from '../../hooks/process/analysis/trace-builder'
 import { GuardFile } from '../../hooks/process/guard/guard-file'
@@ -129,6 +129,11 @@ export class ProveCommand {
     const plans = new PlanBook(env.files, env.pipelineDir, name, env.now)
     if (!(await plans.holds(ProofBook.fixId(rule), path, text))) {
       env.err(`${path} is not the plan that was written down before the runs, so its result proves nothing. Put it back as it was, or make one with: prove ${name} ${rule.id} --plan <a plan with your current setup only>`)
+      return 1
+    }
+    const first = await plans.started(ProofBook.fixId(rule))
+    if (first !== null && first !== resolve(path)) {
+      env.err(`${rule.id} already has a test with results: ${first}. That one counts; choosing between two after a look at the results would prove nothing.`)
       return 1
     }
     const jobs = LabSchedule.jobs(plan).filter((j) => j.task.set === 'check')

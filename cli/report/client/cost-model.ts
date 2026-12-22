@@ -18,7 +18,7 @@ export class CostModel {
   static days(events: ProcessEvent[], from: number, to: number, config: ProcessConfig = DEFAULT_CONFIG): DayBar[] {
     const bars = new Map<string, DayBar>()
     const last = CostModel.startOfDay(to)
-    for (let cur = CostModel.startOfDay(from); cur <= last; cur.setDate(cur.getDate() + 1)) {
+    for (let cur = CostModel.startOfDay(from); cur <= last; cur.setUTCDate(cur.getUTCDate() + 1)) {
       const day = CostModel.dayKey(cur)
       bars.set(day, { day, thinkingMs: 0, waitingMs: 0, otherMs: 0 })
     }
@@ -82,12 +82,12 @@ export class CostModel {
 
   private static startOfDay(ms: number): Date {
     const d = new Date(ms)
-    d.setHours(0, 0, 0, 0)
+    d.setUTCHours(0, 0, 0, 0)
     return d
   }
 
   private static dayKey(d: Date): string {
     const pad = (n: number): string => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
   }
 }

@@ -28,7 +28,7 @@ export class GapsCommand {
     if (warning !== null) env.err(warning)
     const events = await CaseData.events(env, name, config)
     if (events.length === 0) {
-      env.err(`No events for ${name}.`)
+      env.err(`No events for ${name}.${await CaseData.known(env)}`)
       return 1
     }
     const mapper = ActivityMapper.shared(config.mapping)
@@ -48,6 +48,7 @@ export class GapsCommand {
       lines.push(`${i + 1}. ${JudgeText.clean(m.label)}. Seen ${m.occurrences} times in ${m.tasksHit} tasks. ${GapsCommand.tokens(m.tokensSpent, 'spent until it worked again')}`)
       lines.push(`   Could help: ${GapAdvice.for(m, gaps[i].part)}.`)
     })
+    if (mistakes.some((m) => m.tokensSpent > 0)) lines.push('In a task where the step never worked again, only the failed calls are counted.')
     lines.push('Work you repeat')
     if (routines.length === 0) lines.push('No repeated work found.')
     routines.slice(0, TOP).forEach((r, i) => {

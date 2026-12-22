@@ -1,4 +1,5 @@
-import { cp, readdir, rm } from 'node:fs/promises'
+import { cp, readdir, realpath, rename, rm } from 'node:fs/promises'
+import { sep } from 'node:path'
 
 import { BackupCopier } from '../trajectory/backup-copier'
 import { TrajectoryRebuild } from '../trajectory/trajectory-rebuild'
@@ -24,6 +25,11 @@ export class RestoreCommand {
       env.err('no such backup')
       return 2
     }
+    const wrong = await RestoreCommand.unfit(from, env.eventsRoot)
+    if (wrong !== null) {
+      env.err(wrong)
+      return 2
+    }
     const current = await RestoreCommand.entries(env.eventsRoot)
     if (current.length > 0) {
       if (!force) {
@@ -37,11 +43,27 @@ export class RestoreCommand {
         env.err(e instanceof Error ? e.message : String(e))
         return 1
       }
-      for (const name of current) await rm(`${env.eventsRoot}/${name}`, { recursive: true, force: true })
     }
-    await cp(from, env.eventsRoot, { recursive: true })
-    await BackupCopier.lock(env.eventsRoot)
+    // copied beside the logs first, so the logs are gone only for the moment of the swap
+    const fresh = `${env.eventsRoot}.restore`
+    await rm(fresh, { recursive: true, force: true })
+    await cp(from, fresh, { recursive: true })
+    await BackupCopier.lock(fresh)
+    await rm(env.eventsRoot, { recursive: true, force: true })
+    await rename(fresh, env.eventsRoot)
     return 0
+  }
+
+  /** why this folder cannot take the place of the logs; null when it can */
+  private static async unfit(from: string, root: string): Promise<string | null> {
+    if (from.replace(/\/+$/, '').endsWith(BackupCopier.PART)) return 'that backup was cut short and is not whole; choose another'
+    const real = async (path: string): Promise<string> => realpath(path).catch(() => path)
+    const [a, b] = [await real(from), await real(root)]
+    if (a === b || a.startsWith(b + sep) || b.startsWith(a + sep)) return 'that is the event folder itself, not a backup of it'
+    for (const folder of await RestoreCommand.entries(from)) {
+      if ((await RestoreCommand.entries(`${from}/${folder}`)).some((f) => f.endsWith('.jsonl') || f.endsWith('.jsonl.gz'))) return null
+    }
+    return 'that folder is not a backup: it holds no project folders with event logs'
   }
 
   private static async entries(dir: string): Promise<string[]> {

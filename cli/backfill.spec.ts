@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -248,3 +248,23 @@ async function readCase(s: Setup): Promise<ProcessEvent[]> {
   const store = new EventStore({ files: new NodeFileStore(), root: s.events, config: ConfigLoader.merge(null), warn: (m) => { throw new Error(m) } })
   return store.readCase(CASE)
 }
+
+test('backfill: a folder with no sessions does not become a project', async () => {
+  const none = await run({ ...base, project: join(base.root, 'no-such-folder') })
+  expect(none).toMatchObject({ sessions: 0, events: 0 })
+  expect(existsSync(join(base.events, 'no-such-folder'))).toBe(false)
+})
+
+test('backfill: an import whose transcript is gone since is kept, and another folder of the same name does not wipe it', async () => {
+  const s = setup(false, 'expired')
+  await run(s)
+  const before = await readCase(s)
+  const slug = join(s.projects, '-work-expense-app')
+  writeFileSync(join(slug, 'sess-2.jsonl'), session(s.project, s.sha1).replaceAll('"b1"', '"c1"').replaceAll('p1', 'p2'))
+  rmSync(join(slug, `${SESSION_ID}.jsonl`))
+  await run(s)
+  const ids = new Set((await readCase(s)).map((e) => e.id))
+  expect(before.filter((e) => !ids.has(e.id))).toEqual([])
+  expect([...ids].some((id) => id.startsWith('sess-2:'))).toBe(true)
+  rmSync(s.root, { recursive: true, force: true })
+})

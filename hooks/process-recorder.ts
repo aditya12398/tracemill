@@ -319,18 +319,26 @@ export class HookRecorder {
 
   /** Reads whole lines from a byte offset on; a partial last line waits for the next call. */
   private async take(path: string, from: number): Promise<{ text: string; next: number }> {
-    let offset = from
+    let at = from
+    let next = from
     let text = ''
+    // the start of a line whose end is not read yet: one line can be longer than one read
+    let open = ''
     for (;;) {
-      const chunk = await this.files!.readFrom(path, offset)
+      // a read can end inside a character; its bytes are read again with the next one
+      const chunk = (await this.files!.readFrom(path, at))?.replace(/\uFFFD{1,3}$/, '')
       if (!chunk) break
-      const cut = chunk.lastIndexOf('\n')
-      if (cut < 0) break
-      const used = chunk.slice(0, cut + 1)
-      text += used
-      offset += EventLine.bytes(used)
+      at += EventLine.bytes(chunk)
+      const cut = chunk.lastIndexOf('\n') + 1
+      if (cut === 0) {
+        open += chunk
+        continue
+      }
+      text += open + chunk.slice(0, cut)
+      open = chunk.slice(cut)
+      next = at - EventLine.bytes(open)
     }
-    return { text, next: offset }
+    return { text, next }
   }
 
   private async loadConfig(path: string): Promise<ProcessConfig> {

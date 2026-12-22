@@ -11,6 +11,8 @@ const FILE_MODE = 0o600
 
 /** FileStore over node:fs. Missing files read as null (or 0 and []). */
 export class NodeFileStore implements FileStore {
+  private static writes = 0
+
   async read(path: string): Promise<string | null> {
     try {
       return await fs.readFile(path, 'utf8')
@@ -29,14 +31,41 @@ export class NodeFileStore implements FileStore {
 
   async append(path: string, text: string): Promise<void> {
     await fs.mkdir(dirname(path), { recursive: true, mode: DIR_MODE })
-    await fs.appendFile(path, text, { encoding: 'utf8', mode: FILE_MODE })
+    await fs.appendFile(path, path.endsWith('.jsonl') && (await NodeFileStore.endsCut(path)) ? `\n${text}` : text, { encoding: 'utf8', mode: FILE_MODE })
+  }
+
+  /** a crash can leave the last line of a log without its end; what follows must not be glued to it */
+  private static async endsCut(path: string): Promise<boolean> {
+    const file = await fs.open(path, 'r').catch(() => null)
+    if (file === null) return false
+    try {
+      const info = await file.stat()
+      if (!info.isFile() || info.size === 0) return false
+      return (await file.read(Buffer.alloc(1), 0, 1, info.size - 1)).buffer[0] !== 0x0a
+    } finally {
+      await file.close()
+    }
   }
 
   async write(path: string, text: string): Promise<void> {
     await fs.mkdir(dirname(path), { recursive: true, mode: DIR_MODE })
-    await fs.writeFile(path, text, { encoding: 'utf8', mode: FILE_MODE })
-    // a file that was already there keeps its old mode unless told
-    await fs.chmod(path, FILE_MODE)
+    const old = await fs.stat(path).catch(() => null)
+    if (old !== null && !old.isFile()) {
+      // /dev/stdout and the like: nothing to swap
+      await fs.writeFile(path, text, 'utf8')
+      return
+    }
+    // written beside it and swapped in, so a crash half way leaves the old file whole; a link stays a link
+    const real = old === null ? path : await fs.realpath(path)
+    if (old !== null) await fs.access(real, fs.constants.W_OK)
+    const temp = `${real}.${process.pid}-${++NodeFileStore.writes}.tmp`
+    try {
+      await fs.writeFile(temp, text, { encoding: 'utf8', mode: FILE_MODE, flag: 'wx' })
+      await fs.rename(temp, real)
+    } catch (e) {
+      await fs.rm(temp, { force: true })
+      throw e
+    }
   }
 
   async replace(path: string, text: string): Promise<void> {
@@ -62,11 +91,12 @@ export class NodeFileStore implements FileStore {
     }
   }
 
+  /** a file where a folder is expected, such as .DS_Store, holds nothing */
   async list(dir: string): Promise<string[]> {
     try {
       return await fs.readdir(dir)
     } catch (e) {
-      return NodeFileStore.absent(e) ? [] : Promise.reject(e)
+      return NodeFileStore.absent(e) || (e as { code?: unknown } | null)?.code === 'ENOTDIR' ? [] : Promise.reject(e)
     }
   }
 
@@ -87,7 +117,7 @@ export class NodeFileStore implements FileStore {
     try {
       return gunzipSync(await fs.readFile(path)).toString('utf8')
     } catch (e) {
-      return NodeFileStore.absent(e) ? null : Promise.reject(e)
+      return NodeFileStore.absent(e) ? null : Promise.reject(new Error(`${path} cannot be read (${e instanceof Error ? e.message : String(e)}); move it out of the folder to go on without it`))
     }
   }
 

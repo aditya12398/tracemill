@@ -43,7 +43,7 @@ export class Format {
 
   /** an event type or activity step as a name: "user_prompt" → "Prompt", "run_command" → "Run command" */
   static step(name: string): string {
-    if (name in EVENT_NAMES) return EVENT_NAMES[name]
+    if (Object.hasOwn(EVENT_NAMES, name)) return EVENT_NAMES[name]
     const words = name.replace(/_+/g, ' ').trim()
     return words.charAt(0).toUpperCase() + words.slice(1)
   }

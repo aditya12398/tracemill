@@ -62,3 +62,7 @@ describe('names', () => {
     expect(Format.flagLabel('Run command/cat')).toBe('Run command/cat')
   })
 })
+
+test('a step named like a built-in of the language is only a name', () => {
+  expect(Format.step('constructor')).toBe('Constructor')
+})

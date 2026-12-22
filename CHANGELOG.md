@@ -37,6 +37,16 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - Causes says in how many tasks a problem occurred. A high score with a low grade says which area holds it back, and a score from few tasks says so.
 - `help` shows the commands most people need; `help all` shows every one.
 - `undo` without an id lists each thing once, with how many older changes of it can be undone after it.
+- Recording no longer stops without a word when Claude writes a line longer than 1 MiB, such as a pasted picture.
+- **`backfill` keeps what it cannot read again.** It used to delete the whole earlier import first, so sessions whose transcripts Claude had removed since were lost, and a folder of the same name elsewhere wiped the first.
+- `restore --logs` refuses the event folder itself, a folder that is not a backup, and a backup that was cut short.
+- One damaged value, a stray file such as `.DS_Store`, or a line cut short by a crash no longer stops an import or spoils the next line. A file that cannot be read is named.
+- `migrate` works while a session is writing.
+- Files are swapped in whole, so a crash half way leaves the old one.
+- More secrets are blanked before they are written: basic sign-in headers, passwords in options and variables, webhook addresses.
+- `prove` counts only runs of its own model, harness and tasks.
+- Cost says which rule "finished" follows, and "not measured" when the logs hold no token counts. Days are in UTC, as on the other pages.
+- `npx tracemill@beta <command>` runs any command, and `uninstall` says so when it did not work.
 
 ## 0.9.0-beta.2
 

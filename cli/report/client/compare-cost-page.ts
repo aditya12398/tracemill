@@ -189,6 +189,10 @@ export class CompareCostPage {
   private static perTaskBlock(perTask: PerFinishedTask | null, prevTask: PerFinishedTask | null): HTMLElement {
     const children: Array<HTMLElement | string> = [Dom.el('h3', { class: 'tm-cost-h' }, W.perTaskTitle)]
     if (!perTask) return Dom.el('section', {}, ...children)
+    if (perTask.output === 0) {
+      children.push(Dom.el('p', { class: 'tm-cost-note' }, W.notMeasured))
+      return Dom.el('section', {}, ...children)
+    }
     const k = Math.round(perTask.perTask)
     if (perTask.finished < SHOWN_FROM) {
       children.push(Dom.el('p', { class: 'tm-cost-note' }, W.fewTasks(Format.count(Math.round(perTask.perAnyTask)))))
@@ -252,7 +256,7 @@ export class CompareCostPage {
 
   private static headline(totals: Totals, perTask: PerFinishedTask | null, prevTask: PerFinishedTask | null): string {
     let text = W.headline(CompareCostPage.pct(totals.thinking, totals.total), CompareCostPage.pct(totals.waiting, totals.total))
-    if (perTask && perTask.finished >= SHOWN_FROM) {
+    if (perTask && perTask.output > 0 && perTask.finished >= SHOWN_FROM) {
       const k = Math.round(perTask.perTask)
       let change = ''
       if (prevTask && prevTask.finished >= SHOWN_FROM && Math.round(prevTask.perTask) > 0 && k !== Math.round(prevTask.perTask)) {
@@ -300,8 +304,8 @@ export class CompareCostPage {
 
   private static startBack(to: number, days: number): number {
     const d = new Date(to)
-    d.setHours(0, 0, 0, 0)
-    d.setDate(d.getDate() - days)
+    d.setUTCHours(0, 0, 0, 0)
+    d.setUTCDate(d.getUTCDate() - days)
     return d.getTime()
   }
 

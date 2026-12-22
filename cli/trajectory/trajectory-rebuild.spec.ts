@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { appendFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +9,7 @@ import type { CliEnv } from '../commands/cli-env'
 import { NodeFileStore } from '../node-file-store'
 import type { AssignReport } from '../failure-modes/assign-report'
 import { FailureModeAssigner } from '../failure-modes/failure-mode-assigner'
+import { MigrateFixture } from './migrate-fixture'
 import { SqliteTrajectoryStore } from './sqlite-trajectory-store'
 import { TrajectoryRebuild } from './trajectory-rebuild'
 
@@ -141,3 +143,27 @@ test('100,000 steps in one session: the assignment finishes in under 5,000 ms', 
   expect(elapsed).toBeGreaterThanOrEqual(0)
   expect(elapsed).toBeLessThan(5000)
 }, 120000)
+
+test('damaged values, a stray file and a cut backup do not stop an import', async () => {
+  const fx = await MigrateFixture.create()
+  const line = (o: object): string => JSON.stringify({ v: 1, id: 'z:1', ts: 1_700_000_000_000, session_id: 'z', event_type: 'tool_call', raw_tool: 'Read', case: 'zz', ...o })
+  await mkdir(join(fx.eventsRoot, 'zz'))
+  await writeFile(join(fx.eventsRoot, '.DS_Store'), 'x')
+  await writeFile(join(fx.eventsRoot, 'zz', 'z.jsonl'), [line({ file_paths: [1, 'a.ts'] }), line({ id: 'z:2', actor: { kind: {} } }), line({ id: 'z:3', ts: 1e300 }), line({ id: 'z:4', tokens: { input: 'x', output: {} } })].join('\n') + '\n')
+  expect(await TrajectoryRebuild.run(fx.env())).toBe(0)
+  expect(fx.out.join('\n')).toContain('source 203 events in 4 sessions, database 203 steps in 4 sessions')
+})
+
+test('a session that writes during the import is not a mismatch', async () => {
+  const fx = await MigrateFixture.create()
+  const env = fx.env()
+  let n = 0
+  const log = join(fx.eventsRoot, 'case-0', 'live.jsonl')
+  const grow = setInterval(() => { n += 1; appendFileSync(log, `${JSON.stringify({ v: 1, id: `live:${n}`, ts: 1_700_000_000_000 + n, session_id: 'live', event_type: 'tool_call', raw_tool: 'Read', case: 'case-0' })}\n`) }, 1)
+  try {
+    expect(await TrajectoryRebuild.run(env)).toBe(0)
+  } finally {
+    clearInterval(grow)
+  }
+  expect(n).toBeGreaterThan(0)
+})
