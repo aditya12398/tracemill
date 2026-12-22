@@ -80,13 +80,15 @@ export class JsonlIngestor implements Ingestor {
     this.touch(log.path, touched)
     const bytes = Buffer.from(text.value, 'utf8')
     if (log.gz) {
-      this.commit(log.path, bytes, 0, bytes.length, { size: size.value, prefix_hash: '' }, report, shouldStop)
+      this.commit(log.path, bytes, 0, bytes.length, { size: size.value, hash: () => '' }, report, shouldStop)
     } else {
-      const prefix = createHash('sha1').update(bytes.subarray(0, PREFIX_BYTES)).digest('hex')
-      const start = cur && cur.prefix_hash === prefix && size.value >= cur.size ? cur.offset : 0
+      const imported = log.path.endsWith(IMPORTED)
+      // a live log only grows, so its first bytes tell it apart; an import is written anew, so all that was read must still be there
+      const hash = (upTo: number): string => createHash('sha1').update(bytes.subarray(0, imported ? upTo : PREFIX_BYTES)).digest('hex')
+      const start = cur && size.value >= cur.size && cur.prefix_hash === hash(cur.offset) ? cur.offset : 0
       const end = bytes.lastIndexOf(NEWLINE) + 1
-      this.commit(log.path, bytes, start, end, { size: size.value, prefix_hash: prefix }, report, shouldStop)
-      if (start === 0 && !report.stopped && log.path.endsWith(IMPORTED)) await this.dropLeftOut(log.path, text.value)
+      this.commit(log.path, bytes, start, end, { size: size.value, hash }, report, shouldStop)
+      if (imported && !report.stopped) await this.dropLeftOut(log.path, text.value)
     }
     return { ok: true, value: undefined }
   }
@@ -129,7 +131,7 @@ export class JsonlIngestor implements Ingestor {
   /** parses the complete lines in [start, end) and stores them in chunks; the cursor comes with the last chunk */
   private commit(
     path: string, bytes: Buffer, start: number, end: number,
-    state: { size: number; prefix_hash: string }, report: IngestReport, shouldStop?: () => boolean,
+    state: { size: number; hash: (upTo: number) => string }, report: IngestReport, shouldStop?: () => boolean,
   ): void {
     const rows: StepRow[] = []
     const rowEnds: number[] = []
@@ -159,13 +161,13 @@ export class JsonlIngestor implements Ingestor {
       chunks.push([])
       chunkEnds.push(end)
     }
-    const cursor: IngestCursor = { file: path, size: state.size, offset: end, prefix_hash: state.prefix_hash }
+    const cursor: IngestCursor = { file: path, size: state.size, offset: end, prefix_hash: state.hash(end) }
     let committed = 0
     for (let i = 0; i < chunks.length; i++) {
       if (shouldStop?.()) {
         if (i > 0) {
           const stoppedAt = chunkEnds[i - 1]!
-          this.store.setCursor({ file: path, size: stoppedAt, offset: stoppedAt, prefix_hash: state.prefix_hash })
+          this.store.setCursor({ file: path, size: stoppedAt, offset: stoppedAt, prefix_hash: state.hash(stoppedAt) })
         }
         report.stopped = true
         report.steps += committed

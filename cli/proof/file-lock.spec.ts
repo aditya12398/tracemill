@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -44,4 +44,13 @@ test('two processes that decide at once spend two rounds, one after the other', 
   const verdicts = readFileSync(join(dir, 'proofs', 'demo.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((t) => t.gate !== undefined)
   expect(verdicts.map((t) => t.round)).toEqual([1, 2])
   expect(verdicts[1].gate.threshold).not.toBe(verdicts[0].gate.threshold)
+})
+
+test('an empty lock left by a command that died while making it is taken over once it is old', async () => {
+  const p = join(dir, 'empty.lock')
+  writeFileSync(p, '')
+  await expect(FileLock.hold(p, async () => 1, 100)).rejects.toThrow('another Tracemill command')
+  const old = new Date(Date.now() - 60_000)
+  utimesSync(p, old, old)
+  expect(await FileLock.hold(p, async () => 1, 1000)).toBe(1)
 })

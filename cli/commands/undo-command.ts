@@ -4,6 +4,7 @@ import type { InstallHistory } from '../installs/install-history'
 import { InstallLog } from '../installs/install-log'
 import type { Install } from '../installs/install-record'
 import { Undoer } from '../installs/undoer'
+import { PlanBook } from '../proof/plan-book'
 import { changeLock, ProofBook } from '../proof/proof-book'
 import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
@@ -89,8 +90,11 @@ export class UndoCommand {
     const book = new ProofBook(env.files, env.pipelineDir, i.caseName, env.now)
     for (const g of GuardFile.parse(to)) {
       if (g.mode !== 'on' || acting.has(ProofBook.fixId(g.rule))) continue
-      if (await book.status(g.rule) === 'rejected') return `this would switch ${g.rule.id} on again, and its test did not show that it helps.`
+      const status = await book.status(g.rule)
+      if (status === 'rejected') return `this would switch ${g.rule.id} on again, and its test did not show that it helps.`
       if (await book.damaged()) return `this would switch ${g.rule.id} on again, and the record of its tests is damaged. Put it back from a copy.`
+      const plan = status === null ? await new PlanBook(env.files, env.pipelineDir, i.caseName, env.now).started(ProofBook.fixId(g.rule)) : null
+      if (plan !== null) return `this would switch ${g.rule.id} on again, and its test has results but no verdict. Get it with: prove ${i.caseName} ${g.rule.id} --plan ${plan}`
     }
     return null
   }

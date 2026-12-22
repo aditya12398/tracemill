@@ -316,3 +316,22 @@ test('a step the rewritten import leaves out stays when another log of the sessi
   await ing.ingestAll()
   expect(store.stepIds()).toEqual(['s1:1', 's1:3'])
 })
+
+test('an import rewritten with the same first line and more steps is read whole: nothing lost, nothing left behind', async () => {
+  await files.write(BACKFILL, lines([ev(1), ev(2), ev(3)]))
+  await ing.ingestAll()
+  await files.write(BACKFILL, lines([ev(1), ev(3), ev(4), ev(5), ev(6)]))
+  await ing.ingestAll()
+  expect(store.stepIds()).toEqual(['s1:1', 's1:3', 's1:4', 's1:5', 's1:6'])
+})
+
+test('a large import stopped half way goes on where it was, and still drops what it no longer holds', async () => {
+  await files.write(BACKFILL, lines([ev(9000), ev(9001)]))
+  await ing.ingestAll()
+  await files.write(BACKFILL, lines(Array.from({ length: 6000 }, (_, i) => ev(i))))
+  let asked = 0
+  const report = await ing.ingestAll(undefined, { shouldStop: () => ++asked > 2 })
+  expect(report.stopped).toBe(true)
+  expect((await ing.ingestAll()).lines).toBe(1000)
+  expect(store.countSteps()).toBe(6000)
+})

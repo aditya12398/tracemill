@@ -329,3 +329,13 @@ test('a test with results and no verdict, or whose verdict was deleted: not swit
   expect(err.join('\n')).toContain('has results but no verdict')
   expect(await guards('--watch', ID)).toBe(0)
 })
+
+test('undo does not switch a guard back on whose test has results but no verdict', async () => {
+  await guards('--on', ID)
+  await guards('--off', ID)
+  await prove('demo', ID, '--plan', PLAN)
+  await finish(() => true, () => true)
+  err = []
+  expect(await UndoCommand.run([ID], env())).toBe(1)
+  expect(err.join('\n')).toContain('has results but no verdict')
+})

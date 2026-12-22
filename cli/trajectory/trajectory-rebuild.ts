@@ -33,17 +33,12 @@ export class TrajectoryRebuild {
           env.out(`ingest: ${done} of ${total} files`)
         }
       }
-      let report = await run.ingestAll(progress)
+      // every log from the top: an earlier version may have left steps behind, also where the counts agree
+      store.deleteCursors()
+      const report = await run.ingestAll(progress)
       if (report.malformed > 0) env.out(`malformed: ${report.malformed}`)
       const { config } = await ConfigFile.load(env.files, `${env.pipelineDir}/process-config.json`)
-      const checker = new CountChecker(env.files, env.eventsRoot, config)
-      let c = await checker.check(store)
-      if (!c.ok) {
-        // an earlier version may have left steps behind: read every log again from the top
-        store.deleteCursors()
-        report = await run.ingestAll(progress)
-        c = await checker.check(store)
-      }
+      const c = await new CountChecker(env.files, env.eventsRoot, config).check(store)
       env.out(`counts: source ${c.sourceEvents} events in ${c.sourceSessions} sessions, database ${c.dbSteps} steps in ${c.dbSessions} sessions`)
       if (!c.ok) {
         env.out('MISMATCH')

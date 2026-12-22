@@ -1,8 +1,10 @@
-import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 const WAIT_MS = 50
 const GIVE_UP_MS = 10_000
+/** writing the number takes no time: a lock without one for this long has no holder */
+const EMPTY_MS = 5_000
 
 /** one holder at a time across processes: the file is made only if it is not there, and one left by a dead process is taken over */
 export class FileLock {
@@ -35,13 +37,15 @@ export class FileLock {
 
   private static dead(path: string): boolean {
     let pid = 0
+    let age = 0
     try {
       pid = Number(readFileSync(path, 'utf8'))
+      age = Date.now() - statSync(path).mtimeMs
     } catch {
       return false
     }
     // just made, its number not written yet
-    if (!Number.isInteger(pid) || pid <= 0) return false
+    if (!Number.isInteger(pid) || pid <= 0) return age > EMPTY_MS
     try {
       process.kill(pid, 0)
       return false
