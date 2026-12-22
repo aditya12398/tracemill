@@ -13,7 +13,7 @@ and lets you see where time goes, why, what to change, and whether it helped.</p
 
 <p align="center"><a href="https://ytann.github.io/tracemill/demo/"><b>Try the live v0.9 beta demo →</b></a><br><sub>(No install needed. Run <code>bun cli/main.ts demo</code> locally, or <code>npx tracemill@beta</code> on your own sessions.)</sub></p>
 
-<p align="center"><a href="https://ytann.github.io/tracemill/demo/"><img src="docs/screens/overview.png" alt="Tracemill Overview: score headline, the steps your agent takes with its loops, one answer per page, and area radar" width="100%"></a></p>
+<p align="center"><a href="https://ytann.github.io/tracemill/demo/"><img src="docs/screens/overview.gif" alt="Tracemill Overview, recorded from the demo report: the score, one dot per tool call filling in run order (green passed, red failed), and the steps your agent takes with the test loop it keeps going round" width="100%"></a></p>
 
 ```
 npx tracemill        # stable 0.8
@@ -40,7 +40,7 @@ You can edit it, accept it or reject it. Once approved, Tracemill keeps counting
 
 <table>
 <tr>
-<td width="50%"><a href="docs/screens/overview.png"><img src="docs/screens/overview.png" alt="Overview" width="100%"></a><br><b>Overview</b><br>Your agent's steps in order with the loops it falls into, one answer per page, and area radar.</td>
+<td width="50%"><a href="docs/screens/overview.png"><img src="docs/screens/overview.png" alt="Overview" width="100%"></a><br><b>Overview</b><br>The score, every tool call as a dot, your agent's steps with the loop it keeps going round, and one answer per page.</td>
 <td width="50%"><a href="docs/screens/score.png"><img src="docs/screens/score.png" alt="Score" width="100%"></a><br><b>Score</b><br>Score and grade, each area against your usual, and what pulls the weakest area down.</td>
 </tr>
 <tr>
