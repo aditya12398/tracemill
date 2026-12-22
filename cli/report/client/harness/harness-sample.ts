@@ -38,7 +38,7 @@ export class HarnessSample {
     const tokens = [41_000, 38_000, 33_000, 30_000, 26_000, 27_000, 20_000, 17_000, 15_000, 12_000]
     const repeat = [0.34, 0.31, 0.3, 0.24, 0.2, 0.22, 0.15, 0.12, 0.1, 0.09]
     const code = [0, 0.02, 0.06, 0.09, 0.15, 0.15, 0.22, 0.28, 0.33, 0.37]
-    const fixIds: string[][] = [[], [], ['tests-hint'], ['parse-check'], ['safe-edit'], ['read-first'], ['one-test'], ['tests-locked'], ['bug-to-test'], ['file-map']]
+    const fixIds: string[][] = [[], [], ['tests-hint'], ['parse-check'], ['safe-edit'], ['read-first'], ['one-test'], ['tests-locked'], ['bug-to-test', 'file-map'], []]
     return finished.map((f, i) => ({
       round: i,
       at: START + i * DAY_MS,
@@ -58,7 +58,7 @@ export class HarnessSample {
       status: removed !== null ? 'removed' : level >= 2 ? 'enforced' : 'proven',
       addedRound: added,
       removedRound: removed,
-      predicted: removed !== null ? '+2 to +6 points on unseen tasks' : '+5 to +12 points on unseen tasks',
+      predicted: removed !== null ? '+2 to +6 points on unseen tasks' : id === 'safe-edit' ? '+10 to +18 points on unseen tasks' : '+5 to +12 points on unseen tasks',
       observed: { seen: HarnessSample.range(after + 0.05, 0.04), unseen: HarnessSample.range(after, 0.04) },
       code: id === 'safe-edit' ? SAFE_EDIT : `// ${title}\nexport const ${id.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())} = { level: ${level} }\n`,
       language: 'typescript',
@@ -76,12 +76,12 @@ export class HarnessSample {
     return [
       f('tests-hint', 'Hint: how tests run here', 1, 'context', 2, null, 0.2, 0.27),
       f('parse-check', 'Check: the file still parses', 2, 'check', 3, null, 0.27, 0.31),
-      f('safe-edit', 'Safe edit tool', 3, 'guard', 4, null, 0.38 - 0.0, 0.47),
+      f('safe-edit', 'Safe edit tool', 3, 'guard', 4, null, 0.31, 0.47),
       f('read-first', 'Hint: read before editing', 1, 'context', 5, 6, 0.38, 0.36),
       f('one-test', 'Tool: run one test', 3, 'tool', 6, null, 0.36, 0.47),
       f('tests-locked', 'Guard: no edits to tests', 3, 'guard', 7, null, 0.47, 0.52),
       f('bug-to-test', 'Workflow: bug report to failing test', 4, 'tool', 8, null, 0.52, 0.55),
-      f('file-map', 'Hint: map of long files', 1, 'context', 9, 10, 0.55, 0.61),
+      f('file-map', 'Hint: map of long files', 1, 'context', 8, 9, 0.52, 0.55),
     ]
   }
 
