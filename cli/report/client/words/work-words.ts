@@ -64,7 +64,7 @@ export const WORK_WORDS = {
   },
   paths: {
     headline: (committed: number, total: number, corrected: number, failing: number): string =>
-      `${committed} of ${total} ${total === 1 ? 'task' : 'tasks'} ended in a commit. ${corrected} were corrected and ${failing} left failing.`,
+      `${committed} of ${total} ${total === 1 ? 'task' : 'tasks'} ended in a commit with nothing left failing. ${corrected} were corrected and ${failing} ended with a failing test or step.`,
     subtitle: 'A task starts at your prompt and ends at the next one. Its path is what was done in between. Tasks done the same way share a row.',
     keySteps: 'Key steps',
     detailed: 'Detailed',

@@ -51,7 +51,7 @@ export class DemoCommand {
 
       const input: ReportBuildInput = {
         caseName: demo.caseName,
-        periodLabel: 'last 30 days',
+        periodLabel: 'all history',
         dbPath,
         events: demo.events,
         config: demo.config,

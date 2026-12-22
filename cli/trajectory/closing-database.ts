@@ -4,10 +4,10 @@ import { Database, type Statement } from 'bun:sqlite'
 export class ClosingDatabase extends Database {
   private readonly statements = new Set<WeakRef<Statement>>()
 
-  override prepare(...args: Parameters<Database['prepare']>): ReturnType<Database['prepare']> {
+  override prepare: Database['prepare'] = (...args) => {
     const s = super.prepare(...args)
     this.statements.add(new WeakRef(s as Statement))
-    return s
+    return s as never
   }
 
   override close(throwOnError?: boolean): void {

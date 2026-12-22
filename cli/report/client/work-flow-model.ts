@@ -1,3 +1,4 @@
+import { FailureEcho } from '../../../hooks/process/failure-echo'
 import type { ProcessConfig } from '../../../hooks/process/config'
 import type { ProcessEvent } from '../../../hooks/process/event'
 import { FLOW_STEP_ORDER, FLOW_WORDS, FlowText, type FlowStepId } from './words/flow-words'
@@ -428,6 +429,9 @@ export class WorkFlowModel {
     if (e.event_type === 'user_prompt') return 'You ask'
     if (e.event_type === 'commit') return 'Commits'
 
+    // the failed call itself is already in its own step
+    if (FailureEcho.is(e)) return null
+
     const stage = e.stage.toLowerCase()
     if (e.raw_tool === 'Bash' && e.command_head === 'git' && e.command_sub === 'commit') {
       return 'Commits'
@@ -477,6 +481,8 @@ export class WorkFlowModel {
   private static reasonLabel(e: ProcessEvent): string {
     if (e.intent) return e.intent
     if (e.hook_decision?.reason) return e.hook_decision.reason
+    const known = FailureEcho.reason(e.error_kind)
+    if (known !== null) return known
     if (e.friction_kind) return e.friction_kind.replace(/_/g, ' ')
     return 'failed'
   }

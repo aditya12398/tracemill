@@ -16,7 +16,8 @@ export class ReadBeforeEdit implements Rule {
     for (const e of task) {
       if (CHANGES.has(e.raw_tool)) {
         applies = true
-        unseen.push(...e.file_paths.filter((p) => !seen.has(p)))
+        // the tool itself said so, whatever the log shows
+        unseen.push(...e.file_paths.filter((p) => !seen.has(p) || e.error_kind === 'file_not_read'))
       }
       if (SEES.has(e.raw_tool) || CHANGES.has(e.raw_tool)) for (const p of e.file_paths) seen.add(p)
     }

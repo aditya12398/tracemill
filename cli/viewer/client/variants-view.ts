@@ -67,7 +67,7 @@ export class VariantsView {
   private static ended(n: Record<Ending, number>): HTMLElement {
     const total = n.corrected + n.failing + n.committed + n.none
     return Dom.el('div', { class: 'endings' },
-      Dom.el('p', { class: 'headline' }, `${n.committed} of ${total} task${total === 1 ? '' : 's'} ended in a commit. ${n.corrected} corrected, ${n.failing} left failing.`),
+      Dom.el('p', { class: 'headline' }, `${n.committed} of ${total} task${total === 1 ? '' : 's'} ended in a commit with nothing left failing. ${n.corrected} corrected, ${n.failing} ended with a failing test or step.`),
       Dom.el('p', { class: 'ending-keys' }, ...ENDINGS.map(([id, label]) => Dom.el('span', { class: 'ending-key' }, Dom.el('span', { class: `ending-swatch ${id}` }), `${label} ${n[id]}`))))
   }
 

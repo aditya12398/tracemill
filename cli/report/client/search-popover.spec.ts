@@ -52,4 +52,11 @@ describe('SearchPopover', () => {
     expect(hits.length).toBe(1)
     expect(hits[0].text).toContain('<script>alert(1)</script>')
   })
+
+  test('finds a command, a file and a tool by name, not only prompt words', () => {
+    const step = { ...demo.events[0], id: 'c-1', event_type: 'tool_call' as const, raw_tool: 'Bash', command_head: 'zebracmd', command_sub: 'go', file_paths: [], intent: '' }
+    const edit = { ...step, id: 'c-2', raw_tool: 'Edit', command_head: '', command_sub: '', file_paths: ['src/zebrafile.ts'] }
+    expect(SearchPopover.matches('zebracmd', minimalData, [step, edit])).toMatchObject([{ eventId: 'c-1', kind: 'Bash', text: 'zebracmd go' }])
+    expect(SearchPopover.matches('zebrafile', minimalData, [step, edit])).toMatchObject([{ eventId: 'c-2', kind: 'Edit', text: 'src/zebrafile.ts' }])
+  })
 })

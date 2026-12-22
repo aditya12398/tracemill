@@ -78,6 +78,15 @@ describe('WorkTasksPage', () => {
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 
+  test('one failed call is one failure, though the log holds two records of it', () => {
+    const data = makeReportFixture()
+    const before = data.events.filter((e) => e.outcome.status === 'fail').length
+    const call = data.events.find((e) => e.event_type === 'tool_call' && e.outcome.status === 'fail')!
+    data.events.push({ ...call, id: `${call.id}:err`, event_type: 'friction', friction_kind: 'tool_error' })
+    const root = renderAt('#work/tasks', data)
+    expect(cls(root, 'tm-work-pill')[3].textContent).toBe(`Failures ${before}`)
+  })
+
   test('pre-filters by ?filter=correction query param and shows Correction dot tags', () => {
     const data = makeReportFixture()
     const root = renderAt('#work/tasks?filter=correction', data)

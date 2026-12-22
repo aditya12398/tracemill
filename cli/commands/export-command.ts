@@ -52,7 +52,7 @@ export class ExportCommand {
     const dbPath = join(env.pipelineDir, 'trajectories.db')
     const input: ReportBuildInput = {
       caseName: name,
-      periodLabel: 'last 30 days',
+      periodLabel: 'all history',
       dbPath: existsSync(dbPath) ? dbPath : '',
       events,
       config,

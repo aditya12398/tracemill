@@ -32,7 +32,7 @@ export const COMPARE_WORDS = {
     caption(loopsOnly: boolean, dim: Dimension, tooFew: number): string {
       const note = loopsOnly ? COMPARE_WORDS.setups.loopsOnlyNote : COMPARE_WORDS.setups.fewestNote
       const noun = dim === 'model' ? 'model' : 'side'
-      return `All tasks count, finished or not. ${note} A ${noun} with fewer than ${tooFew} tasks in a type shows “${COMPARE_WORDS.setups.tooFew}”.`
+      return `All tasks count, finished or not. ${note} A ${noun} with fewer than ${tooFew} tasks in a type shows “${COMPARE_WORDS.setups.tooFew}”. Finished here means a commit or a passing test after the last failure; the score is less strict.`
     },
     showAllTasks(count: number): string {
       return `Show all ${count} tasks`

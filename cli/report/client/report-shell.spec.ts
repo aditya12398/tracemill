@@ -165,4 +165,37 @@ describe('ReportShell', () => {
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
     expect(cls(root, 'tm-subtitle')[0].textContent).toContain(hostile)
   })
+
+  test('Stage, Kind of problem and Period really narrow what the pages get', () => {
+    const now = Date.UTC(2026, 11, 20)
+    const day = 86_400_000
+    const base = { ...demo.events[0], event_type: 'tool_call' as const, raw_tool: 'Bash', outcome: { status: 'ok' as const }, friction_kind: undefined }
+    const events = [
+      { ...base, id: 'old', ts: now - 40 * day, stage: 'build', task_id: 'a' },
+      { ...base, id: 'bad', ts: now - 2 * day, stage: 'build', task_id: 'b', outcome: { status: 'fail' as const } },
+      { ...base, id: 'new', ts: now - day, stage: 'review', task_id: 'c' },
+    ]
+    let seen: string[] = []
+    const registry = { get: () => (_: unknown, ctx: { events: { id: string }[] }) => { seen = ctx.events.map((e) => e.id) } } as never
+    g.location = { hash: '#work/flow' }
+    const root = new FakeNode('div')
+    ReportShell.render(root as never, makeData({ events, sessionNames: {} }), registry)
+    expect(seen).toEqual(['old', 'bad', 'new'])
+    const pick = (label: string, value: string): void => {
+      all(root, (n) => n.attributes['data-control'] === 'filters')[0]!.dispatch('click')
+      for (const s of all(root, (n) => n.nodeName.toLowerCase() === 'select')) {
+        const chosen = all(s, (n) => n.attributes.selected !== undefined)[0]
+        ;(s as unknown as { value: string }).value = s.attributes['aria-label'] === label ? value : chosen?.attributes.value ?? ''
+      }
+      all(root, (n) => n.nodeName.toLowerCase() === 'button' && n.textContent === 'Show results')[0]!.dispatch('click')
+    }
+    pick('Period', '7d')
+    expect(seen).toEqual(['bad', 'new'])
+    expect(root.textContent).toContain('last 7 days')
+    pick('Stage', 'review')
+    expect(seen).toEqual(['new'])
+    pick('Stage', '')
+    pick('Kind of problem', 'failed')
+    expect(seen).toEqual(['bad'])
+  })
 })

@@ -40,7 +40,8 @@ test('error kind: each rule, on an invented output', () => {
     ['cat: a.ts: No such file or directory', 'not_found'],
     ['Error: ENOENT: no such file', 'not_found'],
     ['The path does not exist', 'not_found'],
-    ["Cannot find module 'x'", 'not_found'],
+    ["Cannot find module 'x'", 'module_not_found'],
+    ["ModuleNotFoundError: No module named 'src'", 'module_not_found'],
     ['InputValidationError: unknown field', 'bad_input'],
     ['invalid option -- z', 'bad_input'],
     ['unrecognized option --foo', 'bad_input'],
@@ -96,8 +97,8 @@ test('error kind: 200 random strings always give a kind from the list', () => {
   }
 })
 
-test('error kind: the list has 18 kinds, other last', () => {
-  expect(ERROR_KINDS.length).toBe(18)
+test('error kind: the list has 19 kinds, other last', () => {
+  expect(ERROR_KINDS.length).toBe(19)
   expect(ERROR_KINDS[ERROR_KINDS.length - 1]).toBe('other')
 })
 
@@ -122,4 +123,9 @@ test('error kind: a refused, blocked or unknown tool is named', () => {
   expect(ErrorKinds.of('denied (the permission prompt timed out, or none was shown)', false)).toBe('permission')
   expect(ErrorKinds.of('<tool_use_error>Blocked: sleep followed by cat</tool_use_error>', false)).toBe('blocked')
   expect(ErrorKinds.of('<tool_use_error>Error: No such tool available: X</tool_use_error>', false)).toBe('bad_input')
+})
+
+test('error kind: tests that failed because a module was missing say so; a failed check about one does not', () => {
+  expect(ErrorKinds.of("E   ModuleNotFoundError: No module named 'src'\n3 errors", true)).toBe('module_not_found')
+  expect(ErrorKinds.of("AssertionError: expected 'no module named x' in output\n1 failed", true)).toBe('tests_failed')
 })

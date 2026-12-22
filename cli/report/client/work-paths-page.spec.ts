@@ -53,7 +53,7 @@ afterEach(() => {
 describe('WorkPathsPage', () => {
   test('renders board 09 headline, subtitle, toggle, dot counts, table columns, and footer hint', () => {
     const root = renderAt('#work/paths')
-    expect(root.textContent).toContain('tasks ended in a commit.')
+    expect(root.textContent).toContain('tasks ended in a commit with nothing left failing.')
     expect(root.textContent).toContain('were corrected and')
     expect(root.textContent).toContain('left failing.')
     expect(root.textContent).toContain('A task starts at your prompt and ends at the next one. Its path is what was done in between. Tasks done the same way share a row.')

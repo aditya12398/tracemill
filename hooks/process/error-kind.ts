@@ -1,13 +1,17 @@
-export type ErrorKind = 'file_not_read' | 'text_not_found' | 'text_not_unique' | 'file_changed' | 'not_found' | 'command_not_found' | 'too_large' | 'timeout' | 'permission' | 'blocked' | 'network' | 'syntax' | 'tests_failed' | 'type_error' | 'bad_input' | 'cancelled' | 'conflict' | 'other'
+export type ErrorKind = 'file_not_read' | 'text_not_found' | 'text_not_unique' | 'file_changed' | 'not_found' | 'module_not_found' | 'command_not_found' | 'too_large' | 'timeout' | 'permission' | 'blocked' | 'network' | 'syntax' | 'tests_failed' | 'type_error' | 'bad_input' | 'cancelled' | 'conflict' | 'other'
 
-export const ERROR_KINDS: readonly ErrorKind[] = ['file_not_read', 'text_not_found', 'text_not_unique', 'file_changed', 'not_found', 'command_not_found', 'too_large', 'timeout', 'permission', 'blocked', 'network', 'syntax', 'tests_failed', 'type_error', 'bad_input', 'cancelled', 'conflict', 'other']
+export const ERROR_KINDS: readonly ErrorKind[] = ['file_not_read', 'text_not_found', 'text_not_unique', 'file_changed', 'not_found', 'module_not_found', 'command_not_found', 'too_large', 'timeout', 'permission', 'blocked', 'network', 'syntax', 'tests_failed', 'type_error', 'bad_input', 'cancelled', 'conflict', 'other']
 
 const SAMPLE = 4000
 const ANY = (words: string[]) => (text: string): boolean => words.some((w) => text.includes(w))
 const HOOK_OUTCOME = ['blocked', 'denied', 'failed']
 
+const MODULE = ANY(['modulenotfounderror', 'no module named', 'cannot find module', 'err_module_not_found'])
+const LOAD_ERROR = ANY(['modulenotfounderror: no module named', 'error: cannot find module'])
+
 /** the rules in order, first match wins; the text is lower case and only its ends are read */
 const RULES: [ErrorKind, (text: string) => boolean][] = [
+  ['module_not_found', MODULE],
   ['file_not_read', ANY(['has not been read yet'])],
   ['file_changed', ANY(['has been modified since', 'has been unexpectedly modified'])],
   ['text_not_found', ANY(['string to replace not found'])],
@@ -22,15 +26,16 @@ const RULES: [ErrorKind, (text: string) => boolean][] = [
   ['conflict', ANY(['conflict (', 'merge conflict'])],
   ['type_error', (text) => /error ts\d+/.test(text)],
   ['syntax', ANY(['syntaxerror', 'syntax error', 'unexpected token', 'unexpected eof'])],
-  ['not_found', ANY(['no such file or directory', 'enoent', 'does not exist', 'cannot find module'])],
+  ['not_found', ANY(['no such file or directory', 'enoent', 'does not exist'])],
   ['bad_input', ANY(['inputvalidationerror', 'no such tool available', 'invalid option', 'unrecognized option', 'usage:'])],
 ]
 
 /** why a call failed, from its output; one word of a fixed list, so no output text is ever kept */
 export class ErrorKinds {
   static of(output: string, testsFailed: boolean): ErrorKind {
-    if (testsFailed) return 'tests_failed'
     const text = ErrorKinds.sample(output).toLowerCase()
+    // tests that could not even load their code say nothing about the code
+    if (testsFailed) return LOAD_ERROR(text) ? 'module_not_found' : 'tests_failed'
     return RULES.find(([, match]) => match(text))?.[0] ?? 'other'
   }
 

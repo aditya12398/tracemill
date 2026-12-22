@@ -1,3 +1,6 @@
+import type { ProcessEvent } from '../../hooks/process/event'
+import { TaskTags } from '../../hooks/process/analysis/task-tags'
+import { FailureEcho } from '../../hooks/process/failure-echo'
 import { createHash } from 'node:crypto'
 import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,6 +14,7 @@ import { FailureModeTaxonomy } from '../failure-modes/failure-mode-taxonomy'
 import { FailureReporter } from '../monitoring/failure-reporter'
 import { RankedFixCatalogue } from '../fixes/ranked-fix-catalogue'
 import { ObservedHarness } from '../harness/observed-harness'
+import type { HotspotReport } from '../hotspots/hotspot-types'
 import { HotspotRanker } from '../hotspots/hotspot-ranker'
 import { SqliteHotspotSource } from '../hotspots/sqlite-hotspot-source'
 import { QueryServiceFactory } from '../query/query-service-factory'
@@ -79,7 +83,7 @@ interface RawStepRow {
   tool: string
   cmd_head: string
   cmd_sub: string
-  outcome: string
+  outcome: StepRow['outcome']
   tokens_in: number
   tokens_out: number
   cache_read: number
@@ -138,7 +142,7 @@ export class ReportBuilder {
 
   static async collect(input: ReportBuildInput): Promise<ReportData> {
     const { events, truncated } = ReportBuilder.window(input.events, input.maxEvents)
-    const emptyHotspot = (w: 'all' | '30d') => ({
+    const emptyHotspot = (w: 'all' | '30d'): HotspotReport => ({
       case_name: input.caseName,
       window: w,
       generatedAt: input.generatedAt,
@@ -208,7 +212,7 @@ export class ReportBuilder {
             return r && r.src_file ? `${r.src_file}@${r.src_offset}` : null
           }
 
-          failureModes = await ReportBuilder.collectFailureModes(db, input.caseName, distinctTaskRow.c, resolveRef)
+          failureModes = await ReportBuilder.collectFailureModes(db, input.caseName, events, resolveRef)
           spend = new SpendSource(db).summary(input.caseName, input.config)
           for (const m of failureModes) {
             for (const r of m.evidenceRefs ?? []) evidenceRefs.add(r)
@@ -434,7 +438,7 @@ export class ReportBuilder {
   private static async collectFailureModes(
     db: ReturnType<typeof ReadOnlyDatabase.open>,
     caseName: string,
-    totalTasks: number,
+    events: ProcessEvent[],
     resolveRef: (stepId: string) => string | null,
   ): Promise<FailureModeSummary[]> {
     const fileStmt = db.query('SELECT path FROM step_file WHERE step_id = ? ORDER BY path')
@@ -456,24 +460,38 @@ export class ReportBuilder {
       else byMode.set(r.failure_mode_id, [r])
     }
 
+    const byId = new Map(events.map((e) => [e.id, e]))
+    const totalTasks = new Set(events.map(TaskTags.key)).size
+    // a tool error is logged next to its call; the call holds the time and the tokens, and may be counted under another mode already
+    const taken = new Set(rows.filter((r) => r.event_type !== 'friction').map((r) => r.id))
+    const cost = (h: RawStepRow): { ms: number; tokens: number } => {
+      const callId = FailureEcho.callId(h.id)
+      if (callId === h.id) return { ms: h.duration_ms || 0, tokens: (h.tokens_in || 0) + (h.tokens_out || 0) }
+      const call = taken.has(callId) ? undefined : byId.get(callId)
+      return { ms: call?.duration_ms ?? 0, tokens: (call?.tokens.input ?? 0) + (call?.tokens.output ?? 0) }
+    }
     const summaries: FailureModeSummary[] = []
     for (const mode of FailureModeTaxonomy.MODES) {
       const hits = byMode.get(mode.id)
       if (!hits || hits.length === 0) continue
       const sessions = new Set(hits.map((h) => h.session_id)).size
-      const lostMs = hits.reduce((sum, h) => sum + (h.duration_ms || 0), 0)
-      const tokens = hits.reduce((sum, h) => sum + (h.tokens_in || 0) + (h.tokens_out || 0), 0)
+      const lostMs = hits.reduce((sum, h) => sum + cost(h).ms, 0)
+      const tokens = hits.reduce((sum, h) => sum + cost(h).tokens, 0)
       const stepRows: StepRow[] = hits.slice(0, 20).map((h) => ({
         ...h,
+        tool: h.tool || byId.get(FailureEcho.callId(h.id))?.raw_tool || '',
+        cmd_head: h.cmd_head || byId.get(FailureEcho.callId(h.id))?.command_head || '',
         files: (fileStmt.all(h.id) as { path: string }[]).map((f) => f.path),
       }))
       const reason = `${mode.name}: ${hits.length} ${hits.length === 1 ? 'step' : 'steps'} across ${sessions} ${sessions === 1 ? 'session' : 'sessions'}`
       const why = await whyWriter.write({ mode, steps: stepRows, hit_reason: reason })
-      const sampleEvents = stepRows.slice(0, 5).map((s) => ({
+      const reasons = ReportBuilder.reasons(hits, byId)
+      const chain = mode.id === 'tool_error' && reasons !== null ? why.chain.map((line, i) => (i === 2 ? `The errors here: ${reasons}.` : line)) : why.chain
+      const sampleEvents = stepRows.slice(0, 5).map((s) => ({ s, call: byId.get(FailureEcho.callId(s.id)) })).map(({ s, call }) => ({
         id: s.id,
         time: new Date(s.ts).toISOString().slice(11, 16),
-        tool: s.tool || s.event_type,
-        target: s.files[0] ?? s.cmd_head ?? s.stage,
+        tool: s.tool || call?.raw_tool || s.event_type,
+        target: s.files[0] ?? ([s.cmd_head || call?.file_paths[0] || call?.command_head || s.stage, FailureEcho.reason(call?.error_kind)].filter(Boolean).join(': ')),
         outcome: s.outcome || 'unknown',
       }))
       const evidenceRefs = hits
@@ -495,7 +513,7 @@ export class ReportBuilder {
         rateLabel: `${hits.length} in ${denom} tasks`,
         lostMs,
         tokens,
-        why: why.chain,
+        why: chain,
         whySource: 'rule template',
         whyTokens: 0,
         lowConfidence: false,
@@ -506,6 +524,16 @@ export class ReportBuilder {
     }
 
     return summaries.sort((a, b) => b.lostMs - a.lostMs || b.count - a.count)
+  }
+
+  /** the known reasons behind failed calls, most common first; null when the logs do not say */
+  private static reasons(hits: RawStepRow[], byId: Map<string, ProcessEvent>): string | null {
+    const counts = new Map<string, number>()
+    for (const h of hits) {
+      const reason = FailureEcho.reason(byId.get(FailureEcho.callId(h.id))?.error_kind)
+      if (reason !== null) counts.set(reason, (counts.get(reason) ?? 0) + 1)
+    }
+    return counts.size === 0 ? null : [...counts].sort((a, z) => z[1] - a[1]).slice(0, 4).map(([r, n]) => `${r} (${n})`).join(', ')
   }
 
   private static window(events: ReportBuildInput['events'], max: number): { events: ReportBuildInput['events']; truncated: ReportData['truncated'] } {

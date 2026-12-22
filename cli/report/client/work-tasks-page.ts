@@ -4,6 +4,7 @@ import { TaskTags } from '../../../hooks/process/analysis/task-tags'
 import { TraceBuilder } from '../../../hooks/process/analysis/trace-builder'
 import { Variants } from '../../../hooks/process/analysis/variants'
 import type { ProcessEvent } from '../../../hooks/process/event'
+import { FailureEcho } from '../../../hooks/process/failure-echo'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
 import type { PageContext } from './page-registry'
@@ -28,7 +29,7 @@ const PILL_DEFS: ReadonlyArray<{ id: PillId; label: string; match: (e: ProcessEv
   { id: 'all', label: WORK_WORDS.tasks.pills.all, match: () => true },
   { id: 'prompts', label: WORK_WORDS.tasks.pills.prompts, match: (e) => e.event_type === 'user_prompt' },
   { id: 'correction', label: WORK_WORDS.tasks.pills.correction, match: (e) => e.event_type === 'user_prompt' && e.prompt_tag === 'correction' },
-  { id: 'failed', label: WORK_WORDS.tasks.pills.failed, match: (e) => e.outcome.status === 'fail' },
+  { id: 'failed', label: WORK_WORDS.tasks.pills.failed, match: (e) => e.outcome.status === 'fail' && !FailureEcho.is(e) },
   { id: 'commit', label: WORK_WORDS.tasks.pills.commit, match: (e) => e.event_type === 'commit' },
   { id: 'decision', label: WORK_WORDS.tasks.pills.decision, match: (e) => e.event_type === 'decision' },
   { id: 'agent', label: WORK_WORDS.tasks.pills.agent, match: (e) => e.event_type === 'agent_spawn' },

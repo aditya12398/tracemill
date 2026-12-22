@@ -1,5 +1,6 @@
 import type { ProcessEvent } from '../../../hooks/process/event'
 import type { Flag } from '../../../hooks/process/analysis/flags'
+import { FailureEcho } from '../../../hooks/process/failure-echo'
 import { Dom } from '../../viewer/client/dom'
 import { FindingWords } from '../../viewer/client/finding-words'
 import { FlagsView } from '../../viewer/client/flags-view'
@@ -184,9 +185,11 @@ export class ProblemsFindingsPage {
 
   private static buildFrictionRows(events: ProcessEvent[], sessionLabels: Map<string, string>): FindingRow[] {
     const rows: FindingRow[] = []
+    const byId = new Map(events.map((e) => [e.id, e]))
     for (const e of events) {
       if (e.event_type !== 'friction') continue
       if (!e.friction_kind || !ALLOWED_FRICTION_SET.has(e.friction_kind)) continue
+      const call = byId.get(FailureEcho.callId(e.id))
       const fk = e.friction_kind as AllowedFrictionKind
       const dotClass = fk === 'permission_denial' ? 'tm-dot warn' : fk === 'hook_block' ? 'tm-dot accent' : 'tm-dot bad'
       rows.push({
@@ -195,9 +198,9 @@ export class ProblemsFindingsPage {
         frictionKind: fk,
         kindLabel: W.kindLabels[fk],
         dotClass,
-        tool: e.raw_tool || 'Tool',
-        commandHead: e.command_head || e.file_paths[0] || '—',
-        reason: e.intent || e.hook_decision?.reason || e.permission?.rule || W.kindDescriptions[fk],
+        tool: e.raw_tool || call?.raw_tool || 'Tool',
+        commandHead: e.command_head || e.file_paths[0] || call?.command_head || call?.file_paths[0] || '—',
+        reason: e.intent || e.hook_decision?.reason || e.permission?.rule || FailureEcho.reason(call?.error_kind) || W.kindDescriptions[fk],
         sessionLabel: sessionLabels.get(e.session_id) ?? 'S1',
         time: new Date(e.ts).toISOString().slice(11, 19),
         ts: e.ts,

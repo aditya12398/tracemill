@@ -23,7 +23,7 @@ export class ReportCommand {
       const path = a.flag('--out') ?? `${env.pipelineDir}/viewer/${demo.caseName}-report.html`
       const html = await new ReportBuilder().build({
         caseName: demo.caseName,
-        periodLabel: 'last 30 days',
+        periodLabel: 'all history',
         dbPath: '',
         events: demo.events,
         config: demo.config,
@@ -66,7 +66,7 @@ export class ReportCommand {
     const path = a.flag('--out') ?? `${env.pipelineDir}/viewer/${name.replace(/[^A-Za-z0-9._-]/g, '_')}-report.html`
     const html = await new ReportBuilder().build({
       caseName: name,
-      periodLabel: 'last 30 days',
+      periodLabel: 'all history',
       dbPath,
       events,
       config,

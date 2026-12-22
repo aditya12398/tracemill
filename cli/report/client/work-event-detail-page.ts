@@ -203,7 +203,7 @@ export class WorkEventDetailPage {
   }
 
   private static fullOutcome(e: ProcessEvent): string {
-    const parts = [e.outcome.status]
+    const parts: string[] = [e.outcome.status]
     if (e.outcome.tests_passed !== undefined || e.outcome.tests_failed !== undefined) {
       const stats: string[] = []
       if (e.outcome.tests_passed !== undefined) stats.push(`${e.outcome.tests_passed} passed`)

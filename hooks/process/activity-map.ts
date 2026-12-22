@@ -34,7 +34,7 @@ export class ActivityMapper {
   }
 
   constructor(rules: MappingRule[]) {
-    this.rules = rules.flatMap((rule) => {
+    this.rules = rules.flatMap((rule): Compiled[] => {
       if (rule.path === undefined) return [{ rule, path: null }]
       try {
         return [{ rule, path: new RegExp(rule.path) }]

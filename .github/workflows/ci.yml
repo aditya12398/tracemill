@@ -20,6 +20,9 @@ jobs:
         with:
           node-version: 20
       - run: npm install -g @anthropic-ai/claude-code
+      - run: bun install --frozen-lockfile
+      # types of the program itself; the hook modules use types Claude Code writes on its own machine
+      - run: bunx -p typescript@7.1.2 tsc -p tsconfig.check.json
       - run: bun test cli
       # every hook spec: `claude plugin test .` runs only the *.test.ts files
       - run: bun test $(git ls-files 'hooks/*.spec.ts' 'hooks/**/*.spec.ts')

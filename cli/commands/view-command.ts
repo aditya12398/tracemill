@@ -68,7 +68,7 @@ export class ViewCommand {
 
     const input: ReportBuildInput = {
       caseName: name,
-      periodLabel: 'last 30 days',
+      periodLabel: 'all history',
       dbPath: existsSync(dbPath) ? dbPath : '',
       events,
       config,

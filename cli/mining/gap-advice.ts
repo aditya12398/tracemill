@@ -17,6 +17,7 @@ const ADVICE: Partial<Record<ErrorKind, string>> = {
   file_changed: 'a guard that reads the file again before an edit',
   text_not_unique: 'an edit tool that asks for more surrounding text',
   not_found: "a map of the project's files, given at the start",
+  module_not_found: 'the command that finds the modules (install them, or run from the right folder; in Python often PYTHONPATH=.), known in advance',
   command_not_found: 'the list of installed commands, given at the start',
   too_large: 'a read tool that pages large files by itself',
   timeout: 'a time limit and a background run for slow commands',

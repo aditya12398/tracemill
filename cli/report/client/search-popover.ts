@@ -18,17 +18,17 @@ export class SearchPopover {
     const hits: SearchHit[] = []
     for (let i = events.length - 1; i >= 0 && hits.length < MAX_HITS; i--) {
       const e = events[i]
-      const cmd = [e.cmd_head, e.cmd_sub].filter(Boolean).join(' ')
-      const fileList = e.files ?? []
+      const cmd = [e.command_head, e.command_sub].filter(Boolean).join(' ')
+      const fileList = e.file_paths
       const files = fileList.join(' ')
-      const hay = `${e.intent ?? ''} ${cmd} ${files} ${e.tool ?? ''} ${e.commit_subject ?? ''}`.toLowerCase()
+      const hay = `${e.intent} ${cmd} ${files} ${e.raw_tool} ${e.commit_sha}`.toLowerCase()
       if (!hay.includes(needle)) continue
       const kind = SearchPopover.kindOf(e, needle, files, fileList.length)
       const text = kind === 'Prompt'
-        ? (e.intent || e.commit_subject || cmd || e.event_type)
+        ? (e.intent || cmd || e.event_type)
         : kind === 'File' || kind === 'Edit'
-          ? (fileList[0] || cmd || e.tool || e.event_type)
-          : (cmd || e.intent || e.tool || e.event_type)
+          ? (fileList[0] || cmd || e.raw_tool || e.event_type)
+          : (cmd || e.intent || e.raw_tool || e.event_type)
       hits.push({
         eventId: e.id,
         kind,
@@ -42,7 +42,7 @@ export class SearchPopover {
 
   private static kindOf(e: ProcessEvent, needle: string, files: string, fileCount: number): SearchHit['kind'] {
     if (e.event_type === 'user_prompt') return 'Prompt'
-    if (e.tool === 'Edit' || e.tool === 'Write') return 'Edit'
+    if (e.raw_tool === 'Edit' || e.raw_tool === 'Write') return 'Edit'
     if (files.toLowerCase().includes(needle) && fileCount > 0) return 'File'
     return 'Bash'
   }

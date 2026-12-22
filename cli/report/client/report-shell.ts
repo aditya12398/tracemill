@@ -7,7 +7,7 @@ import { HeaderMenus } from './header-menus'
 import { HealthBanners } from './health-banners'
 import type { PageContext, PageRegistry } from './page-registry'
 import { ReportRouter } from './report-router'
-import { ReportState } from './report-state'
+import { ReportState, type ReportPeriod } from './report-state'
 import { HEALTH_BANNER_WORDS } from './words/first-run-words'
 
 const DEMO_DISMISSED_KEY = 'tm-demo-dismissed'
@@ -47,6 +47,9 @@ const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>>
     { id: 'process', label: 'How it works now' },
   ],
 }
+
+const DAY_MS = 86_400_000
+const PERIOD_DAYS: Partial<Record<ReportPeriod, number>> = { '7d': 7, '30d': 30 }
 
 export class ReportShell {
   private static readonly states = new WeakMap<object, ReportState>()
@@ -98,9 +101,11 @@ export class ReportShell {
     const allRows = SessionList.rows(data.events, data.sessionNames, data.sessionBranches, data.config.thresholds.idleMs)
     const chosen = state.sessions.filter((id) => allRows.some((r) => r.id === id))
     const sessionEvents = chosen.length ? data.events.filter((e) => chosen.includes(e.session_id)) : data.events
-    const filteredEvents = EventFilter.apply(sessionEvents, state.filter)
+    const days = PERIOD_DAYS[state.period]
+    const from = days === undefined ? 0 : data.generatedAt - days * DAY_MS
+    const filteredEvents = EventFilter.apply(sessionEvents.filter((e) => e.ts >= from), state.filter)
 
-    const subtitleText = [data.caseName, data.periodLabel].filter(Boolean).join(' · ')
+    const subtitleText = [data.caseName, days === undefined ? data.periodLabel : `last ${days} days`].filter(Boolean).join(' · ')
     const brand = Dom.el('div', { class: 'tm-brand' },
       Dom.el('h1', {}, 'Tracemill Report and Eval'),
       Dom.el('span', { class: 'tm-subtitle', title: subtitleText }, subtitleText))

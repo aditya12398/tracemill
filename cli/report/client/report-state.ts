@@ -19,7 +19,7 @@ export interface ReportStatePatch {
 export class ReportState {
   sessions: string[] = []
   filter: FilterSpec = {}
-  period: ReportPeriod = '30d'
+  period: ReportPeriod = 'all'
   taskType: string | null = null
   scoringMode: TaskMode | 'auto' = 'auto'
   openMenu: ReportMenu = null

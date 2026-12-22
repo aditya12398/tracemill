@@ -43,5 +43,8 @@
   "homepage": "https://github.com/ytann/tracemill#readme",
   "bugs": {
     "url": "https://github.com/ytann/tracemill/issues"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0"
   }
 }

@@ -35,7 +35,7 @@ export class ReportMarkdown {
     out.push('')
     if (data.score && data.score.composite !== null) {
       const s = data.score
-      const rounded = Math.round(s.composite)
+      const rounded = Math.round(data.score.composite)
       const flags = [
         s.earlyEstimate ? 'early estimate' : 'score curve calibrated',
         ...(s.smallSample ? ['small sample'] : []),
@@ -46,12 +46,11 @@ export class ReportMarkdown {
       out.push(`- Judge: ${data.judge.activeLabel || data.judge.active}${data.judge.answers && data.judge.answers.yes + data.judge.answers.no + data.judge.answers.unsure > 0 ? '' : ', has not checked any steps yet'}`)
       if (data.judge.answers) { const x = data.judge.answers; out.push(`- AI check: ${x.yes + x.no + x.unsure} steps judged (${x.yes} yes, ${x.no} no, ${x.unsure} unsure)${data.judge.notice ? '. ' + data.judge.notice : ''}`) }
       out.push(`- Confidence: ${s.confidence} (${flags})`)
-      out.push(`- Finished tasks: ${s.counts.finishedTotal} (in scope: ${s.counts.inScope})`)
-      if (data.scopeTasks !== undefined) out.push(`- Scored on ${s.counts.inScope} of ${data.scopeTasks} tasks in this project. Only tasks that reached a finish stage count; the rest are left out, so read the score as an early estimate when this is small.`)
+      out.push(`- Finished tasks: ${s.counts.inScope}${data.scopeTasks === undefined ? '' : ` of ${data.scopeTasks}`} in this project. A task counts when it ended in a commit or passing tests, or took at least 3 steps`)
       if (data.usualScore !== null) {
         const delta = rounded - Math.round(data.usualScore)
         const sign = delta > 0 ? '+' : ''
-        out.push(`- Usual score: ${Math.round(data.usualScore)} (${sign}${delta})`)
+        out.push(`- Usual score: ${Math.round(data.usualScore)} (${sign}${delta}), from ${s.counts.finishedTotal} tasks that ended in a commit or passing tests, in all your projects`)
       }
       if (s.curveVersion) out.push(`- Curve: ${s.curveVersion}`)
     } else {
@@ -94,7 +93,7 @@ export class ReportMarkdown {
         out.push(`${m.summary}`)
         out.push('')
         out.push(`- Count: ${m.count} in ${m.sessions} ${m.sessions === 1 ? 'session' : 'sessions'} (${m.rateLabel})`)
-        out.push(`- Lost time: ${Format.duration(m.lostMs)} · Tokens: ${Format.count(m.tokens)}`)
+        out.push(`- Lost time: ${m.lostMs > 0 ? Format.duration(m.lostMs) : 'not measured'} · Tokens: ${m.tokens > 0 ? Format.count(m.tokens) : 'not measured'}`)
         if (m.why.length > 0) {
           const source = m.whyTokens > 0 ? `${m.whySource} (${Format.count(m.whyTokens)} tokens)` : m.whySource
           out.push(`- Why chain (${source}):`)

@@ -1,4 +1,4 @@
-import type { ProcessConfig } from '../../../hooks/process/config'
+import type { ProcessConfig } from '../../../../hooks/process/config'
 import type { JudgeDisplayRow } from '../../report-data'
 
 export type ThresholdKey = keyof ProcessConfig['thresholds']

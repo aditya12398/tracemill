@@ -1,4 +1,5 @@
 import { ErrorKinds } from '../../hooks/process/error-kind'
+import { FailureEcho } from '../../hooks/process/failure-echo'
 import type { FrictionKind, ProcessEvent } from '../../hooks/process/event'
 import type { Trace } from '../../hooks/process/analysis/trace-builder'
 import { JudgeText } from '../judge/judge-text'
@@ -21,12 +22,6 @@ export interface MistakePattern {
 const LIST_MAX = 20
 const KINDS: Record<string, MistakeKind> = { permission_denial: 'denied', hook_block: 'blocked', tool_error: 'tool_error' }
 const VERBS: Record<MistakeKind, string> = { failed: 'failed', blocked: 'was blocked', denied: 'was denied', tool_error: 'hit a tool error' }
-const WORDS: Record<string, string> = {
-  file_not_read: 'the file was not read first', text_not_found: 'the text to replace was not there', text_not_unique: 'the text to replace was there more than once',
-  file_changed: 'the file had changed', not_found: 'the file or module was not there', command_not_found: 'the command is not installed', too_large: 'the file was too large to read',
-  timeout: 'it took too long', permission: 'no permission', blocked: 'a hook blocked it', network: 'no connection', syntax: 'a syntax error', tests_failed: 'tests failed',
-  type_error: 'type errors', bad_input: 'wrong options', cancelled: 'you stopped it', conflict: 'a merge conflict',
-}
 
 interface Hit { index: number; end: number; key: string }
 interface Acc { kind: MistakeKind; sig: string; errorKind: string; occurrences: number; tasksHit: number; sessions: Set<string>; firstSeen: number; lastSeen: number; tokensSpent: number; evidence: { ts: number; id: string }[]; tasks: string[] }
@@ -158,6 +153,6 @@ export class MistakeMiner {
   private static ending(kind: MistakeKind, errorKind: string): string {
     const friction = kind === 'denied' || kind === 'blocked'
     if (!ErrorKinds.known(errorKind) || (friction && ['permission', 'blocked'].includes(errorKind))) return ` ${VERBS[kind]}`
-    return `: ${WORDS[errorKind]}`
+    return `: ${FailureEcho.reason(errorKind)}`
   }
 }

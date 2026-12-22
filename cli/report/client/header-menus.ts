@@ -8,6 +8,10 @@ import { ReportSessionPicker } from './report-session-picker'
 import { ReportThemeSwitch } from './report-theme-switch'
 import type { ReportMenu, ReportPeriod, ReportState } from './report-state'
 import { SearchPopover } from './search-popover'
+import { TAGS, type Tag } from '../../../hooks/process/analysis/task-tags'
+
+/** the tags that say something went wrong; picking one keeps the whole of each task that has it */
+const PROBLEMS: Tag[] = ['failed', 'tool_error', 'blocked', 'correction']
 
 export class HeaderMenus {
   constructor(
@@ -179,17 +183,17 @@ export class HeaderMenus {
     const stageSel = Dom.el('select', { 'aria-label': 'Stage' }) as HTMLSelectElement
     for (const s of stages) {
       const opt = Dom.el('option', { value: s === 'All' ? '' : s }, s)
-      if ((this.state.filter.stage ?? '') === (s === 'All' ? '' : s)) opt.setAttribute('selected', 'selected')
+      if ((this.state.filter.stages?.[0] ?? '') === (s === 'All' ? '' : s)) opt.setAttribute('selected', 'selected')
       stageSel.appendChild(opt)
     }
     const kindSel = Dom.el('select', { 'aria-label': 'Kind of problem' }) as HTMLSelectElement
-    for (const [v, l] of [['', 'All'], ['friction', 'Friction'], ['rework', 'Rework'], ['loop', 'Loop']] as const) {
+    for (const [v, l] of [['', 'All'], ...TAGS.filter(([t]) => PROBLEMS.includes(t))]) {
       const opt = Dom.el('option', { value: v }, l)
-      if ((this.state.filter.problem ?? '') === v) opt.setAttribute('selected', 'selected')
+      if ((this.state.filter.tags?.[0] ?? '') === v) opt.setAttribute('selected', 'selected')
       kindSel.appendChild(opt)
     }
     const periodSel = Dom.el('select', { 'aria-label': 'Period' }) as HTMLSelectElement
-    for (const [v, l] of [['30d', 'Last 30 days'], ['7d', 'Last 7 days'], ['all', 'All history']] as const) {
+    for (const [v, l] of [['all', 'All history'], ['30d', 'Last 30 days'], ['7d', 'Last 7 days']] as const) {
       const opt = Dom.el('option', { value: v }, l)
       if (this.state.period === v) opt.setAttribute('selected', 'selected')
       periodSel.appendChild(opt)
@@ -200,17 +204,17 @@ export class HeaderMenus {
     panel.appendChild(Dom.el('div', { class: 'tm-pop-row' }, Dom.el('span', {}, 'Period'), periodSel))
     const clearBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, 'Clear all')
     clearBtn.addEventListener('click', () => {
-      this.state.set({ filter: {}, taskType: null, period: '30d', openMenu: null })
+      this.state.set({ filter: {}, taskType: null, period: 'all', openMenu: null })
       this.onRerender()
     })
     const applyBtn = Dom.el('button', { type: 'button', class: 'tm-btn-primary' }, 'Show results')
     applyBtn.addEventListener('click', () => {
       const filter = { ...this.state.filter }
-      if (stageSel.value) filter.stage = stageSel.value
-      else delete filter.stage
-      if (kindSel.value) filter.problem = kindSel.value
-      else delete filter.problem
-      this.state.set({ filter, period: (periodSel.value || '30d') as ReportPeriod, openMenu: null })
+      if (stageSel.value) filter.stages = [stageSel.value]
+      else delete filter.stages
+      if (kindSel.value) filter.tags = [kindSel.value]
+      else delete filter.tags
+      this.state.set({ filter, period: (periodSel.value || 'all') as ReportPeriod, openMenu: null })
       this.onRerender()
     })
     panel.appendChild(Dom.el('div', { class: 'tm-pop-row' }, clearBtn, applyBtn))

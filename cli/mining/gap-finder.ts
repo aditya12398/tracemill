@@ -8,7 +8,7 @@ const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit'])
 const CHECK_HEADS = new Set(['pytest', 'vitest', 'jest', 'bun', 'npm', 'npx', 'pnpm', 'yarn', 'tsc', 'mocha', 'make', 'cargo', 'go', 'gradle', 'mvn'])
 const KIND_PARTS: Partial<Record<ErrorKind, GapPart>> = {
   file_not_read: 'tool', text_not_found: 'tool', text_not_unique: 'tool', file_changed: 'tool', too_large: 'tool', bad_input: 'tool', timeout: 'tool',
-  not_found: 'context', command_not_found: 'context', permission: 'context', network: 'context', conflict: 'context',
+  not_found: 'context', module_not_found: 'context', command_not_found: 'context', permission: 'context', network: 'context', conflict: 'context',
   tests_failed: 'check', type_error: 'check', syntax: 'check',
   blocked: 'guard',
 }
