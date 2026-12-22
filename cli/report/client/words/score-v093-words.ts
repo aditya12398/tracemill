@@ -24,6 +24,10 @@ export const SCORE_V093_WORDS = {
   nothingPullsDown(label: string): string {
     return `No single pattern pulls ${label} down.`
   },
+  reliabilityPulls(failed: number, repeated: number): string | null {
+    const parts = [failed > 0 ? `${failed} failed ${failed === 1 ? 'step' : 'steps'}` : '', repeated > 0 ? `${repeated} repeated after a failure` : ''].filter(Boolean)
+    return parts.length === 0 ? null : `${parts.join(', ')}. See Diagnostics for the causes.`
+  },
   sourceHeading(label: string, score: number): string {
     return `Where ${label} ${score} comes from:`
   },

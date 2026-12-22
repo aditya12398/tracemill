@@ -380,6 +380,11 @@ export class ScorePage {
     col.appendChild(Dom.el('p', { class: 'tm-score-axis-desc' }, SCORE_WORDS.axisSummary(selectedAxis)))
 
     const pulls = unmeasured ? [] : score.notes.filter((n) => n.toLowerCase().includes(label.toLowerCase()))
+    if (selectedAxis === 'reliability' && !unmeasured && score.scope.kind === 'project') {
+      const count = (id: string): number => ctx.data.failureModes.find((m) => m.id === id)?.count ?? 0
+      const line = W.reliabilityPulls(count('tool_error'), count('loop'))
+      if (line !== null) pulls.push(line)
+    }
     col.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, W.pullsDownHeading))
     if (pulls.length > 0) {
       for (const note of pulls) col.appendChild(Dom.el('p', { class: 'tm-score-note' }, note))

@@ -50,7 +50,7 @@ export class ReportMarkdown {
       if (data.usualScore !== null) {
         const delta = rounded - Math.round(data.usualScore)
         const sign = delta > 0 ? '+' : ''
-        out.push(`- Usual score: ${Math.round(data.usualScore)} (${sign}${delta}), from ${s.counts.finishedTotal} tasks that ended in a commit or passing tests, in all your projects`)
+        out.push(`- Usual score (the middle one of your sessions here): ${Math.round(data.usualScore)} (${sign}${delta})`)
       }
       if (s.curveVersion) out.push(`- Curve: ${s.curveVersion}`)
     } else {

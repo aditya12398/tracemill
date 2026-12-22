@@ -1,3 +1,4 @@
+import { ScoreUsual } from './client/score-usual'
 import type { ProcessEvent } from '../../hooks/process/event'
 import { TaskTags } from '../../hooks/process/analysis/task-tags'
 import { FailureEcho } from '../../hooks/process/failure-echo'
@@ -386,13 +387,11 @@ export class ReportBuilder {
       }
 
       const weekIds = [...new Set(events.map((e) => WeekKey.of(e.ts)))]
-      const weekComposites: number[] = []
       for (const wid of weekIds) {
         const wTasks = source.tasksInScope({ kind: 'week', id: wid })
         if (wTasks.length > 0) {
           const res = runner.run({ kind: 'week', id: wid })
           scoresByScope.week[wid] = res
-          if (res.composite !== null) weekComposites.push(res.composite)
         }
       }
 
@@ -424,9 +423,7 @@ export class ReportBuilder {
         if (scoresByScope.path) scoresByScope.path[label] = subsetRunner.run({ kind: 'project', id: label })
       }
 
-      const usualScore = weekComposites.length > 0
-        ? Math.round((weekComposites.reduce((a, b) => a + b, 0) / weekComposites.length) * 10) / 10
-        : score.composite
+      const usualScore = ScoreUsual.total(scoresByScope.session)
 
       return { score, scoresByMode, scoresByScope, usualScore, evidenceRefs, taskCount: projectTasks.length }
     } finally {

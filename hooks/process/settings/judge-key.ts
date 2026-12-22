@@ -21,7 +21,7 @@ export class JudgeKey implements ConfigKey {
       case 'claude':
         if (args.length !== 1) throw new ConfigError('judge claude takes no values')
         if (options.keyEnv !== undefined || options.model !== undefined) throw new ConfigError('judge claude takes no options')
-        return JudgeKey.done(kind, [])
+        return { ...JudgeKey.done(kind, []), summary: 'judge = claude. When a report is built, up to 8 recent steps of each task (tool, command, file paths) and the start of your request go to Anthropic through your own Claude. To stop: config judge off' }
       case 'agy': {
         if (args.length !== 1) throw new ConfigError('judge agy takes no values')
         if (options.keyEnv !== undefined) throw new ConfigError('judge agy takes only --model')

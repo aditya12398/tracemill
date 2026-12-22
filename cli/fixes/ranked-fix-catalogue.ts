@@ -19,10 +19,10 @@ const FLAG_KIND: Record<string, FlagKind> = { loop: 'loop', wrong_file: 'handoff
 
 const GUARD: Record<string, string> = {
   syntax_edit: 'Hold the next step until the edited file parses.',
-  loop: 'Stop a step after two failed runs and ask.',
+  loop: 'Stop a step after two failed runs and ask. One that only warns is there now: run the guards command.',
   rework: 'Ask before going back to an earlier stage.',
   permission_denial: 'Ask once and remember the answer instead of retrying a denied call.',
-  tool_error: 'Block an identical repeat of a call that just failed.',
+  tool_error: 'Block an identical repeat of a call that just failed. One that only warns is there now: run the guards command.',
   wrong_file: 'After a handoff, list the changed files and the branch before the first edit.',
 }
 
@@ -87,7 +87,7 @@ export class RankedFixCatalogue implements FixCatalogue {
     if (modeId === 'hook_block') return []
     return [{
       kind: 'guard',
-      title: 'Guard (planned for wave 2)',
+      title: 'Guard',
       summary: GUARD[modeId],
       planned: true,
       cost: UNPLANNED_COST,
