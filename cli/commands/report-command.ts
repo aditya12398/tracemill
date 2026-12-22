@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { AppliedFile } from '../applied-file'
 import { DemoData } from '../demo/demo-data'
 import { ReportBuilder } from '../report/report-builder'
+import { ReportDatabase } from '../report/report-database'
 import { CaseData } from './case-data'
 import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
@@ -45,7 +46,10 @@ export class ReportCommand {
       env.err(USAGE)
       return 2
     }
-    const dbPath = a.flag('--db') ?? `${env.pipelineDir}/trajectories.db`
+    const named = a.flag('--db')
+    const dbPath = named ?? `${env.pipelineDir}/trajectories.db`
+    // a database named by the user is read as it is
+    if (named === undefined) await ReportDatabase.refresh(env, dbPath)
     if (!existsSync(dbPath)) {
       env.err('no database yet: run bun cli/main.ts migrate first')
       return 1

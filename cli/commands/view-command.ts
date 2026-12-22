@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { AppliedFile } from '../applied-file'
-import { QueryBootstrap } from '../query/query-bootstrap'
 import { ReportBuilder } from '../report/report-builder'
+import { ReportDatabase } from '../report/report-database'
 import type { ReportBuildInput } from '../report/report-data'
 import { ReportExporter } from '../report/report-exporter'
 import { ReportFile } from '../viewer/report-file'
@@ -63,13 +63,7 @@ export class ViewCommand {
     }
 
     const dbPath = join(env.pipelineDir, 'trajectories.db')
-    if (events.length > 0 && !existsSync(dbPath) && existsSync(env.pipelineDir)) {
-      try {
-        await new QueryBootstrap(env.files, env.eventsRoot, dbPath).ensure({ refresh: false }, () => {})
-      } catch {
-        // gracefully proceed without DB (e.g. read-only pipeline directory)
-      }
-    }
+    if (events.length > 0) await ReportDatabase.refresh(env, dbPath)
 
     const input: ReportBuildInput = {
       caseName: name,

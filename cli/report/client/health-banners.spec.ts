@@ -139,6 +139,14 @@ describe('HealthBanners', () => {
     ])
   })
 
+  test('says that scores were not read, with the command to run and the reason as plain text', () => {
+    const host = render({ health: { dbUnreadable: 'file is not a database <script>x</script>' } })
+    expect(banners(host).map((b) => b.attributes['data-health-banner'])).toEqual(['dbUnreadable'])
+    expect(host.textContent).toContain('mean not read, not zero')
+    expect(host.textContent).toContain('tracemill migrate')
+    expect(all(host, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
+  })
+
   test('renders hostile logUnreadable path as literal text with no script or img elements', () => {
     const hostile = '<script>alert(1)</script><img src=x onerror=alert(1)>'
     const host = render({ health: { logUnreadable: hostile } })

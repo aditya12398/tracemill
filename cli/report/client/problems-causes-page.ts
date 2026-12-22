@@ -13,6 +13,7 @@ import { NextLink } from './ui/next-link'
 import { TerminalPanel } from './ui/terminal-panel'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
+import { OverviewWords } from './words/overview-words'
 import { CAUSES_V093_WORDS } from './words/causes-v093-words'
 
 const W = CAUSES_V093_WORDS
@@ -48,6 +49,11 @@ export class ProblemsCausesPage {
       NextLink.render(W.nextEvidenceQ, W.nextEvidenceLabel, ReportRouter.link('problems', 'evidence')),
     )
 
+    if (failures.length === 0 && ctx.data.health?.dbUnreadable) {
+      host.appendChild(AnswerHeader.render({ question: W.question, headline: OverviewWords.PROBLEMS_NOT_READ }))
+      host.appendChild(nextLinks)
+      return
+    }
     if (failures.length === 0) {
       host.appendChild(AnswerHeader.render({ question: W.question, headline: W.headlineEmpty }))
       host.appendChild(EmptyState.render({

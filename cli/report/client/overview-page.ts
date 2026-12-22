@@ -114,7 +114,7 @@ export class OverviewPage {
       class: 'tm-ov-hero',
       'data-block-id': 'overview.headline',
       'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.headline'],
-    }, textWrap, OverviewTopProblems.render(view.needsAttention, view.totalFindings))
+    }, textWrap, OverviewTopProblems.render(view.needsAttention, view.totalFindings, Boolean(ctx.data.health?.dbUnreadable)))
   }
 
   private static buildMarkdown(view: OverviewViewData, ctx: PageContext): string {

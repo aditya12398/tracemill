@@ -62,7 +62,7 @@ export class OverviewModel {
       : null
 
     const headline = scoreVal === null
-      ? OverviewWords.NO_SCORE
+      ? (data.health?.dbUnreadable ? OverviewWords.NOT_READ : OverviewWords.NO_SCORE)
       : OverviewWords.headline(scoreVal, scoreDelta, topIssue)
 
     // the failed share and token count ride on the meta line; each is left out when not recorded, never shown as 0

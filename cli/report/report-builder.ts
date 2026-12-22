@@ -3,12 +3,14 @@ import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { ActivityMapper } from '../../hooks/process/activity-map'
+import { Redactor } from '../../hooks/process/redactor'
 import { TraceBuilder } from '../../hooks/process/analysis/trace-builder'
 import { Variants } from '../../hooks/process/analysis/variants'
 import { BenchmarkLoader } from '../benchmarks/benchmark-loader'
 import { FailureModeTaxonomy } from '../failure-modes/failure-mode-taxonomy'
 import { FailureReporter } from '../monitoring/failure-reporter'
 import { RankedFixCatalogue } from '../fixes/ranked-fix-catalogue'
+import { ObservedHarness } from '../harness/observed-harness'
 import { HotspotRanker } from '../hotspots/hotspot-ranker'
 import { SqliteHotspotSource } from '../hotspots/sqlite-hotspot-source'
 import { QueryServiceFactory } from '../query/query-service-factory'
@@ -148,6 +150,7 @@ export class ReportBuilder {
     let failures: QueryAnswer = EMPTY_FAILURES
     let hotspots = { all: emptyHotspot('all'), d30: emptyHotspot('30d') }
     let dbStats: ReportDbStats | null = null
+    let dbUnreadable: string | undefined
     let score: ScoreResult | null = null
     let projectTaskCount = 0
     const scoresByMode: Record<TaskMode, ScoreResult | null> = { build: null, fix: null, research: null, ops: null }
@@ -244,8 +247,9 @@ export class ReportBuilder {
         } finally {
           db.close()
         }
-      } catch {
+      } catch (e) {
         dbStats = null
+        dbUnreadable = Redactor.text(e instanceof Error ? e.message : String(e))
       }
     }
 
@@ -294,12 +298,13 @@ export class ReportBuilder {
       benchmarks: loaded.file,
       judge,
       dbStats,
-      health: ReportBuilder.health(input.health, await FailureReporter.read(input.pipelineDir)),
+      health: ReportBuilder.health(dbUnreadable === undefined ? input.health : { ...input.health, dbUnreadable }, await FailureReporter.read(input.pipelineDir)),
       demo: input.demo === true,
       evidenceAudit,
       evidenceRefs: [...evidenceRefs],
       contentOn: input.config.signals?.content === true,
       scopeTasks: score === null ? undefined : projectTaskCount,
+      harness: ObservedHarness.of(input.events),
     }
   }
 

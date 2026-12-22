@@ -20,11 +20,11 @@ const WARN_MODES = new Set(['cost', 'wrong_file'])
 
 /** "Fix these first": the top three problems on the Overview, each with what happened, its cost and its fix. */
 export class OverviewTopProblems {
-  static render(items: TopProblem[], total: number): HTMLElement {
+  static render(items: TopProblem[], total: number, notRead = false): HTMLElement {
     const root = Dom.el('section', { class: 'tm-otp', 'data-block-id': 'overview.attention', 'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.attention'] },
       Dom.el('h3', { class: 'tm-otp-title' }, 'Fix these first'))
     if (items.length === 0) {
-      root.appendChild(Dom.el('p', { class: 'tm-empty-note' }, OverviewWords.EMPTY_ATTENTION))
+      root.appendChild(Dom.el('p', { class: 'tm-empty-note' }, notRead ? OverviewWords.PROBLEMS_NOT_READ : OverviewWords.EMPTY_ATTENTION))
       return root
     }
     items.slice(0, SHOWN).forEach((p, i) => {

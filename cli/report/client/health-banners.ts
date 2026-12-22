@@ -85,6 +85,25 @@ export class HealthBanners {
       )
     }
 
+    const dbUnreadable = data.health?.dbUnreadable
+    if (dbUnreadable) {
+      const w = HEALTH_BANNER_WORDS.dbUnreadable
+      host.appendChild(
+        Dom.el(
+          'div',
+          { class: 'tm-banner bad', role: 'alert', 'data-health-banner': 'dbUnreadable' },
+          Dom.el(
+            'div',
+            { class: 'tm-banner-text' },
+            Dom.el('span', { class: 'tm-dot bad', 'aria-hidden': 'true' }),
+            Dom.el('strong', {}, `${w.title} · `),
+            w.body(dbUnreadable),
+          ),
+          CopyCommandBox.render(w.command),
+        ),
+      )
+    }
+
     if (data.health?.recorderOff) {
       const w = HEALTH_BANNER_WORDS.recorderOff
       host.appendChild(

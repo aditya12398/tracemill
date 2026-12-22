@@ -4,6 +4,9 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 
 ## Unreleased
 
+- `report` and `view` bring the database up to date before they read it. After an upgrade the report used to say "not scored yet" and "no failure modes" until `migrate` was run by hand.
+- When the database cannot be read, the terminal and the report say "not read" and what to run, in place of an empty list.
+- The Harness tab's Gaps page shows the repeated mistakes found in your logs, the same ones `gaps` prints, marked as seen and not proven.
 - **The AI check is off until you say yes.** Beta.2 ran it by default, while some pages said otherwise. Tracemill now asks once and says what is sent, where it goes and what it costs. Closing the question means no. If you never chose a judge, you are asked too. A judge you set by command keeps working. `config judge off` turns it off.
 - The privacy page and README now say what the check really reads: up to 8 recent steps of each task, flagged or not, including the start of your request.
 - An import or background AI check that fails leaves a notice: `doctor` shows it, and the details are in `errors.log`. The next good run clears it.

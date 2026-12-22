@@ -10,6 +10,7 @@ import { NextLink } from './ui/next-link'
 import { HoverNote } from './hover-note'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
+import { OverviewWords } from './words/overview-words'
 import { ScoreUsual } from './score-usual'
 import { SuccessEvidence } from './success-evidence'
 import { SCORING_MODE_OPTIONS, SCORE_WORDS } from './words/score-words'
@@ -165,6 +166,7 @@ export class ScorePage {
   }
 
   private static buildEmpty(ctx: PageContext, score: ScoreResult | null): HTMLElement {
+    if (ctx.data.health?.dbUnreadable) return EmptyState.render({ title: OverviewWords.NOT_READ, body: OverviewWords.PROBLEMS_NOT_READ })
     const finished = score ? score.counts.finishedTotal : (ctx.data.scopeTasks ?? null)
     const needed = score ? score.counts.neededTotal : null
     return EmptyState.render({

@@ -70,6 +70,8 @@ export interface JudgeStatusSnapshot {
 
 export interface ReportHealth {
   logUnreadable?: string
+  /** why the scores and problems could not be read; without it an empty page would look like a clean one */
+  dbUnreadable?: string
   recorderOff?: boolean
   logGap?: { from: number; to: number }
   importing?: { done: number; total: number }

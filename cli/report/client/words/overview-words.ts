@@ -23,6 +23,8 @@ export class OverviewWords {
   static readonly RADAR_LINK = 'Open the score ›'
   static readonly DEEPER_HEADING = 'Go deeper'
   static readonly ABOUT_THE_SAME = 'about the same'
+  static readonly NOT_READ = 'Your scores could not be read.'
+  static readonly PROBLEMS_NOT_READ = 'Not read. See the note at the top of the page.'
   static readonly EMPTY_ATTENTION = 'No recurring failure modes in the selected sessions.'
   static readonly EMPTY_STAGES = 'No active stage time recorded in the selected sessions.'
   static readonly EMPTY_NEXT = 'No fix options are available for the selected sessions yet.'

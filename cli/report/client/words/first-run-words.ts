@@ -52,6 +52,11 @@ export const HEALTH_BANNER_WORDS = {
     title: 'Log unreadable',
     body: (path: string) => `${path} cannot be read. Fix: chmod 600 on that file, then reload.`,
   },
+  dbUnreadable: {
+    title: 'Scores and problems not read',
+    body: (why: string) => `The saved results could not be opened (${why}). Empty scores and lists on these pages mean not read, not zero.`,
+    command: 'tracemill migrate',
+  },
   recorderOff: {
     title: 'Recorder off',
     body: 'No events arrived in the last session. Run tracemill doctor to turn it on.',

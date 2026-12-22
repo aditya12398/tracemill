@@ -83,7 +83,7 @@ export class ReportMarkdown {
     out.push('## Top failure modes')
     out.push('')
     if (data.failureModes.length === 0) {
-      out.push('No failure modes recorded.')
+      out.push(data.health?.dbUnreadable === undefined ? 'No failure modes recorded.' : `Not read: ${data.health.dbUnreadable}.`)
       out.push('')
     } else {
       const ranked = [...data.failureModes].sort((a, b) => b.lostMs - a.lostMs || b.count - a.count)
