@@ -16,6 +16,7 @@ import { ImportRecentCommand } from './commands/import-recent-command'
 import { ConfigCommand } from './commands/config-command'
 import { FixCommand } from './commands/fix-command'
 import { HandCheckCommand } from './commands/handcheck-command'
+import { LabCommand } from './commands/lab-command'
 import { HotspotsCommand } from './commands/hotspots-command'
 import { MigrateCommand } from './commands/migrate-command'
 import { RestoreCommand } from './commands/restore-command'
@@ -64,6 +65,8 @@ const USAGE = [
   '  bun cli/main.ts handcheck run <detector> [--set <file>] [--outputs <file>]',
   '  bun cli/main.ts handcheck status',
   '  bun cli/main.ts handcheck experiments',
+  '  bun cli/main.ts lab run <plan.json> [--max-runs N] [--minutes N] [--sealed]',
+  '  bun cli/main.ts lab report <plan.json> [--open-sealed]',
   '  bun cli/main.ts fix <option-id> accept|edit|reject [--text "<text>"] [--note "<text>"]',
   '  bun cli/main.ts fix outcomes',
   '  bun cli/main.ts config [<key> [<value>] [--key-env NAME] [--model NAME] [--confirm-send-data]]',
@@ -205,6 +208,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'hotspots') return HotspotsCommand.run(rest, viewerEnv(rest))
   if (command === 'samples') return SamplesCommand.run(rest, viewerEnv(rest))
   if (command === 'handcheck') return HandCheckCommand.run(rest, viewerEnv(rest))
+  if (command === 'lab') return LabCommand.run(rest, viewerEnv(rest))
   if (command === 'fix') return FixCommand.run(rest, viewerEnv(rest))
   if (command === 'config') return ConfigCommand.run(rest, viewerEnv(rest))
   return fail('unknown command')

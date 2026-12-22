@@ -269,6 +269,31 @@ What this tells you: where calls, tokens and time went across the chosen session
 
 View one breakdown at a time: **By activity**, **By stage**, **By agent type**, or **By model**, ordered longest first. In **By model**, events without a recorded model name are hidden when a named model exists (with a count note below the table), or labelled **Not recorded** when they have real time/output or no model names were recorded.
 
+## Compare two harnesses
+
+`lab` runs the same tasks with one harness and with another, several times, and keeps every result. It reports each harness's finished share with its range, and the lift of each harness over the first one. Both harnesses must use the same model. The plan is one JSON file; paths in it are relative to the plan's folder.
+
+```json
+{
+  "v": 1, "name": "bugfix-lab", "seed": 7, "repeats": 3, "timeoutMs": 600000, "checkTimeoutMs": 60000,
+  "tasks": [
+    { "id": "fix-parse", "set": "check", "dir": "tasks/fix-parse", "prompt": "Make the tests pass.", "check": ["bun", "test"], "protect": ["test/parse.test.ts"] }
+  ],
+  "harnesses": [
+    { "id": "bare", "model": "my-model", "command": ["my-agent", "--model", "my-model", "{prompt}"], "env": {} },
+    { "id": "with-rules", "model": "my-model", "command": ["my-agent", "--model", "my-model", "--rules", "rules.md", "{prompt}"], "env": {} }
+  ]
+}
+```
+
+- Each run copies `dir` to a new folder, runs the agent there, puts the `protect` files back, then runs `check`. Exit 0 is passed.
+- `lab run plan.json --minutes 60` runs until the time is up or all runs are done. Start it again to continue: finished runs are not repeated.
+- `lab report plan.json` prints the result. Runs are kept in `bugfix-lab.runs.jsonl` next to the plan. Under 20 tasks it gives numbers but no verdict.
+- Changing a task or a harness in the plan starts its runs again. Older runs stay in the file and are left out of the report.
+- Tasks with `"set": "sealed"` are for one final check. They run only with `lab run --sealed`, and their result shows only with `lab report --open-sealed`. Look once, at the end: results you tune against stop being a fair test.
+
+The agent's command runs with your own rights and can read and change anything you can. Use a throwaway machine or a container for a plan you did not write.
+
 ## Settings
 
 What this tells you: which AI check judge is active, your thresholds, what is recorded and sent, and where your trajectory database lives.
