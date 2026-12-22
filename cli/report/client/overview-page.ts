@@ -3,6 +3,7 @@ import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
 import { HeaderMenus } from './header-menus'
 import { MiniRadarSvg } from './mini-radar-svg'
+import { OverviewAnswers } from './overview-answers'
 import { OverviewModel, type OverviewViewData } from './overview-model'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
@@ -21,6 +22,7 @@ export class OverviewPage {
     Dom.clear(host)
 
     host.appendChild(OverviewPage.renderHeadline(view, ctx))
+    host.appendChild(OverviewAnswers.render(ctx))
     host.appendChild(OverviewPage.renderKpis(view))
     host.appendChild(Dom.el('p', { class: 'tm-page-sub', style: 'margin: 0 0 18px;' }, OverviewWords.KPI_HINT))
 

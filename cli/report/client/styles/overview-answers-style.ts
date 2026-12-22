@@ -1,2 +1,15 @@
 /** Owned by the overview-answers page agent (v0.9.3). */
-export const OVERVIEW_ANSWERS_STYLE = ``
+export const OVERVIEW_ANSWERS_STYLE = `
+.tm-answers { margin: 0 0 22px; padding-top: 14px; border-top: 1px solid var(--hairline); max-width: 1080px; }
+.tm-answers-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+.tm-answers-sub { margin: 4px 0 10px; font-size: 13px; color: var(--muted); }
+.tm-answers-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2.6fr) auto; gap: 4px 18px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--hairline); }
+.tm-answers-q { font-size: 13px; color: var(--muted); }
+.tm-answers-a { font-size: 14px; color: var(--ink); }
+.tm-answers-a.first { font-weight: 600; }
+.tm-answers-missing { font-size: 13px; color: var(--muted); }
+.tm-answers-link { font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; white-space: nowrap; }
+.tm-answers-link:hover { text-decoration: underline; }
+.tm-answers-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 720px) { .tm-answers-row { grid-template-columns: 1fr; } }
+`
