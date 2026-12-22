@@ -8,6 +8,10 @@ export const SCORE_STYLE = `
   padding-top: 16px;
   border-top: 1px solid var(--hairline);
 }
+@media (max-width: 900px) {
+  /* three minimum widths plus gaps no longer fit: stack them */
+  .tm-score-layout { grid-template-columns: minmax(0, 1fr); }
+}
 .tm-score-summary,
 .tm-score-centre,
 .tm-score-detail {

@@ -1,7 +1,8 @@
 /** Harness · gaps page styles. */
 export const HARNESS_GAPS_STYLE = `
 .tm-gaps { max-width: 1080px; }
-.tm-gaps-head, .tm-gaps-row { display: grid; grid-template-columns: 280px 150px 230px 170px 110px; gap: 16px; align-items: center; }
+.tm-gaps-head, .tm-gaps-row { display: grid; grid-template-columns: minmax(0, 280px) minmax(0, 150px) minmax(0, 260px) minmax(0, 170px) minmax(0, 110px); gap: 16px; align-items: center; }
+.tm-gaps-row > * { min-width: 0; }
 .tm-gaps-head { padding: 0 0 6px; border-bottom: 1px solid var(--hairline); font-size: 12px; color: var(--muted); }
 .tm-gaps-row { width: 100%; padding: 12px 0; background: transparent; border: 0; border-bottom: 1px solid var(--hairline); font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .tm-gaps-row:hover { background: var(--track); }
@@ -10,10 +11,11 @@ export const HARNESS_GAPS_STYLE = `
 .tm-gaps-part { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .tm-gaps-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
 .tm-gaps-dot.part { background: var(--accent); } .tm-gaps-dot.limit { background: var(--node-outline); }
-.tm-gaps-bar-wrap { display: flex; flex-direction: column; gap: 4px; }
-.tm-gaps-bar { display: block; height: 8px; min-width: 4px; border-radius: 2px; }
+.tm-gaps-bar-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 11ch; align-items: center; gap: 10px; min-width: 0; }
+.tm-gaps-track { position: relative; display: block; height: 8px; min-width: 0; overflow: hidden; border-radius: 2px; }
+.tm-gaps-bar { display: block; height: 100%; min-width: 4px; max-width: 100%; border-radius: 2px; }
 .tm-gaps-bar.lost { background: var(--bad); } .tm-gaps-bar.seen { background: var(--track); } .tm-gaps-bar.limit { background: var(--node-outline); }
-.tm-gaps-count { font: 13px "IBM Plex Mono", ui-monospace, monospace; }
+.tm-gaps-count { font: 13px "IBM Plex Mono", ui-monospace, monospace; white-space: nowrap; text-align: left; overflow: hidden; text-overflow: ellipsis; }
 .tm-gaps-row.limit .tm-gaps-count, .tm-gaps-row.limit .tm-gaps-failure { color: var(--muted); }
 .tm-gaps-proof { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tm-gaps-proof.muted, .tm-gaps-how.muted { font-size: 12px; color: var(--muted); }

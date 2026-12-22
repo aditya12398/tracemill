@@ -60,8 +60,10 @@ export class HarnessGapsPage {
     const detailId = `tm-gaps-detail-${i}`
     const word = W.parts[g.part] ?? g.part
     const barClass = limit ? 'limit' : proven ? 'lost' : 'seen'
+    // the fill sits inside a full-width track that clips it, so a bar can never leave its cell
     const bar = Dom.el('span', { class: 'tm-gaps-bar-wrap' },
-      Dom.el('span', { class: `tm-gaps-bar ${barClass}`, style: `width: ${Math.round((HarnessGapsPage.size(g) / max) * 100)}%` }),
+      Dom.el('span', { class: 'tm-gaps-track', 'aria-hidden': 'true' },
+        Dom.el('span', { class: `tm-gaps-bar ${barClass}`, style: `width: ${Math.min(100, Math.round((HarnessGapsPage.size(g) / max) * 100))}%` })),
       Dom.el('span', { class: 'tm-gaps-count' }, proven ? W.lost(g.tasksLost ?? 0) : W.seenIn(g.tasksHit)))
     const proof = g.basis !== 'observed' && g.runs.length > 0
       ? Dom.el('span', { class: 'tm-gaps-proof' },
