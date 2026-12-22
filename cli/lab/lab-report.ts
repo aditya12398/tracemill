@@ -6,6 +6,7 @@ import type { LabPlan } from './lab-plan'
 import { LabSchedule } from './lab-schedule'
 
 const NO_NUMBERS = 'no numbers yet'
+const NOT_MEASURED = 'not measured'
 
 /** a verdict from fewer tasks would mostly be luck */
 const MIN_TASKS = 20
@@ -38,10 +39,10 @@ export class LabReport {
   private static harnessLine(id: string, suffix: string, runs: RunRecord[], seed: number): string {
     const m = HarnessMeasurer.measure(runs, seed)
     const finished = m.finished === null ? NO_NUMBERS : `finished ${pct(m.finished.mean)} (range ${pct(m.finished.lo)} to ${pct(m.finished.hi)})`
-    const tokens = m.tokensPerFinished === null ? NO_NUMBERS : `tokens per finished task ${Math.round(m.tokensPerFinished)}`
-    const repeat = m.repeatRate === null ? NO_NUMBERS : `repeat rate ${pct(m.repeatRate)}`
-    const consistency = m.consistency === null ? NO_NUMBERS : `consistency ${pct(m.consistency)}`
-    return `${id}${suffix}: ${finished}, ${tokens}, ${repeat}, ${consistency}, broken runs ${m.broken}`
+    const tokens = `tokens per finished task ${m.tokensPerFinished === null ? NOT_MEASURED : Math.round(m.tokensPerFinished)}`
+    const repeat = `repeated mistakes ${m.repeatRate === null ? NOT_MEASURED : pct(m.repeatRate)}`
+    const steady = `tasks passed every time ${m.consistency === null ? NOT_MEASURED : pct(m.consistency)}`
+    return `${id}${suffix}: ${finished}, ${tokens}, ${repeat}, ${steady}, broken runs ${m.broken}`
   }
 
   private static liftLine(base: string, other: string, suffix: string, runs: RunRecord[], seed: number): string {

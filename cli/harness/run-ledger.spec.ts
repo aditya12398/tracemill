@@ -31,11 +31,18 @@ describe('RunLedger', () => {
     expect(await lines(files)).toHaveLength(2)
   })
 
+  test('a run whose tokens were not measured keeps null', async () => {
+    const ledger = new RunLedger(new MemoryFileStore(), '/runs.jsonl')
+    await ledger.append(run({ tokens: null }))
+    expect((await ledger.read()).runs[0].tokens).toBeNull()
+  })
+
   test('a run with an empty id, a negative number, a non-finite number or an unknown set is refused and nothing is written', async () => {
     const files = new MemoryFileStore()
     const ledger = new RunLedger(files, PATH)
     await expect(ledger.append(run({ id: '' }))).rejects.toThrow()
     await expect(ledger.append(run({ tokens: -1 }))).rejects.toThrow()
+    await expect(ledger.append(run({ tokens: undefined as unknown as null }))).rejects.toThrow()
     await expect(ledger.append(run({ durationMs: Number.POSITIVE_INFINITY }))).rejects.toThrow()
     await expect(ledger.append(run({ set: 'train' as 'learn' }))).rejects.toThrow()
     expect(await files.read(PATH)).toBeNull()

@@ -72,7 +72,7 @@ export class LabRunner {
     const base = { v: 1 as const, id, at: this.deps.now(), harnessId: job.harness.id, model: job.harness.model, taskId: job.task.id, set: job.task.set, repeat: job.repeat }
     const broken = (reason: string): RunRecord => {
       this.deps.log(`${id}: broken, ${reason}`)
-      return { ...base, passed: null, tokens: 0, durationMs: 0, mistakes: [], codeSteps: 0, modelSteps: 0 }
+      return { ...base, passed: null, tokens: null, durationMs: 0, mistakes: [], codeSteps: 0, modelSteps: 0 }
     }
     const env = LabRunner.env(job.harness)
     if (job.harness.ready !== undefined) {

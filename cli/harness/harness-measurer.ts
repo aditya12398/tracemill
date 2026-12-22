@@ -4,7 +4,7 @@ import { TaskBootstrap } from './task-bootstrap'
 
 export interface HarnessMeasure {
   finished: Range | null            // per task: share of its counted runs that passed
-  tokensPerFinished: number | null  // tokens of ALL counted runs / passed runs; null when none passed
+  tokensPerFinished: number | null  // tokens of ALL counted runs / passed runs; null when none passed or any run has no token count
   repeatRate: number | null         // of all mistakes, the share whose signature was already seen in an EARLIER run (by `at`, then id) of this list; null when no mistakes
   consistency: number | null        // share of tasks that passed in every counted run, over tasks with 2+ counted runs; null when none
   codeShare: number | null          // codeSteps / (codeSteps + modelSteps); null when 0
@@ -23,7 +23,7 @@ export class HarnessMeasurer {
     }))
 
     const passed = counted.filter((r) => r.passed === true).length
-    const tokens = counted.reduce((sum, r) => sum + r.tokens, 0)
+    const tokens = counted.reduce<number | null>((sum, r) => (sum === null || r.tokens === null ? null : sum + r.tokens), 0)
 
     const ordered = [...counted].sort((a, b) => a.at - b.at || HarnessMeasurer.order(a.id, b.id))
     const seenBefore = new Set<string>()
@@ -45,7 +45,7 @@ export class HarnessMeasurer {
 
     return {
       finished: TaskBootstrap.range(perTask, seed),
-      tokensPerFinished: passed === 0 ? null : tokens / passed,
+      tokensPerFinished: passed === 0 || tokens === null ? null : tokens / passed,
       repeatRate: mistakes === 0 ? null : repeats / mistakes,
       consistency: multi.length === 0 ? null : steady / multi.length,
       codeShare: codeSteps + modelSteps === 0 ? null : codeSteps / (codeSteps + modelSteps),

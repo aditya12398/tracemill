@@ -43,12 +43,16 @@ export class RunLedger {
   private static valid(value: unknown): value is RunRecord {
     if (typeof value !== 'object' || value === null) return false
     const r = value as Record<string, unknown>
-    const numbers = [r.at, r.repeat, r.tokens, r.durationMs, r.codeSteps, r.modelSteps]
+    const numbers = [r.at, r.repeat, r.durationMs, r.codeSteps, r.modelSteps]
     return r.v === 1 && RunLedger.text(r.id) && RunLedger.text(r.harnessId) && RunLedger.text(r.taskId)
       && typeof r.model === 'string' && SETS.includes(r.set as TaskSet)
       && (r.passed === true || r.passed === false || r.passed === null)
       && Array.isArray(r.mistakes) && r.mistakes.every((m) => typeof m === 'string')
-      && numbers.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0)
+      && (r.tokens === null || RunLedger.count(r.tokens)) && numbers.every(RunLedger.count)
+  }
+
+  private static count(n: unknown): boolean {
+    return typeof n === 'number' && Number.isFinite(n) && n >= 0
   }
 
   private static text(value: unknown): boolean {

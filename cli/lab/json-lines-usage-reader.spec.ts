@@ -21,7 +21,18 @@ describe('JsonLinesUsageReader', () => {
     expect(u.mistakes).toEqual(['failed|bash', 'failed|read'])
   })
 
-  test('empty output gives zeros', () => {
-    expect(new JsonLinesUsageReader().read('')).toEqual({ tokens: 0, modelSteps: 0, codeSteps: 0, mistakes: [] })
+  test('the shape Claude prints: the last line has the true total, and a failed result sits inside a message', () => {
+    const stdout = [
+      '{"type":"assistant","message":{"id":"a","usage":{"input_tokens":2,"output_tokens":4},"content":[{"type":"thinking"}]}}',
+      '{"type":"assistant","message":{"id":"a","usage":{"input_tokens":2,"output_tokens":4},"content":[{"type":"tool_use","id":"t1","name":"Bash"}]}}',
+      '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"x"}]}}',
+      '{"type":"assistant","message":{"id":"b","usage":{"input_tokens":2,"output_tokens":4},"content":[{"type":"text"}]}}',
+      '{"type":"result","is_error":false,"usage":{"input_tokens":4,"cache_creation_input_tokens":300,"cache_read_input_tokens":5000,"output_tokens":151}}',
+    ].join('\n')
+    expect(new JsonLinesUsageReader().read(stdout)).toEqual({ tokens: 5455, modelSteps: 2, codeSteps: 0, mistakes: ['failed|Bash'] })
+  })
+
+  test('output that names no usage is not measured, never 0', () => {
+    expect(new JsonLinesUsageReader().read('')).toEqual({ tokens: null, modelSteps: 0, codeSteps: 0, mistakes: [] })
   })
 })

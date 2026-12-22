@@ -20,6 +20,10 @@ describe('HarnessMeasurer.measure', () => {
     expect(m.tokensPerFinished).toBe(40)
   })
 
+  test('one run without a token count makes the total unknown, not smaller', () => {
+    expect(HarnessMeasurer.measure([run({ id: 'a', taskId: 't1', tokens: 10 }), run({ id: 'b', taskId: 't2', tokens: null })]).tokensPerFinished).toBeNull()
+  })
+
   test('no run passed gives null for tokensPerFinished, not 0 or Infinity', () => {
     const m = HarnessMeasurer.measure([run({ passed: false }), run({ id: 'x', passed: false })])
     expect(m.tokensPerFinished).toBeNull()
