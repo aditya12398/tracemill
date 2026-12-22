@@ -7,6 +7,7 @@ import type { FileStepTime } from './baselines/baseline-store'
 import type {
   BaselineMeasure, BaselineSet, EvidenceLink, FileBaseline, FileEvidence, FirstStep, TaskBaseline, TypeBaseline,
 } from './baselines/baseline-types'
+import { ClosingDatabase } from './closing-database'
 import { ForwardMigrator } from './forward-migrator'
 import { SessionTaskSql } from './session-task-sql'
 import { SignalColumns } from './signal-columns'
@@ -65,7 +66,7 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
       }
       mkdirSync(dirname(path), { recursive: true, mode: DIR_MODE })
       if (!existsSync(path)) closeSync(openSync(path, 'a', FILE_MODE))
-      this.db = new Database(path, { create: true })
+      this.db = new ClosingDatabase(path, { create: true })
       // migrate before switching to WAL: a newer database must stay byte-for-byte unchanged
       new ForwardMigrator().migrate(this.db)
       this.attach(this.db)
