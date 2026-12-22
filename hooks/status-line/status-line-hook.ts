@@ -1,4 +1,4 @@
-import { FrictionTail } from './friction-tail'
+import { FrictionCount } from './friction-count'
 import { HotspotRankCache } from './hotspot-rank-cache'
 import { StatusLineModel } from './status-line-model'
 import type { StatusLineHost } from './status-line-host'
@@ -8,12 +8,12 @@ const BUDGET_MS = 50
 /** adds the friction count and the hotspot rank of the current file to the status line; never throws, never waits long */
 export class StatusLineHook {
   private lastFile: string | null = null
-  private readonly tail: FrictionTail
+  private readonly tail: FrictionCount
 
   constructor(private readonly host: StatusLineHost) {
     const folder = (): string => host.caseFolder()
     const session = (): string => host.sessionId()
-    this.tail = new FrictionTail(host, () => (folder() === '' || session() === '' ? '' : `${this.home}/.claude/pipeline/events/${folder()}/${session()}.jsonl`))
+    this.tail = new FrictionCount(host, () => (folder() === '' || session() === '' ? '' : `${this.home}/.claude/pipeline/events/${folder()}/${session()}`))
   }
 
   private home = ''

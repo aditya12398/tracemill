@@ -25,7 +25,9 @@ One event per step, appended to `~/.claude/pipeline/events/<project>/<session>.j
 - tool name and the first word of a shell command (`pytest`, `git`)
 - file paths, at most 10 per event
 - outcome, token counts, cache hits, response delay, duration and timestamp
+- for a failed step, one word for the reason from a fixed list (for example `file_not_read`), never the error text
 - agent type, model and task name
+- for a guard you switched on, which rule fired, on which tool and whether the step then worked, in `~/.claude/pipeline/guards/`
 - stage moves, commits, decisions, interruptions and context losses
 - permission prompts and answers, hook decisions and MCP call names
 - names of the slash commands and skills used
@@ -107,7 +109,7 @@ Groups of sessions and the theme choice you save in the report are kept in your 
 
 ## Where it lives
 
-Everything lives in `~/.claude/pipeline/`, outside your repositories. Old event logs rotate at 50 MB, keeping five. Logs, `trajectories.db`, `errors.log`, pages and reports are mode 0600 (readable by your user account only on Linux and macOS).
+Everything lives in `~/.claude/pipeline/`, outside your repositories. A session's log goes on in a new file (`<session>.part2.jsonl`) at 3.5 MB; logs written by an import rotate at 50 MB, keeping five. Logs, `trajectories.db`, `errors.log`, pages and reports are mode 0600 (readable by your user account only on Linux and macOS).
 
 The event log is append-only for the agent: Tracemill refuses agent edits, writes and deletes there. This does not stop you from editing your own files.
 

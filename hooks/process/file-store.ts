@@ -3,6 +3,8 @@ export interface FileStore {
   readFrom(path: string, byteOffset: number): Promise<string | null>
   append(path: string, text: string): Promise<void>
   write(path: string, text: string): Promise<void>
+  /** for a file that is the user's own: keeps its mode and a link to it, and never leaves it half written */
+  replace?(path: string, text: string): Promise<void>
   size(path: string): Promise<number>
   list(dir: string): Promise<string[]>
   rename(from: string, to: string): Promise<void>

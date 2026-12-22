@@ -12,6 +12,8 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - **Quiet commits count.** `git commit -q` prints nothing, and Tracemill only looked for git's printed line, so it missed nearly every commit made that way. It now records them. It leaves out commits that git refused or that may never have run.
 - `recover commits` finds the commits older versions missed, from the transcripts on your disk. It shows them first, leaves out commits from work that was never logged, and backs up your logs before it adds any with `--apply`.
 - Stored tasks are written again once when the rules that sort them change, and when a session grew in an import that did not write tasks (`ingest`, `hotspots`).
+- `apply` and `judge` marking now take the answer you type. Before, every answer was read as none and nothing was written.
+- `undo` lists the rule lines and guards you installed, and `undo <id>` takes one back. If nothing else changed since, the file is byte for byte what it was.
 
 ## 0.9.0-beta.2
 

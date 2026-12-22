@@ -3,9 +3,13 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { LogGuard } from './log-guard'
 import { ManifestStage } from './manifest-stage'
+import { ModFileStore } from './mod-file-store'
 import { HookRecorder, type RecorderHost } from './process-recorder'
 import { ConfigLoader } from './process/config'
 import { JudgeConsent } from './judge-consent'
+import { GuardFile } from './process/guard/guard-file'
+import { GuardRecorder } from './process/guard/guard-recorder'
+import { LiveGuards, type LiveDecision } from './process/guard/live-guards'
 import { REPLY_SCHEMA, StageSetup } from './stage-setup'
 import { StatusLineHook } from './status-line/status-line-hook'
 import { TracemillCommand } from './tracemill-command'
@@ -21,6 +25,10 @@ const live: Live = { stage: new ManifestStage(), folder: '', cwd: '' }
 const recorder = new HookRecorder()
 // the status line's extra text; null until a session has started
 let statusLine: StatusLineHook | null = null
+// whether this session has found the project it belongs to
+let placed = false
+// the rules the user switched on for this project; null, and free, when there are none
+let guards: { rules: LiveGuards; record: GuardRecorder } | null = null
 
 function hostOf($: EngineInterface): RecorderHost {
   return {
@@ -75,6 +83,19 @@ async function refresh($: EngineInterface): Promise<void> {
 /** The folder this session's work is filed under: recording and both viewer builds must use the same one. */
 const projectFolder = (): string => live.folder || live.cwd
 const nameOf = (folder: string): string => folder.replace(/\/+$/, '').split('/').pop() ?? ''
+
+/** Loads the rules the user switched on for this project (`guards <case> --watch <id>`); a change counts from the next session. */
+async function loadGuards($: EngineInterface): Promise<void> {
+  guards = null
+  const name = nameOf(projectFolder())
+  const home = (await $.env.get('HOME')) ?? ''
+  if (name === '' || home === '') return
+  const dir = `${home}/.claude/pipeline`
+  const rules = new LiveGuards(GuardFile.parse(await readText($, GuardFile.path(dir, name))))
+  if (!rules.active) return
+  const session = ((await $.session.info()).transcriptPath.split('/').pop() ?? '').replace(/\.jsonl$/, '')
+  guards = { rules, record: new GuardRecorder(new ModFileStore(hostOf($).fs), dir, name, session) }
+}
 
 /** Files the session under a folder that has a manifest. */
 async function open($: EngineInterface, path: string): Promise<boolean> {
@@ -195,7 +216,9 @@ export const register: Register = on => {
     }
     // this session's own choice (kept across reloads), else the folder it runs in
     const mine = await read($, chosen)
-    if (!(mine && (await open($, mine)))) await open($, e.cwd)
+    placed = (mine !== '' && (await open($, mine))) || (await open($, e.cwd))
+    // once per session: looking at another project's manifest must not change the rules, or forget what was read
+    await quietly(() => loadGuards($))
     // after the project is chosen, so the build names the same folder as the log
     void quietly(() => autoBuild($, true))
     void quietly(() => refreshRankCache($))
@@ -225,8 +248,11 @@ export const register: Register = on => {
 
   on('tool.check', async ($, e, next) => {
     const verdict = await next(e)
-    await quietly(async () => recorder.onToolCheck(await $.clock.now(), e, verdict))
-    return verdict
+    // the time is kept only for a question or a refusal
+    await quietly(async () => recorder.onToolCheck(verdict.decision === 'allow' ? 0 : await $.clock.now(), e, verdict))
+    // a rule only ever tightens: a refusal or a question that already stands is left as it is
+    const ask = guards?.rules.takeAsk(e.tool_use_id) ?? null
+    return ask !== null && verdict.decision === 'allow' ? { decision: 'ask', reason: ask } : verdict
   })
 
   on('tool.run', async ($, e, next) => {
@@ -253,15 +279,45 @@ export const register: Register = on => {
       await quietly(async () => recorder.onToolCall(await $.clock.now(), e, refusal))
       return refusal
     }
+    const loop = 'agentId' in e && typeof e.agentId === 'string' ? e.agentId : 'main'
+    const callInput = 'input' in e ? e.input : e
+    let decision: LiveDecision | null = null
+    // a rule that fails must allow the call
+    await quietly(() => { decision = guards?.rules.before(e.tool, callInput, loop, e.tool_use_id) ?? null })
+    const said = decision as LiveDecision | null
+    if (said !== null && said.deny !== null) {
+      const refusal = { deny: said.deny }
+      await quietly(async () => recorder.onToolCall(await $.clock.now(), e, refusal))
+      await quietly(async () => guards?.record.add(await $.clock.now(), e.tool, said.fired, null))
+      return refusal
+    }
     const ran = await next(e)
-    await quietly(async () => recorder.onToolCall(await $.clock.now(), e, ran))
+    // only a refusal is recorded here, and asking the host for the time costs something on every call
+    if (typeof ran.deny === 'string') await quietly(async () => recorder.onToolCall(await $.clock.now(), e, ran))
+    if (said !== null) {
+      await quietly(async () => {
+        const refused = typeof ran.deny === 'string'
+        guards?.rules.takeAsk(e.tool_use_id)
+        const unknown = refused || (ran.isError === true && LiveGuards.declined(ran.text ?? ''))
+        if (!unknown) guards?.rules.after(e.tool, callInput, loop, ran.isError !== true)
+        if (said.fired.length > 0) await guards?.record.add(await $.clock.now(), e.tool, said.fired, unknown ? null : ran.isError !== true)
+      })
+    }
     const path = 'file_path' in e && typeof e.file_path === 'string' ? e.file_path : ''
     if (path) statusLine?.onFile(path)
     if (path.endsWith('/PROJECT_MANIFEST.md')) {
       const dir = path.slice(0, -'/PROJECT_MANIFEST.md'.length)
       // the home folder is not a project
-      if (dir !== (await $.env.get('HOME'))) await open($, dir)
+      if (dir !== (await $.env.get('HOME'))) {
+        const opened = await open($, dir)
+        // started above its project: the first one opened is where its steps are filed, so its rules apply
+        if (opened && !placed) {
+          placed = true
+          if (guards === null) await quietly(() => loadGuards($))
+        }
+      }
     }
+    if (said !== null && said.hints.length > 0 && typeof ran.deny !== 'string') return { ...ran, context: [...(ran.context ?? []), ...said.hints] }
     return ran
   })
 

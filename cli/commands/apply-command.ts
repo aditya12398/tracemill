@@ -1,5 +1,6 @@
 import type { ProcessConfig } from '../../hooks/process/config'
 import { AppliedFile } from '../applied-file'
+import { InstallLog } from '../installs/install-log'
 import { ProposalWriter } from '../proposal-writer'
 import { CaseAnalysis } from './case-analysis'
 import { CaseData } from './case-data'
@@ -38,12 +39,13 @@ export class ApplyCommand {
       env.out('nothing written')
       return 1
     }
-    const result = await new ProposalWriter(env.files).apply(proposal, text, answer)
+    const result = await new ProposalWriter(env.files, new InstallLog(env.files, env.pipelineDir, env.now)).apply(proposal, text, answer)
     if (!result.ok) {
       env.out(`nothing written: ${result.message}`)
       return 1
     }
     env.out(result.message)
+    env.out(`Take it back with: undo ${proposal.id}`)
     await AppliedFile.record(env, { id: proposal.id, text, target: proposal.target, kinds: proposal.kinds, ts: env.now() })
     return 0
   }

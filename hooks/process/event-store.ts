@@ -9,6 +9,8 @@ export interface StoreOptions {
   root: string
   config: ProcessConfig
   warn: (message: string) => void
+  /** the most one file may hold, where the host refuses larger ones; the log goes on in `<session>.part2.jsonl` */
+  partBytes?: number
 }
 
 const GZ_SUFFIX = '.jsonl.gz'
@@ -23,6 +25,7 @@ export class EventStore {
     if (events.length === 0) return
     try {
       const dir = this.dir(caseName)
+      if (this.o.partBytes !== undefined && !backfill) return await this.appendParts(dir, sessionId, events, this.o.partBytes)
       const name = backfill ? 'backfill.jsonl' : 'jsonl'
       const path = `${dir}/${sessionId}.${name}`
       const text = events.map((e) => EventLine.serialize(e, this.o.config.intentMax)).join('\n') + '\n'
@@ -33,6 +36,26 @@ export class EventStore {
     } catch (e) {
       this.fail(e)
     }
+  }
+
+  private async appendParts(dir: string, session: string, events: ProcessEvent[], limit: number): Promise<void> {
+    let part = 1
+    let path = `${dir}/${session}.jsonl`
+    let size = await this.o.files.size(path)
+    let text = ''
+    for (const e of events) {
+      const line = `${EventLine.serialize(e, this.o.config.intentMax)}\n`
+      const bytes = EventLine.bytes(line)
+      while (size > 0 && size + bytes > limit) {
+        if (text !== '') await this.o.files.append(path, text)
+        text = ''
+        path = `${dir}/${session}.part${++part}.jsonl`
+        size = await this.o.files.size(path)
+      }
+      text += line
+      size += bytes
+    }
+    if (text !== '') await this.o.files.append(path, text)
   }
 
   async readCase(caseName: string): Promise<ProcessEvent[]> {

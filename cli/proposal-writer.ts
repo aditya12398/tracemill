@@ -3,6 +3,8 @@ import { join } from 'node:path'
 
 import type { Proposal } from '../hooks/process/analysis/proposals'
 import type { FileStore } from '../hooks/process/file-store'
+import type { InstallLog } from './installs/install-log'
+import { Undoer } from './installs/undoer'
 
 export interface WriteResult { ok: boolean; message: string }
 
@@ -14,7 +16,7 @@ const TARGETS = ['~/.claude/CLAUDE.md', '~/.claude/skills/softdev/SKILL.md']
 export class ProposalWriter {
   private readonly files: FileStore
 
-  constructor(files: FileStore) {
+  constructor(files: FileStore, private readonly log?: InstallLog) {
     this.files = files
   }
 
@@ -28,7 +30,11 @@ export class ProposalWriter {
     if (current === null) return ProposalWriter.refuse('target missing')
     const newline = current !== '' && !current.endsWith('\n') ? '\n' : ''
     const heading = ProposalWriter.hasHeading(current) ? '' : `\n${HEADING}\n`
-    await this.files.append(path, `${newline}${heading}\n- ${approvedText}\n`)
+    const bullet = `- ${approvedText}`
+    const added = `${newline}${heading}\n${bullet}\n`
+    const write = (): Promise<void> => this.files.append(path, added)
+    if (this.log === undefined) await write()
+    else await this.log.around({ kind: 'text', id: p.id, path, added, bullet, heading: HEADING, before: Undoer.hash(current), twin: current.split(/\r?\n/).includes(bullet) }, write)
     return { ok: true, message: `applied to ${p.target}` }
   }
 

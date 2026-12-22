@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { DEFAULT_CONFIG } from './config'
-import type { ReadEvent } from './event'
+import { EventLine, type ProcessEvent, type ReadEvent } from './event'
 import { TranscriptFixture } from './fixtures/transcript-fixture'
 import { PromptTagger } from './prompt-tagger'
 import { CallNotes } from './signals/call-notes'
@@ -171,4 +171,20 @@ test('notes add permission to a call; the session start takes the branch', () =>
   const events = run(text, { notes, emitStart: true })
   expect(events.find((e) => e.event_type === 'session_start')?.git_branch).toBe('main')
   expect(events.find((e) => e.id === 's1:t1')?.permission).toEqual({ by: 'mode', answer: 'allow', delay_ms: 4000 })
+})
+
+test('error kind: a failed Edit gives file_not_read, a success gives none, and the error text never reaches the line', () => {
+  const text = new TranscriptFixture()
+    .assistant({ msgId: 'm1', ts: at(0), tools: [{ id: 't1', name: 'Edit', input: { file_path: '/home/u/a.ts' } }, { id: 't2', name: 'Edit', input: { file_path: '/home/u/b.ts' } }] })
+    .toolResult({ id: 't1', ts: at(1), content: 'File has not been read yet. PLANTED-ZX9 sk-abcdefghijklmnopqrstuvwxyz123456 /home/u/secretvault', isError: true })
+    .toolResult({ id: 't2', ts: at(1), content: 'ok' })
+    .toString()
+  const events = run(text)
+  const failed = events.find((e) => e.id === 's1:t1')!
+  expect(failed.error_kind).toBe('file_not_read')
+  expect(events.find((e) => e.id === 's1:t2')?.error_kind).toBeUndefined()
+  const line = EventLine.serialize({ ...failed, v: 1, run_id: 'r', task_id: '', case: '', stage: '', source: 'live', approximate: false } as ProcessEvent)
+  expect(line).not.toContain('PLANTED-ZX9')
+  expect(line).not.toContain('secretvault')
+  expect(line).not.toContain('abcdefghijklmnopqrstuvwxyz123456')
 })

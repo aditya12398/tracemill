@@ -1,3 +1,4 @@
+import { ERROR_KINDS, type ErrorKind } from './error-kind'
 import { Harness } from './harness'
 import { Redactor } from './redactor'
 import { RequestWord } from './request-word'
@@ -44,6 +45,7 @@ export interface ProcessEvent {
   permission?: Permission          // on a tool_call whose permission was asked
   hook_decision?: HookDecision     // on a tool_call whose verdict a hook decided
   mcp_server?: string              // on a tool_call whose raw_tool is mcp__<server>__<tool>
+  error_kind?: ErrorKind           // on a failed tool_call: why it failed, one word; never the error text
   cache_hit?: boolean              // on the event that carries a message's tokens: cache_read > 0
   response_delay_ms?: number       // on user_prompt: ms since the model's last line
   interrupted?: true               // on user_prompt: the user interrupted the turn before this prompt
@@ -63,7 +65,7 @@ const PATHS_SHRUNK = 3
 const INTENT_SHRUNK = 80
 const OPTIONS_SHRUNK = 4
 const SKIPPED_PREFIX = new Set(['sudo', 'env', 'time'])
-const SIGNAL_KEYS = ['permission', 'hook_decision', 'mcp_server', 'cache_hit', 'response_delay_ms', 'interrupted', 'request_word', 'git_branch', 'test_report', 'thinking_chars', 'thinking'] as const
+const SIGNAL_KEYS = ['permission', 'hook_decision', 'mcp_server', 'error_kind', 'cache_hit', 'response_delay_ms', 'interrupted', 'request_word', 'git_branch', 'test_report', 'thinking_chars', 'thinking'] as const
 const NAME_MAX = 100
 
 export class EventLine {
@@ -109,6 +111,7 @@ export class EventLine {
       out.hook_decision = { hook: parts(h.hook), decision: h.decision, ...(str(h.reason) ? { reason: EventLine.cut(h.reason, intentMax) } : {}) }
     }
     if (str(o.mcp_server)) out.mcp_server = parts(o.mcp_server)
+    if (ERROR_KINDS.includes(o.error_kind as ErrorKind)) out.error_kind = o.error_kind as ErrorKind
     if (typeof o.cache_hit === 'boolean') out.cache_hit = o.cache_hit
     if (nat(o.response_delay_ms)) out.response_delay_ms = o.response_delay_ms
     if (o.interrupted === true) out.interrupted = true

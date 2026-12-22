@@ -229,7 +229,7 @@ Three rules are built in: test before commit, read a file before editing it, and
 
 While you work, a notice appears when a step fails twice running or keeps going round. Only you see it: nothing is sent to the model, so it costs 0 tokens. Set `"warnings": false` to turn it off.
 
-The **Guards** section lists planned live checks (experimental, wave 2). Each starts in Warn mode, and only a rule proven on your logs can Block.
+The **Guards** section lists planned live checks. The ones that work today are in [Guards](#guards-rules-tried-on-past-sessions), from the terminal.
 
 ## Compare
 
@@ -270,6 +270,32 @@ bun cli/main.ts view <case> --compare <case2>
 What this tells you: where calls, tokens and time went across the chosen sessions.
 
 View one breakdown at a time: **By activity**, **By stage**, **By agent type**, or **By model**, ordered longest first. In **By model**, events without a recorded model name are hidden when a named model exists (with a count note below the table), or labelled **Not recorded** when they have real time/output or no model names were recorded.
+
+## Gaps: repeated mistakes and repeated work
+
+`gaps <case>` reads the logs you already have and lists three things: mistakes that came back in several tasks, sequences of steps you repeat, and steps that show up more with failed tasks than with finished ones. It uses no model. The last list shows what happens together, not what causes it. The contrast needs at least 10 failed and 10 finished tasks. `--json` prints everything.
+
+A failed step is named by its one-word reason where the logs have it (for example "the file was not read first"), and the likely gap is named to match.
+
+## Guards: rules tried on past sessions
+
+`guards <case>` proposes a few guard rules from the mistakes in your logs, such as reading a file before editing it. Each one is tried on your past sessions first: how often it would have stepped in on a step that then failed, and how often on a step that worked. For a habit, such as running tests before a commit, it says how often it would have asked, and leaves the choice to you.
+
+Every rule is off until you switch it on, and a change counts from the next session:
+
+- `guards <case> --watch <id>` counts what the rule would have done in real sessions and changes nothing.
+- `guards <case> --on <id>` lets it act: a refusal with the reason, a question to you, or a hint after the step. A rule that refuses steps can only be switched on when its past or watched numbers earned it.
+- `guards <case> --off <id>` stops it. Its record is kept.
+
+A question needs someone to answer it: with nobody at the screen, the step does not run. If a rule breaks, the step goes through.
+
+After a resume or a reload the rules start with an empty memory, so a file may have to be read once more. A command inside `bash -c "..."` is not seen. Past sessions are read from logs that hold only the first command of a chain, while a live rule sees every part, so the two counts can differ.
+
+`undo` lists every rule line and guard you installed, and `undo <id>` takes the latest one of that name back. If nothing else changed since, the file is byte for byte what it was; if you edited it, only that change goes and the rest stays. The list is in `~/.claude/pipeline/installs.jsonl`.
+
+When it is not certain what is yours and what is ours (the same line was there before, a file or the list was edited by hand or damaged), it changes nothing and says why. Rules installed before this list existed are taken out by hand.
+
+Rules are kept in `~/.claude/pipeline/guards/<case>.json`, which the agent could also edit: they help it work, they are not a security barrier. `--json` prints the rules and their numbers.
 
 ## Settings
 

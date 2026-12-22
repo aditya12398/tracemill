@@ -4,6 +4,7 @@ import type { FileStore } from '../../hooks/process/file-store'
 
 const BACKFILL = '.backfill.jsonl'
 const LIVE = '.jsonl'
+const PART = /\.part\d+$/
 const SEGMENT = /^(.*)\.\d+\.jsonl\.gz$/s
 
 export class SessionEventReader {
@@ -31,7 +32,7 @@ export class SessionEventReader {
 
   static sessionOf(fileName: string): string | null {
     if (fileName.endsWith(BACKFILL)) return SessionEventReader.nonEmpty(fileName.slice(0, -BACKFILL.length))
-    if (fileName.endsWith(LIVE)) return SessionEventReader.nonEmpty(fileName.slice(0, -LIVE.length))
+    if (fileName.endsWith(LIVE)) return SessionEventReader.nonEmpty(fileName.slice(0, -LIVE.length).replace(PART, ''))
     const segment = SEGMENT.exec(fileName)
     return segment ? SessionEventReader.nonEmpty(segment[1]!) : null
   }

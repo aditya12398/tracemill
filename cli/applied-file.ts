@@ -16,6 +16,14 @@ export class AppliedFile {
     return true
   }
 
+  /** after an undo: the entry goes, or names the earlier text that still stands */
+  static async undone(env: CliEnv, id: string, still: { text: string; ts: number } | null): Promise<void> {
+    const have = await AppliedFile.load(env)
+    if (have === null || !have.some((r) => r.id === id)) return
+    const next = have.flatMap((r) => (r.id !== id ? [r] : still === null ? [] : [{ ...r, ...still }]))
+    await env.files.write(AppliedFile.path(env), `${JSON.stringify(next, null, 2)}\n`)
+  }
+
   private static async load(env: CliEnv): Promise<AppliedRule[] | null> {
     const rules = RuleEffect.parse(await env.files.read(AppliedFile.path(env)))
     if (rules === null) env.err('proposals-applied.json is not valid JSON: left as it is')

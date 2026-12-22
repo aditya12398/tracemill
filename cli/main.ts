@@ -10,6 +10,8 @@ import { DemoCommand } from './demo/demo-command'
 import { CompareCommand } from './commands/compare-command'
 import { ExportCommand } from './commands/export-command'
 import { FlagsCommand } from './commands/flags-command'
+import { GapsCommand } from './commands/gaps-command'
+import { GuardsCommand } from './commands/guards-command'
 import { ImportCommand } from './commands/import-command'
 import { ImportAgyCommand } from './commands/import-agy-command'
 import { ImportRecentCommand } from './commands/import-recent-command'
@@ -22,6 +24,7 @@ import { RestoreCommand } from './commands/restore-command'
 import { RecoverCommand } from './commands/recover-command'
 import { SamplesCommand } from './commands/samples-command'
 import { ProposalsCommand } from './commands/proposals-command'
+import { UndoCommand } from './commands/undo-command'
 import { ViewCommand } from './commands/view-command'
 import { spawn } from 'node:child_process'
 import { ReportJudge } from './judge/report-judge'
@@ -48,6 +51,8 @@ const USAGE = [
   '  bun cli/main.ts report [<case>] [--root <eventsRoot>] [--db <path>] [--out <file>] [--demo]',
   '  bun cli/main.ts demo [--out <file>]',
   '  bun cli/main.ts flags <case> [--root <eventsRoot>]',
+  '  bun cli/main.ts gaps <case> [--root <eventsRoot>] [--json]',
+  '  bun cli/main.ts guards <case> [--watch <id> | --on <id> | --off <id>] [--root <eventsRoot>] [--json]',
   '  bun cli/main.ts proposals <case> [--root <eventsRoot>]',
   '  bun cli/main.ts proposals applied <id> --on <date> [--case <case>]',
   '  bun cli/main.ts import <file> --case <name> [--root <eventsRoot>]',
@@ -57,6 +62,7 @@ const USAGE = [
   '  bun cli/main.ts compare <caseA> <caseB> [--root <eventsRoot>]',
   '  bun cli/main.ts compare <case> --by harness|model|branch|run [--sides a,b] [--only dim=value] [--format md|csv|json] [--root <eventsRoot>]',
   '  bun cli/main.ts apply <proposal id> --text "<text>" [--case <case>] [--root <eventsRoot>]',
+  '  bun cli/main.ts undo [<id>] [--case <case>]',
   '  bun cli/main.ts migrate [--root <eventsRoot>]',
   '  bun cli/main.ts restore [--logs <backupDir>] [--force] [--root <eventsRoot>]',
   '  bun cli/main.ts recover commits [<case>] [--apply] [--root <eventsRoot>]',
@@ -145,8 +151,9 @@ function readStdinLine(): Promise<string | null> {
   return new Promise((resolve) => {
     const rl = createInterface({ input: process.stdin })
     rl.once('line', (line) => {
-      rl.close()
+      // first: closing answers null at once
       resolve(line)
+      rl.close()
     })
     rl.once('close', () => resolve(null))
   })
@@ -189,12 +196,15 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'report') return ReportCommand.run(rest, viewerEnv(rest))
   if (command === 'demo') return DemoCommand.run(rest, viewerEnv(rest))
   if (command === 'flags') return FlagsCommand.run(rest, viewerEnv(rest))
+  if (command === 'gaps') return GapsCommand.run(rest, viewerEnv(rest))
+  if (command === 'guards') return GuardsCommand.run(rest, viewerEnv(rest))
   if (command === 'proposals') return ProposalsCommand.run(rest, viewerEnv(rest))
   if (command === 'compare') return CompareCommand.run(rest, viewerEnv(rest))
   if (command === 'import') return ImportCommand.run(rest, viewerEnv(rest))
   if (command === 'import-agy') return ImportAgyCommand.run(rest, viewerEnv(rest))
   if (command === 'export') return ExportCommand.run(rest, viewerEnv(rest))
   if (command === 'apply') return ApplyCommand.run(rest, viewerEnv(rest))
+  if (command === 'undo') return UndoCommand.run(rest, viewerEnv(rest))
   if (command === 'statuscache') return StatusCacheCommand.run(rest, viewerEnv(rest))
   if (command === 'baselines') return BaselinesCommand.run(rest, viewerEnv(rest))
   if (command === 'judge') return JudgeCommand.run(rest, viewerEnv(rest))
