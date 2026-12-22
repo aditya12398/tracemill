@@ -77,5 +77,6 @@ describe('Harness frame and routes', () => {
     const s = HarnessSample.data()
     for (const f of s.fixes) if (f.status === 'removed') expect(f.undoCommand).toBe(null)
     for (const gap of s.gaps) if (gap.basis === 'observed') expect(gap.tasksLost).toBe(null)
+    for (const gap of s.gaps) if (gap.tasksLost !== null) expect(gap.tasksLost).toBeLessThanOrEqual(gap.tasksHit)
   })
 })

@@ -18,9 +18,9 @@ export class HarnessSample {
       rounds: HarnessSample.rounds(),
       fixes: HarnessSample.fixes(),
       gaps: [
-        { id: 'g1', failure: 'Edit left a file that does not parse', part: 'guard', basis: 'replay', occurrences: 14, tasksHit: 9, tasksLost: 14, tokensSpent: 182_000, runs: ['r2-t3', 'r2-t5', 'r2-t8', 'r3-t1', 'r3-t4', 'r3-t9', 'r3-t11', 'r4-t2', 'r4-t6'] },
-        { id: 'g2', failure: 'Ran the whole test suite for one change', part: 'tool', basis: 'replay', occurrences: 31, tasksHit: 9, tasksLost: 9, tokensSpent: 96_000, runs: ['r3-t2', 'r3-t6', 'r4-t1', 'r4-t3', 'r4-t7', 'r5-t2', 'r5-t8', 'r5-t10'] },
-        { id: 'g3', failure: 'Edited the wrong file after a handoff', part: 'context', basis: 'switch-off', occurrences: 8, tasksHit: 6, tasksLost: 6, tokensSpent: 41_000, runs: ['r5-t1', 'r5-t4', 'r6-t3', 'r6-t5', 'r6-t9', 'r7-t2'] },
+        { id: 'g1', failure: 'Edit left a file that does not parse', part: 'guard', basis: 'replay', occurrences: 21, tasksHit: 16, tasksLost: 14, tokensSpent: 182_000, runs: ['r2-t3', 'r2-t5', 'r2-t8', 'r3-t1', 'r3-t4', 'r3-t9', 'r3-t11', 'r4-t2', 'r4-t6'] },
+        { id: 'g2', failure: 'Ran the whole test suite for one change', part: 'tool', basis: 'replay', occurrences: 31, tasksHit: 12, tasksLost: 9, tokensSpent: 96_000, runs: ['r3-t2', 'r3-t6', 'r4-t1', 'r4-t3', 'r4-t7', 'r5-t2', 'r5-t8', 'r5-t10'] },
+        { id: 'g3', failure: 'Edited the wrong file after a handoff', part: 'context', basis: 'switch-off', occurrences: 8, tasksHit: 7, tasksLost: 6, tokensSpent: 41_000, runs: ['r5-t1', 'r5-t4', 'r6-t3', 'r6-t5', 'r6-t9', 'r7-t2'] },
         { id: 'g4', failure: 'Did not read the file before editing', part: 'check', basis: 'observed', occurrences: 19, tasksHit: 11, tasksLost: null, tokensSpent: null, runs: [] },
         { id: 'g5', failure: 'Could not follow a 400-line plan', part: 'model-limit', basis: 'replay', occurrences: 4, tasksHit: 4, tasksLost: 4, tokensSpent: 63_000, runs: ['r8-t4', 'r8-t7', 'r9-t2', 'r9-t11'] },
       ],
