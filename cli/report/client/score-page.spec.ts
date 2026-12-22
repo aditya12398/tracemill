@@ -345,4 +345,11 @@ describe('ScorePage', () => {
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
     expect(root.textContent).toContain(hostile)
   })
+
+  test('each area row carries data-axis-select, the hook the screenshot tool clicks', () => {
+    const root = renderAt('#score')
+    const hooks = all(root, (n) => n.attributes['data-axis-select'] !== undefined).map((n) => n.attributes['data-axis-select'])
+    expect(hooks).toContain('focus')
+    expect(hooks).toHaveLength(6)
+  })
 })

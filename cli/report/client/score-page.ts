@@ -301,6 +301,7 @@ export class ScorePage {
       const delta = ScorePage.deltaFor(value, usual)
       col.appendChild(MeterRow.render({
         label: AXIS_LABELS[axis],
+        key: axis,
         value,
         missing: unmeasured ? `${W.notMeasured}: ${SuccessEvidence.reason(ax, evidence, W.successNoEvidence)}` : ScorePage.missingText(axis, ax),
         usual,

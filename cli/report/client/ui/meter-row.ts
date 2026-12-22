@@ -16,6 +16,8 @@ export interface MeterRowInput {
   delta?: string
   deltaTone?: 'good' | 'bad' | ''
   onSelect?: () => void
+  /** stable hook for tests and the screenshot tool: renders as data-axis-select */
+  key?: string
 }
 
 /** A single horizontal meter on a 0-100 track, with optional bands and a usual tick. */
@@ -27,6 +29,7 @@ export class MeterRow {
     const row = Dom.el(input.onSelect ? 'button' : 'div', {
       class: input.selected ? 'tm-meter-row selected' : 'tm-meter-row',
       ...(input.onSelect ? { type: 'button', 'aria-pressed': input.selected ? 'true' : 'false' } : {}),
+      ...(input.key ? { 'data-axis-select': input.key } : {}),
     })
     const name = Dom.el('span', { class: 'tm-meter-name' }, input.label)
     const head = Dom.el('span', { class: 'tm-meter-head' }, name)
