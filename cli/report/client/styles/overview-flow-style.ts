@@ -6,6 +6,7 @@ export const OVERVIEW_FLOW_STYLE = `
 .tm-ofs { margin: 0 0 8px; }
 .tm-ofs-stage { position: relative; }
 .tm-ofs-svg { display: block; width: 100%; height: auto; max-width: 1376px; overflow: visible; }
+.tm-ofs-follows { font: italic 400 11px 'IBM Plex Sans', system-ui, sans-serif; fill: var(--muted); }
 .tm-ofs-band { stroke: var(--bad); stroke-width: 2; fill: none; }
 .tm-ofs-fwd { stroke: var(--asagi); stroke-linecap: round; transition: stroke-dashoffset 0.25s ease-out, opacity 0.2s; }
 .tm-ofs-arc { stroke: var(--bad); stroke-linecap: round; transition: stroke-dashoffset 0.3s ease-out, opacity 0.2s; }

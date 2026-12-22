@@ -128,4 +128,14 @@ describe('OverviewFlowStrip', () => {
     expect(all(root, (n) => n.nodeName === 'marker')).toHaveLength(2)
     for (const a of all(root, (n) => n.nodeName === 'animateMotion')) expect(a.attributes.rotate).toBe('auto')
   })
+
+  test('a step no line reaches says what it usually follows (Commits in the demo)', () => {
+    const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
+    const follows = all(root, (n) => n.attributes['data-role'] === 'follows')
+    for (const f of follows) expect(f.textContent).toMatch(/^usually after /)
+    const reached = new Set(all(root, (n) => n.attributes['data-edge-kind'] === 'forward').map((e) => e.attributes['data-to']))
+    const steps = all(root, (n) => n.attributes.role === 'button')
+    // every step but the first is either reached by a line or carries a follows note
+    expect(follows.length + reached.size).toBeGreaterThanOrEqual(steps.length - 1)
+  })
 })

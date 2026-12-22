@@ -38,6 +38,9 @@ export const OVERVIEW_V1_WORDS = {
   stripTitle: 'What your agent actually does',
   stripSub: 'Each dot is one kind of step, in the order work happens. Bigger means more often. The red arc is where it goes back.',
   stripAria: 'Process strip: the steps the agent takes, with arcs for going back',
+  follows(step: string): string {
+    return `usually after ${step}`
+  },
   stepMeta(count: number, avg: string): string {
     return `${count} · ${avg} each`
   },

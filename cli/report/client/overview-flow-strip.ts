@@ -69,6 +69,13 @@ export class OverviewFlowStrip {
     const index = new Map(placed.map((p, i) => [p.step.id, i]))
     const forward = data.edges.filter((e) => !e.back && (index.get(e.to) ?? -9) - (index.get(e.from) ?? 0) === 1)
     const backs = OverviewFlowStrip.keptBacks(data, index)
+    // a step no drawn line reaches says what it usually follows, so it never looks cut off
+    const after = new Map<string, string>()
+    data.steps.forEach((st, i) => {
+      if (i === 0 || forward.some((e) => e.to === st.id)) return
+      const best = data.edges.filter((e) => !e.back && e.to === st.id).sort((a, b) => b.count - a.count)[0]
+      if (best) after.set(st.id, best.from)
+    })
     const maxCount = Math.max(1, ...data.edges.map((e) => e.count))
     const arcs = OverviewFlowStrip.arcs(backs, placed, index, maxCount)
 
@@ -100,7 +107,7 @@ export class OverviewFlowStrip {
     const tip = Dom.el('span', { class: 'tm-hover-tip tm-ofs-tip', role: 'tooltip', hidden: '' })
     const totalMs = data.steps.reduce((s, st) => s + st.totalMs, 0)
     placed.forEach((p, i) => {
-      const node = OverviewFlowStrip.drawBox(p, tip, totalMs, ctx, top)
+      const node = OverviewFlowStrip.drawBox(p, tip, totalMs, ctx, top, after.get(p.step.id) ?? null)
       // nodes pop in left to right (CSS, off under reduced motion)
       node.setAttribute('style', `--i: ${i}`)
       svg.appendChild(node)
@@ -267,7 +274,7 @@ export class OverviewFlowStrip {
     return { el, length: arc.length, label }
   }
 
-  private static drawBox(p: PlacedStep, tip: HTMLElement, totalMs: number, ctx: PageContext, top = 0): SVGElement {
+  private static drawBox(p: PlacedStep, tip: HTMLElement, totalMs: number, ctx: PageContext, top = 0, follows: string | null = null): SVGElement {
     const s = p.step
     const avg = Format.duration(s.avgMs)
     const sharePct = Math.round((totalMs > 0 ? s.totalMs / totalMs : 0) * 100)
@@ -287,6 +294,11 @@ export class OverviewFlowStrip {
     label.appendChild(document.createTextNode(s.label))
     const meta = Dom.svg('text', { x: String(cx), y: String(CY + 64), 'text-anchor': 'middle', class: 'tm-ofs-meta' })
     meta.appendChild(document.createTextNode(W.stepMeta(s.count, avg)))
+    if (follows !== null) {
+      const f = Dom.svg('text', { x: String(cx), y: String(CY + 80), 'text-anchor': 'middle', class: 'tm-ofs-follows', 'data-role': 'follows' })
+      f.appendChild(document.createTextNode(W.follows(follows)))
+      g.appendChild(f)
+    }
     g.appendChild(label)
     g.appendChild(meta)
 
