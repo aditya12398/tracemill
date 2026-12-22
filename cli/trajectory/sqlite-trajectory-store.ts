@@ -109,7 +109,10 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
     const insert = db.prepare(UPSERT_SQL)
     const insertFile = db.prepare('INSERT OR IGNORE INTO step_file (step_id, path) VALUES (?, ?)')
     const insertContent = db.prepare('INSERT OR IGNORE INTO step_content (step_id, kind, text) VALUES (?, ?, ?)')
+    const stale = db.prepare('DELETE FROM task_rules WHERE session_id = ?')
     db.transaction(() => {
+      // new steps: the stored tasks of these sessions are out of date until they are written again
+      for (const id of new Set(rows.map((r) => r.session_id))) stale.run(id)
       for (const row of rows) {
         const values = { ...row, ...SignalColumns.valuesOf(row) } as Record<string, unknown>
         insert.run(Object.fromEntries(STEP_COLUMNS.map((c) => [`@${c}`, values[c]])) as Record<string, string | number>)

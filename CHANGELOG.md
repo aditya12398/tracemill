@@ -2,6 +2,10 @@
 
 All notable changes to Tracemill are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+- Stored tasks are written again once when the rules that sort them change, and when a session grew in an import that did not write tasks (`ingest`, `hotspots`).
+
 ## 0.9.0-beta.2
 
 - The AI check runs in the background after every report build (`judge run <project>`, one at a time per project) and the report reads its cached answers, so builds stay fast and the next report is fuller. Judge rubric v2 reads step context and answers "unsure" far less.

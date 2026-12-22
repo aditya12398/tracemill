@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -10,6 +11,7 @@ import { PROBLEM_CLASSES } from '../../hooks/process/analysis/problem-classifier
 import { DEFAULT_CONFIG } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
 import { MemoryFileStore } from '../../hooks/process/fixtures/memory-file-store'
+import { CaseEraser } from './case-eraser'
 import { JsonlIngestor } from './jsonl-ingestor'
 import type { SessionLabels } from './session-labels'
 import { NoIndexer } from './session-indexer'
@@ -207,3 +209,29 @@ test('performance: 50,000 events in 500 tasks index in under 10 s', async () => 
   expect(store.countTasks()).toBe(500)
   expect(ms).toBeLessThan(10_000)
 }, 60_000)
+
+test('tasks stored by older rules are written again by the next import, once, though their log did not grow; forget clears the record', async () => {
+  await put(task({ task: 'T-1', prompt: 'fix the login bug', edits: 1, t0: 1000 }))
+  const ingest = () => new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  await ingest()
+  const db = new Database(join(dir, 't.db'))
+  try {
+    db.run("UPDATE task SET type_tag = 'general'")
+    expect((await ingest()).tasks).toBe(0)
+    db.run('DELETE FROM task_rules') // what an upgraded database looks like
+    expect((await ingest()).tasks).toBe(1)
+    expect(store.tasksOfSession('s1')[0]!.type_tag).toBe('bugfix')
+    expect((await ingest()).tasks).toBe(0)
+    new CaseEraser(db).erase(CASE)
+    expect(db.query('SELECT COUNT(*) AS n FROM task_rules').get()).toEqual({ n: 0 })
+  } finally { db.close() }
+})
+
+test('a session that grew in an import without tasks (ingest, hotspots) gets its tasks in the next import that writes them', async () => {
+  await put(task({ task: 'T-1', prompt: 'fix the login bug', edits: 1, t0: 1000 }))
+  await new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  await put([...task({ task: 'T-1', prompt: 'fix the login bug', edits: 1, t0: 1000 }), ...task({ task: 'T-2', prompt: 'update the README', t0: 100000 })])
+  await new JsonlIngestor(files, store, ROOT).ingestAll()
+  await new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  expect(store.tasksOfSession('s1').map((t) => t.type_tag)).toEqual(['bugfix', 'docs'])
+})
