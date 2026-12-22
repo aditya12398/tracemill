@@ -67,6 +67,59 @@ describe('OverviewFlowStrip', () => {
     }
   })
 
+  // the shape of a real project: two returns to different steps from one, a third from the right, a loop step with no line into it
+  const crowded = ((): typeof flow => {
+    const ids = ['You ask', 'Reads code', 'Plans', 'Edits code', 'Runs tests', 'Fixes', 'Commits']
+    const steps = ids.map((id) => ({ ...flow.steps[0]!, id, label: id, count: 100, avgMs: id === 'Fixes' ? 0 : 3000, totalMs: id === 'Fixes' ? 0 : 300_000, failed: 0 }))
+    const edge = (from: string, to: string, count: number, back: boolean) => ({ ...flow.edges[0]!, from, to, count, back })
+    const edges = [
+      edge('You ask', 'Reads code', 60, false), edge('Reads code', 'Plans', 20, false), edge('Plans', 'Edits code', 20, false), edge('Edits code', 'Runs tests', 60, false),
+      edge('Edits code', 'Fixes', 50, false), edge('Edits code', 'Commits', 50, false),
+      edge('Edits code', 'You ask', 72, true), edge('Edits code', 'Reads code', 212, true), edge('Commits', 'Edits code', 107, true),
+    ]
+    return { ...flow, steps, edges, loopBand: { ...flow.loopBand!, from: 'Edits code', to: 'Fixes' } }
+  })()
+
+  test('no arc runs through an arc label', () => {
+    for (const data of [flow, crowded]) {
+      const root = OverviewFlowStrip.render(data, ctx()) as unknown as FakeNode
+      const arcs = all(root, (n) => n.attributes['data-edge-kind'] === 'back')
+      const labels = all(root, (n) => n.attributes.class === 'tm-ofs-arc-label')
+      expect(labels.length).toBe(arcs.length)
+      for (const l of labels) {
+        const half = (l.textContent.length * 7.3) / 2
+        const [x, y] = [Number(l.attributes.x), Number(l.attributes.y)]
+        for (const a of arcs) {
+          const [sx, sy, ax, ay, bx, by, ex, ey] = (a.attributes.d.match(/-?[\d.]+/g) ?? []).map(Number) as [number, number, number, number, number, number, number, number]
+          for (let i = 0; i <= 400; i++) {
+            const t = i / 400
+            const at = (p: number, q: number, r: number, s: number): number => (1 - t) ** 3 * p + 3 * (1 - t) ** 2 * t * q + 3 * (1 - t) * t * t * r + t ** 3 * s
+            const [px, py] = [at(sx, ax, bx, ex), at(sy, ay, by, ey)]
+            expect(Math.abs(px - x) < half && py > y - 10 && py < y + 2).toBe(false)
+          }
+        }
+      }
+    }
+  })
+
+  test('the loop bracket runs under the "usually after" line, not through it', () => {
+    const root = OverviewFlowStrip.render(crowded, ctx()) as unknown as FakeNode
+    const band = all(root, (n) => n.attributes['data-role'] === 'loop-band')[0]!
+    const follows = all(root, (n) => n.attributes['data-role'] === 'follows')
+    expect(follows.length).toBeGreaterThan(0)
+    const tops = (band.attributes.d.match(/-?[\d.]+/g) ?? []).map(Number).filter((_, i) => i % 2 === 1)
+    for (const f of follows) expect(Math.min(...tops)).toBeGreaterThan(Number(f.attributes.y) + 3)
+    expect(Math.max(...tops)).toBeLessThan(300)
+  })
+
+  test('a step with no recorded time shows no time, never 0ms', () => {
+    const root = OverviewFlowStrip.render(crowded, ctx()) as unknown as FakeNode
+    expect(root.textContent).not.toContain('0ms')
+    const fixes = all(root, (n) => n.attributes['data-step-id'] === 'Fixes')[0]!
+    expect(fixes.attributes['aria-label']).toContain('time not recorded')
+    expect(root.textContent).toContain('not recorded')
+  })
+
   test('clicking a box opens that step on the Flow route', () => {
     const nav: string[] = []
     const root = OverviewFlowStrip.render(flow, ctx(nav)) as unknown as FakeNode

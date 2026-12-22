@@ -88,7 +88,7 @@ export class FlowText {
 
   static stepMeta(count: number, avgMs: number): string {
     const times = count === 1 ? '1 time' : `${Format.count(count)} times`
-    if (avgMs <= 0) return `${times} · instant`
+    if (avgMs <= 0) return times
     return `${times} · about ${Format.duration(avgMs)} each`
   }
 
@@ -153,6 +153,6 @@ export class FlowText {
   }
 
   static avgTimeValue(avgMs: number): string {
-    return avgMs <= 0 ? 'instant' : Format.duration(avgMs)
+    return avgMs <= 0 ? 'not recorded' : Format.duration(avgMs)
   }
 }

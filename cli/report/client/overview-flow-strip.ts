@@ -22,6 +22,9 @@ interface PlacedArc {
   d: string
   apexX: number
   apexY: number
+  /** where the label sits: beside its own arc, clear of every other one */
+  labelX: number
+  labelY: number
   label: string
   width: number
   length: number
@@ -56,6 +59,11 @@ const ARROW_FWD = 'tm-ofs-arrow-fwd'
 const ARROW_BACK = 'tm-ofs-arrow-back'
 const CY = BOX_Y + BOX_H / 2
 const BRACKET_Y = CY + 82
+/** used when a loop step has a "usually after" line, which would else be crossed */
+const BRACKET_LOW_Y = CY + 96
+const CHAR_W = 7.3
+/** where along an arc its label may sit, the top first */
+const LABEL_SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]
 const NODE_SPAN_R = 15
 /** flowing dots per forward edge at most, and how long one takes to cross */
 const MAX_FLOW = 3
@@ -102,7 +110,7 @@ export class OverviewFlowStrip {
     defs.appendChild(marker(ARROW_BACK, 'tm-ofs-arrow back'))
     svg.appendChild(defs)
 
-    OverviewFlowStrip.drawBand(svg, data, placed)
+    OverviewFlowStrip.drawBand(svg, data, placed, placed.some((p) => p.inLoop && after.has(p.step.id)))
     for (const e of forward) reveals.push(OverviewFlowStrip.drawForward(svg, e, placed, index, maxCount))
     for (const arc of arcs) reveals.push(OverviewFlowStrip.drawArc(svg, arc))
 
@@ -181,13 +189,13 @@ export class OverviewFlowStrip {
     return MIN_W + (MAX_W - MIN_W) * Math.min(1, count / max)
   }
 
-  private static drawBand(svg: SVGElement, data: WorkFlowData, placed: PlacedStep[]): void {
+  private static drawBand(svg: SVGElement, data: WorkFlowData, placed: PlacedStep[], low: boolean): void {
     const loop = placed.filter((p) => p.inLoop)
     if (!data.loopBand || loop.length === 0) return
     // a red bracket under the loop's steps, not a shaded box
     const x1 = loop[0].x + BOX_W / 2 - 34
     const x2 = loop[loop.length - 1].x + BOX_W / 2 + 34
-    const y = BRACKET_Y
+    const y = low ? BRACKET_LOW_Y : BRACKET_Y
     svg.appendChild(Dom.svg('path', {
       d: `M ${x1} ${y - 8} L ${x1} ${y} L ${x2} ${y} L ${x2} ${y - 8}`,
       fill: 'none', class: 'tm-ofs-band', 'data-role': 'loop-band',
@@ -260,12 +268,46 @@ export class OverviewFlowStrip {
         d: `M ${sx} ${sy} C ${sx} ${BOX_Y - h}, ${ex} ${BOX_Y - h}, ${ex} ${ey}`,
         apexX: mid,
         apexY,
+        labelX: mid,
+        labelY: apexY - 6,
         label: short ? W.arcLabelShort(edge.count) : W.arcLabel(edge.count),
         width: OverviewFlowStrip.width(edge.count, max),
         length: Math.abs(ex - sx) + 2 * (BOX_Y - apexY),
       })
     }
+    OverviewFlowStrip.placeLabels(out)
     return out
+  }
+
+  /** puts each label above or below its own arc, at the first spot that no arc and no other label crosses */
+  private static placeLabels(arcs: PlacedArc[]): void {
+    const lines = arcs.map((a) => OverviewFlowStrip.points(a.d))
+    const set: Array<{ x: number; y: number; half: number }> = []
+    arcs.forEach((arc, i) => {
+      const half = (arc.label.length * CHAR_W) / 2 + 3
+      const own = lines[i]!
+      const spots = LABEL_SPOTS.flatMap((t) => {
+        const x = own[Math.round(t * (own.length - 1))]!.x
+        const near = own.filter((p) => Math.abs(p.x - x) <= half).map((p) => p.y)
+        return [{ x, y: Math.min(...near) - 7 }, { x, y: Math.max(...near) + 17 }]
+      })
+      const free = spots.find((s) => s.y - 12 >= 0
+        && !lines.some((line) => line.some((p) => Math.abs(p.x - s.x) < half && p.y > s.y - 14 && p.y < s.y + 5))
+        && !set.some((o) => Math.abs(o.x - s.x) < Math.max(LABEL_W, half + o.half) && Math.abs(o.y - s.y) < LABEL_H + 4))
+      if (free) { arc.labelX = free.x; arc.labelY = free.y }
+      set.push({ x: arc.labelX, y: arc.labelY, half })
+    })
+  }
+
+  /** points along a cubic path written as "M x y C x y, x y, x y" */
+  private static points(d: string): Array<{ x: number; y: number }> {
+    const [x0, y0, x1, y1, x2, y2, x3, y3] = (d.match(/-?[\d.]+/g) ?? []).map(Number) as [number, number, number, number, number, number, number, number]
+    return Array.from({ length: 201 }, (_, i) => {
+      const t = i / 200
+      const u = 1 - t
+      const at = (a: number, b: number, c: number, e: number): number => u ** 3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t ** 3 * e
+      return { x: at(x0, x1, x2, x3), y: at(y0, y1, y2, y3) }
+    })
   }
 
   private static drawArc(svg: SVGElement, arc: PlacedArc): Reveal {
@@ -275,7 +317,7 @@ export class OverviewFlowStrip {
     })
     svg.appendChild(el)
     const label = Dom.svg('text', {
-      x: String(arc.apexX), y: String(arc.apexY - 6), 'text-anchor': 'middle', class: 'tm-ofs-arc-label',
+      x: String(arc.labelX), y: String(arc.labelY), 'text-anchor': 'middle', class: 'tm-ofs-arc-label',
     })
     label.appendChild(document.createTextNode(arc.label))
     svg.appendChild(label)
@@ -286,7 +328,8 @@ export class OverviewFlowStrip {
 
   private static drawBox(p: PlacedStep, tip: HTMLElement, totalMs: number, ctx: PageContext, top = 0, follows: string | null = null): SVGElement {
     const s = p.step
-    const avg = Format.duration(s.avgMs)
+    // no time was recorded for any of them: say nothing, never 0
+    const avg = s.totalMs > 0 ? Format.duration(s.avgMs) : null
     const sharePct = Math.round((totalMs > 0 ? s.totalMs / totalMs : 0) * 100)
     const href = ReportRouter.link('work', 'step', s.id)
     const g = Dom.svg('g', {
@@ -313,7 +356,7 @@ export class OverviewFlowStrip {
     g.appendChild(meta)
 
     const show = (): void => {
-      tip.textContent = `${s.label}: ${W.tipBody(s.count, sharePct, s.failed)}`
+      tip.textContent = `${s.label}: ${W.tipBody(s.count, s.totalMs > 0 ? sharePct : null, s.failed)}`
       tip.setAttribute('style', `left: ${((p.x + BOX_W / 2) / VIEW_W) * 100}%; top: ${((CY + 72 - top) / (VIEW_H - top)) * 100}%;`)
       tip.removeAttribute('hidden')
     }
@@ -348,8 +391,8 @@ export class OverviewFlowStrip {
     const cell = (tag: string, text: string): HTMLElement => Dom.el(tag, {}, text)
     const head = (cols: readonly string[]): HTMLElement => Dom.el('tr', {}, ...cols.map((c) => cell('th', c)))
     const stepRows = data.steps.map((s) => Dom.el('tr', {},
-      cell('td', s.label), cell('td', String(s.count)), cell('td', Format.duration(s.avgMs)),
-      cell('td', `${Math.round((totalMs > 0 ? s.totalMs / totalMs : 0) * 100)}%`), cell('td', String(s.failed))))
+      cell('td', s.label), cell('td', String(s.count)), cell('td', s.totalMs > 0 ? Format.duration(s.avgMs) : W.noTime),
+      cell('td', s.totalMs > 0 ? `${Math.round((s.totalMs / totalMs) * 100)}%` : W.noTime), cell('td', String(s.failed))))
     const backRows = backs.map((e) => Dom.el('tr', {}, cell('td', e.from), cell('td', e.to), cell('td', String(e.count))))
     const kids: HTMLElement[] = [
       Dom.el('summary', {}, W.tableSummary),

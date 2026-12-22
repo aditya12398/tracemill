@@ -41,14 +41,16 @@ export const OVERVIEW_V1_WORDS = {
   follows(step: string): string {
     return `usually after ${step}`
   },
-  stepMeta(count: number, avg: string): string {
-    return `${count} · ${avg} each`
+  noTime: 'not recorded',
+  stepMeta(count: number, avg: string | null): string {
+    return avg === null ? `${count} ${count === 1 ? 'time' : 'times'}` : `${count} · ${avg} each`
   },
-  stepAria(label: string, count: number, avg: string, sharePct: number, failed: number): string {
+  stepAria(label: string, count: number, avg: string | null, sharePct: number, failed: number): string {
+    if (avg === null) return `${label}: ${count} ${count === 1 ? 'time' : 'times'}, time not recorded, ${failed} failed`
     return `${label}: ${count} ${count === 1 ? 'time' : 'times'}, about ${avg} each, ${sharePct}% of the time, ${failed} failed`
   },
-  tipBody(count: number, sharePct: number, failed: number): string {
-    return `${count} ${count === 1 ? 'time' : 'times'}, ${sharePct}% of the time, ${failed} failed`
+  tipBody(count: number, sharePct: number | null, failed: number): string {
+    return `${count} ${count === 1 ? 'time' : 'times'}, ${sharePct === null ? 'time not recorded' : `${sharePct}% of the time`}, ${failed} failed`
   },
   arcLabel(count: number): string {
     return `↺ ${count} ${count === 1 ? 'time' : 'times'}`
