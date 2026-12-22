@@ -83,7 +83,8 @@ const BASE_STYLE = `
 .tm-hover-body { display: block; color: var(--muted); }
 .tm-mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
 .tm-cmd-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--hairline); margin: 6px 0; }
-.tm-cmd-code { font: 400 12px/1.4 "IBM Plex Mono", ui-monospace, monospace; color: var(--ink); overflow-x: auto; white-space: nowrap; }
+.tm-cmd-code { font: 400 12px/1.4 "IBM Plex Mono", ui-monospace, monospace; color: var(--ink); overflow-x: auto; white-space: nowrap; min-width: 0; }
+.tm-cmd-box { min-width: 0; }
 .tm-page-h { margin: 0 0 4px; font-size: 21px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
 .tm-page-sub { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
 .tm-divider { border: 0; border-top: 1px solid var(--hairline); margin: 20px 0; }
@@ -152,7 +153,9 @@ const BASE_STYLE = `
 .tm-subtab { appearance: none; background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 10px 0; font: 500 13px "IBM Plex Sans", system-ui, sans-serif; color: var(--muted); cursor: pointer; }
 .tm-subtab.active { color: var(--accent); font-weight: 700; border-bottom-color: var(--accent); }
 /* Work > Paths (board 09) */
-.tm-work-paths { display: flex; flex-direction: column; gap: 10px; }
+.tm-work-paths { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* on a narrow screen the paths table scrolls inside its own area, never the page */
+@media (max-width: 900px) { .tm-paths-table { display: block; overflow-x: auto; max-width: 100%; } }
 .tm-paths-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 8px 0 14px; border-bottom: 1px solid var(--hairline); }
 .tm-paths-toggle { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .tm-paths-caption { font-size: 12px; color: var(--muted); margin-left: 6px; }
@@ -367,7 +370,7 @@ const BASE_STYLE = `
   .tm-section-controls { border-left: 0; padding-left: 0; }
   .tm-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tm-kpi { border-right: 0; border-bottom: 1px solid var(--hairline); }
-  .tm-grid-2, .tm-grid-3, .tm-grid-5 { grid-template-columns: 1fr; }
+  .tm-grid-2, .tm-grid-3, .tm-grid-5 { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }

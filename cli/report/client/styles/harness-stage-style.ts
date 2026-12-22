@@ -19,8 +19,8 @@ export const HARNESS_STAGE_STYLE = `
 .tm-stage .tm-hgchart { margin: 0; max-width: none; }
 .tm-stage .tm-hgchart-tick { font-size: 14px; }
 .tm-stage .tm-hgchart-value { font-size: 22px; }
-.tm-stage .tm-hgchart-reflabel, .tm-stage .tm-hgchart-pin-label { font-size: 14px; }
-.tm-stage .tm-hgchart-pin-sub { font-size: 12px; }
+.tm-stage .tm-hgchart-reflabel, .tm-stage .tm-hgchart-pin-label { font-size: 13px; }
+.tm-stage .tm-hgchart-pin-sub { font-size: 11px; }
 .tm-stage .tm-hgchart-pinwrap { cursor: default; }
 
 .tm-stage-gaps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2.2cqw; }

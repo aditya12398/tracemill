@@ -21,7 +21,7 @@ export interface RadarOptions {
 export class MiniRadarSvg {
   static render(axes: RadarPoint[], size = 240, onSelect?: (axis: AxisId) => void, options?: RadarOptions): SVGElement {
     const detailed = Boolean(options?.detailed)
-    const padX = detailed ? 96 : 0
+    const padX = detailed ? 96 : 44
     const padY = detailed ? 48 : 0
     const vbW = size + padX * 2
     const vbH = size + padY * 2
@@ -112,12 +112,13 @@ export class MiniRadarSvg {
       }
       svg.appendChild(dot)
 
-      const labelDist = detailed ? 132 : 124
-      const [lx, ly] = pt(i, labelDist)
+      // labels sit outside the outer ring, clear of a dot at 100 (pt() stops at the ring, so not through it)
       const cos = Math.cos(angle(i))
-      const anchor = detailed
-        ? (Math.abs(cos) < 0.2 ? 'middle' : cos > 0 ? 'start' : 'end')
-        : 'middle'
+      const sin = Math.sin(angle(i))
+      const gap = detailed ? r * 0.32 : 14
+      const lx = cx + cos * (r + gap)
+      const ly = cy + sin * (r + gap) + (detailed ? 0 : sin * 4)
+      const anchor = Math.abs(cos) < 0.2 ? 'middle' : cos > 0 ? 'start' : 'end'
 
       if (!detailed) {
         const g = Dom.svg('g', {
@@ -129,7 +130,7 @@ export class MiniRadarSvg {
         const text = Dom.svg('text', {
           x: lx.toFixed(1),
           y: ly.toFixed(1),
-          'text-anchor': 'middle',
+          'text-anchor': anchor,
           'dominant-baseline': 'middle',
           fill: a.value === null ? 'var(--muted)' : 'var(--ink)',
           'font-size': size >= 280 ? '12.5' : '11',

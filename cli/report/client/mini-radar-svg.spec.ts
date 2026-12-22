@@ -67,4 +67,27 @@ describe('MiniRadarSvg', () => {
     expect(all(svg, (n) => n.nodeName.toLowerCase() === 'svg')).toHaveLength(1)
     expect(all(svg, (n) => n.nodeName === 'text')[0].textContent).toBe(hostile)
   })
+
+  test('labels sit outside the outer ring, so a dot at 100 never lies under its label', () => {
+    const axes = [
+      { axis: 'success', label: 'Success', value: 100, usual: null },
+      { axis: 'reliability', label: 'Reliability', value: 100, usual: null },
+      { axis: 'focus', label: 'Focus', value: 100, usual: null },
+      { axis: 'efficiency', label: 'Efficiency', value: 100, usual: null },
+      { axis: 'autonomy', label: 'Autonomy', value: 100, usual: null },
+      { axis: 'quality', label: 'Quality', value: 100, usual: null },
+    ] as unknown as Parameters<typeof MiniRadarSvg.render>[0]
+    const svg = MiniRadarSvg.render(axes, 320) as unknown as FakeNode
+    const walk = (n: FakeNode, f: (m: FakeNode) => boolean, out: FakeNode[] = []): FakeNode[] => { if (f(n)) out.push(n); n.children.forEach((c) => walk(c, f, out)); return out }
+    const dots = walk(svg, (n) => n.nodeName === 'circle' && String(n.attributes.class ?? '').includes('tm-radar-dot'))
+    const texts = walk(svg, (n) => n.nodeName === 'text' && ['Success', 'Reliability', 'Focus', 'Efficiency', 'Autonomy', 'Quality'].includes(n.textContent))
+    expect(texts).toHaveLength(6)
+    texts.forEach((t, i) => {
+      const d = dots[i]
+      const dist = Math.hypot(Number(t.attributes.x) - Number(d.attributes.cx), Number(t.attributes.y) - Number(d.attributes.cy))
+      expect(dist).toBeGreaterThanOrEqual(12)
+      if (t.attributes['text-anchor'] === 'start') expect(Number(t.attributes.x)).toBeGreaterThan(Number(d.attributes.cx))
+      if (t.attributes['text-anchor'] === 'end') expect(Number(t.attributes.x)).toBeLessThan(Number(d.attributes.cx))
+    })
+  })
 })

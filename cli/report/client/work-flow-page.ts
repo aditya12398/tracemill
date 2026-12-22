@@ -324,6 +324,7 @@ export class WorkFlowPage {
     // Dashed red back-arrows (ONLY in With loops mode)
     if (mode === 'loops') {
       const backs = data.edges.filter((e) => e.back).slice(0, 6)
+      const labels: Array<{ text: string; x: number; w: number; y: number; lo: number; hi: number }> = []
       backs.forEach((edge, idx) => {
         const yFrom = pos.get(edge.from)
         const yTo = pos.get(edge.to)
@@ -350,26 +351,43 @@ export class WorkFlowPage {
           fill: 'var(--bad)',
         }))
 
-        const lblText = FlowText.backArrow(edge.count)
-        const lblW = lblText.length * 6.2 + 8
-        const lblY = (sy + ey) / 2 + ((idx % 3) - 1) * 18
+        const text = FlowText.backArrow(edge.count)
+        labels.push({ text, x: laneX + 5, w: text.length * 6.2 + 8, y: (sy + ey) / 2, lo: ey + 8, hi: sy - 8 })
+      })
+
+      // labels last, on a page-coloured backing, so no dashed line runs through one; each is nudged
+      // down (within its own lane's span) until it clears every label already placed
+      const placed: Array<{ x: number; w: number; y: number }> = []
+      const hits = (l: { x: number; w: number }, y: number): boolean =>
+        placed.some((q) => l.x < q.x + q.w + 4 && q.x < l.x + l.w + 4 && Math.abs(q.y - y) < 17)
+      for (const l of labels) {
+        let y = Math.max(l.lo, Math.min(l.hi, l.y))
+        for (let step = 0; step < 40 && hits(l, y); step++) {
+          const down = l.y + (step + 1) * 9
+          const up = l.y - (step + 1) * 9
+          if (down <= l.hi && !hits(l, down)) { y = down; break }
+          if (up >= l.lo && !hits(l, up)) { y = up; break }
+        }
+        placed.push({ x: l.x, w: l.w, y })
         svg.appendChild(Dom.svg('rect', {
-          x: String(laneX - 2),
-          y: String(lblY - 10),
-          width: String(lblW),
+          x: String(l.x - 3),
+          y: String(y - 10),
+          width: String(l.w),
           height: '14',
           rx: '2',
           fill: 'var(--page)',
+          'data-role': 'back-label-bg',
         }))
         const lbl = Dom.svg('text', {
-          x: String(laneX + 2),
-          y: String(lblY + 1),
+          x: String(l.x),
+          y: String(y + 1),
           fill: 'var(--bad)',
           'font-size': '11',
+          'data-role': 'back-label',
         })
-        lbl.appendChild(document.createTextNode(lblText))
+        lbl.appendChild(document.createTextNode(l.text))
         svg.appendChild(lbl)
-      })
+      }
 
       // Numbered callout markers matching sidebar callouts when summary panel is shown
       if (selectedId === null) {

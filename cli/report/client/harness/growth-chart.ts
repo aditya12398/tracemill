@@ -21,19 +21,19 @@ interface Pin {
   y: number
 }
 
-/** The growth chart: finished share per learning round with its spread, the baseline, and one pin per fix. Inline SVG, viewBox 1376 × 420. */
+/** The growth chart: finished share per learning round with its spread, the baseline, and one pin per fix. Inline SVG, viewBox 1376 × 470. */
 export class GrowthChart {
   static readonly WIDTH = 1376
-  static readonly HEIGHT = 444
+  static readonly HEIGHT = 470
   static readonly LEFT = 56
   static readonly RIGHT = 1126
-  private static readonly TOP = 124
-  private static readonly BOTTOM = 390
+  private static readonly TOP = 150
+  private static readonly BOTTOM = 416
   /** baselines of the pin label rows above the plot */
-  static readonly LABEL_Y = [14, 40, 66, 92]
+  static readonly LABEL_Y = [14, 40, 66, 92, 118]
   /** estimated width of one label character at 12px / 600, used to keep labels from overlapping */
   static readonly CHAR_W = 7
-  static readonly LABEL_CHARS = 30
+  static readonly LABEL_CHARS = 44
 
   /** whole percent of a 0..1 share */
   static pct(share: number): number {
@@ -140,20 +140,22 @@ export class GrowthChart {
     // one pin per fix, on the line at the round it was added (or removed)
     const pins = GrowthChart.pins(d.fixes, pts, max, xOf, yOf, d.baseline?.finished.mean ?? null)
     const pinEls: Array<{ el: SVGElement; x: number }> = []
-    const levels = GrowthChart.levels(pins)
+    const places = GrowthChart.placements(pins)
     pins.forEach((pin, i) => {
-      const level = GrowthChart.LABEL_Y[levels[i]]
-      const title = GrowthChart.clip(pin.fix.title, GrowthChart.LABEL_CHARS)
+      const level = GrowthChart.LABEL_Y[places[i].row]
+      const tx = places[i].left ? pin.x - 6 : pin.x + 6
+      const anchor = places[i].left ? 'end' : 'start'
+      const title = GrowthChart.fitTitle(pin.fix.title, pin.x)
       const sub = pin.removed ? `${W.removedIn} ${pin.fix.removedRound ?? pin.round}` : null
       const full = `${pin.fix.title}, ${pin.removed ? `${W.removedIn} ${pin.fix.removedRound ?? pin.round}` : `${W.addedIn} ${pin.fix.addedRound}`}`
       const kids: SVGElement[] = [
-        Dom.svg('line', { class: 'tm-hgchart-stem', x1: String(pin.x), x2: String(pin.x), y1: String(level + (sub ? 18 : 6)), y2: String(pin.y - 6), stroke: 'var(--node-outline)', 'stroke-width': '1' }),
+        Dom.svg('line', { class: 'tm-hgchart-stem', x1: String(pin.x), x2: String(pin.x), y1: String(level + (sub ? 19 : 6)), y2: String(pin.y - 6), stroke: 'var(--node-outline)', 'stroke-width': '1' }),
         pin.removed
           ? Dom.svg('circle', { class: 'tm-hgchart-pin hollow', cx: String(pin.x), cy: String(pin.y), r: '7', fill: 'none', stroke: 'var(--bad)', 'stroke-width': '2.5' })
           : Dom.svg('circle', { class: 'tm-hgchart-pin', cx: String(pin.x), cy: String(pin.y), r: '6', fill: 'var(--accent)' }),
-        GrowthChart.text({ class: 'tm-hgchart-pin-label', x: String(pin.x + 6), y: String(level), fill: pin.removed ? 'var(--bad)' : 'var(--ink)' }, title),
+        GrowthChart.text({ class: 'tm-hgchart-pin-label', x: String(tx), y: String(level), 'text-anchor': anchor, fill: pin.removed ? 'var(--bad)' : 'var(--ink)' }, title),
       ]
-      if (sub) kids.push(GrowthChart.text({ class: 'tm-hgchart-pin-sub', x: String(pin.x + 6), y: String(level + 14), fill: 'var(--bad)' }, sub))
+      if (sub) kids.push(GrowthChart.text({ class: 'tm-hgchart-pin-sub', x: String(tx), y: String(level + 15), 'text-anchor': anchor, fill: 'var(--bad)' }, sub))
       const attrs: Record<string, string> = { class: pin.removed ? 'tm-hgchart-pinwrap removed' : 'tm-hgchart-pinwrap', 'aria-label': full, 'data-fix': pin.fix.id }
       let wrap: SVGElement
       if (opts.links === false) {
@@ -210,15 +212,74 @@ export class GrowthChart {
    * A removed fix has a second line ("removed in round N") that reaches into the row below, so it takes that row too.
    */
   static levels(pins: Array<{ x: number; fix: { title: string }; removed?: boolean }>): number[] {
-    const ends = GrowthChart.LABEL_Y.map(() => -Infinity)
-    return pins.map((p) => {
-      const width = Math.min(p.fix.title.length, GrowthChart.LABEL_CHARS) * GrowthChart.CHAR_W + 16
-      let row = ends.findIndex((e) => e + 8 <= p.x)
-      if (row < 0) row = ends.indexOf(Math.min(...ends))
-      ends[row] = p.x + width
-      if (p.removed && row + 1 < ends.length) ends[row + 1] = Math.max(ends[row + 1], p.x + width)
-      return row
-    })
+    return GrowthChart.placements(pins).map((pl) => pl.row)
+  }
+
+  /**
+   * every label gets its own room: no label runs into another on its row, no stem from a higher
+   * label strikes through it, and its own stem strikes through no label below it. A label sits right
+   * of its stem, or left of it when the right has no room on any row.
+   */
+  static placements(pins: Array<{ x: number; fix: { title: string }; removed?: boolean }>): Array<{ row: number; left: boolean }> {
+    const rows = GrowthChart.LABEL_Y.length
+    const GAP = 8
+    const items = pins.map((p) => ({ p, width: GrowthChart.labelWidth(p.fix.title, p.x) }))
+    type Place = { row: number; left: boolean; last: number; a: number; z: number }
+    const place = (i: number, row: number, left: boolean): Place | null => {
+      const { p, width } = items[i]
+      const last = p.removed ? row + 1 : row
+      if (last >= rows) return null
+      // the text starts 6 units off its own stem, so a stem at the label's edge (a shared x) does not strike it
+      const [a, z] = left ? [p.x - width, p.x - 2] : [p.x + 2, p.x + width]
+      if (a < GrowthChart.LEFT - 40 || z > GrowthChart.WIDTH) return null
+      return { row, left, last, a, z }
+    }
+    // two labels clash when they share a row and overlap, or when either one's stem runs down through the other
+    const clash = (i: number, m: Place, j: number, n: Place): boolean => {
+      const shareRow = m.row <= n.last && n.row <= m.last
+      if (shareRow && m.a < n.z + GAP && n.a < m.z + GAP) return true
+      const xi = items[i].p.x
+      const xj = items[j].p.x
+      if (n.row > m.last && xi > n.a && xi < n.z) return true
+      if (m.row > n.last && xj > m.a && xj < m.z) return true
+      return false
+    }
+    const options = (i: number): Place[] => {
+      const out: Place[] = []
+      for (const left of [false, true]) for (let r = 0; r < rows; r++) { const pl = place(i, r, left); if (pl) out.push(pl) }
+      return out
+    }
+    const chosen: Place[] = []
+    let budget = 20000
+    const search = (i: number): boolean => {
+      if (i === items.length) return true
+      for (const pl of options(i)) {
+        if (--budget < 0) return false
+        if (chosen.every((c, j) => !clash(i, pl, j, c))) {
+          chosen.push(pl)
+          if (search(i + 1)) return true
+          chosen.pop()
+        }
+      }
+      return false
+    }
+    if (search(0)) return chosen.map((c) => ({ row: c.row, left: c.left }))
+    // too many pins for clean room: rows in turn, right of the stem (the chart stays readable, not perfect)
+    return items.map((it, i) => ({ row: it.p.removed ? (i % (rows - 1)) : i % rows, left: false }))
+  }
+
+  /** the label's drawn width: the whole title when it fits before the right edge, cut at a word otherwise */
+  static labelWidth(title: string, x: number): number {
+    return GrowthChart.fitTitle(title, x).length * GrowthChart.CHAR_W + 16
+  }
+
+  static fitTitle(title: string, x: number): string {
+    const room = Math.max(8, Math.floor((GrowthChart.WIDTH - x - 22) / GrowthChart.CHAR_W))
+    const n = Math.min(room, GrowthChart.LABEL_CHARS)
+    if (title.length <= n) return title
+    const cut = title.slice(0, n - 1)
+    const sp = cut.lastIndexOf(' ')
+    return `${(sp > n / 2 ? cut.slice(0, sp) : cut).replace(/[\s,:;]+$/, '')}…`
   }
 
   private static reference(svg: SVGElement, y: number, label: string, color: string, weight: string): void {

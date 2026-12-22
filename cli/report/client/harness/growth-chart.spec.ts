@@ -27,10 +27,10 @@ const byClass = (n: FakeNode, c: string): FakeNode[] => all(n, (x) => cls(x, c))
 const draw = (d: HarnessData, opts = {}): FakeNode => GrowthChart.render({ data: d, sample: true }, opts) as unknown as FakeNode
 
 describe('GrowthChart', () => {
-  test('one svg, viewBox 1376 x 444, described for screen readers', () => {
+  test('one svg, viewBox 1376 x 470, described for screen readers', () => {
     const root = draw(HarnessSample.data())
     const svg = byClass(root, 'tm-hgchart-svg')[0]
-    expect(svg.attributes.viewBox).toBe('0 0 1376 444')
+    expect(svg.attributes.viewBox).toBe('0 0 1376 470')
     expect(svg.attributes.role).toBe('img')
     expect(svg.attributes['aria-label']).toContain('18% at round 0, 61% at round 9')
   })
@@ -85,7 +85,8 @@ describe('GrowthChart', () => {
     const rows = new Map<string, Array<{ x: number; w: number }>>()
     for (const l of labels) {
       const row = rows.get(l.attributes.y) ?? []
-      row.push({ x: Number(l.attributes.x), w: Math.min(l.textContent.length, GrowthChart.LABEL_CHARS) * GrowthChart.CHAR_W })
+      const w = Math.min(l.textContent.length, GrowthChart.LABEL_CHARS) * GrowthChart.CHAR_W
+      row.push({ x: l.attributes['text-anchor'] === 'end' ? Number(l.attributes.x) - w : Number(l.attributes.x), w })
       rows.set(l.attributes.y, row)
     }
     expect(rows.size).toBeGreaterThan(1)
@@ -139,5 +140,22 @@ describe('GrowthChart', () => {
       { x: 100, fix: { title: 'Tool: run one test' } },
     ])
     expect(rows).toEqual([0, 2])
+  })
+
+  test('no pin stem strikes through another pin label, and labels are whole words', () => {
+    const root = draw(HarnessSample.data())
+    const labels = byClass(root, 'tm-hgchart-pin-label').concat(byClass(root, 'tm-hgchart-pin-sub'))
+    const stems = byClass(root, 'tm-hgchart-stem')
+    for (const st of stems) {
+      const x = Number(st.attributes.x1), y1 = Number(st.attributes.y1), y2 = Number(st.attributes.y2)
+      for (const l of labels) {
+        const w = l.textContent.length * GrowthChart.CHAR_W
+        const lx = l.attributes['text-anchor'] === 'end' ? Number(l.attributes.x) - w : Number(l.attributes.x), ly = Number(l.attributes.y)
+        const crosses = x > lx - 2 && x < lx + w && ly - 10 > y1 && ly - 10 < y2
+        expect(crosses ? `${l.textContent} struck at x=${x}` : '').toBe('')
+      }
+    }
+    for (const l of byClass(root, 'tm-hgchart-pin-label')) expect(l.textContent.endsWith('…') ? /\w…$/.test(l.textContent) : true).toBe(true)
+    expect(byClass(root, 'tm-hgchart-pin-label').some((l) => l.textContent === 'Workflow: bug report to failing test')).toBe(true)
   })
 })
