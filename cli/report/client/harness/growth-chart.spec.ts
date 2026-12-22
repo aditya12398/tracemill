@@ -35,13 +35,13 @@ describe('GrowthChart', () => {
     expect(svg.attributes['aria-label']).toContain('18% at round 0, 61% at round 9')
   })
 
-  test('the line is 3 px accent, the band is accent at 12% and the end dot is 16 px wide', () => {
+  test('the line is 3 px accent, the band is accent at 20% and the end dot is 16 px wide', () => {
     const root = draw(HarnessSample.data())
     const line = byClass(root, 'tm-hgchart-line')[0]
     expect(line.attributes.stroke).toBe('var(--accent)')
     expect(line.attributes['stroke-width']).toBe('3')
     const band = byClass(root, 'tm-hgchart-band')[0]
-    expect(band.attributes['fill-opacity']).toBe('0.12')
+    expect(band.attributes['fill-opacity']).toBe('0.2')
     expect(byClass(root, 'tm-hgchart-end')[0].attributes.r).toBe('8')
     expect(byClass(root, 'tm-hgchart-value')[0].textContent).toBe('61%')
   })
