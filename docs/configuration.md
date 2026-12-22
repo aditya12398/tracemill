@@ -93,6 +93,7 @@ bun cli/main.ts view <case> [--root <eventsRoot>] [--out <file>] [--compare <cas
 bun cli/main.ts report [<case>] [--root <eventsRoot>] [--db <path>] [--out <file>] [--demo]  # build report from logs or db
 bun cli/main.ts demo [--out <file>]                                                      # build report from made-up data
 bun cli/main.ts flags <case> [--root <eventsRoot>]                                       # list findings
+bun cli/main.ts gaps <case> [--root <eventsRoot>] [--json]                                # repeated mistakes, repeated work, what goes with failed tasks
 bun cli/main.ts proposals <case> [--root <eventsRoot>]                                   # list drafted rule proposals
 bun cli/main.ts proposals applied <id> --on <date> [--case <case>]                       # record a proposal applied by hand
 bun cli/main.ts import <file> --case <name> [--root <eventsRoot>]                        # import a log from another harness

@@ -269,6 +269,10 @@ What this tells you: where calls, tokens and time went across the chosen session
 
 View one breakdown at a time: **By activity**, **By stage**, **By agent type**, or **By model**, ordered longest first. In **By model**, events without a recorded model name are hidden when a named model exists (with a count note below the table), or labelled **Not recorded** when they have real time/output or no model names were recorded.
 
+## Gaps: repeated mistakes and repeated work
+
+`gaps <case>` reads the logs you already have and lists three things: mistakes that came back in several tasks, sequences of steps you repeat, and steps that show up more with failed tasks than with finished ones. It uses no model. The last list shows what happens together, not what causes it. The contrast needs at least 10 failed and 10 finished tasks. `--json` prints everything.
+
 ## Settings
 
 What this tells you: which AI check judge is active, your thresholds, what is recorded and sent, and where your trajectory database lives.
