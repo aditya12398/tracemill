@@ -21,7 +21,11 @@ export class GuardProposer {
   }
 
   private static readBeforeEdit(mistakes: MistakePattern[]): GuardRule | null {
-    const from = mistakes.filter((m) => EDIT_TOOLS.includes(m.signature.split('|')[1] ?? ''))
+    // a failure whose reason is known and is another one (text not found, a full disk) would not be helped by reading first
+    const from = mistakes.filter((m) => {
+      const [, tool = '', , , , errorKind = ''] = m.signature.split('|')
+      return EDIT_TOOLS.includes(tool) && ['', 'file_not_read'].includes(errorKind)
+    })
     if (from.length === 0) return null
     return {
       v: 1,

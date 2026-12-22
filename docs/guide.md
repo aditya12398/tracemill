@@ -274,9 +274,11 @@ View one breakdown at a time: **By activity**, **By stage**, **By agent type**, 
 `gaps <case>` reads the logs you already have and lists three things: mistakes that came back in several tasks, sequences of steps you repeat, and steps that show up more with failed tasks than with finished ones. It uses no model. The last list shows what happens together, not what causes it. The contrast needs at least 10 failed and 10 finished tasks. `--json` prints everything.
 
 A failed step is named by its one-word reason where the logs have it (for example "the file was not read first"), and the likely gap is named to match.
+
 ## Guards: rules tried on past sessions
 
-`guards <case>` proposes a few guard rules from the mistakes in your logs, such as reading a file before editing it. Each one is tried on your past sessions first: how often it would have stepped in on a step that then failed, and how often on a step that worked.
+`guards <case>` proposes a few guard rules from the mistakes in your logs, such as reading a file before editing it. Each one is tried on your past sessions first: how often it would have stepped in on a step that then failed, and how often on a step that worked. For a habit, such as running tests before a commit, it says how often it would have asked, and leaves the choice to you.
+
 Nothing is turned on. The verdict says whether those past numbers look worth trying, and a live run can differ. `--json` prints the rules and their numbers.
 
 ## Settings

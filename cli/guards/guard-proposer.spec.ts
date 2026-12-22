@@ -40,6 +40,11 @@ describe('GuardProposer', () => {
     expect(GuardProposer.propose([mistake('failed|MultiEdit|||ts')], []).map((r) => r.id)).toEqual(['read-before-edit'])
   })
 
+  test('read-before-edit is not proposed for an edit that failed for another known reason', () => {
+    expect(GuardProposer.propose([mistake('failed|Edit|||ts|text_not_found')], [])).toEqual([])
+    expect(GuardProposer.propose([mistake('failed|Edit|||ts|text_not_found'), mistake('failed|Edit|||ts|file_not_read')], [])[0].fromMistakes).toEqual(['failed|Edit|||ts|file_not_read'])
+  })
+
   test('stop-repeating needs the same failing call three times in a row', () => {
     expect(GuardProposer.propose([], [trace('t', [failing(), failing()])])).toEqual([])
     const three = GuardProposer.propose([], [trace('t', [failing(), failing(), failing()])])
