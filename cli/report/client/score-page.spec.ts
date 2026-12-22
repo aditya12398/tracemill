@@ -57,22 +57,40 @@ afterEach(() => {
 })
 
 describe('ScorePage', () => {
-  test('renders composite score, grade, usual delta, legend, radar, and passes OldTabScan at #score', () => {
+  test('renders six meter rows, a missing axis, and passes OldTabScan at #score', () => {
     const root = renderAt('#score')
-    const text = root.textContent
-    expect(text).toContain('Harness score')
-    expect(text).toContain('72')
-    expect(text).toContain('out of 100 · grade B · last 30 days')
-    expect(text).toContain('6 points above your usual 66')
-    expect(text).toContain('What stands behind the score')
-    expect(text).toContain('The score uses 5 of 6 axes.')
-    expect(text).toContain('Autonomy needs permission and response-time signals.')
-    expect(text).toContain('How the score is worked out')
-    expect(cls(root, 'tm-radar-svg').length).toBe(1)
+    expect(cls(root, 'tm-meter-row').length).toBe(6)
+    expect(root.textContent).toContain('Not measured yet')
+    expect(root.textContent).toContain('no data yet')
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 
-  test('renders Early estimate hover note at 19 tasks and hides it at 20 tasks (J-06, S-06)', () => {
+  test('shows the bands at 31 finished tasks and hides them at 4', () => {
+    const base = makeReportFixture()
+    const many = renderAt('#score', makeReportFixture({ score: { ...base.score!, counts: { ...base.score!.counts, finishedTotal: 31 } } }))
+    expect(cls(many, 'banded').length).toBeGreaterThan(0)
+
+    const few = renderAt('#score', makeReportFixture({ score: { ...base.score!, counts: { ...base.score!.counts, finishedTotal: 4 } } }))
+    expect(cls(few, 'banded').length).toBe(0)
+  })
+
+  test('hides the bands on a small sample even with 10 or more finished tasks', () => {
+    const base = makeReportFixture()
+    const root = renderAt('#score', makeReportFixture({ score: { ...base.score!, smallSample: true, counts: { ...base.score!.counts, finishedTotal: 31 } } }))
+    expect(cls(root, 'banded').length).toBe(0)
+    expect(root.textContent).toContain('small sample')
+  })
+
+  test('headline includes the composite, the grade and the usual comparison', () => {
+    const root = renderAt('#score')
+    const headline = cls(root, 'tm-answer-h')[0]
+    expect(headline.textContent).toContain('72, a B')
+    expect(headline.textContent).toContain('6 points above your usual 66')
+    expect(headline.textContent).toContain('is holding you back.')
+    expect(cls(root, 'tm-answer-q')[0].textContent).toBe('How am I doing?')
+  })
+
+  test('early estimate hover note shows at 19 tasks and is hidden at 20 tasks', () => {
     const base = makeReportFixture()
     const score19 = {
       ...base.score!,
@@ -80,8 +98,7 @@ describe('ScorePage', () => {
       counts: { ...base.score!.counts, finishedTotal: 19, neededTotal: 20 },
     }
     const root19 = renderAt('#score', makeReportFixture({ score: score19 }))
-    const wraps19 = cls(root19, 'tm-hover-wrap')
-    const early19 = wraps19.find((w) => w.children[0]?.textContent === 'Early estimate')
+    const early19 = cls(root19, 'tm-hover-wrap').find((w) => w.children[0]?.textContent === 'Early estimate')
     expect(early19).toBeDefined()
     const btn19 = early19!.children[0]
     const tip19 = early19!.children[1]
@@ -102,54 +119,63 @@ describe('ScorePage', () => {
     expect(early20).toBeUndefined()
   })
 
-  test('renders Small sample hover note at 4 tasks and hides it at 5 tasks (S-06)', () => {
+  test('clicking a meter row changes the right column title', () => {
+    const root = renderAt('#score')
+    const qualityRow = cls(root, 'tm-meter-row').find((n) => n.textContent.startsWith('Quality'))
+    expect(qualityRow).toBeDefined()
+    qualityRow!.dispatch('click')
+    const title = cls(root, 'tm-score-detail-h')[0]
+    expect(title.textContent).toContain('Quality 83')
+  })
+
+  test('a link to the method page exists', () => {
+    const root = renderAt('#score')
+    const link = all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#score/method')
+    expect(link.length).toBeGreaterThan(0)
+    expect(link[0].textContent).toContain('How is this worked out?')
+  })
+
+  test('shows the usual tick and a delta when 3 sessions have the axis', () => {
     const base = makeReportFixture()
-    const score4 = {
+    const withAxis = (score: number) => ({
       ...base.score!,
-      smallSample: true,
-      counts: { ...base.score!.counts, inScope: 4, neededScope: 5 },
+      axes: base.score!.axes.map((a) => a.axis === 'success' ? { ...a, score } : a),
+    })
+    const sessions = {
+      s1: withAxis(60),
+      s2: withAxis(70),
+      s3: withAxis(80),
     }
-    const root4 = renderAt('#score', makeReportFixture({ score: score4 }))
-    const small4 = cls(root4, 'tm-hover-wrap').find((w) => w.children[0]?.textContent === 'Small sample')
-    expect(small4).toBeDefined()
-    small4!.children[0].dispatch('mouseenter')
-    expect(small4!.children[1].attributes.hidden).toBeUndefined()
-    expect(small4!.children[1].textContent).toContain('This scope has fewer than 5 tasks (4).')
-    small4!.children[0].dispatch('mouseleave')
-    expect(small4!.children[1].attributes.hidden).toBe('')
-
-    const score5 = {
-      ...base.score!,
-      smallSample: false,
-      counts: { ...base.score!.counts, inScope: 5, neededScope: 5 },
-    }
-    const root5 = renderAt('#score', makeReportFixture({ score: score5 }))
-    const small5 = cls(root5, 'tm-hover-wrap').find((w) => w.children[0]?.textContent === 'Small sample')
-    expect(small5).toBeUndefined()
+    const root = renderAt('#score', makeReportFixture({ scoresByScope: { session: sessions, week: {} } }))
+    expect(cls(root, 'tm-meter-usual').length).toBeGreaterThan(0)
+    expect(cls(root, 'tm-meter-delta').length).toBeGreaterThan(0)
   })
 
-  test('scoring mode dropdown recomputes immediately to scoresByMode.research and drops Quality (S-02)', () => {
+  test('no usual tick and no delta with fewer than 3 sessions', () => {
     const root = renderAt('#score')
-    const select = all(root, (n) => n.nodeName === 'select' && n.attributes['data-control'] === 'scoring-mode')[0]
-    expect(select).toBeDefined()
-    select.value = 'research'
-    select.dispatch('change')
-    const text = root.textContent
-    expect(text).toContain('70')
-    expect(text).toContain('Quality is not used for Research.')
-    expect(text).toContain('not used')
+    expect(cls(root, 'tm-meter-usual').length).toBe(0)
+    expect(cls(root, 'tm-meter-delta').length).toBe(0)
   })
 
-  test('switches inline between Against your history and Against public benchmarks (S-11)', () => {
-    const root = renderAt('#score')
-    expect(root.textContent).toContain('Against your history')
-    const benchTab = all(root, (n) => n.nodeName === 'button' && n.textContent === 'Against public benchmarks')[0]
-    expect(benchTab).toBeDefined()
-    benchTab.dispatch('click')
-    expect(all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#score/benchmarks').length).toBeGreaterThan(0)
+  test('trend shows after 3 weeks with scores, and says how many so far before that', () => {
+    const base = makeReportFixture()
+    const one = renderAt('#score', makeReportFixture({ scoresByScope: { session: {}, week: { '2026-W51': base.score! } } }))
+    expect(one.textContent).toContain('Trend appears after 3 weeks with scores (1 so far).')
+
+    const three = renderAt('#score', makeReportFixture({
+      scoresByScope: {
+        session: {},
+        week: {
+          '2026-W49': base.score!,
+          '2026-W50': base.score!,
+          '2026-W51': base.score!,
+        },
+      },
+    }))
+    expect(all(three, (n) => n.nodeName === 'polyline').length).toBeGreaterThan(0)
   })
 
-  test('scope switch toggles between Session, Project, and Week scores', () => {
+  test('the scope switch changes between Session, Project and Week scores', () => {
     const base = makeReportFixture()
     const sId = base.events[0].session_id
     const sessionScore = { ...base.score!, scope: { kind: 'session' as const, id: sId }, composite: 61, grade: 'C' as const }
@@ -163,35 +189,96 @@ describe('ScorePage', () => {
     const root = renderAt('#score', data)
     const sessionTab = all(root, (n) => n.attributes['data-scope'] === 'session')[0]
     sessionTab.dispatch('click')
-    expect(root.textContent).toContain('61')
-    expect(root.textContent).toContain('grade C')
+    expect(cls(root, 'tm-answer-h')[0].textContent).toContain('61, a C')
 
     const weekTab = all(root, (n) => n.attributes['data-scope'] === 'week')[0]
     weekTab.dispatch('click')
-    expect(root.textContent).toContain('79')
-    expect(root.textContent).toContain('2026-W51')
+    expect(cls(root, 'tm-answer-h')[0].textContent).toContain('79, a B')
   })
 
-  test('clicking an axis updates detail panel and links to #problems/findings?axis=<axisId> (S-09)', () => {
+  test('a session picker changes the composite shown to the chosen session', () => {
+    const base = makeReportFixture()
+    const s1 = base.events[0].session_id
+    const s2 = 'session-two'
+    const first = { ...base.score!, composite: 61, grade: 'C' as const, computedAt: 2 }
+    const second = { ...base.score!, composite: 79, grade: 'B' as const, computedAt: 1 }
+    const data = makeReportFixture({
+      sessionNames: { ...base.sessionNames, [s1]: 'First session', [s2]: 'Second session' },
+      scoresByScope: { session: { [s1]: first, [s2]: second }, week: {} },
+    })
+    const root = renderAt('#score', data)
+    all(root, (n) => n.attributes['data-scope'] === 'session')[0].dispatch('click')
+    expect(cls(root, 'tm-answer-h')[0].textContent).toContain('61, a C')
+
+    const picker = all(root, (n) => n.nodeName === 'select' && n.attributes['data-control'] === 'session-pick')[0]
+    expect(picker).toBeDefined()
+    const options = all(picker, (n) => n.nodeName === 'option')
+    expect(options.map((o) => o.textContent)).toContain('Second session')
+    picker.value = s2
+    picker.dispatch('change')
+    expect(cls(root, 'tm-answer-h')[0].textContent).toContain('79, a B')
+  })
+
+  test('a week picker changes the composite shown to the chosen week', () => {
+    const base = makeReportFixture()
+    const data = makeReportFixture({
+      scoresByScope: {
+        session: {},
+        week: {
+          '2026-W50': { ...base.score!, composite: 58, grade: 'D' as const },
+          '2026-W51': { ...base.score!, composite: 79, grade: 'B' as const },
+        },
+      },
+    })
+    const root = renderAt('#score', data)
+    all(root, (n) => n.attributes['data-scope'] === 'week')[0].dispatch('click')
+    const picker = all(root, (n) => n.nodeName === 'select' && n.attributes['data-control'] === 'week-pick')[0]
+    expect(picker).toBeDefined()
+    expect(all(picker, (n) => n.nodeName === 'option')[0].attributes.value).toBe('2026-W51')
+    picker.value = '2026-W50'
+    picker.dispatch('change')
+    expect(cls(root, 'tm-answer-h')[0].textContent).toContain('58, a D')
+  })
+
+  test('scoring mode dropdown recomputes immediately to scoresByMode.research', () => {
     const root = renderAt('#score')
-    const qualityBtn = all(root, (n) => n.attributes['data-axis-select'] === 'quality')[0]
-    expect(qualityBtn).toBeDefined()
-    qualityBtn.dispatch('click')
-    const whyLink = all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#problems/findings?axis=quality')[0]
-    expect(whyLink).toBeDefined()
-    expect(root.textContent).toContain('Quality 83')
+    const select = all(root, (n) => n.nodeName === 'select' && n.attributes['data-control'] === 'scoring-mode')[0]
+    expect(select).toBeDefined()
+    select.value = 'research'
+    select.dispatch('change')
+    expect(root.textContent).toContain('70')
+    expect(root.textContent).toContain('not used in this mode')
   })
 
-  test('handles score: null gracefully and judgeId empty cleanly', () => {
-    const rootNull = renderAt('#score', makeReportFixture({ score: null, scoresByMode: { build: null, fix: null, research: null, ops: null } }))
-    expect(rootNull.textContent).toContain('—')
-    expect(rootNull.textContent).toContain('Not enough data to compute a score yet.')
+  test('a dropped success axis explains why it is not measured', () => {
+    const base = makeReportFixture()
+    const root = renderAt('#score', makeReportFixture({
+      score: {
+        ...base.score!,
+        axes: base.score!.axes.map((a) => a.axis === 'success' ? { ...a, score: null, dropped: 'no-data' as const } : a),
+      },
+    }))
+    expect(root.textContent).toContain('needs commits, recorded from 0.9.0-beta.2')
+  })
 
+  test('the right column has no radar and the old benchmark tab is gone', () => {
+    const root = renderAt('#score')
+    expect(all(root, (n) => (n.attributes.class ?? '').includes('radar')).length).toBe(0)
+    expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Against public benchmarks').length).toBe(0)
+  })
+
+  test('handles score: null with a designed empty state', () => {
+    const root = renderAt('#score', makeReportFixture({ score: null, scoresByMode: { build: null, fix: null, research: null, ops: null } }))
+    expect(root.textContent).toContain('Not scored yet.')
+    expect(cls(root, 'tm-meter-row').length).toBe(0)
+  })
+
+  test('judgeId empty shows the judge-off note with a settings link', () => {
     const base = makeReportFixture()
     const noJudgeScore = { ...base.score!, judgeId: '' }
-    const rootNoJudge = renderAt('#score', makeReportFixture({ score: noJudgeScore }))
-    expect(rootNoJudge.textContent).toContain('the AI-judged parts are left out')
-    expect(all(rootNoJudge, (n) => n.nodeName === 'a' && n.attributes.href === '#settings/judge').length).toBeGreaterThan(0)
+    const root = renderAt('#score', makeReportFixture({ score: noJudgeScore }))
+    expect(root.textContent).toContain('the AI-judged parts are left out')
+    expect(all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#settings/judge').length).toBeGreaterThan(0)
   })
 
   test('renders hostile judge name, periodLabel, and session name as literal text', () => {
