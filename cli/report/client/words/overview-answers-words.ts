@@ -13,7 +13,8 @@ export const OVERVIEW_ANSWERS_WORDS = {
   },
   scoreMissingGeneric: 'Scores start after enough tasks with an end.',
   patternsAnswer(count: number, lost: number, total: number, leader: string): string {
-    return `${count} ${count === 1 ? 'pattern costs' : 'patterns cost'} ${lost === total ? `all ${total}` : `${lost} of the ${total}`} minutes lost; ${leader} leads.`
+    const verb = count === 1 ? 'pattern makes up' : 'patterns make up'
+    return `${count} ${verb} ${lost === total ? `the ${total}` : `${lost} of the ${total}`} minutes lost; ${leader} leads.`
   },
   patternsMissing: 'No patterns found yet.',
   filesAnswer(path: string, ratio: string): string {

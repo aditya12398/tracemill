@@ -71,7 +71,7 @@ describe('OverviewAnswers', () => {
       mode('cost', 'Spent a lot for little', 900_000),
     ]
     const [, line2] = OverviewAnswers.lines(ctxFor(makeReportFixture({ failureModes })))
-    expect(line2.answer).toBe('2 patterns cost 8 of the 9 minutes lost; going in circles leads.')
+    expect(line2.answer).toBe('2 patterns make up 8 of the 9 minutes lost; going in circles leads.')
   })
 
   test('line 3 names the top ranked file and its trouble per touch against the project average', () => {

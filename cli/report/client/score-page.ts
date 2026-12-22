@@ -173,7 +173,8 @@ export class ScorePage {
 
   private static buildLeft(ctx: PageContext, view: ScoreViewState, score: ScoreResult): HTMLElement {
     const col = Dom.el('section', { class: 'tm-score-summary' })
-    const val = Math.round(score.composite ?? 0)
+    // render() returns the empty state when composite is null, so it is a number here
+    const val = Math.round(score.composite as number)
     const hero = Dom.el('div', { class: 'tm-score-hero' },
       Dom.el('span', { class: 'tm-score-big' }, String(val)))
     if (score.grade !== null) hero.appendChild(Dom.el('span', { class: 'tm-score-grade' }, score.grade))

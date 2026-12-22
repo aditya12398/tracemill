@@ -2,7 +2,7 @@
 export const CAUSES_V093_WORDS = {
   question: 'What is going wrong?',
   headlineMany: '{count} patterns cost {lost} of the {total} minutes lost in the {period}. {top} costs the most.',
-  headlineAll: '{count} patterns cost all {total} minutes lost in the {period}. {top} costs the most.',
+  headlineAll: '{count} patterns make up the {total} minutes lost in the {period}. {top} costs the most.',
   headlineTop: '{top} costs {lost} of the {total} minutes lost in the {period}.',
   headlineOne: '{top} cost {lost} minutes in the {period}.',
   headlineUnmeasured: '{top} happened {count} times in the {period}.',
