@@ -34,12 +34,18 @@ export class PlanBook {
   /** the plan of this rule that already has results; its result is the one that counts */
   async started(fixId: string): Promise<string | null> {
     const all = await this.of(fixId)
-    for (const e of all) {
-      if (all.some((x) => x.void === true && x.path === e.path)) continue
+    for (const [i, e] of all.entries()) {
+      // set aside: this entry and the ones before it at the same place, not a later plan there
+      if (all.slice(i).some((x) => x.void === true && x.path === e.path)) continue
       const { runs } = await new RunLedger(this.files, join(dirname(e.path), `${e.name}.runs.jsonl`)).read()
       if (runs.some((r) => r.passed !== null)) return e.path
     }
     return null
+  }
+
+  /** true when a plan of this name next to this path has runs already */
+  async hasRuns(planPath: string, name: string): Promise<boolean> {
+    return (await new RunLedger(this.files, join(dirname(planPath), `${name}.runs.jsonl`)).read()).runs.length > 0
   }
 
   private async of(fixId: string): Promise<PlanEntry[]> {

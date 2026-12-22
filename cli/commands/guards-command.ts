@@ -6,7 +6,8 @@ import { HandCheck } from '../handcheck/hand-check'
 import { COMMIT_MIN, GuardProposer, TEST_COMMANDS } from '../guards/guard-proposer'
 import { GuardReplay, type ReplayResult } from '../guards/guard-replay'
 import { InstallLog } from '../installs/install-log'
-import { ProofBook } from '../proof/proof-book'
+import { PlanBook } from '../proof/plan-book'
+import { changeLock, ProofBook } from '../proof/proof-book'
 import { MistakeMiner } from '../mining/mistake-miner'
 import { CaseData } from './case-data'
 import { CliArgs } from './cli-args'
@@ -26,6 +27,17 @@ interface Found { rule: GuardRule; replay: ReplayResult; verdict: string }
 /** the guards that would have fitted one case, with how they would have done on its past sessions */
 export class GuardsCommand {
   static async run(args: string[], env: CliEnv): Promise<number> {
+    const changes = ['--watch', '--on', '--off'].some((f) => args.includes(f))
+    if (!changes || env.lock === undefined) return GuardsCommand.act(args, env)
+    try {
+      return await env.lock(changeLock(env.pipelineDir), () => GuardsCommand.act(args, env))
+    } catch (e) {
+      env.err(`Not finished: ${e instanceof Error ? e.message : String(e)}`)
+      return 1
+    }
+  }
+
+  private static async act(args: string[], env: CliEnv): Promise<number> {
     const json = args.includes('--json')
     const a = new CliArgs(args.filter((arg) => arg !== '--json'))
     const [name] = a.positional
@@ -154,6 +166,13 @@ export class GuardsCommand {
     if (mode === 'on' && proof === 'rejected') {
       env.err(`${id} was tested, and the test did not show that it helps, so it stays off. --watch ${id} is still possible.`)
       return 1
+    }
+    if (mode === 'on' && proof === null) {
+      const plan = await new PlanBook(env.files, env.pipelineDir, name, env.now).started(ProofBook.fixId(f.rule))
+      if (plan !== null) {
+        env.err(`A test of ${id} has results but no verdict, so it stays off. Get the verdict with: prove ${name} ${id} --plan ${plan}. --watch ${id} is still possible.`)
+        return 1
+      }
     }
     if (mode === 'on' && f.rule.action === 'deny' && !ProofBook.proven(proof) && f.verdict !== WORTH_TRYING && !GuardsCommand.earned(counts.get(id))) {
       env.err(`${id} would refuse steps, and its verdict is: ${f.verdict}. Use --watch ${id} to collect real numbers first.`)

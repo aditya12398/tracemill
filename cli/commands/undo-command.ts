@@ -4,7 +4,7 @@ import type { InstallHistory } from '../installs/install-history'
 import { InstallLog } from '../installs/install-log'
 import type { Install } from '../installs/install-record'
 import { Undoer } from '../installs/undoer'
-import { ProofBook } from '../proof/proof-book'
+import { changeLock, ProofBook } from '../proof/proof-book'
 import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
 
@@ -13,6 +13,16 @@ const USAGE = 'usage: undo [<id>] [--case <case>]'
 /** undo lists what Tracemill installed on the user's word; undo <id> takes the latest install of that id back */
 export class UndoCommand {
   static async run(args: string[], env: CliEnv): Promise<number> {
+    if (env.lock === undefined || new CliArgs(args).positional.length === 0) return UndoCommand.act(args, env)
+    try {
+      return await env.lock(changeLock(env.pipelineDir), () => UndoCommand.act(args, env))
+    } catch (e) {
+      env.err(`Not finished: ${e instanceof Error ? e.message : String(e)}`)
+      return 1
+    }
+  }
+
+  private static async act(args: string[], env: CliEnv): Promise<number> {
     const a = new CliArgs(args)
     const [id] = a.positional
     if (a.positional.length > 1) {
@@ -52,6 +62,11 @@ export class UndoCommand {
         env.out(`Already undone: ${UndoCommand.what(s.install)}. The last undo was cut off after it; the list is right again.`)
         return 0
       }
+      const barred = s.install.kind === 'guards' ? await UndoCommand.barred(s.install, plan.to, env) : null
+      if (barred !== null) {
+        env.err(`Nothing changed: ${barred}`)
+        return 1
+      }
       await log.mark(s.install.key, 'undoing', Undoer.hash(plan.to ?? ''))
       try {
         await undoer.carryOut(s.install.path, plan)
@@ -66,6 +81,18 @@ export class UndoCommand {
     }
     env.err(`Nothing called ${id} is installed. Run undo for the list. A rule added by hand, or before this list was kept, is taken out by hand.`)
     return 1
+  }
+
+  /** why this text may not come back: it would switch on a guard that failed its test, or whose tests cannot be read */
+  private static async barred(i: Install & { kind: 'guards' }, to: string | null, env: CliEnv): Promise<string | null> {
+    const acting = new Set(GuardFile.parse(await env.files.read(i.path)).filter((g) => g.mode === 'on').map((g) => ProofBook.fixId(g.rule)))
+    const book = new ProofBook(env.files, env.pipelineDir, i.caseName, env.now)
+    for (const g of GuardFile.parse(to)) {
+      if (g.mode !== 'on' || acting.has(ProofBook.fixId(g.rule))) continue
+      if (await book.status(g.rule) === 'rejected') return `this would switch ${g.rule.id} on again, and its test did not show that it helps.`
+      if (await book.damaged()) return `this would switch ${g.rule.id} on again, and the record of its tests is damaged. Put it back from a copy.`
+    }
+    return null
   }
 
   /** the list of applied rules follows what still stands */

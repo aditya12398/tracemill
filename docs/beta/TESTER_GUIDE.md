@@ -28,7 +28,7 @@ bun cli/main.ts gaps <project>      # the mistakes that keep coming back
 Work as usual. If you want to go further:
 
 - `guards <project>` shows checks that fit your mistakes. `--watch <guard>` only counts and changes nothing.
-- `undo` lists what you installed and takes it back.
+- `undo` lists what you installed; `undo <id>` takes one back.
 - The AI check is off. It sends step data to a model only after you say yes.
 
 ## 4. Tell us
@@ -55,4 +55,4 @@ If something breaks, run `bun cli/main.ts doctor`, read the output, and include 
 
 ## Remove it
 
-`bun cli/main.ts forget <project>` deletes one project's data. `npx tracemill@beta uninstall` removes the program. See [uninstall](../uninstall.md).
+`bun cli/main.ts forget <project>` shows what it would delete for one project; add `--yes` to delete it. `npx tracemill@beta uninstall` removes the program. See [uninstall](../uninstall.md).

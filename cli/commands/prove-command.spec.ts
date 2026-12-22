@@ -288,3 +288,44 @@ test('switched on twice: said, and only one entry to undo', async () => {
   expect(out.join('\n')).toContain('already on')
   expect(await files.read('/p/installs.jsonl')).toBe(log)
 })
+
+test('undo does not switch a guard back on that failed its test since', async () => {
+  await guards('--on', ID)
+  await prove('demo', ID, '--plan', PLAN)
+  await finish(() => true, () => true)
+  await prove('demo', ID, '--plan', READY)
+  await guards('--off', ID)
+  err = []
+  expect(await UndoCommand.run([ID], env())).toBe(1)
+  expect(err.join('\n')).toContain('did not show that it helps')
+  expect(GuardFile.parse(await files.read('/p/guards/demo.json'))).toEqual([])
+})
+
+test('a plan set aside frees its place only once: the next plan there counts', async () => {
+  await prove('demo', ID, '--plan', PLAN)
+  await finish((n) => n >= 9, () => true)
+  await breakTasks(Array.from({ length: 13 }, (_, i) => `t${i}`), false)
+  await prove('demo', ID, '--plan', READY)
+  await files.remove(READY)
+  err = []
+  expect(await prove('demo', ID, '--plan', PLAN)).toBe(1)
+  expect(err.join('\n')).toContain('already has runs')
+  await files.remove('/lab/base-read-before-edit.runs.jsonl')
+  expect(await prove('demo', ID, '--plan', PLAN)).toBe(0)
+  await finish(() => false, () => true)
+  await files.write('/lab/third.json', JSON.stringify(base(20, { name: 'third' })))
+  err = []
+  expect(await prove('demo', ID, '--plan', '/lab/third.json')).toBe(1)
+  expect(err.join('\n')).toContain('already has a test with results')
+})
+
+test('a test with results and no verdict, or whose verdict was deleted: not switched on', async () => {
+  await prove('demo', ID, '--plan', PLAN)
+  await finish(() => true, () => true)
+  await prove('demo', ID, '--plan', READY)
+  await files.remove('/p/proofs/demo.jsonl')
+  err = []
+  expect(await guards('--on', ID)).toBe(1)
+  expect(err.join('\n')).toContain('has results but no verdict')
+  expect(await guards('--watch', ID)).toBe(0)
+})

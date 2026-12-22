@@ -4,7 +4,7 @@ import { GuardFireLog } from '../../hooks/process/guard/guard-fire-log'
 import { ProofBook } from '../proof/proof-book'
 
 /** one guard the user switched on, with what it did in real sessions */
-export interface GuardState { id: string; title: string; mode: GuardMode; fired: number; failed: number; worked: number; proof: 'proven' | 'rejected' | 'none' }
+export interface GuardState { id: string; title: string; mode: GuardMode; fired: number; failed: number; worked: number; proof: 'proven' | 'rejected' | 'none' | 'unknown' }
 
 /** the guards of one project as they are, for the report; an empty list means none is switched on */
 export class GuardStatus {
@@ -13,11 +13,12 @@ export class GuardStatus {
     if (live.length === 0) return []
     const counts = await new GuardFireLog(files, pipelineDir).counts(caseName)
     const book = new ProofBook(files, pipelineDir, caseName, now)
+    const damaged = await book.damaged()
     return Promise.all(live.map(async (g): Promise<GuardState> => {
       const status = await book.status(g.rule)
       return {
         id: g.rule.id, title: g.rule.title, mode: g.mode, ...(counts.get(g.rule.id) ?? { fired: 0, failed: 0, worked: 0 }),
-        proof: ProofBook.proven(status) ? 'proven' : status === 'rejected' ? 'rejected' : 'none',
+        proof: status === 'rejected' ? 'rejected' : damaged ? 'unknown' : ProofBook.proven(status) ? 'proven' : 'none',
       }
     }))
   }

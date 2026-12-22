@@ -12,6 +12,9 @@ import { ReuseGate, type GateState } from '../harness/reuse-gate'
 /** runs the work while nobody else changes the file at this path */
 export type Lock = <T>(path: string, work: () => Promise<T>) => Promise<T>
 
+/** held while a command changes which guards are on, or takes a change back */
+export const changeLock = (pipelineDir: string): string => `${pipelineDir}/installs.lock`
+
 export interface ProofVerdict { accepted: boolean; p: number; threshold: number }
 
 /** one rule is tested at a time, fixed for good: the gate's budget counts with it */

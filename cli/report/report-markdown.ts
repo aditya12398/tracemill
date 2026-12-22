@@ -37,7 +37,7 @@ export class ReportMarkdown {
       const s = data.score
       const rounded = Math.round(data.score.composite)
       const flags = [
-        s.earlyEstimate ? 'early estimate' : 'score curve calibrated',
+        s.earlyEstimate ? 'early estimate' : '20 or more finished tasks',
         ...(s.smallSample ? ['small sample'] : []),
       ].join(', ')
       out.push(`- Score: **${rounded}**`)
@@ -46,7 +46,7 @@ export class ReportMarkdown {
       out.push(`- Judge: ${data.judge.activeLabel || data.judge.active}${data.judge.answers && data.judge.answers.yes + data.judge.answers.no + data.judge.answers.unsure > 0 ? '' : ', has not checked any steps yet'}`)
       if (data.judge.answers) { const x = data.judge.answers; out.push(`- AI check: ${x.yes + x.no + x.unsure} steps judged (${x.yes} yes, ${x.no} no, ${x.unsure} unsure)${data.judge.notice ? '. ' + data.judge.notice : ''}`) }
       out.push(`- Confidence: ${s.confidence} (${flags})`)
-      out.push(`- Finished tasks: ${s.counts.inScope}${data.scopeTasks === undefined ? '' : ` of ${data.scopeTasks}`} in this project. A task counts when it ended in a commit or passing tests, or took at least 3 steps`)
+      out.push(`- Tasks scored: ${s.counts.inScope}${data.scopeTasks === undefined ? '' : ` of ${data.scopeTasks}`} in this project. A task counts when it ended in a commit or passing tests, or took at least 3 steps`)
       if (data.usualScore !== null) {
         const delta = rounded - Math.round(data.usualScore)
         const sign = delta > 0 ? '+' : ''

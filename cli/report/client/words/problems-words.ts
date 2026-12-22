@@ -118,7 +118,7 @@ export const PROBLEMS_WORDS = {
     guardMode: { on: 'On', watch: 'Watching, changes nothing' },
     guardTimes: (n: number): string => `${n} ${n === 1 ? 'time' : 'times'}`,
     guardAfter: (failed: number, worked: number, other: number): string => `${failed} failed, ${worked} worked, ${other} not known`,
-    guardProof: { proven: 'proven in a test', rejected: 'a test did not show that it helps', none: 'not tested' },
+    guardProof: { proven: 'proven in a test', rejected: 'a test did not show that it helps', none: 'not tested', unknown: 'not known, the record of tests is damaged' },
     guardsFooter: 'The counts come from your real sessions since you switched each one on.',
     builtIn: 'Built in',
     custom: 'Yours, from process-config.json',

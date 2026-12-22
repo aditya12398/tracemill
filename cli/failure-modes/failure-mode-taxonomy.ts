@@ -90,7 +90,7 @@ export class FailureModeTaxonomy {
       why_template: [
         '{label}.',
         'A step that fails and is repeated unchanged fails the same way unless something differs between attempts.',
-        'Nothing in the repeats changed the cause, so each run cost time and tokens and gave no new information.',
+        'Nothing in the repeats changed the cause, so each run cost time and tokens again.',
         'The loop ends only when the model changes its approach or someone stops it.',
         'A rule that stops after two failures forces that change earlier.',
       ],

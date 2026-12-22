@@ -98,6 +98,10 @@ export class ProveCommand {
       env.err(`${rule.id} already has a test with results: ${started}. Finish that one. A new plan made after a look at the results would prove nothing.`)
       return 1
     }
+    if (await plans.hasRuns(target, `${plan.name}-${rule.id}`)) {
+      env.err(`A plan named ${plan.name}-${rule.id} already has runs, and they would count for the new one. Give your plan another "name".`)
+      return 1
+    }
     const raw = JSON.parse(text) as { harnesses: { id: string }[] }
     const now = raw.harnesses[0]!
     const made = `${JSON.stringify({ ...raw, name: `${plan.name}-${rule.id}`, harnesses: [now, { ...now, id: `${now.id}+${rule.id}`, guard: rule }] }, null, 2)}\n`

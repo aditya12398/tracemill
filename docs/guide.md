@@ -63,7 +63,7 @@ Every area carries a trust word:
 - **Checked**: a rule verified by hand on 30 cases (29 were right).
 - **AI-judged**: an AI reads the step and answers. The active judge and its tested result appear under AI-judged areas.
 
-If you have fewer than 20 finished tasks across your projects, the page shows **Early estimate**: a steady score needs 20 finished tasks. A scope with fewer than 5 tasks shows **Small sample**. Click any area to filter the findings behind it.
+If you have fewer than 20 finished tasks (ended in a commit or passing tests) across your projects, the page shows **Early estimate**: a steady score needs 20 finished tasks. A scope with fewer than 5 tasks shows **Small sample**. Click any area to filter the findings behind it.
 
 ### Benchmarks
 
@@ -337,7 +337,7 @@ That catches changes, not reading: the agent's command runs with your own rights
 - Do not change the plan `prove` wrote. A changed plan gives no result, and once a plan has results, a second one for the same guard is refused. Tasks picked after a look at the results prove nothing.
 - Two tasks with the same files and the same request or check are one task, and are refused.
 - A run that breaks three times with the guard counts against the guard. A task that keeps breaking without the guard is left out. If too few tasks are left, no test is spent and you can make a new plan.
-- `prove` cannot see everything: near copies of one task, or a list of runs that was deleted, are not found.
+- `prove` cannot see everything: near copies of one task, or a record that was deleted (the runs, the plans or the verdicts), may not be found.
 - A guard that was tested and not proven cannot be switched on, only watched. You can still switch on an untested one; `guards` then says there is no proof yet.
 - A guard that asks you (such as running tests before a commit) cannot be tested: nobody is there to answer.
 - In these runs Tracemill loads only the guard under test and adds nothing to your own logs.

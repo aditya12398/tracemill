@@ -102,7 +102,7 @@ export const SCORE_WORDS = {
   benchmarkNerdLine: 'For nerds: step labels +1 / 0 / -1 (AgentProcessBench, 1,000 runs); decision judge with escalate-when-unsure (JEV style).',
 
   earlyEstimateBody(finishedTotal: number, neededTotal = MIN_FINISHED_TASKS): string {
-    return `A normal score needs ${neededTotal} finished tasks across your projects. You have ${finishedTotal}, so this one uses typical values for the rest. It firms up as you work.`
+    return `A normal score needs ${neededTotal} finished tasks across your projects. You have ${finishedTotal} that ended in a commit or passing tests, so this one uses typical values for the rest. It firms up as you work.`
   },
 
   smallSampleBody(inScope: number, neededScope = SMALL_SAMPLE_BELOW): string {
