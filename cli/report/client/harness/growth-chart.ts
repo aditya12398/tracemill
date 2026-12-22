@@ -24,13 +24,13 @@ interface Pin {
 /** The growth chart: finished share per learning round with its spread, the baseline, and one pin per fix. Inline SVG, viewBox 1376 × 420. */
 export class GrowthChart {
   static readonly WIDTH = 1376
-  static readonly HEIGHT = 420
+  static readonly HEIGHT = 444
   static readonly LEFT = 56
   static readonly RIGHT = 1126
-  private static readonly TOP = 100
-  private static readonly BOTTOM = 366
+  private static readonly TOP = 124
+  private static readonly BOTTOM = 390
   /** baselines of the pin label rows above the plot */
-  static readonly LABEL_Y = [14, 40, 66]
+  static readonly LABEL_Y = [14, 40, 66, 92]
   /** estimated width of one label character at 12px / 600, used to keep labels from overlapping */
   static readonly CHAR_W = 7
   static readonly LABEL_CHARS = 30
@@ -205,14 +205,18 @@ export class GrowthChart {
     return out.sort((a, b) => a.x - b.x)
   }
 
-  /** the row for each pin label (pins are sorted by x): the first row where it does not run into the label before it */
-  static levels(pins: Array<{ x: number; fix: { title: string } }>): number[] {
+  /**
+   * the row for each pin label (pins are sorted by x): the first row where it does not run into the label before it.
+   * A removed fix has a second line ("removed in round N") that reaches into the row below, so it takes that row too.
+   */
+  static levels(pins: Array<{ x: number; fix: { title: string }; removed?: boolean }>): number[] {
     const ends = GrowthChart.LABEL_Y.map(() => -Infinity)
     return pins.map((p) => {
       const width = Math.min(p.fix.title.length, GrowthChart.LABEL_CHARS) * GrowthChart.CHAR_W + 16
       let row = ends.findIndex((e) => e + 8 <= p.x)
       if (row < 0) row = ends.indexOf(Math.min(...ends))
       ends[row] = p.x + width
+      if (p.removed && row + 1 < ends.length) ends[row + 1] = Math.max(ends[row + 1], p.x + width)
       return row
     })
   }

@@ -27,10 +27,10 @@ const byClass = (n: FakeNode, c: string): FakeNode[] => all(n, (x) => cls(x, c))
 const draw = (d: HarnessData, opts = {}): FakeNode => GrowthChart.render({ data: d, sample: true }, opts) as unknown as FakeNode
 
 describe('GrowthChart', () => {
-  test('one svg, viewBox 1376 x 420, described for screen readers', () => {
+  test('one svg, viewBox 1376 x 444, described for screen readers', () => {
     const root = draw(HarnessSample.data())
     const svg = byClass(root, 'tm-hgchart-svg')[0]
-    expect(svg.attributes.viewBox).toBe('0 0 1376 420')
+    expect(svg.attributes.viewBox).toBe('0 0 1376 444')
     expect(svg.attributes.role).toBe('img')
     expect(svg.attributes['aria-label']).toContain('18% at round 0, 61% at round 9')
   })
@@ -131,5 +131,13 @@ describe('GrowthChart', () => {
     const root = draw(HarnessSample.data())
     expect(byClass(root, 'tm-hgchart-line')[0].attributes['stroke-dashoffset']).toBe('0')
     expect(byClass(root, 'tm-hgchart-pinwrap').every((p) => p.attributes.opacity === undefined)).toBe(true)
+  })
+
+  test('a removed fix also holds the row below, where its second line sits', () => {
+    const rows = GrowthChart.levels([
+      { x: 100, fix: { title: 'Hint: read before editing' }, removed: true },
+      { x: 100, fix: { title: 'Tool: run one test' } },
+    ])
+    expect(rows).toEqual([0, 2])
   })
 })
