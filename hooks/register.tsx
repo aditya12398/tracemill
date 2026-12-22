@@ -28,7 +28,9 @@ let statusLine: StatusLineHook | null = null
 // whether this session has found the project it belongs to
 let placed = false
 // the rules the user switched on for this project; null, and free, when there are none
-let guards: { rules: LiveGuards; record: GuardRecorder } | null = null
+let guards: { rules: LiveGuards; record: GuardRecorder | null } | null = null
+// a run of the lab: it only loads the rule under test, and leaves no trace in the user's own logs
+let lab = false
 
 function hostOf($: EngineInterface): RecorderHost {
   return {
@@ -95,6 +97,17 @@ async function loadGuards($: EngineInterface): Promise<void> {
   if (!rules.active) return
   const session = ((await $.session.info()).transcriptPath.split('/').pop() ?? '').replace(/\.jsonl$/, '')
   guards = { rules, record: new GuardRecorder(new ModFileStore(hostOf($).fs), dir, name, session) }
+}
+
+/** In a lab run (`lab run` sets TRACEMILL_LAB), loads the rule file it names; `none` is a run without a rule. False in any other session. */
+async function openLab($: EngineInterface): Promise<boolean> {
+  const path = (await $.env.get('TRACEMILL_LAB')) ?? ''
+  // only the two values the lab writes: anything else is a normal session, which must be recorded
+  if (path !== 'none' && !/\/rules-[\w-]+\.json$/.test(path)) return false
+  guards = null
+  const rules = new LiveGuards(path === 'none' ? [] : GuardFile.parse(await readText($, path)))
+  if (rules.active) guards = { rules, record: null }
+  return true
 }
 
 /** Files the session under a folder that has a manifest. */
@@ -195,6 +208,12 @@ export const register: Register = on => {
 
   on('session.start', async ($, e, next) => {
     live.cwd = e.cwd
+    lab = false
+    await quietly(async () => { lab = await openLab($) })
+    if (lab) {
+      placed = true
+      return next(e)
+    }
     await quietly(async () => {
       const transcript = (await $.session.info()).transcriptPath
       const session = (transcript.split('/').pop() ?? '').replace(/\.jsonl$/, '')
@@ -288,7 +307,7 @@ export const register: Register = on => {
     if (said !== null && said.deny !== null) {
       const refusal = { deny: said.deny }
       await quietly(async () => recorder.onToolCall(await $.clock.now(), e, refusal))
-      await quietly(async () => guards?.record.add(await $.clock.now(), e.tool, said.fired, null))
+      await quietly(async () => guards?.record?.add(await $.clock.now(), e.tool, said.fired, null))
       return refusal
     }
     const ran = await next(e)
@@ -300,7 +319,7 @@ export const register: Register = on => {
         guards?.rules.takeAsk(e.tool_use_id)
         const unknown = refused || (ran.isError === true && LiveGuards.declined(ran.text ?? ''))
         if (!unknown) guards?.rules.after(e.tool, callInput, loop, ran.isError !== true)
-        if (said.fired.length > 0) await guards?.record.add(await $.clock.now(), e.tool, said.fired, unknown ? null : ran.isError !== true)
+        if (said.fired.length > 0) await guards?.record?.add(await $.clock.now(), e.tool, said.fired, unknown ? null : ran.isError !== true)
       })
     }
     const path = 'file_path' in e && typeof e.file_path === 'string' ? e.file_path : ''
@@ -335,6 +354,7 @@ export const register: Register = on => {
 
   on('session.end', async ($, e, next) => {
     const out = await next(e)
+    if (lab) return out
     await quietly(() => recorder.sync(true))
     await quietly(() => autoBuild($, false))
     void quietly(() => refreshRankCache($))

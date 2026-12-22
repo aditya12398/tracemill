@@ -26,8 +26,11 @@ export class FixLedger {
   }
 
   async history(fixId: string): Promise<FixTransition[]> {
-    const text = (await this.files.read(this.path)) ?? ''
-    return FixLedger.parse(text).filter((x) => x.fixId === fixId)
+    return (await this.all()).filter((x) => x.fixId === fixId)
+  }
+
+  async all(): Promise<FixTransition[]> {
+    return FixLedger.parse((await this.files.read(this.path)) ?? '')
   }
 
   private static parse(text: string): FixTransition[] {

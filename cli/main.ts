@@ -24,6 +24,7 @@ import { MigrateCommand } from './commands/migrate-command'
 import { RestoreCommand } from './commands/restore-command'
 import { RecoverCommand } from './commands/recover-command'
 import { SamplesCommand } from './commands/samples-command'
+import { ProveCommand } from './commands/prove-command'
 import { ProposalsCommand } from './commands/proposals-command'
 import { UndoCommand } from './commands/undo-command'
 import { ViewCommand } from './commands/view-command'
@@ -54,6 +55,7 @@ const USAGE = [
   '  bun cli/main.ts flags <case> [--root <eventsRoot>]',
   '  bun cli/main.ts gaps <case> [--root <eventsRoot>] [--json]',
   '  bun cli/main.ts guards <case> [--watch <id> | --on <id> | --off <id>] [--root <eventsRoot>] [--json]',
+  '  bun cli/main.ts prove <case> <guard> --plan <plan.json> [--root <eventsRoot>]',
   '  bun cli/main.ts proposals <case> [--root <eventsRoot>]',
   '  bun cli/main.ts proposals applied <id> --on <date> [--case <case>]',
   '  bun cli/main.ts import <file> --case <name> [--root <eventsRoot>]',
@@ -201,6 +203,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'flags') return FlagsCommand.run(rest, viewerEnv(rest))
   if (command === 'gaps') return GapsCommand.run(rest, viewerEnv(rest))
   if (command === 'guards') return GuardsCommand.run(rest, viewerEnv(rest))
+  if (command === 'prove') return ProveCommand.run(rest, viewerEnv(rest))
   if (command === 'proposals') return ProposalsCommand.run(rest, viewerEnv(rest))
   if (command === 'compare') return CompareCommand.run(rest, viewerEnv(rest))
   if (command === 'import') return ImportCommand.run(rest, viewerEnv(rest))

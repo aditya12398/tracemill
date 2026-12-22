@@ -21,7 +21,7 @@ export class LabSchedule {
   }
 
   private static hash(task: LabTask, harness: LabHarness): string {
-    return createHash('sha1').update(JSON.stringify([task.prompt, harness.command, task.check, harness.model, task.protect, harness.env])).digest('hex').slice(0, 8)
+    return createHash('sha1').update(JSON.stringify([task.prompt, harness.command, task.check, harness.model, task.protect, harness.env, ...(harness.guard === undefined ? [] : [harness.guard])])).digest('hex').slice(0, 8)
   }
 
   private static shuffle<T>(items: T[], rng: Mulberry32): T[] {

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { MemoryFileStore } from '../../hooks/process/fixtures/memory-file-store'
 import { RunLedger } from '../harness/run-ledger'
 import { HarnessMeasurer } from '../harness/harness-measurer'
+import type { GuardRule } from '../../hooks/process/guard/guard-rule'
 import type { LabHarness, LabPlan, LabTask } from './lab-plan'
 import { LabRunner } from './lab-runner'
 import { LabSchedule } from './lab-schedule'
@@ -175,6 +176,19 @@ describe('LabRunner', () => {
     await lab.run(plan({ tasks: [task('t1')], harnesses: [harness('h')], repeats: 1 }))
     expect(readdirSync(work)).toEqual([])
     expect(readFileSync(join(base, 'keep.txt'), 'utf8')).toBe('keep')
+  })
+
+  test('a plan with a guard gives each run its own rule file, or the word none; the copy does not hold it', async () => {
+    const guard: GuardRule = { v: 1, id: 'read-first', title: 't', on: { tools: ['Edit'] }, condition: { kind: 'repeat', times: 2 }, action: 'hint', message: 'm', fromMistakes: [] }
+    const seen: unknown[] = []
+    const { lab, runner } = make(freshLedger(), (argv) => {
+      const at = runner.calls.at(-1)!.env.TRACEMILL_LAB
+      if (argv[0] === 'agent') seen.push([argv[1], at === 'none' ? at : (JSON.parse(readFileSync(at!, 'utf8')) as { guards: unknown }).guards, at!.startsWith(runner.calls.at(-1)!.cwd)])
+      return ok()
+    })
+    await lab.run(plan({ tasks: [task('t1')], harnesses: [harness('a'), harness('b', { guard })], repeats: 1 }))
+    expect(seen.sort((x, y) => String((x as string[])[0]).localeCompare(String((y as string[])[0])))).toEqual([['a', 'none', false], ['b', [{ mode: 'on', rule: guard }], false]])
+    expect(readdirSync(work)).toEqual([])
   })
 
   test('only the env of the plan is given to the agent and the check; the parent env is not', async () => {

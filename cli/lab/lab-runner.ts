@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { dirname, join, relative, isAbsolute } from 'node:path'
 
+import { GuardFile } from '../../hooks/process/guard/guard-file'
 import type { RunLedger } from '../harness/run-ledger'
 import type { RunRecord } from '../harness/run-record'
 import type { LabHarness, LabPlan, LabTask } from './lab-plan'
@@ -25,6 +27,8 @@ export interface LabRunnerDeps {
 export interface LabRunOptions { maxRuns?: number; stopAt?: number; sealed?: boolean }
 
 export interface LabRunResult { done: number; skipped: number; broken: number; left: number; /** the lab ended early because something was wrong */ stopped: boolean }
+
+type RunBase = Omit<RunRecord, 'passed' | 'tokens' | 'durationMs' | 'mistakes' | 'codeSteps' | 'modelSteps'>
 
 const MAX_TRIES = 3
 const BROKEN_IN_A_ROW = 3
@@ -99,7 +103,25 @@ export class LabRunner {
       this.deps.log(`${id}: broken, ${reason}`)
       return { ...base, passed: null, tokens: null, durationMs: 0, mistakes: [], codeSteps: 0, modelSteps: 0 }
     }
-    const env = LabRunner.env(job.harness)
+    const rules = await this.rules(plan, job.harness)
+    const env = { ...LabRunner.env(job.harness), ...rules.env }
+    try {
+      return await this.withEnv(plan, job, base, env, broken)
+    } finally {
+      if (rules.path !== null) await rm(rules.path, { force: true })
+    }
+  }
+
+  /** in a plan that tests a guard, Tracemill inside a run loads this file and nothing of the user's, and records nothing */
+  private async rules(plan: LabPlan, h: LabHarness): Promise<{ path: string | null; env: Record<string, string> }> {
+    if (plan.harnesses.every((x) => x.guard === undefined)) return { path: null, env: {} }
+    if (h.guard === undefined) return { path: null, env: { TRACEMILL_LAB: 'none' } }
+    const path = join(this.deps.workRoot, `rules-${randomUUID()}.json`)
+    await writeFile(path, GuardFile.text([{ mode: 'on', rule: h.guard }]), { mode: 0o400 })
+    return { path, env: { TRACEMILL_LAB: path } }
+  }
+
+  private async withEnv(plan: LabPlan, job: LabJob, base: RunBase, env: Record<string, string>, broken: (reason: string) => RunRecord): Promise<RunRecord> {
     if (job.harness.ready !== undefined) {
       let ready: ProcessResult
       try {
@@ -124,7 +146,7 @@ export class LabRunner {
     }
   }
 
-  private async inCopy(plan: LabPlan, job: LabJob, base: Omit<RunRecord, 'passed' | 'tokens' | 'durationMs' | 'mistakes' | 'codeSteps' | 'modelSteps'>, copy: string, env: Record<string, string>, broken: (reason: string) => RunRecord): Promise<RunRecord> {
+  private async inCopy(plan: LabPlan, job: LabJob, base: RunBase, copy: string, env: Record<string, string>, broken: (reason: string) => RunRecord): Promise<RunRecord> {
     const argv = job.harness.command.map((a) => a.replaceAll('{prompt}', () => job.task.prompt).replaceAll('{dir}', () => copy))
     let agent: ProcessResult
     try {

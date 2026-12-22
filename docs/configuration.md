@@ -115,6 +115,7 @@ bun cli/main.ts handcheck draw <detector> --outputs <file> [--out <file>]       
 bun cli/main.ts handcheck run <detector> [--set <file>] [--outputs <file>]               # score a detector on a marked set
 bun cli/main.ts handcheck status                                                         # print hand-check pass/fail status
 bun cli/main.ts handcheck experiments                                                    # list recorded hand-check experiments
+bun cli/main.ts prove <case> <guard> --plan <plan.json>                                 # test a guard on tasks with and without it
 bun cli/main.ts lab run <plan.json> [--max-runs N] [--minutes N] [--sealed]              # run the plan's jobs not yet finished; start again to resume
 bun cli/main.ts lab report <plan.json> [--open-sealed]                                   # print finished share, lift and wins/losses of a plan's runs
 bun cli/main.ts fix <option-id> accept|edit|reject [--text "<text>"] [--note "<text>"]   # record your decision on a fix option

@@ -14,6 +14,7 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - `guards` says when the commit guard is missing only because the logs hold too few commits, and how to look for them.
 - Stored tasks are written again once when the rules that sort them change, and when a session grew in an import that did not write tasks (`ingest`, `hotspots`).
 - `apply` and `judge` marking now take the answer you type. Before, every answer was read as none and nothing was written.
+- `prove` tests a guard on tasks with and without it, and calls it proven only when the result is very unlikely to be luck. A guard that failed its test cannot be switched on. `guards` says whether one that is on was proven.
 - `undo` lists the rule lines and guards you installed, and `undo <id>` takes one back. If nothing else changed since, the file is byte for byte what it was.
 
 ## 0.9.0-beta.2

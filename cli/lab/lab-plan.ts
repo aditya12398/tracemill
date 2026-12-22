@@ -1,3 +1,4 @@
+import type { GuardRule } from '../../hooks/process/guard/guard-rule'
 import type { TaskSet } from '../harness/run-record'
 
 export interface LabTask {
@@ -20,6 +21,8 @@ export interface LabHarness {
   env: Record<string, string>
   /** argv that must exit 0 before a run, for example a check that the model answers */
   ready?: string[]
+  /** a Tracemill guard that is on in these runs and in no other */
+  guard?: GuardRule
 }
 
 export interface LabPlan {

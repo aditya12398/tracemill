@@ -6,6 +6,7 @@ import { HandCheck } from '../handcheck/hand-check'
 import { COMMIT_MIN, GuardProposer } from '../guards/guard-proposer'
 import { GuardReplay, type ReplayResult } from '../guards/guard-replay'
 import { InstallLog } from '../installs/install-log'
+import { ProofBook } from '../proof/proof-book'
 import { MistakeMiner } from '../mining/mistake-miner'
 import { CaseData } from './case-data'
 import { CliArgs } from './cli-args'
@@ -46,6 +47,7 @@ export class GuardsCommand {
     const tasks = TraceBuilder.build(events, 'task')
     const sessions = TraceBuilder.build(events, 'session')
     const rules = GuardProposer.propose(MistakeMiner.mine(tasks), tasks)
+    const proofs = new ProofBook(env.files, env.pipelineDir, name, env.now)
     const found: Found[] = rules.map((rule) => {
       const replay = GuardReplay.run(rule, sessions)
       return { rule, replay, verdict: GuardsCommand.verdict(rule, replay) }
@@ -86,6 +88,7 @@ export class GuardsCommand {
     for (const g of live) {
       const c = GuardsCommand.count(counts, g)
       lines.push(`Live: ${g.rule.title} (${g.rule.id}), ${g.mode === 'on' ? 'on' : 'watching'}. Fired ${c.fired} ${c.fired === 1 ? 'time' : 'times'} in real sessions: ${c.failed} failed, ${c.worked} worked, ${c.fired - c.failed - c.worked} did not run or unknown.`)
+      if (g.mode === 'on') lines.push(`   Proof: ${ProofBook.proven(await proofs.status(g.rule)) ? 'proven in a test.' : 'none yet. It is on because you chose it. To test it: prove <case> <guard>.'}`)
     }
     lines.push(FOOTER)
     env.out(lines.join('\n'))
@@ -115,6 +118,7 @@ export class GuardsCommand {
   private static async save(id: string, what: string, after: string, caseName: string, path: string, env: CliEnv): Promise<void> {
     const before = await env.files.read(path)
     await new InstallLog(env.files, env.pipelineDir, env.now).around({ kind: 'guards', id, path, caseName, what, before, after }, () => env.files.write(path, after))
+    await new ProofBook(env.files, env.pipelineDir, caseName, env.now).sync(GuardFile.parse(after))
   }
 
   /** a rule that refuses calls may act only when its past numbers earned it; watching is always allowed */
@@ -124,7 +128,12 @@ export class GuardsCommand {
       env.err(`No guard called ${id} fits what the logs show. Run guards <case> for the list.`)
       return 1
     }
-    if (mode === 'on' && f.rule.action === 'deny' && f.verdict !== WORTH_TRYING && !GuardsCommand.earned(counts.get(id))) {
+    const proof = await new ProofBook(env.files, env.pipelineDir, name, env.now).status(f.rule)
+    if (mode === 'on' && proof === 'rejected') {
+      env.err(`${id} was tested, and the test did not show that it helps, so it stays off. --watch ${id} is still possible.`)
+      return 1
+    }
+    if (mode === 'on' && f.rule.action === 'deny' && !ProofBook.proven(proof) && f.verdict !== WORTH_TRYING && !GuardsCommand.earned(counts.get(id))) {
       env.err(`${id} would refuse steps, and its verdict is: ${f.verdict}. Use --watch ${id} to collect real numbers first.`)
       return 1
     }

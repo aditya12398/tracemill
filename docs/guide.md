@@ -324,6 +324,23 @@ A run that changes its task folder or the list of runs does not count, and the l
 
 That catches changes, not reading: the agent's command runs with your own rights, so it could look up a protected test or a sealed task by its full path, and it can change anything you can. For results you publish, run the lab in a container that holds nothing else. Use a throwaway machine or a container for a plan you did not write.
 
+## Prove a guard
+
+`prove <case> <guard> --plan <plan.json>` tests whether a guard helps, with the same tasks run with it and without it.
+
+1. Write a lab plan with one harness: the command that starts Claude Code with Tracemill in it. Give it tasks with `"set": "check"` that you did not use to find the guard. The first test of a project needs at least 8.
+2. `prove demo read-before-edit --plan plan.json` writes a second plan next to it: your setup, and your setup with the guard. Run that one with `lab run`.
+3. Run `prove` again with the new plan. It counts the tasks only one side passed and says "Proven" or "Not proven".
+
+- Every test of a project makes the next one stricter, so trying many guards does not let a useless one through by luck. A verdict is final for that exact rule; a rule that changed has to be tested again.
+- `prove` gives no result before every run is finished.
+- A guard that was tested and not proven cannot be switched on, only watched. You can still switch on an untested one; `guards` then says there is no proof yet.
+- A guard that asks you (such as running tests before a commit) cannot be tested: nobody is there to answer.
+- In these runs Tracemill loads only the guard under test and adds nothing to your own logs.
+- "Proven" means it helped on those tasks with that model. It says nothing about other work.
+
+The record is `~/.claude/pipeline/proofs/<case>.jsonl`.
+
 ## Settings
 
 What this tells you: which AI check judge is active, your thresholds, what is recorded and sent, and where your trajectory database lives.

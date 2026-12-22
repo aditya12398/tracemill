@@ -1,6 +1,7 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { isAbsolute, normalize, relative, resolve, sep } from 'node:path'
 
+import { GuardRuleReader } from '../../hooks/process/guard/guard-rule-reader'
 import type { TaskSet } from '../harness/run-record'
 import type { LabHarness, LabPlan, LabTask } from './lab-plan'
 
@@ -60,6 +61,11 @@ export class LabPlanReader {
       env: env as Record<string, string>,
     }
     if (h.ready !== undefined) harness.ready = LabPlanReader.strings(h.ready, `${field}.ready`)
+    if (h.guard !== undefined) {
+      const guard = GuardRuleReader.parse(h.guard)
+      if (guard === null) throw new Error(`${field}.guard is not a guard Tracemill can read.`)
+      harness.guard = guard
+    }
     return harness
   }
 

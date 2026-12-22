@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import type { LabPlan } from './lab-plan'
+import type { GuardRule } from '../../hooks/process/guard/guard-rule'
 import { LabSchedule } from './lab-schedule'
 
 const plan = (over: Partial<LabPlan> = {}): LabPlan => ({
@@ -51,5 +52,13 @@ describe('LabSchedule', () => {
       const unfinished = [...counts.values()].filter((n) => n === 1).length
       expect(unfinished).toBeLessThanOrEqual(1)
     }
+  })
+
+  test('a guard gives new ids for its own harness only', () => {
+    const guard: GuardRule = { v: 1, id: 'read-first', title: 't', on: { tools: ['Edit'] }, condition: { kind: 'repeat', times: 2 }, action: 'hint', message: 'm', fromMistakes: [] }
+    const idsOf = (p: LabPlan, harness: string): string[] => LabSchedule.jobs(p).filter((j) => j.harness.id === harness).map((j) => j.id).sort()
+    const withGuard = plan({ harnesses: plan().harnesses.map((h) => (h.id === 'h' ? { ...h, guard } : h)) })
+    expect(idsOf(withGuard, 'bare')).toEqual(idsOf(plan(), 'bare'))
+    expect(idsOf(withGuard, 'h').some((id) => idsOf(plan(), 'h').includes(id))).toBe(false)
   })
 })
