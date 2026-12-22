@@ -17,7 +17,7 @@ export const RUNS_V093_WORDS = {
   rows: {
     time: { label: 'Active time per task', sub: 'with short pauses, lower is better' },
     output: { label: 'Output tokens per task', sub: 'lower is better' },
-    loops: { label: 'Loops per task', sub: 'lower is better' },
+    loops: { label: 'Loops per task', sub: 'same step repeated, lower is better' },
     rework: { label: 'Rework per task', sub: 'lower is better' },
     steps: { label: 'Steps per task', sub: 'lower is better' },
     finish: { label: 'Finish rate', sub: 'an end, or 3 steps or more; higher is better' },

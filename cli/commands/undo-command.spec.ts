@@ -147,3 +147,15 @@ test('on disk: the file keeps its mode and stays the link it was', async () => {
   expect(statSync(real).mode & 0o777).toBe(0o644)
   expect(lstatSync(join(base, 'CLAUDE.md')).isSymbolicLink()).toBe(true)
 })
+
+test('the list names each thing once, with how many older changes of it wait', async () => {
+  await seedGuards()
+  for (const how of ['--watch', '--on', '--off']) await GuardsCommand.run(['demo', how, 'read-before-edit'], env())
+  expect(await undo()).toBe(0)
+  const lines = out.at(-1)!.split('\n').filter((l) => l.includes('| read-before-edit |'))
+  expect(lines).toHaveLength(1)
+  expect(lines[0]).toContain('(2 older changes of it can be undone after this)')
+  await undo('read-before-edit')
+  await undo()
+  expect(out.at(-1)).toContain('switched on in demo (1 older change of it')
+})

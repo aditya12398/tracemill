@@ -55,4 +55,4 @@ If something breaks, run `bun cli/main.ts doctor`, read the output, and include 
 
 ## Remove it
 
-`bun cli/main.ts forget <project>` shows what it would delete for one project; add `--yes` to delete it. `npx tracemill@beta uninstall` removes the program. See [uninstall](https://github.com/ytann/tracemill/blob/main/docs/uninstall.md).
+`bun cli/main.ts forget <project>` shows what it would delete for one project; add `--yes` to delete it. `npx tracemill@beta uninstall` removes the program. See [uninstall](https://github.com/ytann/tracemill/blob/v1.0.0-beta.1/docs/uninstall.md).

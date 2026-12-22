@@ -34,7 +34,7 @@ export class UndoCommand {
     const history = await log.read()
     if (id === undefined) {
       const all = history.standing().map((s) => s.install).reverse()
-      env.out(all.length === 0 ? 'Nothing installed that can be undone.' : ['Installed, latest first. Take one back with: undo <id>', ...all.map(UndoCommand.line)].join('\n'))
+      env.out(all.length === 0 ? 'Nothing installed that can be undone.' : ['Installed, latest first. Take one back with: undo <id>', ...UndoCommand.lines(all)].join('\n'))
       if (history.damaged !== null) env.err(`${history.damaged}, so this list may not be complete.`)
       return 0
     }
@@ -109,8 +109,21 @@ export class UndoCommand {
   private static async report(i: Install, exact: boolean, left: InstallHistory, env: CliEnv): Promise<void> {
     await UndoCommand.follow(i, left, env)
     env.out(`Undone: ${UndoCommand.what(i)}.`)
-    env.out(exact ? `${i.path} is exactly as it was before.` : `${i.path} changed since, so only this was taken back and the rest was kept.`)
+    env.out(exact ? `${i.path} is exactly as it was before.` : `${i.path} has other changes too: only this was taken back, the rest was kept.`)
     if (i.kind === 'guards') env.out('It counts from the next session.')
+  }
+
+  /** one line for each thing undo can take back now: the latest change of an id, and how many older ones wait under it */
+  private static lines(latestFirst: Install[]): string[] {
+    const groups = new Map<string, Install[]>()
+    for (const i of latestFirst) {
+      const key = JSON.stringify([i.id, i.kind === 'guards' ? i.caseName : null])
+      groups.set(key, [...(groups.get(key) ?? []), i])
+    }
+    return [...groups.values()].map(([top, ...older]) => {
+      const more = older.length === 0 ? '' : ` (${older.length} older ${older.length === 1 ? 'change' : 'changes'} of it can be undone after this)`
+      return `${UndoCommand.line(top!)}${more}`
+    })
   }
 
   private static line(i: Install): string {

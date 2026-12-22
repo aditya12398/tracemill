@@ -36,6 +36,7 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - The fix for tool errors names the errors your sessions hit most, and belongs in the project's own `CLAUDE.md`.
 - Causes says in how many tasks a problem occurred. A high score with a low grade says which area holds it back, and a score from few tasks says so.
 - `help` shows the commands most people need; `help all` shows every one.
+- `undo` without an id lists each thing once, with how many older changes of it can be undone after it.
 
 ## 0.9.0-beta.2
 
