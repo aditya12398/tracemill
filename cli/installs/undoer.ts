@@ -22,7 +22,7 @@ export class Undoer {
 
   async plan(s: Standing, history: InstallHistory): Promise<UndoPlan> {
     const now = await this.files.read(s.install.path)
-    return s.install.kind === 'text' ? Undoer.text(s.install, s.sure, now, history) : Undoer.guards(s.install, s.sure, now)
+    return s.install.kind === 'text' ? Undoer.text(s.install, s.cut === null, now, history) : Undoer.guards(s.install, s.cut === null, now)
   }
 
   async carryOut(path: string, plan: Write): Promise<void> {
@@ -47,20 +47,21 @@ export class Undoer {
     if (at === 'none') return Undoer.refuse(`the line is not in ${i.path} any more as it was written, so there is nothing to take out`)
     if (at === 'many') return Undoer.refuse(`the line is in ${i.path} more than once. Take the right one out by hand`)
     if (i.twin) return Undoer.refuse(`the same line was in ${i.path} before, so the one left may be yours. Take it out by hand`)
-    const to = Undoer.without(now, i, at, history)
-    return { do: 'write', from: now, to, exact: history.run(i.path).some((o) => o.before === Undoer.hash(to)) }
+    const above = now.slice(0, at).split('\n').filter((l) => /^#{1,6}\s/.test(l)).at(-1)
+    if (above?.trim() !== i.heading) return Undoer.refuse(`the line in ${i.path} is not under the heading "${i.heading}" any more, so it may be yours. Take it out by hand`)
+    return { do: 'write', from: now, ...Undoer.without(now, i, at, history) }
   }
 
-  private static without(now: string, i: TextInstall, at: number, history: InstallHistory): string {
+  /** Only the line. More goes, our heading or a newline we added, only where that gives back a file that was there before, byte for byte. */
+  private static without(now: string, i: TextInstall, at: number, history: InstallHistory): { to: string; exact: boolean } {
     const after = now.slice(at + i.bullet.length + 1)
     // the empty line put before it goes too, unless it now keeps two paragraphs apart
     const from = now.slice(0, at).endsWith('\n\n') && /^(\n|$)/.test(after) ? at - 1 : at
-    let to = now.slice(0, from) + after
-    const run = history.run(i.path)
-    if (run.some((o) => o.added.includes(`${i.heading}\n`))) to = Undoer.withoutEmpty(to, i.heading)
-    // the newline that the first of them had to add
-    const cut = to.slice(0, -1)
-    return to.endsWith('\n') && run.some((o) => o.added.startsWith('\n\n') && o.before === Undoer.hash(cut)) ? cut : to
+    const line = now.slice(0, from) + after
+    const before = new Set(history.run(i.path).map((o) => o.before))
+    const bare = Undoer.withoutLast(line, i.heading)
+    const was = [line, line.replace(/\n$/, ''), bare, bare.replace(/\n$/, '')].find((t) => before.has(Undoer.hash(t)))
+    return { to: was ?? line, exact: was !== undefined }
   }
 
   private static guards(i: GuardInstall, sure: boolean, now: string | null): UndoPlan {
@@ -91,14 +92,9 @@ export class Undoer {
     return found.length === 0 ? 'none' : found.length > 1 ? 'many' : found[0]!
   }
 
-  /** a heading with nothing under it goes; one that still has text stays */
-  private static withoutEmpty(text: string, heading: string): string {
-    const at = Undoer.line(text, heading)
-    if (typeof at !== 'number') return text
-    const rest = text.slice(at + heading.length)
-    const next = rest.search(/\S/)
-    if (next >= 0 && !/^#{1,2} /.test(rest.slice(next))) return text
-    const from = text.slice(0, at).endsWith('\n\n') ? at - 1 : at
-    return next < 0 ? text.slice(0, from) : text.slice(0, at) + rest.slice(next)
+  /** the text without a heading that ends it */
+  private static withoutLast(text: string, heading: string): string {
+    const kept = text.trimEnd()
+    return kept === heading || kept.endsWith(`\n${heading}`) ? kept.slice(0, kept.length - heading.length).replace(/\n\n$/, '\n') : text
   }
 }

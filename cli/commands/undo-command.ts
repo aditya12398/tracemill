@@ -45,7 +45,10 @@ export class UndoCommand {
       }
       if (plan.do === 'gone') {
         await log.mark(s.install.key, 'undo')
-        continue
+        if (s.cut === 'install') continue
+        await UndoCommand.follow(s.install, await log.read(), env)
+        env.out(`Already undone: ${UndoCommand.what(s.install)}. The last undo was cut off after it; the list is right again.`)
+        return 0
       }
       await log.mark(s.install.key, 'undoing')
       try {
@@ -63,11 +66,15 @@ export class UndoCommand {
     return 1
   }
 
+  /** the list of applied rules follows what still stands */
+  private static async follow(i: Install, left: InstallHistory, env: CliEnv): Promise<void> {
+    if (i.kind !== 'text') return
+    const still = left.standing().map((s) => s.install).filter((o) => o.kind === 'text' && o.id === i.id).at(-1)
+    await AppliedFile.undone(env, i.id, still?.kind === 'text' ? { text: still.bullet.slice(2), ts: still.ts } : null)
+  }
+
   private static async report(i: Install, exact: boolean, left: InstallHistory, env: CliEnv): Promise<void> {
-    if (i.kind === 'text') {
-      const still = left.standing().map((s) => s.install).filter((o) => o.kind === 'text' && o.id === i.id).at(-1)
-      await AppliedFile.undone(env, i.id, still?.kind === 'text' ? { text: still.bullet.slice(2), ts: still.ts } : null)
-    }
+    await UndoCommand.follow(i, left, env)
     env.out(`Undone: ${UndoCommand.what(i)}.`)
     env.out(exact ? `${i.path} is exactly as it was before.` : `${i.path} changed since, so only this was taken back and the rest was kept.`)
     if (i.kind === 'guards') env.out('It counts from the next session.')

@@ -193,3 +193,53 @@ test('on disk: a read-only file is not rewritten', async () => {
   await expect(new NodeFileStore().replace(path, 'x')).rejects.toThrow()
   expect(readFileSync(path, 'utf8')).toBe('mine')
 })
+
+test('an indented block, and a heading, that the person wrote stay as they are', async () => {
+  await files.write(CLAUDE, 'r\n')
+  await apply('a', 'X.')
+  await files.append(CLAUDE, '\n    # install first\n    make\n')
+  expect(await undo('a')).toBe(0)
+  expect(await files.read(CLAUDE)).toBe(`r\n\n${HEAD}\n\n    # install first\n    make\n`)
+
+  await files.write(CLAUDE, 'r\n')
+  files.locked = CLAUDE
+  await expect(apply('b', 'Old.')).rejects.toThrow()
+  files.locked = ''
+  await files.write(CLAUDE, `r\n\n${HEAD}\n`)
+  await apply('c', 'New.')
+  await files.write(CLAUDE, `top\n${await files.read(CLAUDE)}`)
+  expect(await undo('c')).toBe(0)
+  expect(await files.read(CLAUDE)).toBe(`top\nr\n\n${HEAD}\n`)
+})
+
+test('a line moved under another heading is the person\'s now', async () => {
+  await files.write(CLAUDE, '# R\n')
+  await apply('a', 'Run tests.')
+  await files.write(CLAUDE, '# R\n\n## Mine\n- Run tests.\n- other\n')
+  await refuses(CLAUDE, 'a', 'heading')
+})
+
+test('an empty file comes back empty whatever the order', async () => {
+  await files.write(CLAUDE, '')
+  for (const step of '+A -A +B -B +C +D +E +F -D -F -C -E'.split(' ')) {
+    if (step[0] === '+') await apply(step[1]!, `Rule ${step[1]}.`)
+    else expect(await undo(step[1]!)).toBe(0)
+  }
+  expect(await files.read(CLAUDE)).toBe('')
+})
+
+test('an undo cut off after its change is finished by the next one, which takes back nothing more', async () => {
+  await files.write(CLAUDE, '# R\n')
+  await apply('a', 'First.')
+  await apply('a', 'Second.')
+  const applied = (await files.read('/pipeline/proposals-applied.json'))!
+  expect(await undo('a')).toBe(0)
+  const left = await files.read(CLAUDE)
+  await files.write(LOG, `${(await files.read(LOG))!.trimEnd().split('\n').slice(0, -1).join('\n')}\n`)
+  await files.write('/pipeline/proposals-applied.json', applied)
+  expect(await undo('a')).toBe(0)
+  expect(await files.read(CLAUDE)).toBe(left)
+  expect(left).toContain('First.')
+  expect((await AppliedFile.read(env())).map((r) => r.text)).toEqual(['First.'])
+})
+

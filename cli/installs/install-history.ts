@@ -27,9 +27,9 @@ export class InstallHistory {
   private static after(records: InstallRecord[]): Standing[] {
     const now = new Map<string, Standing>()
     for (const r of records) {
-      if (r.op === 'install') now.set(r.key, { install: r, sure: false })
+      if (r.op === 'install') now.set(r.key, { install: r, cut: 'install' })
       else if (r.op === 'undo') now.delete(r.key)
-      else if (now.has(r.key)) now.get(r.key)!.sure = r.op !== 'undoing'
+      else if (now.has(r.key)) now.get(r.key)!.cut = r.op === 'undoing' ? 'undo' : null
     }
     return [...now.values()]
   }

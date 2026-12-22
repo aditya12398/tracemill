@@ -10,5 +10,5 @@ export type Mark = (typeof MARKS)[number]
 /** one line of installs.jsonl */
 export type InstallRecord = Install | { v: 1; ts: number; op: Mark; key: string }
 
-/** `sure`: known to be written and not touched by an undo that was cut off */
-export interface Standing { install: Install; sure: boolean }
+/** `cut`: what was cut off half way, so that it is not known whether the install is in the file; null when it is */
+export interface Standing { install: Install; cut: 'install' | 'undo' | null }
