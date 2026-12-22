@@ -1,9 +1,9 @@
 import { JudgeKeyEnvKey } from './judge-key-env-key'
 import { UrlPolicy } from './url-policy'
 
-export type JudgeKind = 'claude' | 'agy' | 'local' | 'hosted' | 'endpoint'
+export type JudgeKind = 'off' | 'claude' | 'agy' | 'local' | 'hosted' | 'endpoint'
 export interface JudgeSettings {
-  /** null = nothing configured (default judge applies) */
+  /** null = never answered, 'off' = turned off; both mean nothing is judged */
   kind: JudgeKind | null
   url: string | null
   /** name of an environment variable, never a key */
@@ -21,7 +21,7 @@ export class JudgeSettingsReader {
 
   static from(rawJudgeBlock: unknown): JudgeSettings {
     const o = typeof rawJudgeBlock === 'object' && rawJudgeBlock !== null && !Array.isArray(rawJudgeBlock) ? (rawJudgeBlock as Record<string, unknown>) : {}
-    const kind = o.kind === 'claude' || o.kind === 'agy' || o.kind === 'local' || o.kind === 'hosted' || o.kind === 'endpoint' ? o.kind : null
+    const kind = o.kind === 'off' || o.kind === 'claude' || o.kind === 'agy' || o.kind === 'local' || o.kind === 'hosted' || o.kind === 'endpoint' ? o.kind : null
     const model = typeof o.model === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(o.model) ? o.model : null
     const b = o.budgetTokens
     return {

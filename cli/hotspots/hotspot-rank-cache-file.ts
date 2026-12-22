@@ -9,6 +9,8 @@ export interface RankCacheJson {
   built: number
   ranked: number
   files: Record<string, { rank: number | null; low: boolean }>
+  /** status line suffix for failed imports or AI checks; absent when none */
+  notice?: string
 }
 
 /** the small file the status line reads: file path to its rank, for one case */

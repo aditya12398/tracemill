@@ -23,16 +23,16 @@ class FakeFinder extends LocalModelFinder {
 const yes = () => true
 const no = () => false
 
-test('28: J-01 default and configured claude', async () => {
+test('28: J-01 nothing is judged by default; configured claude is', async () => {
   const d = await new JudgeChooser({ claudeAvailable: async () => yes() }).choose(settings())
-  expect(d.judge).toBeInstanceOf(ClaudeJudge)
-  expect(d.reason.startsWith('default')).toBe(true)
+  expect(d.judge).toBeNull()
+  expect(d.reason).toContain('nobody has turned it on')
   const c = await new JudgeChooser({ claudeAvailable: async () => yes() }).choose(settings({ kind: 'claude' }))
   expect(c.reason.startsWith('configured')).toBe(true)
 })
 test('29: J-08 no claude means no judge, no fall-back even with a local model', async () => {
   const finder = new FakeFinder(SELENE)
-  const d = await new JudgeChooser({ claudeAvailable: async () => no(), finder }).choose(settings())
+  const d = await new JudgeChooser({ claudeAvailable: async () => no(), finder }).choose(settings({ kind: 'claude' }))
   expect(d.judge).toBeNull()
   expect(d.reason).toContain('claude command')
   expect(finder.calls).toBe(0)
@@ -40,7 +40,7 @@ test('29: J-08 no claude means no judge, no fall-back even with a local model', 
 test('30: J-02 offer is separate from the judge', async () => {
   const finder = new FakeFinder(SELENE)
   const ch = new JudgeChooser({ claudeAvailable: async () => yes(), finder })
-  const r = await ch.choose(settings(), { offer: true })
+  const r = await ch.choose(settings({ kind: 'claude' }), { offer: true })
   expect(r.judge).toBeInstanceOf(ClaudeJudge)
   expect(r.offer).toEqual(SELENE)
   expect((await new JudgeChooser({ claudeAvailable: async () => yes(), finder: new FakeFinder(null) }).choose(settings(), { offer: true })).offer).toBeNull()
@@ -70,7 +70,7 @@ test('31: local, hosted and endpoint', async () => {
   expect(e.reason).toContain('config judge.model')
   expect((await new JudgeChooser({ env: {} }).choose(settings({ kind: 'endpoint', model: 'm' }))).reason).toContain('config judge.url')
 })
-test('32: X-08 default judge spawns only claude and fetches nothing', async () => {
+test('32: X-08 the claude judge spawns only claude and fetches nothing', async () => {
   const fetches: string[] = []
   const f: FetchFn = async (u) => { fetches.push(u); return new Response('{}') }
   const spawned: string[] = []
@@ -78,7 +78,7 @@ test('32: X-08 default judge spawns only claude and fetches nothing', async () =
     spawned.push(argv[0])
     return { stdout: new Response(JSON.stringify({ result: 'yes', usage: {} })).body, stderr: new Response('').body, exited: Promise.resolve(0), kill() {} }
   }) as unknown as SpawnFn
-  const ch = await new JudgeChooser({ fetch: f, spawn }).choose(settings())
+  const ch = await new JudgeChooser({ fetch: f, spawn }).choose(settings({ kind: 'claude' }))
   expect(ch.judge).not.toBeNull()
   const out = await ch.judge!.judge({ id: 's', stage: 'b', tool: 'Bash', cmd_head: 'x', cmd_sub: '', outcome: 'ok', files: [] }, 'g')
   expect(out.verdict).toBe('yes')

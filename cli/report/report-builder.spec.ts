@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { ReportBuilder } from './report-builder'
 import { DemoData } from '../demo/demo-data'
 import { OldTabScan } from '../evidence/old-tab-scan'
+import { FailureReporter } from '../monitoring/failure-reporter'
 
 describe('ReportBuilder', () => {
   test('builds one self-contained HTML file with strict CSP and escaped JSON', async () => {
@@ -41,6 +42,38 @@ describe('ReportBuilder', () => {
       const parsed = JSON.parse(dataMatch![1])
       expect(parsed.dbStats).toBeNull()
       expect(parsed.demo).toBe(true)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('with no judge running the report says the AI check is off, not that Claude is in use', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tm-rb-'))
+    try {
+      const demo = DemoData.build()
+      const data = await ReportBuilder.collect({
+        caseName: 'p', periodLabel: 'last 30 days', dbPath: join(dir, 'missing.db'), events: demo.events, config: demo.config, dismissed: [],
+        sessionNames: demo.sessionNames, sessionBranches: demo.sessionBranches, generatedAt: Date.UTC(2026, 11, 20),
+        maxEvents: demo.config.scale.maxEvents, cliPath: '/tmp/cli/main.ts', eventsRoot: dir, pipelineDir: dir, demo: false,
+      })
+      expect([data.judge.active, data.judge.activeLabel]).toEqual(['', 'Off'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('report health lists failure notices and is absent when there are none', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tm-rb-'))
+    try {
+      const demo = DemoData.build()
+      const input = {
+        caseName: 'p', periodLabel: 'last 30 days', dbPath: join(dir, 'missing.db'), events: demo.events, config: demo.config, dismissed: [],
+        sessionNames: demo.sessionNames, sessionBranches: demo.sessionBranches, generatedAt: Date.UTC(2026, 11, 20),
+        maxEvents: demo.config.scale.maxEvents, cliPath: '/tmp/cli/main.ts', eventsRoot: dir, pipelineDir: dir, demo: false,
+      }
+      expect((await ReportBuilder.collect(input)).health).toBeUndefined()
+      await new FailureReporter(dir, () => 1).report('judge', new Error('judge refused'))
+      expect((await ReportBuilder.collect(input)).health?.notices).toEqual([{ source: 'judge', at: 1, message: 'judge refused' }])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

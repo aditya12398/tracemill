@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { EventLine, type ProcessEvent } from '../../hooks/process/event'
 import { NodeFileStore } from '../node-file-store'
 import type { CliEnv } from './cli-env'
+import { FailureReporter } from '../monitoring/failure-reporter'
 import { IngestCommand } from './ingest-command'
 
 let dir = ''
@@ -80,4 +81,45 @@ test('stale pid in status file is ignored and ingest runs normally', async () =>
   expect(out.some((l) => l.includes('ingest: 1 of 1 files (100%)'))).toBe(true)
   const status = JSON.parse((await files.read(join(pipelineDir, 'ingest-status.json')))!)
   expect(status.state).toBe('done')
+})
+
+/** every size read fails, so the import fails */
+class FailingSizeStore extends NodeFileStore {
+  constructor(private readonly message: string) { super() }
+  override async size(): Promise<number> {
+    throw new Error(this.message)
+  }
+}
+
+test('a failed --wait import leaves one notice, and the next good import removes it', async () => {
+  await files.write(join(eventsRoot, 'demo', 's1.jsonl'), EventLine.serialize(sampleEvent(0)) + '\n')
+  const bad = new FailingSizeStore('disk read failed')
+  expect(await IngestCommand.run(['--wait'], { ...makeEnv(), files: bad })).toBe(1)
+  const failed = await FailureReporter.read(pipelineDir)
+  expect(failed).toHaveLength(1)
+  expect(failed[0]).toMatchObject({ source: 'ingest', message: 'disk read failed' })
+
+  expect(await IngestCommand.run(['--wait'], makeEnv())).toBe(0)
+  expect(await FailureReporter.read(pipelineDir)).toEqual([])
+})
+
+test('a failed background-budget import leaves a notice with the secret redacted', async () => {
+  await files.write(join(eventsRoot, 'demo', 's1.jsonl'), EventLine.serialize(sampleEvent(0)) + '\n')
+  const bad = new FailingSizeStore('read failed with key sk-ant-api03-ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
+  expect(await IngestCommand.run([], { ...makeEnv(), files: bad }, { spawnRest: () => 1 })).toBe(1)
+  const notices = await FailureReporter.read(pipelineDir)
+  expect(notices).toHaveLength(1)
+  expect(notices[0].message).toContain('read failed with key')
+  expect(notices[0].message).not.toContain('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
+})
+
+test('a reporter that cannot write does not change the exit code or the output of a failed import', async () => {
+  await files.write(join(eventsRoot, 'demo', 's1.jsonl'), EventLine.serialize(sampleEvent(0)) + '\n')
+  await mkdir(join(pipelineDir, 'notice.json'), { recursive: true })
+  await mkdir(join(pipelineDir, 'errors.log'), { recursive: true })
+  const bad = new FailingSizeStore('disk read failed')
+  const code = await IngestCommand.run(['--wait'], { ...makeEnv(), files: bad })
+  expect(code).toBe(1)
+  expect(err).toEqual(['disk read failed'])
+  expect(out).toEqual(['ingest: 1 of 1 files (100%)'])
 })

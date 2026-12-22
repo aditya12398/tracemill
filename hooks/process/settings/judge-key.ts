@@ -9,11 +9,15 @@ import { UrlPolicy } from './url-policy'
 
 export class JudgeKey implements ConfigKey {
   readonly name = 'judge'
-  readonly help = 'who judges steps: claude | agy [--model NAME] | gemini [--model NAME] [--key-env NAME] | deepseek [--model NAME] [--key-env NAME] | local [--model NAME] | hosted <https address> --key-env NAME | endpoint <address> [--key-env NAME] [--model NAME]'
+  readonly help = 'who judges steps: off | claude | agy [--model NAME] | gemini [--model NAME] [--key-env NAME] | deepseek [--model NAME] [--key-env NAME] | local [--model NAME] | hosted <https address> --key-env NAME | endpoint <address> [--key-env NAME] [--model NAME]'
 
   plan(args: string[], options: ConfigOptions): ConfigPlan {
     const kind = args[0]
     switch (kind) {
+      case 'off':
+        if (args.length !== 1) throw new ConfigError('judge off takes no values')
+        if (options.keyEnv !== undefined || options.model !== undefined) throw new ConfigError('judge off takes no options')
+        return JudgeKey.done(kind, [])
       case 'claude':
         if (args.length !== 1) throw new ConfigError('judge claude takes no values')
         if (options.keyEnv !== undefined || options.model !== undefined) throw new ConfigError('judge claude takes no options')
@@ -65,7 +69,7 @@ export class JudgeKey implements ConfigKey {
       case 'endpoint':
         return JudgeKey.remote(kind, args, options)
       default:
-        throw new ConfigError('judge needs one of: claude, agy, gemini, deepseek, local, hosted, endpoint')
+        throw new ConfigError('judge needs one of: off, claude, agy, gemini, deepseek, local, hosted, endpoint')
     }
   }
 

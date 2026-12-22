@@ -7,6 +7,7 @@ import { TraceBuilder } from '../../hooks/process/analysis/trace-builder'
 import { Variants } from '../../hooks/process/analysis/variants'
 import { BenchmarkLoader } from '../benchmarks/benchmark-loader'
 import { FailureModeTaxonomy } from '../failure-modes/failure-mode-taxonomy'
+import { FailureReporter } from '../monitoring/failure-reporter'
 import { RankedFixCatalogue } from '../fixes/ranked-fix-catalogue'
 import { HotspotRanker } from '../hotspots/hotspot-ranker'
 import { SqliteHotspotSource } from '../hotspots/sqlite-hotspot-source'
@@ -31,7 +32,8 @@ import { STYLE } from '../viewer/client/style'
 import { Theme } from '../viewer/client/theme'
 import { TemplateWhy } from '../why/template-why'
 import { REPORT_STYLE } from './client/report-style'
-import type { FailureModeSummary, JudgeStatusSnapshot, ReportBuildInput, ReportData, ReportDbStats } from './report-data'
+import type { Notice } from '../monitoring/notice'
+import type { FailureModeSummary, JudgeStatusSnapshot, ReportBuildInput, ReportData, ReportDbStats, ReportHealth } from './report-data'
 
 const EMPTY_FAILURES: QueryAnswer = {
   kind: 'failures',
@@ -123,6 +125,12 @@ export class ReportBuilder {
   static policy(script: string): string {
     const hash = createHash('sha256').update(script).digest('base64')
     return `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'`
+  }
+
+  /** the input health plus the failure notices, absent when there is nothing to say */
+  private static health(health: ReportHealth | undefined, notices: Notice[]): ReportHealth | undefined {
+    if (notices.length === 0) return health
+    return { ...health, notices }
   }
 
   static async collect(input: ReportBuildInput): Promise<ReportData> {
@@ -240,15 +248,16 @@ export class ReportBuilder {
 
     const loaded = new BenchmarkLoader().load()
     const judge: JudgeStatusSnapshot = {
-      active: judged?.kind ?? 'claude',
-      activeLabel: judged === null ? 'Your Claude (Haiku)' : judged.name ?? 'Off',
+      active: judged?.kind ?? '',
+      activeLabel: judged?.name ?? 'Off',
       notice: judged?.notice ?? null,
       answers: judged?.answers,
+      consent: judged?.consent,
       localFound: null,
       tokensUsed: judged?.tokensUsed ?? 0,
       rows: [
         { id: 'local', name: 'Local open model', subtitle: 'Selene Mini 8B or Flow Judge 3.8B, through Ollama or LM Studio', licence: 'Apache-2.0', runsWhere: 'Your machine. Nothing leaves it.', cost: 'Free. Slower.', testedRight: null, testedOf: 30 },
-        { id: 'claude', name: 'Your Claude', subtitle: 'Haiku by default', licence: 'Your Claude plan', runsWhere: 'Your steps go to Anthropic, as in normal use.', cost: 'About 14k tokens per 4 sessions.', testedRight: null, testedOf: 30 },
+        { id: 'claude', name: 'Your Claude', subtitle: 'Haiku by default', licence: 'Your Claude plan', runsWhere: 'Your steps go to Anthropic, as in normal use.', cost: 'About 1,200 tokens a step, at most 100,000 per report.', testedRight: null, testedOf: 30 },
         { id: 'hosted', name: 'Hosted decision judge', subtitle: 'JEV or another vendor judge, with your own key', licence: 'Vendor terms', runsWhere: 'Step text goes to the vendor. Opt in.', cost: 'Vendor price. Fast.', testedRight: null, testedOf: 30 },
         { id: 'endpoint', name: 'Your own endpoint', subtitle: 'Any OpenAI-compatible server', licence: 'Your choice', runsWhere: 'Where you point it.', cost: 'Yours.', testedRight: null, testedOf: 30 },
       ],
@@ -279,7 +288,7 @@ export class ReportBuilder {
       benchmarks: loaded.file,
       judge,
       dbStats,
-      health: input.health,
+      health: ReportBuilder.health(input.health, await FailureReporter.read(input.pipelineDir)),
       demo: input.demo === true,
       evidenceAudit,
       evidenceRefs: [...evidenceRefs],

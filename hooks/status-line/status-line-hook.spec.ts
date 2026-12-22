@@ -36,6 +36,17 @@ test('recorder off shows the off text', async () => {
   host.recording = false
   expect(await hook.compose(null, 1)).toBe('Tracemill: recorder off')
 })
+test('a failed import or AI check is added to the line, cleaned and cut', async () => {
+  const { hook, host } = make()
+  const cache = (notice: unknown) => host.files.set(CACHE, JSON.stringify({ v: 1, case_name: 'app', built: 1, ranked: 12, files: { '/w/a.ts': { rank: 3, low: false } }, notice }))
+  cache(' · import failed, see errors.log')
+  expect(await hook.compose(null, 1)).toBe(`${TEXT} · import failed, see errors.log`)
+  for (const [notice, shown] of [[5, ''], [' · a\u001b[2Jb', ' · a[2Jb'], ['x'.repeat(500), 'x'.repeat(100)]] as const) {
+    const fresh = make()
+    fresh.host.files.set(CACHE, JSON.stringify({ v: 1, case_name: 'app', built: 1, ranked: 12, files: { '/w/a.ts': { rank: 3, low: false } }, notice }))
+    expect(await fresh.hook.compose(null, 1)).toBe(TEXT + shown)
+  }
+})
 test('a host whose read throws still answers', async () => {
   const { hook, host } = make()
   host.readThrows = true

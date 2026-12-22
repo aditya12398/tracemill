@@ -1,6 +1,7 @@
 import { EventLine } from '../../hooks/process/event'
 import type { FileStore } from '../../hooks/process/file-store'
 import type { Ingestor, IngestReport } from './ingestor'
+import { StatusFile } from './status-file'
 
 export interface IngestStatus {
   state: 'running' | 'done' | 'failed'
@@ -40,21 +41,19 @@ export class BudgetedIngest {
     let filesTotal = 0
     let lastPrintAt: number | null = null
 
-    const writeStatus = async (
-      state: IngestStatus['state'],
-      pid: number,
-      message: string,
-    ): Promise<IngestStatus> => {
-      const status: IngestStatus = {
-        state,
-        pid,
-        startedAt,
-        updatedAt: this.o.now(),
-        filesDone,
-        filesTotal,
-        message,
-      }
-      await this.o.files.write(this.o.statusPath, JSON.stringify(status))
+    const file = new StatusFile(this.o.files, this.o.statusPath)
+    const statusOf = (state: IngestStatus['state'], pid: number, message: string): IngestStatus => ({
+      state,
+      pid,
+      startedAt,
+      updatedAt: this.o.now(),
+      filesDone,
+      filesTotal,
+      message,
+    })
+    const writeStatus = async (state: IngestStatus['state'], pid: number, message: string): Promise<IngestStatus> => {
+      const status = statusOf(state, pid, message)
+      await file.write(JSON.stringify(status))
       return status
     }
 
@@ -82,7 +81,7 @@ export class BudgetedIngest {
         (done, total) => {
           filesDone = done
           filesTotal = total
-          void writeStatus('running', process.pid, 'running')
+          file.progress(JSON.stringify(statusOf('running', process.pid, 'running')))
           maybePrint(done, total)
         },
         { shouldStop },

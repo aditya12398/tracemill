@@ -3,21 +3,32 @@ import type { RankLookup } from './status-view'
 
 const REREAD_MS = 5000
 const MAX_BYTES = 2_097_152
+const NOTICE_MAX = 100
 
 /** reads the small rank file the CLI writes; at most every 5 seconds */
 export class HotspotRankCache {
   private loadedAt = -Infinity
-  private loaded: { kind: 'missing' } | { kind: 'unreadable' } | { kind: 'ok'; ranked: number; files: Record<string, unknown> } = { kind: 'missing' }
+  private loaded: { kind: 'missing' } | { kind: 'unreadable' } | { kind: 'ok'; ranked: number; files: Record<string, unknown>; notice: string } = { kind: 'missing' }
 
   constructor(private readonly host: StatusLineHost, private readonly path: string) {}
 
-  async lookup(file: string | null): Promise<RankLookup> {
+  /** what failed in the background, ready to add to the line; '' when nothing did */
+  async notice(): Promise<string> {
+    const c = await this.current()
+    return c.kind === 'ok' ? c.notice : ''
+  }
+
+  private async current(): Promise<HotspotRankCache['loaded']> {
     const now = await this.host.now()
     if (now - this.loadedAt >= REREAD_MS) {
       this.loadedAt = now
       this.loaded = await this.load()
     }
-    const c = this.loaded
+    return this.loaded
+  }
+
+  async lookup(file: string | null): Promise<RankLookup> {
+    const c = await this.current()
     if (c.kind !== 'ok') return c
     return { kind: 'ok', ranked: c.ranked, entry: file === null ? null : HotspotRankCache.entry(c.files, file) }
   }
@@ -35,10 +46,16 @@ export class HotspotRankCache {
       const json = JSON.parse(String(await this.host.fs.read(this.path)))
       const ok = json !== null && typeof json === 'object' && json.v === 1 && typeof json.ranked === 'number'
         && json.files !== null && typeof json.files === 'object' && !Array.isArray(json.files)
-      return ok ? { kind: 'ok', ranked: json.ranked, files: json.files } : { kind: 'unreadable' }
+      return ok ? { kind: 'ok', ranked: json.ranked, files: json.files, notice: HotspotRankCache.clean(json.notice) } : { kind: 'unreadable' }
     } catch {
       return { kind: 'unreadable' }
     }
+  }
+
+  private static clean(notice: unknown): string {
+    if (typeof notice !== 'string') return ''
+    // eslint-disable-next-line no-control-regex
+    return Array.from(notice.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '')).slice(0, NOTICE_MAX).join('')
   }
 
   private static entry(files: Record<string, unknown>, file: string): { rank: number | null; low: boolean } | null {

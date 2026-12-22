@@ -5,6 +5,7 @@ import { join } from 'node:path'
 
 import { EventLine, type ProcessEvent } from '../../hooks/process/event'
 import { MemoryFileStore } from '../../hooks/process/fixtures/memory-file-store'
+import { FailureReporter } from '../monitoring/failure-reporter'
 import { NodeFileStore } from '../node-file-store'
 import type { CliEnv } from './cli-env'
 import { StatusCacheCommand } from './status-cache-command'
@@ -56,4 +57,12 @@ test('an unreadable database returns 1', async () => {
   await new NodeFileStore().write(bad, 'this is not a database')
   expect(await StatusCacheCommand.run(['demo', '--db', bad], env(new NodeFileStore()))).toBe(1)
   expect(err[0]).toStartWith('statuscache failed:')
+})
+test('the status line cache carries the notice suffix only when a notice exists', async () => {
+  const files = new NodeFileStore()
+  expect(await StatusCacheCommand.run(['nope'], env(files))).toBe(0)
+  expect(JSON.parse(readFileSync(`${dir}/hotspot-ranks/nope.json`, 'utf8')).notice).toBeUndefined()
+  await new FailureReporter(dir, () => NOW).report('ingest', new Error('disk full'))
+  expect(await StatusCacheCommand.run(['nope'], env(files))).toBe(0)
+  expect(JSON.parse(readFileSync(`${dir}/hotspot-ranks/nope.json`, 'utf8')).notice).toBe(' · import failed, see errors.log')
 })

@@ -1,4 +1,4 @@
-import type { ReportJudgeOutcome } from '../judge/report-judge'
+import type { JudgeConsentAnswer, ReportJudgeOutcome } from '../judge/report-judge'
 import type { AppliedRule } from '../../hooks/process/analysis/rule-effect'
 import type { ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
@@ -50,6 +50,7 @@ export interface JudgeDisplayRow {
 }
 
 export interface JudgeStatusSnapshot {
+  /** the id of the judge in use; '' when the AI check is off */
   active: string
   activeLabel: string
   localFound: string | null
@@ -58,6 +59,8 @@ export interface JudgeStatusSnapshot {
   /** why the AI check is off or incomplete; null when it ran fully */
   notice?: string | null
   answers?: { yes: number; no: number; unsure: number }
+  /** what the user answered when asked to turn the check on; absent when unknown */
+  consent?: JudgeConsentAnswer
 }
 
 export interface ReportHealth {
@@ -65,6 +68,7 @@ export interface ReportHealth {
   recorderOff?: boolean
   logGap?: { from: number; to: number }
   importing?: { done: number; total: number }
+  notices?: { source: 'ingest' | 'judge'; at: number; message: string }[]
 }
 
 export interface ReportDbStats {

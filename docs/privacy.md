@@ -1,10 +1,12 @@
 # Privacy
 
-Your logs stay on your machine. The only network calls Tracemill can make are the AI check to the judge you choose (default: your own Claude) and one optional setup call on first use.
+Your logs stay on your machine. The only network calls Tracemill can make are the AI check, if you turn it on, and one optional setup call on first use.
 
 ## AI check
 
-Every report build sends a short description of recent steps (stage, tool, command head, file paths, outcome, goal) to your own Claude. Nothing goes to Google through agy unless you run `config judge agy --confirm-send-data`.
+The AI check is off until you say yes. Tracemill asks once in your first session; closing the question means no. If you agree, each report build sends a short description of steps not checked yet (stage, tool, command head, file paths, outcome, the start of your request) to your own Claude.
+
+Turn it off with `config judge off`. Nothing goes to Google through agy unless you run `config judge agy --confirm-send-data`.
 
 ## The one setup call
 
@@ -43,11 +45,11 @@ Tracemill keeps a derived index of your event logs at `~/.claude/pipeline/trajec
 
 ## The AI check
 
-The AI check asks a judge whether a step served the task's goal. It runs only on steps of tasks that were flagged, never on every event. Each step's text is cut to 200 characters and redacted before it leaves.
+The AI check asks a judge whether a step served the task's goal. It reads up to 8 recent steps from each task, whether or not a rule flagged them, and each step once. Each field is cut to 200 characters and redacted before it leaves.
 
 | Judge | What is sent | Where it goes | When |
 |---|---|---|---|
-| Your Claude (default, Haiku) | Redacted step text (200 chars), tool/command head, outcome, stage, up to 10 paths, task goal, fixed rubric | Anthropic via your local `claude -p` on your Claude plan | Flagged tasks during report builds |
+| Your Claude (Haiku) | Redacted step text (200 chars), tool/command head, outcome, stage, up to 10 paths, task goal (the start of your request), fixed rubric | Anthropic via your local `claude -p` on your Claude plan | Only after you say yes, or run `config judge claude` |
 | Your `agy` CLI (Gemini Hydrogen) | Same redacted fields and rubric | Google / Antigravity via your local `agy -p` on your account | Only when you select `judge agy` |
 | Local open model | Same redacted fields and rubric | A server on your own machine (Ollama or LM Studio) | Only when you select `judge local` (never switched silently) |
 | Hosted judge (incl. `gemini` / `deepseek` presets) | Same redacted fields and rubric | The vendor HTTPS address you configure | Only after terminal setup with `--confirm-send-data` |
