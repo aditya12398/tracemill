@@ -43,6 +43,23 @@ An import (`ingest`) or the background AI check (`judge run`) runs with no termi
 The status line names it from the next refresh, `doctor` shows it as a `[fail] notice:` line, and the full error is in `~/.claude/pipeline/errors.log`.
 The notice goes away after the next good run of that check: an import that finishes, or an AI check that judges at least one step. Choosing another judge, or turning it off, clears the AI check's notice too.
 
+## Recover commits that older versions missed
+
+Older versions sometimes did not record a git commit. The transcripts on disk still hold it. To see what is missing (nothing is changed):
+
+```sh
+bun cli/main.ts recover commits
+```
+
+To add the missing commits, for one case or for every case:
+
+```sh
+bun cli/main.ts recover commits --apply
+bun cli/main.ts recover commits <case> --apply
+```
+
+Before it writes, the command backs up the whole event folder under `~/.claude/pipeline/backups/` and prints where. If the backup fails, nothing is changed. Afterwards, run `bun cli/main.ts migrate`. Existing events are never changed or removed.
+
 ## Still stuck?
 
 Open a [bug report](https://github.com/ytann/tracemill/issues/new?template=bug_report.md) with:

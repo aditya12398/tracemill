@@ -4,6 +4,7 @@ import { EventLine } from './event'
 import type { Actor, EventType, Outcome, ReadEvent, Tokens } from './event'
 import { FrictionClassifier } from './friction-classifier'
 import type { PromptTagger } from './prompt-tagger'
+import { RequestWord } from './request-word'
 import { TestCounter } from './test-counter'
 import type { SignalNotes } from './signals/signal-notes'
 import type { SignalSetting } from './signals/signal-setting'
@@ -207,9 +208,11 @@ export class TranscriptReader {
       if (this.opts.signals?.timing && INTERRUPTED.test(head) && !head.includes('for tool use')) this.interruptPending = true
       return
     }
+    const word = RequestWord.beyond(text, this.opts.intentMax)
     out.push({
       ...this.event('user_prompt', o.uuid as string, ts, this.opts.actor, EventLine.cut(text, this.opts.intentMax)),
       prompt_tag: this.opts.tagger.tag(text),
+      ...(word === '' ? {} : { request_word: word }),
       ...this.promptSignals(ts),
     })
   }
@@ -303,10 +306,12 @@ export class TranscriptReader {
         })
       })
     }
-    // a commit is often one step of a chain: `git add -A && git commit -m ...`; the sha in git's own output confirms it
-    if (p.name === 'Bash' && result && ((head === 'git' && sub === 'commit') || /(?:^|[;&|(]\s*)(?:\w+=\S+\s+)*git\s+(?:-\S+\s+)*commit\b/.test(command ?? ''))) {
-      const sha = CommitExtractor.sha(text)
-      if (sha) out.push({ ...this.event('commit', `${p.id}:commit`, ts, actor, intent), raw_tool: 'Bash', command_head: 'git', command_sub: 'commit', commit_sha: sha })
+    // a commit is often one step of a chain: `git add -A && git commit -qm ...`
+    if (p.name === 'Bash' && result && command) {
+      CommitExtractor.commits(command, text, result.isError).forEach((sha, i) => {
+        const id = i === 0 ? `${p.id}:commit` : `${p.id}:commit${i + 1}`
+        out.push({ ...this.event('commit', id, ts, actor, intent), raw_tool: 'Bash', command_head: 'git', command_sub: 'commit', commit_sha: sha })
+      })
     }
     const filePath = typeof input.file_path === 'string' ? input.file_path : ''
     if ((p.name === 'Write' || p.name === 'Edit') && HANDOFF.test(filePath.split('/').pop() ?? '')) {

@@ -1,5 +1,6 @@
 import { Harness } from './harness'
 import { Redactor } from './redactor'
+import { RequestWord } from './request-word'
 
 export const SCHEMA_VERSION = 1
 
@@ -46,6 +47,7 @@ export interface ProcessEvent {
   cache_hit?: boolean              // on the event that carries a message's tokens: cache_read > 0
   response_delay_ms?: number       // on user_prompt: ms since the model's last line
   interrupted?: true               // on user_prompt: the user interrupted the turn before this prompt
+  request_word?: string            // on a user_prompt cut short: the word after the cut that says what work is asked, from the list in RequestWord
   git_branch?: string              // on session_start
   test_report?: TestReport         // on a tool_call whose output is a test summary
   thinking_chars?: number          // on the event that carries a message's tokens: length of its thinking text
@@ -61,7 +63,7 @@ const PATHS_SHRUNK = 3
 const INTENT_SHRUNK = 80
 const OPTIONS_SHRUNK = 4
 const SKIPPED_PREFIX = new Set(['sudo', 'env', 'time'])
-const SIGNAL_KEYS = ['permission', 'hook_decision', 'mcp_server', 'cache_hit', 'response_delay_ms', 'interrupted', 'git_branch', 'test_report', 'thinking_chars', 'thinking'] as const
+const SIGNAL_KEYS = ['permission', 'hook_decision', 'mcp_server', 'cache_hit', 'response_delay_ms', 'interrupted', 'request_word', 'git_branch', 'test_report', 'thinking_chars', 'thinking'] as const
 const NAME_MAX = 100
 
 export class EventLine {
@@ -110,6 +112,7 @@ export class EventLine {
     if (typeof o.cache_hit === 'boolean') out.cache_hit = o.cache_hit
     if (nat(o.response_delay_ms)) out.response_delay_ms = o.response_delay_ms
     if (o.interrupted === true) out.interrupted = true
+    if (RequestWord.kindOf(o.request_word) !== null) out.request_word = o.request_word
     if (str(o.git_branch)) out.git_branch = EventLine.cut(o.git_branch, NAME_MAX)
     const t = o.test_report
     if (EventLine.plain(t) && str(t.framework) && nat(t.passed) && nat(t.failed) && nat(t.skipped)) {

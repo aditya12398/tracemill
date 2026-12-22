@@ -182,6 +182,7 @@ CLI commands (from the plugin folder or a clone, `bun cli/main.ts <command>`; fu
 - `config`: view or change allowed settings atomically (`.bak` kept).
 - `query`: read-only answers (`score`, `failures`, `hotspots`, `steps`) from the local database.
 - `migrate`, `restore`, `ingest`: back up logs, build or rebuild the trajectory database, and run background import.
+- `recover commits`: find commits that older versions failed to record. It shows them first and changes nothing until you add `--apply`.
 - `forget`: preview and delete one project's logs, database rows and reports (`--yes` to confirm).
 - `judge`: mark 30 steps (`mark`), test the active judge (`test`), or print judge status (`show`).
 - `doctor`: check recorder health, bun, database and permissions.

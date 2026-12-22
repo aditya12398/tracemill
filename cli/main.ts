@@ -19,6 +19,7 @@ import { HandCheckCommand } from './commands/handcheck-command'
 import { HotspotsCommand } from './commands/hotspots-command'
 import { MigrateCommand } from './commands/migrate-command'
 import { RestoreCommand } from './commands/restore-command'
+import { RecoverCommand } from './commands/recover-command'
 import { SamplesCommand } from './commands/samples-command'
 import { ProposalsCommand } from './commands/proposals-command'
 import { ViewCommand } from './commands/view-command'
@@ -58,6 +59,7 @@ const USAGE = [
   '  bun cli/main.ts apply <proposal id> --text "<text>" [--case <case>] [--root <eventsRoot>]',
   '  bun cli/main.ts migrate [--root <eventsRoot>]',
   '  bun cli/main.ts restore [--logs <backupDir>] [--force] [--root <eventsRoot>]',
+  '  bun cli/main.ts recover commits [<case>] [--apply] [--root <eventsRoot>]',
   '  bun cli/main.ts hotspots <case> [--root <eventsRoot>] [--window all|30d] [--limit <n>] [--format text|json] [--check stability] [--db <path>]',
   '  bun cli/main.ts samples [--count <n>] [--seed <n>] [--root <eventsRoot>]',
   '  bun cli/main.ts handcheck draw <detector> --outputs <file> [--out <file>]',
@@ -202,6 +204,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'ingest') return IngestCommand.run(rest, viewerEnv(rest))
   if (command === 'migrate') return MigrateCommand.run(rest, viewerEnv(rest))
   if (command === 'restore') return RestoreCommand.run(rest, viewerEnv(rest))
+  if (command === 'recover') return RecoverCommand.run(rest, viewerEnv(rest), `${home}/.claude/projects`)
   if (command === 'hotspots') return HotspotsCommand.run(rest, viewerEnv(rest))
   if (command === 'samples') return SamplesCommand.run(rest, viewerEnv(rest))
   if (command === 'handcheck') return HandCheckCommand.run(rest, viewerEnv(rest))

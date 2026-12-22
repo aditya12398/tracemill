@@ -237,7 +237,7 @@ What this tells you: which setup did better by type of work, how two runs differ
 
 What this tells you: how two models, harnesses, branches, saved groups or runs compare on the same kinds of work.
 
-Choose what to compare and optionally narrow it with **Only**. Each kind of work (bugfix, feature, refactor, test, docs, ops, general) gets a row per side: tasks, finished count, finish rate, loops, rework and detours per task, and steps to finish.
+Choose what to compare and optionally narrow it with **Only**. Each kind of work (bugfix, feature, refactor, test, docs, ops, design, research, general) gets a row per side: tasks, finished count, finish rate, loops, rework and detours per task, and steps to finish.
 
 A detour is a loop or a return to a stage, counted once when a task has both. A side with fewer than 5 tasks in a type shows "too few". Click a side to see its tasks and why each got its type.
 

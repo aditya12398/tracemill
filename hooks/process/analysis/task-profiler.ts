@@ -4,6 +4,7 @@ import type { ProcessEvent } from '../event'
 import { Harness } from '../harness'
 import type { FlagInput } from './flags'
 import { LoopFlag } from './loop-flag'
+import { MachineText } from './machine-text'
 import { ProblemClassifier, type ProblemClass } from './problem-classifier'
 import { ReworkFlag } from './rework-flag'
 import { TaskEndings, type Ending } from './task-endings'
@@ -31,7 +32,10 @@ export interface TaskProfile {
   corrections?: number
 }
 
-interface Request { text: string; inherited: boolean }
+/** a request this short that names no work, such as "continue", goes on with the one before */
+const FOLLOW_UP_WORDS = 5
+
+interface Request { text: string; word?: string; inherited: boolean }
 
 export class TaskProfiler {
   static of(events: ProcessEvent[], config: ProcessConfig): TaskProfile[] {
@@ -43,22 +47,25 @@ export class TaskProfiler {
     const returns = TaskProfiler.tally(TraceBuilder.build(sorted, 'run')
       .flatMap((t) => [...ReworkFlag.visits(t.events).values()].flatMap((list) => list.slice(1).map(TaskTags.key))))
     const staged = new Set(sorted.filter((e) => e.event_type === 'stage_move').map((e) => e.session_id))
-    const asked = new Map<string, string>()
+    const asked = new Map<string, ProcessEvent>()
 
     const profiles: TaskProfile[] = []
     for (const trace of input.traces) {
       const list = trace.events
       const first = list[0]!
-      const own = list.find((e) => e.event_type === 'user_prompt' && e.prompt_tag === 'new_request')?.intent
-      const request: Request = own !== undefined ? { text: own, inherited: false } : { text: asked.get(first.session_id) ?? '', inherited: true }
-      for (const e of list) if (e.event_type === 'user_prompt' && e.prompt_tag === 'new_request') asked.set(e.session_id, e.intent)
+      const requests = list.filter((e) => e.event_type === 'user_prompt' && e.prompt_tag === 'new_request' && !MachineText.is(e.intent))
+      const own = requests[0]
+      const earlier: Request = { text: asked.get(first.session_id)?.intent ?? '', word: asked.get(first.session_id)?.request_word, inherited: true }
+      const request: Request = own !== undefined ? { text: own.intent, word: own.request_word, inherited: false } : earlier
+      for (const e of requests) if (!asked.has(e.session_id) || !TaskProfiler.isFollowUp(e.intent)) asked.set(e.session_id, e)
       if (!list.some((e) => e.event_type === 'tool_call' || e.event_type === 'user_prompt')) continue
 
       const key = TaskTags.key(first)
       const steps = TaskProfiler.steps(list, mapper, endings.get(key))
       const looped = loops.get(key) ?? 0
       const rework = returns.get(key) ?? 0
-      const kind = TaskProfiler.classify(list, mapper, request)
+      let kind = TaskProfiler.classify(list, mapper, request)
+      if (kind.problem_class === 'general' && own !== undefined && TaskProfiler.isFollowUp(own.intent)) kind = TaskProfiler.classify(list, mapper, earlier)
       profiles.push({
         key,
         session_id: first.session_id,
@@ -81,6 +88,11 @@ export class TaskProfiler {
       })
     }
     return profiles
+  }
+
+  private static isFollowUp(text: string): boolean {
+    return text.trim().split(/\s+/).length <= FOLLOW_UP_WORDS
+      && ProblemClassifier.classify({ request: text, inherited: false, edited: [], commands: [], ranTests: false }).problem_class === 'general'
   }
 
   private static tally(keys: string[]): Map<string, number> {
@@ -117,10 +129,12 @@ export class TaskProfiler {
     const groups = calls.map((e) => mapper.map(e).group)
     return ProblemClassifier.classify({
       request: request.text,
+      word: request.word,
       inherited: request.inherited,
       edited: calls.filter((_, i) => groups[i] === 'Edit code' || groups[i] === 'Edit test').flatMap((e) => e.file_paths),
       commands: calls.filter((e) => e.raw_tool === 'Bash' && e.command_head !== '').map((e) => `${e.command_head} ${e.command_sub}`.trim()),
       ranTests: groups.includes('Run tests'),
+      tools: calls.map((e) => e.raw_tool),
     })
   }
 }

@@ -1,3 +1,4 @@
+import { CommitMatch } from '../hooks/process/commit-match'
 import { basename, join } from 'node:path'
 
 import { GitLog } from './git-log'
@@ -69,12 +70,15 @@ export class Backfill {
     const ranges = this.ranges(bySession)
     const timeline = StageTimeline.fromPipelineRecord(await this.pipelineRecord(files, `${o.pipelineDir}/${basename(o.projectFolder)}.json`))
     const gitIds = new Set<string>()
-    const known = new Set<string>()
-    for (const events of bySession.values()) {
-      for (const e of events) if (e.event_type === 'commit') known.add(e.commit_sha.slice(0, 7))
-    }
+    const recorded = [...bySession.values()].flat().filter((e) => e.event_type === 'commit')
+    const known = new Set(recorded.map((e) => e.commit_sha.slice(0, 7)))
     for (const c of GitLog.commits(o.projectFolder)) {
       if (c.ts > until || known.has(c.sha.slice(0, 7))) continue
+      const quiet = CommitMatch.find(c.ts, recorded)
+      if (quiet >= 0) {
+        recorded[quiet]!.commit_sha = c.sha
+        continue
+      }
       const sid = this.attach(c.ts, ranges)
       if (sid === null) continue
       const e = commitEvent(sid, c.ts, c.sha, c.subject)

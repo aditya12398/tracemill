@@ -132,3 +132,70 @@ describe('fallback and edge cases', () => {
     expect(ProblemClassifier.classify(s)).toEqual(ProblemClassifier.classify(s))
   })
 })
+
+describe('names are not requests', () => {
+  test('a word inside a folder, file or package name says nothing about the task', () => {
+    for (const request of ['look at my-pipeline-app', 'see src/test/x', 'open release.md', 'what is @acme/config', 'check test_data']) {
+      expect(classify({ request }).problem_class, request).toBe('general')
+    }
+    expect(classify({ request: 'run the test.' }).problem_class).toBe('test')
+    expect(classify({ request: '(fix) it' }).problem_class).toBe('bugfix')
+  })
+})
+
+describe('what the task did', () => {
+  const tools = (...t: string[]) => t
+
+  test('a third or more of the calls in a design tool, and no code edited: design', () => {
+    const t = tools('mcp__penpot__execute_code', 'mcp__penpot__export_shape', 'mcp__claude_ai_Figma__get_screenshot', 'Read', 'Bash')
+    expect(classify({ tools: t })).toEqual({ problem_class: 'design', reason: 'design: 3 of 5 steps used a design tool' })
+    expect(classify({ tools: t, edited: ['src/a.ts'] }).problem_class).toBe('general')
+    expect(classify({ tools: tools('mcp__penpot__execute_code', 'Read') }).problem_class).toBe('general')
+  })
+
+  test('mostly reading and searching, nothing changed: research', () => {
+    expect(classify({ tools: tools('Read', 'Grep', 'WebSearch', 'mcp__context7__query-docs', 'Bash'), commands: ['python3'] }))
+      .toEqual({ problem_class: 'research', reason: 'research: 4 of 5 steps only looked, and nothing was changed' })
+    expect(classify({ tools: tools('Bash', 'Bash', 'Bash'), commands: ['cat', 'grep', 'git log'] }).problem_class).toBe('research')
+  })
+
+  test('not research: a commit, an edit, a test run, or mostly other steps', () => {
+    const look = tools('Read', 'Read', 'Read', 'Bash')
+    expect(classify({ tools: look, commands: ['git commit'] }).problem_class).toBe('general')
+    expect(classify({ tools: look, edited: ['a.ts'] }).problem_class).toBe('general')
+    expect(classify({ tools: look, ranTests: true, edited: ['a.ts'] }).problem_class).toBe('general')
+    expect(classify({ tools: tools('Read', 'mcp__x__do', 'mcp__x__do', 'mcp__x__do') }).problem_class).toBe('general')
+    expect(classify({ tools: tools('Read', 'Read') }).problem_class).toBe('general')
+  })
+
+  test('the request still wins', () => {
+    expect(classify({ request: 'fix it', tools: tools('Read', 'Read', 'Read') }).problem_class).toBe('bugfix')
+  })
+})
+
+describe('a question', () => {
+  test('a question after which nothing was changed is research', () => {
+    for (const request of ['why is the page slow', 'is this the right order?', 'What happens at noon'])
+      expect(classify({ request, tools: ['Bash'] }), request).toEqual({ problem_class: 'research', reason: 'research: asked a question, and no file was edited' })
+  })
+  test('not when something was changed, and not a request put as a question', () => {
+    expect(classify({ request: 'why is the page slow', edited: ['src/a.ts'] }).problem_class).toBe('general')
+    expect(classify({ request: 'why is the page slow', commands: ['git commit'] }).problem_class).toBe('general')
+    expect(classify({ request: 'can you move the button?' }).problem_class).toBe('general')
+    expect(classify({ request: 'why is the page slow', inherited: true }).problem_class).toBe('general')
+  })
+})
+
+describe('words for looking and designing', () => {
+  test('count when no file was edited, after everything else', () => {
+    expect(classify({ request: 'review the last session', tools: ['Bash'] })).toEqual({ problem_class: 'research', reason: 'research: prompt said "review", and no file was edited' })
+    expect(classify({ request: 'draw a mockup for the menu', tools: ['Bash'] }).problem_class).toBe('design')
+    expect(classify({ request: 'compare both', inherited: true, tools: ['Bash'] }).reason).toBe('research: earlier request said "compare", and no file was edited')
+  })
+  test('not when a file was edited, something was committed, no step was seen, or another word decides', () => {
+    expect(classify({ request: 'review the menu', tools: ['Edit'], edited: ['src/a.ts'] }).problem_class).toBe('general')
+    expect(classify({ request: 'review the menu', tools: ['Bash'], commands: ['git commit'] }).problem_class).toBe('general')
+    expect(classify({ request: 'review the menu' }).problem_class).toBe('general')
+    expect(classify({ request: 'review and fix the menu', tools: ['Bash'] }).problem_class).toBe('bugfix')
+  })
+})

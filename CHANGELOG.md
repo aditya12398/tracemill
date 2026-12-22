@@ -8,6 +8,9 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - The privacy page and README now say what the check really reads: up to 8 recent steps of each task, flagged or not, including the start of your request.
 - An import or background AI check that fails leaves a notice: `doctor` shows it, and the details are in `errors.log`. The next good run clears it.
 - An import that finished, or moved to the background, could be noted as still running, so a second one could start beside it. Fixed.
+- **More tasks have a type.** Two new kinds: design (work in a design tool) and research (mostly looking, nothing changed). A word inside a folder or file name no longer decides the type.
+- **Quiet commits count.** `git commit -q` prints nothing, and Tracemill only looked for git's printed line, so it missed nearly every commit made that way. It now records them. It leaves out commits that git refused or that may never have run.
+- `recover commits` finds the commits older versions missed, from the transcripts on your disk. It shows them first, leaves out commits from work that was never logged, and backs up your logs before it adds any with `--apply`.
 
 ## 0.9.0-beta.2
 

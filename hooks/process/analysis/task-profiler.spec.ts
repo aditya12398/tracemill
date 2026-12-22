@@ -54,6 +54,23 @@ describe('class', () => {
     const second = TaskProfiler.of([ask('fix the bug'), ev(), ev({ task_id: 'T-2' })], DEFAULT_CONFIG)[1]!
     expect([second.problem_class, second.reason, second.request]).toEqual(['bugfix', 'bugfix: earlier request said "fix"', 'fix the bug'])
   })
+  test('a notice from a program is not a request: the task keeps the earlier one', () => {
+    const second = TaskProfiler.of([ask('add a cart page'), ev(), ask('<task-notification> the build failed with an error', { task_id: 'T-2' }), ev({ task_id: 'T-2' })], DEFAULT_CONFIG)[1]!
+    expect([second.problem_class, second.reason, second.request]).toEqual(['feature', 'feature: earlier request said "add"', 'add a cart page'])
+    expect(one([ask('<task-notification> the build failed with an error'), ev()]).problem_class).toBe('general')
+  })
+  test('a short follow-up that names no work goes on with the earlier request; one that names work does not', () => {
+    const list = (text: string) => TaskProfiler.of([ask('fix the bug'), ev(), ask(text, { task_id: 'T-2' }), ev({ task_id: 'T-2' }), ask('go on', { task_id: 'T-3' }), ev({ task_id: 'T-3' })], DEFAULT_CONFIG)
+    expect([list('continue')[1]!.reason, list('continue')[1]!.request]).toEqual(['bugfix: earlier request said "fix"', 'continue'])
+    expect(list('continue')[2]!.problem_class).toBe('bugfix')
+    expect(list('now the readme')[1]!.problem_class).toBe('docs')
+    expect(list('now the readme')[2]!.problem_class).toBe('docs')
+    expect(list('take card payments at the checkout page')[1]!.problem_class).toBe('general')
+  })
+  test('a request stored cut short is typed by the word kept from after the cut, also for the task that goes on with it', () => {
+    const [a, b] = TaskProfiler.of([ask('take card payments and then', { request_word: 'add' }), ev(), ask('go on', { task_id: 'T-2' }), ev({ task_id: 'T-2' })], DEFAULT_CONFIG)
+    expect([a!.reason, b!.reason]).toEqual(['feature: prompt said "add" further on', 'feature: earlier request said "add" further on'])
+  })
   test('another session does not lend its request', () => {
     const all = TaskProfiler.of([ask('fix the bug'), ev(), ev({ session_id: 'z' })], DEFAULT_CONFIG)
     expect(all[1]!.problem_class).toBe('general')

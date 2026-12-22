@@ -105,6 +105,7 @@ bun cli/main.ts compare <case> --by harness|model|branch|run [--sides a,b] [--on
 bun cli/main.ts apply <proposal id> --text "<text>" [--case <case>] [--root <eventsRoot>]  # append an approved proposal to CLAUDE.md
 bun cli/main.ts migrate [--root <eventsRoot>]                                            # back up logs and build trajectories.db
 bun cli/main.ts restore [--logs <backupDir>] [--force] [--root <eventsRoot>]             # rebuild db (or restore logs first with --logs)
+bun cli/main.ts recover commits [<case>] [--apply] [--root <eventsRoot>]                 # find commits old versions missed; --apply backs up, then adds them
 bun cli/main.ts hotspots <case> [--root <eventsRoot>] [--window all|30d] [--limit <n>] [--format text|json] [--check stability] [--db <path>]  # rank trouble files
 bun cli/main.ts samples [--count <n>] [--seed <n>] [--root <eventsRoot>]                 # verify stored steps against event logs
 bun cli/main.ts handcheck draw <detector> --outputs <file> [--out <file>]                # draw a 30-sample set for hand-checking
