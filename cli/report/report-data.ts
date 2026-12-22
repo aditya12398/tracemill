@@ -1,3 +1,4 @@
+import type { JudgeTested } from '../judge/judge-standing'
 import type { ReportJudgeOutcome } from '../judge/report-judge'
 import type { AppliedRule } from '../../hooks/process/analysis/rule-effect'
 import type { ProcessConfig } from '../../hooks/process/config'
@@ -58,6 +59,9 @@ export interface JudgeStatusSnapshot {
   /** why the AI check is off or incomplete; null when it ran fully */
   notice?: string | null
   answers?: { yes: number; no: number; unsure: number }
+  /** the active judge's test on the current rubric */
+  tested?: JudgeTested
+  rubricVersion?: number
 }
 
 export interface ReportHealth {

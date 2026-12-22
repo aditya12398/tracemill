@@ -91,3 +91,12 @@ test('11: no candidates; printed block is cleaned and short', async () => {
   expect(text).not.toMatch(/[<>\u0007]/)
   for (const line of text.split('\n')) expect(line.length).toBeLessThan(900)
 })
+
+test('the marker shows no failure mode, friction or rules flag for a step', async () => {
+  const flagged = cand(1, { step: { id: 's1', stage: 'build', tool: 'Bash', cmd_head: 'bun', cmd_sub: 'test', outcome: 'fail', files: [], failureMode: 'repeat-loop' } as never })
+  const r = run(['y', 'q'], new FakeSource([flagged]))
+  await r.marker.run()
+  expect(r.out.join('\n')).toContain('[1/30] project: proj')
+  expect(r.out.join('\n')).not.toContain('repeat-loop')
+  expect(r.out.join('\n')).not.toMatch(/flag|friction/i)
+})

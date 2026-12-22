@@ -6,6 +6,7 @@ import { join } from 'node:path'
 
 import { JudgeSettingsReader } from '../../hooks/process/settings/judge-settings'
 import { JudgeChooser } from './judge-chooser'
+import { JudgeRubric } from './judge-rubric'
 import type { JudgeAdapter } from './judge-adapter'
 import { ProjectJudgeJobs } from './project-judge-jobs'
 import { ReportJudge } from './report-judge'
@@ -27,7 +28,7 @@ const judge: JudgeAdapter = {
   id: 'fake', kind: 'claude', name: 'Fake', licence: '', runsWhere: 'your Claude',
   judge: async (step) => { calls.push(step.id); return { verdict: 'yes', reason: '', tokens: 10 } },
 }
-const store = () => ({ saveJudge() {}, getJudgment: () => null, putJudgment() {}, recordTest() {}, open() {}, close() {} }) as never
+const store = () => ({ saveJudge() {}, getJudgment: () => null, judgeRow: () => null, putJudgment() {}, recordTest() {}, open() {}, close() {} }) as never
 const settings = JudgeSettingsReader.from(undefined)
 const make = (env: Record<string, string> = {}) =>
   new ReportJudge({ env, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: store })
@@ -39,7 +40,7 @@ test('takes the newest 8 steps of each task of this project only', () => {
 test('reads cached answers, never calls the judge, and starts the background run when steps are missing', async () => {
   calls.length = 0
   const started: string[] = []
-  const cached = { saveJudge() {}, getJudgment: (id: string) => (id === 's7' ? { verdict: 'yes' } : null), putJudgment() {}, recordTest() {}, open() {}, close() {} } as never
+  const cached = { saveJudge() {}, getJudgment: (id: string) => (id === 's7' ? { verdict: 'yes' } : null), judgeRow: () => null, putJudgment() {}, recordTest() {}, open() {}, close() {} } as never
   const rj = new ReportJudge({ env: {}, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: () => cached, start: (c) => started.push(c) })
   const out = await rj.run(db(), 'p', settings)
   expect(calls.length).toBe(0)
@@ -49,10 +50,21 @@ test('reads cached answers, never calls the judge, and starts the background run
 
 test('nothing pending: no background run', async () => {
   const started: string[] = []
-  const all = { saveJudge() {}, getJudgment: () => ({ verdict: 'no' }), putJudgment() {}, recordTest() {}, open() {}, close() {} } as never
+  const all = { saveJudge() {}, getJudgment: () => ({ verdict: 'no' }), judgeRow: () => null, putJudgment() {}, recordTest() {}, open() {}, close() {} } as never
   const rj = new ReportJudge({ env: {}, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: () => all, start: (c) => started.push(c) })
   const out = await rj.run(db(), 'p', settings)
   expect([started.length, out.answers.no, out.notice]).toEqual([0, 8, null])
+})
+
+test('reports whether the judge passed its test on the current rubric', async () => {
+  const row = (right: number) => ({ id: 'fake', kind: 'claude', name: 'Fake', licence: '', runs_where: 'your Claude', rubric_version: JudgeRubric.VERSION, tested_right: right, tested_of: 30 })
+  const passed = { saveJudge() {}, getJudgment: () => null, judgeRow: () => row(29), putJudgment() {}, recordTest() {}, open() {}, close() {} } as never
+  const rj = new ReportJudge({ env: {}, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: () => passed })
+  expect((await rj.run(db(), 'p', settings)).tested).toBe('passed')
+  const failed = { saveJudge() {}, getJudgment: () => null, judgeRow: () => row(28), putJudgment() {}, recordTest() {}, open() {}, close() {} } as never
+  const rf = new ReportJudge({ env: {}, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: () => failed })
+  expect((await rf.run(db(), 'p', settings)).tested).toBe('failed')
+  expect((await make({ TRACEMILL_JUDGE: '1' }).run(db(), 'p', settings)).tested).toBe('untested')
 })
 
 test('never judges from inside a judge call', async () => {

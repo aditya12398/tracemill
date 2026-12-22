@@ -52,10 +52,10 @@ test('24: J-07 cache, and a new rubric version misses', async () => {
   expect([b.judged, b.cached]).toEqual([0, 3])
   expect(j.calls).toBe(3)
   expect(b.results.get('s1')?.verdict).toBe('yes')
-  const c = await new BudgetedJudgeRunner(j, store, 100000, 3).run(jobs(3))
+  const c = await new BudgetedJudgeRunner(j, store, 100000, 4).run(jobs(3))
   expect(c.judged).toBe(3)
   expect(j.calls).toBe(6)
-  expect(store.judgeRow('fake')?.rubric_version).toBe(3)
+  expect(store.judgeRow('fake')?.rubric_version).toBe(4)
 })
 test('25: J-07 only the jobs passed', async () => {
   const j = new FakeJudge()

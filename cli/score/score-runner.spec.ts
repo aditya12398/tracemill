@@ -46,7 +46,7 @@ function runner(): ScoreRunner {
   return new ScoreRunner(source, ScopeMeasurer.standard(source, lookup, goals).measures, store, { smallSampleBelow: 5, now: () => NOW })
 }
 
-test('25 finished tasks: composite, grade, own curve, stored row found (S-01 data half)', () => {
+test('25 finished tasks: composite, grade, default curve for the grade, own curve for vs usual, stored row found (S-01 data half)', () => {
   fill(25)
   const r = runner()
   for (const scope of [{ kind: 'session', id: 's1' }, { kind: 'project', id: 'p1' }, { kind: 'week', id: '1969-12-29' }] as const) {
@@ -60,8 +60,10 @@ test('25 finished tasks: composite, grade, own curve, stored row found (S-01 dat
     expect(store.find(scope, res.mode)).toEqual(res)
   }
   const proj = store.find({ kind: 'project', id: 'p1' }, 'build')!
-  expect(proj.curveVersion.startsWith('own-1:')).toBe(true)
-  expect(store.curveRows(proj.curveVersion).length).toBeGreaterThan(0)
+  expect(proj.curveVersion).toBe('default-1')
+  expect(proj.vsUsual).toEqual(r.run({ kind: 'project', id: 'p1' }).vsUsual)
+  expect(proj.vsUsual!.finishedTasks).toBe(25)
+  expect((m.db.query('SELECT COUNT(*) AS n FROM reference_curve').get() as { n: number }).n).toBeGreaterThan(0)
 })
 
 test('12 finished tasks: early estimate on the default curve', () => {
@@ -70,6 +72,25 @@ test('12 finished tasks: early estimate on the default curve', () => {
   expect(res.earlyEstimate).toBe(true)
   expect(res.curveVersion).toBe('default-1')
   expect(res.notes.some((n) => n.startsWith('Early estimate'))).toBe(true)
+})
+
+test('under 20 finished tasks: vs usual is null', () => {
+  fill(12)
+  const res = runner().run({ kind: 'project', id: 'p1' })
+  expect(res.vsUsual).toBeNull()
+})
+
+test('same session, two different histories: same composite and grade, different vs usual', () => {
+  fill(25)
+  const first = runner().run({ kind: 'session', id: 's1' })
+  for (let i = 0; i < 15; i++) {
+    m.task({ session: 'other', task: `X-${i}`, project: 'p3', outcome: 'corrected', corrections: 1, failed: 6, steps: 20,
+      started: 1_000 + i, ended: 2_000 + i, tokensIn: 9_000 + i * 500, tokensOut: 9_000, active: 900_000 + i * 50_000 })
+  }
+  const second = runner().run({ kind: 'session', id: 's1' })
+  expect(second.composite).toBe(first.composite)
+  expect(second.grade).toBe(first.grade)
+  expect(second.vsUsual!.composite).not.toBe(first.vsUsual!.composite)
 })
 
 test('a scope with 4 tasks is a small sample', () => {

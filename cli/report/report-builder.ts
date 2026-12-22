@@ -244,6 +244,8 @@ export class ReportBuilder {
       activeLabel: judged === null ? 'Your Claude (Haiku)' : judged.name ?? 'Off',
       notice: judged?.notice ?? null,
       answers: judged?.answers,
+      tested: judged?.tested,
+      rubricVersion: judged === null ? undefined : JudgeRubric.VERSION,
       localFound: null,
       tokensUsed: judged?.tokensUsed ?? 0,
       rows: [

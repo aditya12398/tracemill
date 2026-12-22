@@ -48,7 +48,7 @@ export class SqliteScoreStore implements ScoreStore {
     this.need().query(SAVE_SQL).run(
       result.scope.kind, result.scope.id, result.mode, result.composite, result.grade,
       JSON.stringify(result.axes),
-      JSON.stringify({ earlyEstimate: result.earlyEstimate, smallSample: result.smallSample, counts: result.counts, notes: result.notes }),
+      JSON.stringify({ earlyEstimate: result.earlyEstimate, smallSample: result.smallSample, counts: result.counts, notes: result.notes, vsUsual: result.vsUsual }),
       result.weakest, result.curveVersion, result.judgeId, result.confidence, result.computedAt,
     )
   }
@@ -70,6 +70,7 @@ export class SqliteScoreStore implements ScoreStore {
       smallSample: flags.smallSample,
       counts: flags.counts,
       notes: flags.notes,
+      ...(flags.vsUsual === undefined ? {} : { vsUsual: flags.vsUsual }),
       curveVersion: row.curve_version,
       judgeId: row.judge_id,
       confidence: row.confidence as ScoreResult['confidence'],

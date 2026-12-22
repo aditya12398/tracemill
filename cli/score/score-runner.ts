@@ -25,14 +25,17 @@ export class ScoreRunner {
     const chosen = mode ?? ScoreRunner.commonMode(tasks.map((t) => t.mode))
     const ctx = this.source.context()
     const axes = this.measures.map((m) => m.measure(tasks, ctx))
-    const choice = CurveChooser.choose(new MeasuredHistorySource(this.source, this.measures), chosen)
-    const result = this.engine.score({
+    const history = new MeasuredHistorySource(this.source, this.measures)
+    const choice = CurveChooser.choose(history)
+    const input = {
       scope, mode: chosen, axes,
       tasksInScope: tasks.filter((t) => t.finished).length,
-      finishedTotal: choice.finishedTotal, curve: choice.curve,
-      smallSampleBelow: this.config.smallSampleBelow, now: this.config.now(),
-    })
-    if (choice.curve instanceof OwnHistoryCurve) this.store.saveCurve(choice.curve.version, choice.curve.snapshot())
+      finishedTotal: choice.finishedTotal, smallSampleBelow: this.config.smallSampleBelow, now: this.config.now(),
+    }
+    const usual = CurveChooser.usual(history, chosen)
+    const vsUsual = usual === null ? null : { composite: this.engine.score({ ...input, curve: usual }).composite, finishedTasks: choice.finishedTotal }
+    const result = { ...this.engine.score({ ...input, curve: choice.curve }), vsUsual }
+    if (usual instanceof OwnHistoryCurve) this.store.saveCurve(usual.version, usual.snapshot())
     this.store.save(result)
     return result
   }

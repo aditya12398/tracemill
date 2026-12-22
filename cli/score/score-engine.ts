@@ -27,13 +27,18 @@ export class ScoreEngine {
   private readonly table = new ModeWeightTable()
   private readonly rule = new FixedGradeRule()
 
+  /** the one place for the rule: efficiency compares you with your own usual, so on the default (grade) curve it has weight 0; it counts only on your own curve */
+  static onlyVsUsual(axis: AxisId, curve: ReferenceCurve): boolean {
+    return axis === 'efficiency' && curve.kind === 'default'
+  }
+
   score(input: ScoreInput): ScoreResult {
     const base = this.table.weights(input.mode)
     const below = input.smallSampleBelow ?? SMALL_SAMPLE_BELOW
     const axes: AxisScore[] = AXIS_IDS.map((axis) => this.axisScore(axis, input, base[axis] === 0))
 
     const noData = axes.filter((a) => a.dropped === 'no-data').map((a) => a.axis)
-    const weights = this.table.effective(input.mode, noData)
+    const weights = this.table.effective(input.mode, [...noData, ...AXIS_IDS.filter((a) => ScoreEngine.onlyVsUsual(a, input.curve))])
     const used = axes.filter((a) => a.dropped === null)
     for (const a of axes) a.weight = weights && a.dropped === null ? weights[a.axis] : 0
 
@@ -51,7 +56,8 @@ export class ScoreEngine {
       const left = AXIS_IDS.filter((a) => noData.includes(a)).map((a) => AXIS_LABELS[a]).join(', ')
       notes.push(`Worked out from ${possible - noData.length} of ${possible} areas. Left out: ${left} (not enough data).`)
     }
-    if (earlyEstimate) notes.push(`Early estimate: you have ${input.finishedTotal} finished tasks; ${MIN_FINISHED_TASKS} are needed to use your own history.`)
+    if (axes.some((a) => a.againstUsual)) notes.push('Efficiency compares you with your own usual, so it is shown but does not change the grade.')
+    if (earlyEstimate) notes.push(`Early estimate: you have ${input.finishedTotal} finished tasks; ${MIN_FINISHED_TASKS} are needed for a steady score.`)
     if (smallSample) notes.push(`Small sample: ${input.tasksInScope} tasks in this scope; ${below} are needed.`)
     for (const a of axes) if (a.floorApplied) notes.push(`${AXIS_LABELS[a.axis]} is held down by a fixed floor because many tasks failed.`)
 
@@ -85,6 +91,7 @@ export class ScoreEngine {
     const ceiling = Number.isFinite(m.raw) ? AxisFloor.ceiling(axis, m.raw) : 100
     out.score = round1(Math.min(curveScore, ceiling))
     out.floorApplied = ceiling < curveScore
+    if (axis === 'efficiency') out.againstUsual = true
     return out
   }
 }

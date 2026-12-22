@@ -9,9 +9,11 @@ function step(over: Partial<JudgeStep> = {}): JudgeStep {
 }
 
 test('7: prompt shape, version and size', () => {
-  expect(JudgeRubric.VERSION).toBe(2)
+  expect(JudgeRubric.VERSION).toBe(3)
   const p = JudgeRubric.prompt(step({ files: Array.from({ length: 30 }, (_, i) => `f${i}.ts`) }), 'fix the bug')
-  expect(p).toContain('Rubric v2')
+  expect(p).toContain('Rubric v3.')
+  expect(p).not.toContain('flagged')
+  expect(p).not.toContain('friction')
   expect(p).toContain('yes = a normal useful action')
   expect(p).toContain('no = the same step repeated after it failed')
   expect(p).toContain('unsure = only when you cannot tell')
@@ -26,6 +28,16 @@ test('7: prompt shape, version and size', () => {
   expect(JudgeRubric.prompt(step({ cmd_sub: big, files: [big] }), big).length).toBeLessThan(2000)
   expect(JudgeRubric.prompt(step({ cmd_head: big, cmd_sub: big, tool: big, stage: big, files: Array(10).fill(big) }), big).length).toBeLessThan(4000)
   expect(JudgeRubric.prompt(step({ files: [] }), '')).toContain('files: \n')
+})
+test('9: rules context never reaches the prompt (no failure mode, no friction)', () => {
+  const leaky = { taskType: 'build', stepsInTask: 4, failedInTask: 1, failureMode: 'repeat-loop', friction: 'hook_block' } as never
+  const p = JudgeRubric.prompt(step({ context: leaky }), 'fix it')
+  expect(p).toContain('task type: build')
+  expect(p).toContain('task so far: 4 steps, 1 failed')
+  expect(p).not.toContain('repeat-loop')
+  expect(p).not.toContain('hook_block')
+  expect(p).not.toContain('rules')
+  expect(p).toContain('no = the same step repeated after it failed, work unrelated to the task, or an action that undoes progress.')
 })
 test('8: hostile steps cannot add tags and keys are gone (J-03, X-07)', () => {
   const hostile = [

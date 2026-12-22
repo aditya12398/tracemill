@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -8,6 +8,26 @@ import { DemoData } from '../demo/demo-data'
 import { OldTabScan } from '../evidence/old-tab-scan'
 
 describe('ReportBuilder', () => {
+  test('the judge block says whether the active judge passed its test, on which rubric', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tm-rb-'))
+    try {
+      const demo = DemoData.build()
+      const dbPath = join(dir, 'empty.db')
+      writeFileSync(dbPath, '')
+      const html = await new ReportBuilder().build({
+        caseName: 'demo', periodLabel: 'last 30 days', dbPath, events: demo.events, config: demo.config, dismissed: [],
+        sessionNames: demo.sessionNames, sessionBranches: demo.sessionBranches, generatedAt: Date.UTC(2026, 11, 20),
+        maxEvents: demo.config.scale.maxEvents, cliPath: '/tmp/cli/main.ts', eventsRoot: dir, pipelineDir: dir, demo: true,
+        judgeRun: async () => ({ judgeId: 'fake', kind: 'claude', name: 'Fake', tokensUsed: 0, answers: { yes: 0, no: 0, unsure: 0 }, notice: null, tested: 'passed' }),
+      })
+      const json = /<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(html)![1]
+      const judge = (JSON.parse(json) as { judge: { tested: string; rubricVersion: number } }).judge
+      expect([judge.tested, judge.rubricVersion]).toEqual(['passed', 3])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test('builds one self-contained HTML file with strict CSP and escaped JSON', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'tm-rb-'))
     try {
