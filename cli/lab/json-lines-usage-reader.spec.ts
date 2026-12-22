@@ -32,6 +32,18 @@ describe('JsonLinesUsageReader', () => {
     expect(new JsonLinesUsageReader().read(stdout)).toEqual({ tokens: 5455, modelSteps: 2, codeSteps: 0, mistakes: ['failed|Bash'] })
   })
 
+  test('a usage in a shape we do not know is not measured, never 0', () => {
+    for (const usage of ['{"prompt_tokens":900,"completion_tokens":100}', '{"total_tokens":1000}', '{}']) {
+      expect(new JsonLinesUsageReader().read(`{"type":"result","usage":${usage}}`).tokens, usage).toBeNull()
+    }
+  })
+
+  test('when the start of the output was cut, only a final total counts', () => {
+    const message = '{"type":"assistant","message":{"id":"a","usage":{"input_tokens":2,"output_tokens":4}}}'
+    expect(new JsonLinesUsageReader().read(message, true).tokens).toBeNull()
+    expect(new JsonLinesUsageReader().read(`${message}\n{"type":"result","usage":{"input_tokens":9,"output_tokens":1}}`, true).tokens).toBe(10)
+  })
+
   test('output that names no usage is not measured, never 0', () => {
     expect(new JsonLinesUsageReader().read('')).toEqual({ tokens: null, modelSteps: 0, codeSteps: 0, mistakes: [] })
   })

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -286,5 +286,78 @@ describe('LabRunner', () => {
     expect(await lab.run(p)).toEqual({ done: 4, skipped: 0, broken: 0, left: 0 })
     expect(runner.agentCalls().some((c) => c.argv.includes('prompt t2'))).toBe(false)
     expect(await lab.run(p, { sealed: true })).toEqual({ done: 4, skipped: 4, broken: 0, left: 0 })
+  })
+
+  test('a run that changes the task folder itself does not count, and stops the lab', async () => {
+    const ledger = freshLedger()
+    const p = plan({ tasks: [task('t1', { protect: ['test.ts'] })], harnesses: [harness('h')], repeats: 3 })
+    const { lab, runner, log } = make(ledger, (argv) => {
+      if (argv[0] === 'agent') writeFileSync(join(src, 'test.ts'), 'CHEATED')
+      return ok()
+    })
+    await lab.run(p)
+    expect(runner.agentCalls().length).toBe(1)
+    expect((await ledger.read()).runs.map((r) => r.passed)).toEqual([null])
+    expect(log.join('\n')).toContain('changed the task folder')
+  })
+
+  test('a check that changes the task folder is caught too', async () => {
+    const ledger = freshLedger()
+    const { lab } = make(ledger, (argv) => {
+      if (argv[0] === 'check') writeFileSync(join(src, 'test.ts'), 'CHEATED')
+      return ok()
+    })
+    await lab.run(plan())
+    expect((await ledger.read()).runs.map((r) => r.passed)).toEqual([null])
+  })
+
+  test('a run that writes to the list of runs stops the lab and adds nothing to it', async () => {
+    const files = new MemoryFileStore()
+    const forged = `${JSON.stringify({ v: 1, id: 'x', at: 1, harnessId: 'h', model: 'm1', taskId: 't1', set: 'learn', repeat: 1, passed: true, tokens: 1, durationMs: 1, mistakes: [], codeSteps: 0, modelSteps: 1 })}\n`
+    const { lab, runner, log } = make(new RunLedger(files, LEDGER), (argv) => {
+      if (argv[0] === 'agent') void files.write(LEDGER, forged)
+      return ok()
+    })
+    await lab.run(plan())
+    expect(runner.agentCalls().length).toBe(1)
+    expect(await files.read(LEDGER)).toBe(forged)
+    expect(log.join('\n')).toContain('list of runs')
+  })
+
+  test('a relative link in a task stays inside the copy', async () => {
+    symlinkSync('notes.txt', join(src, 'alias.txt'))
+    const ledger = freshLedger()
+    const { lab } = make(ledger, (argv, cwd) => {
+      if (argv[0] === 'agent') writeFileSync(join(cwd, 'alias.txt'), 'CHANGED')
+      return ok()
+    })
+    await lab.run(plan({ tasks: [task('t1')], harnesses: [harness('h')], repeats: 1 }))
+    expect(readFileSync(join(src, 'notes.txt'), 'utf8')).toBe('notes')
+    expect((await ledger.read()).runs[0].passed).toBe(true)
+  })
+
+  test('putting a protected file back never makes a folder outside the copy', async () => {
+    const outside = join(base, 'outside')
+    mkdirSync(outside, { recursive: true })
+    mkdirSync(join(src, 'tests', 'sub'), { recursive: true })
+    writeFileSync(join(src, 'tests', 'sub', 'ok.txt'), 'ok')
+    const ledger = freshLedger()
+    const { lab } = make(ledger, (argv, cwd) => {
+      if (argv[0] === 'agent') {
+        rmSync(join(cwd, 'tests'), { recursive: true })
+        symlinkSync(outside, join(cwd, 'tests'))
+      }
+      return ok()
+    })
+    await lab.run(plan({ tasks: [task('t1', { protect: ['tests/sub/ok.txt'] })], harnesses: [harness('h')], repeats: 1 }))
+    expect(readdirSync(outside)).toEqual([])
+    expect((await ledger.read()).runs[0].passed).toBeNull()
+  })
+
+  test('a sealed run does not say how it went', async () => {
+    const { lab, log } = make(freshLedger(), passAll)
+    await lab.run(plan({ tasks: [task('t1', { set: 'sealed' })] }), { sealed: true })
+    expect(log.length).toBe(4)
+    expect(log.join('\n')).not.toMatch(/passed|failed/)
   })
 })

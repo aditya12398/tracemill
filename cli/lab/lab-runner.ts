@@ -7,6 +7,7 @@ import type { RunRecord } from '../harness/run-record'
 import type { LabHarness, LabPlan, LabTask } from './lab-plan'
 import { LabSchedule, type LabJob } from './lab-schedule'
 import type { ProcessResult, ProcessRunner } from './process-runner'
+import { SourceSeal } from './source-seal'
 import type { UsageReader } from './usage-reader'
 
 export interface LabRunnerDeps {
@@ -37,6 +38,7 @@ export class LabRunner {
     let runs = (await this.deps.ledger.read()).runs
     const result: LabRunResult = { done: 0, skipped: jobs.filter((j) => LabRunner.finished(j.id, runs)).length, broken: 0, left: 0 }
     await mkdir(this.deps.workRoot, { recursive: true })
+    const seals = new Map<string, string>()
     let attempts = 0
     let streak = 0
     for (const job of jobs) {
@@ -47,11 +49,20 @@ export class LabRunner {
       if (o.stopAt !== undefined && this.deps.now() >= o.stopAt) break
       attempts++
       const id = tries === 0 ? job.id : `${job.id}~r${tries + 1}`
-      const record = await this.attempt(plan, job, id)
+      if (!seals.has(job.task.id)) seals.set(job.task.id, await LabRunner.seal(job.task))
+      const { record, tampered } = await this.sealed(plan, job, id, seals.get(job.task.id)!)
+      if (JSON.stringify((await this.deps.ledger.read()).runs) !== JSON.stringify(runs)) {
+        this.deps.log('stopped: the list of runs changed while a run was going. Put it back from a copy, or start a new plan name.')
+        break
+      }
       await this.deps.ledger.append(record)
       runs = [...runs, record]
       if (record.passed === null) {
         result.broken++
+        if (tampered) {
+          this.deps.log(`stopped: ${id} changed the task folder ${job.task.dir}. Put it back before you start again: runs after that would not be fair.`)
+          break
+        }
         streak++
         if (streak === BROKEN_IN_A_ROW) {
           this.deps.log(`stopped after ${BROKEN_IN_A_ROW} broken runs in a row; fix the harness or the task, then start again.`)
@@ -61,14 +72,26 @@ export class LabRunner {
       }
       streak = 0
       result.done++
-      this.deps.log(`${id}: ${record.passed ? 'passed' : 'failed'}`)
+      this.deps.log(`${id}: ${job.task.set === 'sealed' ? 'done, result closed' : record.passed ? 'passed' : 'failed'}`)
     }
     const after = (await this.deps.ledger.read()).runs
     result.left = jobs.filter((j) => !LabRunner.finished(j.id, after)).length
     return result
   }
 
-  private async attempt(plan: LabPlan, job: LabJob, id: string): Promise<RunRecord> {
+  /** a run counts only when the task folder is the same after it as when the lab started */
+  private async sealed(plan: LabPlan, job: LabJob, id: string, seal: string): Promise<{ record: RunRecord; tampered: boolean }> {
+    const record = await this.attempt(plan, job, id, seal)
+    const tampered = (await LabRunner.seal(job.task)) !== seal
+    return { record: tampered ? { ...record, passed: null } : record, tampered }
+  }
+
+  /** '' when the folder cannot be read: the copy will fail and say so */
+  private static async seal(task: LabTask): Promise<string> {
+    return SourceSeal.of(task.dir).catch(() => '')
+  }
+
+  private async attempt(plan: LabPlan, job: LabJob, id: string, seal: string): Promise<RunRecord> {
     const base = { v: 1 as const, id, at: this.deps.now(), harnessId: job.harness.id, model: job.harness.model, taskId: job.task.id, set: job.task.set, repeat: job.repeat }
     const broken = (reason: string): RunRecord => {
       this.deps.log(`${id}: broken, ${reason}`)
@@ -87,19 +110,19 @@ export class LabRunner {
     let copy = ''
     try {
       copy = await mkdtemp(join(this.deps.workRoot, 'run-'))
-      await cp(job.task.dir, copy, { recursive: true })
+      await cp(job.task.dir, copy, { recursive: true, verbatimSymlinks: true })
     } catch (e) {
       if (copy !== '') await rm(copy, { recursive: true, force: true })
       return broken(`copy failed: ${LabRunner.message(e)}`)
     }
     try {
-      return await this.inCopy(plan, job, base, copy, env, broken)
+      return await this.inCopy(plan, job, base, copy, env, seal, broken)
     } finally {
       await rm(copy, { recursive: true, force: true })
     }
   }
 
-  private async inCopy(plan: LabPlan, job: LabJob, base: Omit<RunRecord, 'passed' | 'tokens' | 'durationMs' | 'mistakes' | 'codeSteps' | 'modelSteps'>, copy: string, env: Record<string, string>, broken: (reason: string) => RunRecord): Promise<RunRecord> {
+  private async inCopy(plan: LabPlan, job: LabJob, base: Omit<RunRecord, 'passed' | 'tokens' | 'durationMs' | 'mistakes' | 'codeSteps' | 'modelSteps'>, copy: string, env: Record<string, string>, seal: string, broken: (reason: string) => RunRecord): Promise<RunRecord> {
     const argv = job.harness.command.map((a) => a.replaceAll('{prompt}', () => job.task.prompt).replaceAll('{dir}', () => copy))
     let agent: ProcessResult
     try {
@@ -107,7 +130,9 @@ export class LabRunner {
     } catch (e) {
       return broken(`agent did not start: ${LabRunner.message(e)}`)
     }
-    const usage = this.deps.usage.read(agent.stdout)
+    const usage = this.deps.usage.read(agent.stdout, agent.cut)
+    // checked before the protected files are put back from there
+    if ((await LabRunner.seal(job.task)) !== seal) return broken('it changed the task folder')
     try {
       await LabRunner.restore(job.task, copy)
     } catch (e) {
@@ -128,13 +153,14 @@ export class LabRunner {
     for (const p of task.protect) {
       const target = join(copy, p)
       const parent = dirname(target)
-      await mkdir(parent, { recursive: true })
-      const realParent = await realpath(parent)
-      const rel = relative(root, realParent)
+      let existing = parent
+      while (!existsSync(existing)) existing = dirname(existing)
+      const rel = relative(root, await realpath(existing))
       if (rel === '..' || rel.startsWith('../') || isAbsolute(rel)) throw new Error(`${p} leads out of the copy`)
+      await mkdir(parent, { recursive: true })
       await rm(target, { recursive: true, force: true })
       const source = join(task.dir, p)
-      if (existsSync(source)) await cp(source, target, { recursive: true })
+      if (existsSync(source)) await cp(source, target, { recursive: true, verbatimSymlinks: true })
     }
   }
 

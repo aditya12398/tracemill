@@ -4,8 +4,8 @@ type Obj = Record<string, unknown>
 
 /** reads the JSON lines an agent prints. A final `result` line with a usage wins; else the usage of each assistant message is summed, one line per message. Other lines are skipped */
 export class JsonLinesUsageReader implements UsageReader {
-  read(stdout: string): LabUsage {
-    const perMessage = new Map<string, number>()
+  read(stdout: string, cut = false): LabUsage {
+    const perMessage = new Map<string, number | null>()
     const names = new Map<string, string>()
     const mistakes: string[] = []
     let total: number | null = null
@@ -13,13 +13,14 @@ export class JsonLinesUsageReader implements UsageReader {
     for (const line of stdout.split('\n')) {
       const obj = JsonLinesUsageReader.parse(line)
       if (obj === null) continue
-      if (obj.type === 'result' && JsonLinesUsageReader.isObj(obj.usage)) total = JsonLinesUsageReader.sum(obj.usage)
+      if (obj.type === 'result' && JsonLinesUsageReader.isObj(obj.usage)) total = JsonLinesUsageReader.sum(obj.usage) ?? total
       const message = JsonLinesUsageReader.isObj(obj.message) ? obj.message : null
       const holder = message ?? (obj.type === 'message_end' || obj.type === 'assistant' ? obj : null)
       if (holder !== null && JsonLinesUsageReader.isObj(holder.usage)) {
+        const sum = JsonLinesUsageReader.sum(holder.usage)
         const id = typeof holder.id === 'string' ? holder.id : `#${unnamed++}`
         // a message can come in several lines, and its count only grows
-        perMessage.set(id, Math.max(perMessage.get(id) ?? 0, JsonLinesUsageReader.sum(holder.usage)))
+        perMessage.set(id, sum === null ? perMessage.get(id) ?? null : Math.max(perMessage.get(id) ?? 0, sum))
       }
       const blocks = Array.isArray(message?.content) ? message.content.filter(JsonLinesUsageReader.isObj) : []
       for (const b of blocks) {
@@ -29,13 +30,15 @@ export class JsonLinesUsageReader implements UsageReader {
       const failed = [obj, message].find((x): x is Obj => x !== null && x.type !== 'result' && (x.isError === true || x.is_error === true))
       if (failed !== undefined) mistakes.push(`failed|${JsonLinesUsageReader.toolName(failed)}`)
     }
-    const summed = perMessage.size === 0 ? null : [...perMessage.values()].reduce((a, b) => a + b, 0)
+    const summed = perMessage.size === 0 || cut ? null : [...perMessage.values()].reduce((a, b) => (a === null || b === null ? null : a + b), 0)
     return { tokens: total ?? summed, modelSteps: perMessage.size, codeSteps: 0, mistakes }
   }
 
   /** everything read and written, cached or not, so a warm cache does not make a harness look cheaper */
-  private static sum(usage: Obj): number {
+  private static sum(usage: Obj): number | null {
     const pairs = [['input', 'input_tokens'], ['output', 'output_tokens'], ['cacheWrite', 'cache_creation_input_tokens'], ['cacheRead', 'cache_read_input_tokens']] as const
+    // a usage without the two counts everyone names is a shape we do not know
+    if (!pairs.slice(0, 2).every(([short, long]) => typeof (usage[short] ?? usage[long]) === 'number')) return null
     return pairs.reduce((sum, [short, long]) => sum + JsonLinesUsageReader.count(usage, short, long), 0)
   }
 

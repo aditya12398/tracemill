@@ -1,3 +1,5 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { RunLedger } from '../harness/run-ledger'
@@ -52,16 +54,22 @@ export class LabCommand {
     }
     const maxRuns = maxRaw === undefined ? undefined : Number(maxRaw)
     const stopAt = minutesRaw === undefined ? undefined : env.now() + Number(minutesRaw) * MINUTE_MS
+    // away from the plan, so no path upwards from a copy leads to the tasks, their tests or the list of runs
+    const workRoot = await mkdtemp(join(tmpdir(), 'tracemill-lab-'))
     const lab = new LabRunner({
       ledger,
       runner: new BunProcessRunner(),
       usage: new JsonLinesUsageReader(),
-      workRoot: join(dirname(planPath), `${plan.name}.work`),
+      workRoot,
       now: env.now,
       log: env.out,
     })
-    const r = await lab.run(plan, { maxRuns, stopAt, sealed })
-    env.out(`done ${r.done}, skipped ${r.skipped}, broken ${r.broken}, left ${r.left}`)
+    try {
+      const r = await lab.run(plan, { maxRuns, stopAt, sealed })
+      env.out(`done ${r.done}, skipped ${r.skipped}, broken ${r.broken}, left ${r.left}`)
+    } finally {
+      await rm(workRoot, { recursive: true, force: true })
+    }
     return 0
   }
 }

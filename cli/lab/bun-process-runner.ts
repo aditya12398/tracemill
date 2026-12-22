@@ -3,6 +3,8 @@ import { spawn } from 'node:child_process'
 import type { ProcessOptions, ProcessResult, ProcessRunner } from './process-runner'
 
 const KILL_AFTER_MS = 3000
+/** how long output may still arrive after the command itself ended */
+const DRAIN_MS = 1000
 const KEEP_BYTES = 2 * 1024 * 1024
 
 /** runs a command in its own process group with closed standard input; a timeout signals that group only */
@@ -14,6 +16,8 @@ export class BunProcessRunner implements ProcessRunner {
       const chunks: Buffer[] = []
       let size = 0
       let timedOut = false
+      let cut = false
+      let done = false
       let killTimer: NodeJS.Timeout | undefined
 
       const signal = (s: NodeJS.Signals): void => {
@@ -23,6 +27,14 @@ export class BunProcessRunner implements ProcessRunner {
         } catch (e) {
           if ((e as NodeJS.ErrnoException).code !== 'ESRCH') throw e
         }
+      }
+
+      const finish = (code: number | null): void => {
+        if (done) return
+        done = true
+        clearTimeout(timer)
+        if (killTimer) clearTimeout(killTimer)
+        resolve({ code, timedOut, stdout: Buffer.concat(chunks).toString('utf8'), durationMs: Date.now() - started, cut })
       }
 
       const timer = setTimeout(() => {
@@ -36,6 +48,7 @@ export class BunProcessRunner implements ProcessRunner {
         size += c.length
         while (size > KEEP_BYTES) {
           const excess = size - KEEP_BYTES
+          cut = true
           if (chunks[0].length <= excess) {
             size -= chunks[0].length
             chunks.shift()
@@ -46,17 +59,20 @@ export class BunProcessRunner implements ProcessRunner {
         }
       })
       // what the command left running in its group would go on using the machine, and keep its output open
-      child.on('exit', () => signal('SIGKILL'))
+      child.on('exit', (code) => {
+        signal('SIGKILL')
+        // a helper that moved to its own session is out of reach, and may hold the output open for ever
+        setTimeout(() => {
+          child.stdout.destroy()
+          finish(code)
+        }, DRAIN_MS).unref()
+      })
       child.on('error', (e) => {
         clearTimeout(timer)
         if (killTimer) clearTimeout(killTimer)
         reject(e)
       })
-      child.on('close', (code) => {
-        clearTimeout(timer)
-        if (killTimer) clearTimeout(killTimer)
-        resolve({ code, timedOut, stdout: Buffer.concat(chunks).toString('utf8'), durationMs: Date.now() - started })
-      })
+      child.on('close', finish)
     })
   }
 }

@@ -58,6 +58,13 @@ describe('BunProcessRunner', () => {
     expect(alive).toBe(false)
   })
 
+  test('a child in its own session cannot hold up the result past the timeout', async () => {
+    const started = Date.now()
+    const r = await new BunProcessRunner().run(['sh', '-c', 'setsid sleep 9 & sleep 60'], opts(500))
+    expect(r.timedOut).toBe(true)
+    expect(Date.now() - started).toBeLessThan(6000)
+  })
+
   test('a timeout signals only the group the runner started, never an unrelated process', async () => {
     const sibling: ChildProcess = spawn(BUN, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
     try {
@@ -79,6 +86,10 @@ describe('BunProcessRunner', () => {
     } finally {
       delete process.env.TM_LAB_TEST_SECRET
     }
+  })
+
+  test('output under 2 MB is not marked as cut', async () => {
+    expect((await new BunProcessRunner().run([BUN, '-e', 'console.log(1)'], opts())).cut).toBe(false)
   })
 
   test('output over 2 MB is cut and the end is kept', async () => {

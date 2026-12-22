@@ -292,7 +292,9 @@ View one breakdown at a time: **By activity**, **By stage**, **By agent type**, 
 - Changing a task or a harness in the plan starts its runs again. Older runs stay in the file and are left out of the report.
 - Tasks with `"set": "sealed"` are for one final check. They run only with `lab run --sealed`, and their result shows only with `lab report --open-sealed`. Look once, at the end: results you tune against stop being a fair test.
 
-The agent's command runs with your own rights and can read and change anything you can. Use a throwaway machine or a container for a plan you did not write.
+A run that changes its task folder or the list of runs does not count, and the lab stops.
+
+That catches changes, not reading: the agent's command runs with your own rights, so it could look up a protected test or a sealed task by its full path, and it can change anything you can. For results you publish, run the lab in a container that holds nothing else. Use a throwaway machine or a container for a plan you did not write.
 
 ## Settings
 

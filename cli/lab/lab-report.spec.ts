@@ -112,4 +112,18 @@ describe('LabReport', () => {
     expect(closed).toContain('Sealed tasks: 20, not opened.')
     expect(LabReport.text(half, runs, true)).toContain('h over bare, sealed tasks: -100 points')
   })
+
+  test('a task that became sealed later is closed too, with the runs it had before', () => {
+    const p = plan(20, 1)
+    const runs = records(p, { bare: 0, h: 1 }, 1)
+    const now: LabPlan = { ...p, tasks: p.tasks.map((t) => ({ ...t, set: 'sealed' })) }
+    const text = LabReport.text(now, runs)
+    expect(text).toContain('no numbers yet')
+    expect(text).not.toContain('points')
+  })
+
+  test('every share comes with its number of tasks and runs', () => {
+    const p = plan(1, 1)
+    expect(LabReport.text(p, records(p, { bare: 0, h: 1 }, 1))).toContain('h: finished 100% (range 100% to 100%, 1 task, 1 run)')
+  })
 })

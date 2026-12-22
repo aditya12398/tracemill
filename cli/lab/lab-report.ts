@@ -16,7 +16,9 @@ export class LabReport {
   static text(plan: LabPlan, all: RunRecord[], openSealed = false): string {
     const jobs = LabSchedule.jobs(plan)
     const ids = new Set(jobs.map((j) => j.id))
-    const current = all.filter((r) => ids.has(r.id.replace(/~r\d+$/, '')))
+    // the set comes from the plan as it is now: a task sealed later is closed with its old runs
+    const sets = new Map(plan.tasks.map((t) => [t.id, t.set]))
+    const current = all.filter((r) => ids.has(r.id.replace(/~r\d+$/, ''))).map((r) => ({ ...r, set: sets.get(r.taskId) ?? r.set }))
     const open = current.filter((r) => r.set !== 'sealed')
     const lines = [`lab ${plan.name}`, ...LabReport.section(plan, open, '')]
     const sealed = plan.tasks.filter((t) => t.set === 'sealed').length
@@ -38,7 +40,7 @@ export class LabReport {
 
   private static harnessLine(id: string, suffix: string, runs: RunRecord[], seed: number): string {
     const m = HarnessMeasurer.measure(runs, seed)
-    const finished = m.finished === null ? NO_NUMBERS : `finished ${pct(m.finished.mean)} (range ${pct(m.finished.lo)} to ${pct(m.finished.hi)})`
+    const finished = m.finished === null ? NO_NUMBERS : `finished ${pct(m.finished.mean)} (range ${pct(m.finished.lo)} to ${pct(m.finished.hi)}, ${many(m.finished.tasks, 'task')}, ${many(m.finished.runs, 'run')})`
     const tokens = `tokens per finished task ${m.tokensPerFinished === null ? NOT_MEASURED : Math.round(m.tokensPerFinished)}`
     const repeat = `repeated mistakes ${m.repeatRate === null ? NOT_MEASURED : pct(m.repeatRate)}`
     const steady = `tasks passed every time ${m.consistency === null ? NOT_MEASURED : pct(m.consistency)}`
@@ -52,9 +54,11 @@ export class LabReport {
     const paired = PairedOutcome.of(baseRuns, otherRuns)
     const sets = `${paired.wins} wins, ${paired.losses} losses, ${paired.same} same tasks`
     if (lift === null) return `${other} over ${base}${suffix}: ${NO_NUMBERS}, ${sets}`
-    return `${other} over ${base}${suffix}: ${points(lift.mean)} points (range ${points(lift.lo)} to ${points(lift.hi)}), ${sets}: ${verdict(lift, base)}`
+    return `${other} over ${base}${suffix}: ${points(lift.mean)} points (range ${points(lift.lo)} to ${points(lift.hi)}, ${many(lift.tasks, 'task')}, ${many(lift.runs, 'run')}), ${sets}: ${verdict(lift, base)}`
   }
 }
+
+const many = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
 
 const pct = (x: number): string => `${Math.round(x * 100)}%`
 
