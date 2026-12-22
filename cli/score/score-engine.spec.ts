@@ -178,3 +178,13 @@ test('grade respects the axis floor of the grade rule', () => {
   // autonomy 40 under A floor of 60: B at best
   expect(r.grade).not.toBe('A')
 })
+
+test('a no-data axis carries its missing reason onto the axis and into the notes', () => {
+  const why = 'No commits or test results were recorded for this project, so success cannot be measured.'
+  const r = engine.score(input({ axes: axes({ success: { enough: false, raw: null, missingReason: why } }) }))
+  const s = r.axes.find((a) => a.axis === 'success')!
+  expect(s.dropped).toBe('no-data')
+  expect(s.missingReason).toBe(why)
+  expect(r.notes).toContain(why)
+  expect(r.axes.find((a) => a.axis === 'reliability')!.missingReason).toBeUndefined()
+})

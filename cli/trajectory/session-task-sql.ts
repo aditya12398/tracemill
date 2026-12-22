@@ -11,6 +11,8 @@ const TASK_COLUMNS = [
   'tokens_in', 'tokens_out', 'cache_read', 'cache_write', 'wall_ms', 'active_ms',
 ]
 const SESSION_COLUMNS = ['id', 'case_name', 'project', 'started', 'ended', 'branch', 'title']
+/** raise it when a task's type, mode or outcome is decided differently: the next import then writes every stored task again */
+export const TASK_RULES = 1
 const FINISHED_FROM = 'FROM task t JOIN session s ON s.id = t.session_id WHERE t.finished = 1'
 
 /** the SQL of every TaskStore method */
@@ -25,11 +27,20 @@ export class SessionTaskSql implements TaskStore {
     const put = this.db.prepare(`INSERT INTO task (${TASK_COLUMNS.join(', ')}) VALUES (${TASK_COLUMNS.map(() => '?').join(', ')})`)
     this.db.transaction(() => {
       putSession.run(...SESSION_COLUMNS.map((c) => session[c as keyof SessionRow]))
+      this.keepTasks(session.id)
       drop.run(session.id)
       for (const t of tasks) {
         put.run(...TASK_COLUMNS.map((c) => (c === 'finished' ? (t.finished ? 1 : 0) : t[c as keyof TaskRow])) as (string | number)[])
       }
     })()
+  }
+
+  keepTasks(sessionId: string): void {
+    this.db.query('INSERT OR REPLACE INTO task_rules (session_id, version) VALUES (?, ?)').run(sessionId, TASK_RULES)
+  }
+
+  onlyRulesChanged(sessionId: string): boolean {
+    return this.db.query('SELECT 1 FROM task_rules WHERE session_id = ? AND version < ?').get(sessionId, TASK_RULES) !== null
   }
 
   sessionRow(id: string): SessionRow | null {
@@ -45,10 +56,11 @@ export class SessionTaskSql implements TaskStore {
     return (this.db.query('SELECT COUNT(*) AS n FROM task').get() as { n: number }).n
   }
 
+  /** sessions without tasks yet, or with tasks written by older rules */
   unindexedSessions(): { case_name: string; session_id: string }[] {
     return this.db
-      .query('SELECT DISTINCT case_name, session_id FROM step WHERE session_id NOT IN (SELECT id FROM session) ORDER BY session_id')
-      .all() as { case_name: string; session_id: string }[]
+      .query('SELECT DISTINCT case_name, session_id FROM step WHERE session_id NOT IN (SELECT s.id FROM session s JOIN task_rules r ON r.session_id = s.id WHERE r.version >= ?) ORDER BY session_id')
+      .all(TASK_RULES) as { case_name: string; session_id: string }[]
   }
 
   finishedTasks(filter: TaskFilter = {}): FinishedTask[] {

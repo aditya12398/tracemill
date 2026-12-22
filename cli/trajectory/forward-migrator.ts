@@ -8,12 +8,14 @@ import { SCHEMA_BASELINES } from './baselines/schema-baselines'
 import { SCHEMA_V4 } from '../score/schema-v4'
 import { SCHEMA_V5 } from '../score/schema-v5'
 import { SCHEMA_V7 } from './schema-v7'
+import { SCHEMA_V9 } from './schema-v9'
 
 /** ordered schema versions: STEPS[n - 1] is the statements of version n */
 const STEPS: string[][] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5,
   [], // version 6: reserved, unused
   SCHEMA_V7, // judge tables
-  SCHEMA_BASELINES] // version 8: claim baselines
+  SCHEMA_BASELINES, // version 8: claim baselines
+  SCHEMA_V9] // version 9: cost is spend, not a mode
 
 /** applies the versions above the database's user_version, forward only */
 export class ForwardMigrator implements SchemaMigrator {

@@ -93,7 +93,7 @@ describe('RankedFixCatalogue', () => {
   })
 
   test('D-04: loop and the other modes give guard then claude_md; hook_block gives only claude_md', () => {
-    for (const mode of ['loop', 'cost', 'rework', 'permission_denial', 'tool_error', 'wrong_file']) {
+    for (const mode of ['loop', 'rework', 'permission_denial', 'tool_error', 'wrong_file']) {
       expect(kinds(mode)).toEqual(['guard', 'claude_md'])
     }
     expect(kinds('hook_block')).toEqual(['claude_md'])
@@ -101,10 +101,10 @@ describe('RankedFixCatalogue', () => {
   })
 
   test('D-04: guards are planned with no copy text; every other option is not planned', () => {
-    const all = ['syntax_edit', 'loop', 'cost', 'rework', 'permission_denial', 'tool_error', 'wrong_file', 'hook_block']
+    const all = ['syntax_edit', 'loop', 'rework', 'permission_denial', 'tool_error', 'wrong_file', 'hook_block']
       .flatMap((m) => catalogue.options(m, ctx()))
     const guards = all.filter((o) => o.kind === 'guard')
-    expect(guards.length).toBe(7)
+    expect(guards.length).toBe(6)
     for (const g of guards) {
       expect(g.planned).toBe(true)
       expect(g.copy_text).toBe('')

@@ -1,5 +1,4 @@
 import type { FailureMode } from './failure-mode'
-import { CostRule } from './cost-rule'
 import type { FailureModeRule } from './failure-mode-rule'
 import { HookBlockRule } from './hook-block-rule'
 import { LoopRule } from './loop-rule'
@@ -11,7 +10,7 @@ import { WrongFileRule } from './wrong-file-rule'
 
 const UNCLASSIFIED = 'Unclassified'
 
-/** the eight failure modes of taxonomy v1, in priority order: a step takes the first mode that hits it */
+/** the seven failure modes of taxonomy v1, in priority order: a step takes the first mode that hits it */
 export class FailureModeTaxonomy {
   static readonly MODES: FailureMode[] = [
     {
@@ -112,20 +111,6 @@ export class FailureModeTaxonomy {
       example: 'The Specs stage was entered again after the Plan stage.',
       handcheck_id: 'mode:rework',
     },
-    {
-      id: 'cost',
-      name: 'Spent a lot for little (cost)',
-      rule: 'A task used more than the token or time limit with no commit, stage move or accepted edit.',
-      why_template: [
-        '{label}.',
-        'This stretch of work used many tokens or much time and produced no commit, stage move or accepted edit.',
-        'Effort without a visible result means the model was searching, not building.',
-        'Nothing in the stretch told it to stop and check the scope.',
-        'A limit that asks for a scope check at a set size turns a long search into a decision.',
-      ],
-      example: 'A task used 62000 tokens over 50000 with no commit, stage move or accepted edit.',
-      handcheck_id: 'mode:cost',
-    },
   ]
 
   static rules(): FailureModeRule[] {
@@ -150,7 +135,6 @@ export class FailureModeTaxonomy {
       case 'wrong_file': return new WrongFileRule(mode)
       case 'loop': return new LoopRule(mode)
       case 'rework': return new ReworkRule(mode)
-      case 'cost': return new CostRule(mode)
       default: throw new Error(`no rule for mode ${mode.id}`)
     }
   }

@@ -15,13 +15,12 @@ const TEXT_MAX = 300
 const UNPLANNED_COST = 'Not available yet.'
 
 /** the flag kind whose ProposalMaker wording a mode reuses */
-const FLAG_KIND: Record<string, FlagKind> = { loop: 'loop', cost: 'high_cost', wrong_file: 'handoff_gap' }
+const FLAG_KIND: Record<string, FlagKind> = { loop: 'loop', wrong_file: 'handoff_gap' }
 
 const GUARD: Record<string, string> = {
   syntax_edit: 'Hold the next step until the edited file parses.',
   loop: 'Stop a step after two failed runs and ask.',
   rework: 'Ask before going back to an earlier stage.',
-  cost: 'Pause for a scope check after a set number of tokens without a commit.',
   permission_denial: 'Ask once and remember the answer instead of retrying a denied call.',
   tool_error: 'Block an identical repeat of a call that just failed.',
   wrong_file: 'After a handoff, list the changed files and the branch before the first edit.',
@@ -31,7 +30,6 @@ const LINE: Record<string, string> = {
   syntax_edit: 'After editing a file, check that it parses before you move on.',
   loop: 'After two failed runs of the same step, stop and report the failure before a third attempt.',
   rework: 'Do not go back to an earlier stage without saying why and what changed.',
-  cost: 'Check scope and cost after 50k tokens without a commit, test gain or stage move.',
   permission_denial: 'When a tool call is denied, do not retry it; ask which permission to grant or choose another way.',
   tool_error: 'When a tool call fails, read the error before the next attempt; do not repeat the same call unchanged.',
   wrong_file: 'After a handoff or compaction, check the changed files, the branch and the last test result before changing anything.',

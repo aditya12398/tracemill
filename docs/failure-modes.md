@@ -1,10 +1,10 @@
 # Failure modes
 
-Taxonomy v1: eight failure modes that each step of a session can show. Each mode is a rule over the recorded steps. The rules reuse the existing flag detectors (loop, rework, high cost, handoff gap) and the friction kinds set at record time. A step takes at most one mode: the first in the priority order below that hits it. A step that matches no rule stays unclassified.
+Taxonomy v1: seven failure modes that each step of a session can show. Each mode is a rule over the recorded steps. The rules reuse the existing flag detectors (loop, rework, high cost, handoff gap) and the friction kinds set at record time. A step takes at most one mode: the first in the priority order below that hits it. A step that matches no rule stays unclassified.
 
 ## Known difference
 
-The rules read stored steps, not full events. A step has no test counts, so the high-cost check cannot see a rise in tests passed. A stretch still counts as yielding on a commit, a stage move or a successful Edit or Write, so cost hits can be slightly more than on full events.
+The rules read stored steps, not full events. A step has no test counts, so the high-cost check cannot see a rise in tests passed. A stretch still counts as yielding on a commit, a stage move or a successful Edit or Write, so the spend list can be slightly more than on full events.
 
 ## 1. Syntax errors in edits
 
@@ -97,21 +97,12 @@ The rules read stored steps, not full events. A step has no test counts, so the 
   - Checking the output before leaving a stage moves the discovery earlier, when it is cheaper.
 - Hand-check: not yet checked
 
-## 8. Spent a lot for little (cost)
-
-- Id: `cost`
-- Rule: A task used more than the token or time limit with no commit, stage move or accepted edit.
-- Example: A task used 62000 tokens over 50000 with no commit, stage move or accepted edit.
-- Why:
-  - {label}.
-  - This stretch of work used many tokens or much time and produced no commit, stage move or accepted edit.
-  - Effort without a visible result means the model was searching, not building.
-  - Nothing in the stretch told it to stop and check the scope.
-  - A limit that asks for a scope check at a set size turns a long search into a decision.
-- Hand-check: not yet checked
-
 ## Priority, rebuild and unclassified
 
-- Priority order: syntax_edit, permission_denial, hook_block, tool_error, wrong_file, loop, rework, cost. A step in several findings gets the first mode in this order.
+- Priority order: syntax_edit, permission_denial, hook_block, tool_error, wrong_file, loop, rework. A step in several findings gets the first mode in this order.
 - One mode per step: each step holds one `failure_mode_id`. A step that matches no rule keeps an empty id and shows as "Unclassified".
 - Rebuild: a step keeps the mode it was given. After a rule changes, delete and rebuild the database (task 04 restore) and run the assignment again.
+
+## Spend
+
+Spend is not a failure mode. A task that used more than the token or time limit with no commit, stage move or accepted edit is listed as spend, with its tokens and time. The list shows the twenty costliest tasks in the report. The steps keep no mode for spend, so it does not count against a failure mode.

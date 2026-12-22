@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite'
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -10,6 +11,7 @@ import { PROBLEM_CLASSES } from '../../hooks/process/analysis/problem-classifier
 import { DEFAULT_CONFIG } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
 import { MemoryFileStore } from '../../hooks/process/fixtures/memory-file-store'
+import { CaseEraser } from './case-eraser'
 import { JsonlIngestor } from './jsonl-ingestor'
 import type { SessionLabels } from './session-labels'
 import { NoIndexer } from './session-indexer'
@@ -207,3 +209,69 @@ test('performance: 50,000 events in 500 tasks index in under 10 s', async () => 
   expect(store.countTasks()).toBe(500)
   expect(ms).toBeLessThan(10_000)
 }, 60_000)
+
+test('tasks stored by older rules are written again by the next import, once, though their log did not grow; forget clears the record', async () => {
+  await put(task({ task: 'T-1', prompt: 'fix the login bug', edits: 1, t0: 1000 }))
+  const ingest = () => new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  await ingest()
+  const db = new Database(join(dir, 't.db'))
+  try {
+    db.run("UPDATE task SET type_tag = 'general'")
+    expect((await ingest()).tasks).toBe(0)
+    db.run('UPDATE task_rules SET version = 0') // what an upgraded database looks like
+    expect((await ingest()).tasks).toBe(1)
+    expect(store.tasksOfSession('s1')[0]!.type_tag).toBe('bugfix')
+    expect((await ingest()).tasks).toBe(0)
+    new CaseEraser(db).erase(CASE)
+    expect(db.query('SELECT COUNT(*) AS n FROM task_rules').get()).toEqual({ n: 0 })
+  } finally { db.close() }
+})
+
+test('a session that grew in an import without tasks (ingest, hotspots) gets its tasks in the next import that writes them', async () => {
+  await put(task({ task: 'T-1', prompt: 'fix the login bug', edits: 1, t0: 1000 }))
+  await new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  await put([...task({ task: 'T-1', prompt: 'fix the login bug', edits: 1, t0: 1000 }), ...task({ task: 'T-2', prompt: 'update the README', t0: 100000 })])
+  await new JsonlIngestor(files, store, ROOT).ingestAll()
+  await new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  expect(store.tasksOfSession('s1').map((t) => t.type_tag)).toEqual(['bugfix', 'docs'])
+})
+
+test('a rules change leaves the tasks of a session alone when part of its log was rotated away, and asks once', async () => {
+  const one = task({ task: 'T-1', prompt: 'fix the login bug', edits: 2, t0: 1000 })
+  const two = task({ task: 'T-2', prompt: 'update the README', edits: 2, t0: 100000 })
+  const ingest = () => new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  const older = () => { const db = new Database(join(dir, 't.db')); db.run('UPDATE task_rules SET version = 0'); db.close() }
+  await put([...one, ...two])
+  await ingest()
+  const before = store.tasksOfSession('s1')
+  expect(before).toHaveLength(2)
+  for (const left of [two, [...one.slice(1), ...two], null]) {
+    // the log is not read again: only the rules changed
+    if (left === null) await files.remove(folderPath('s1'))
+    else await files.write(folderPath('s1'), logOf(left))
+    store.setCursor({ ...store.cursor(folderPath('s1'))!, size: await files.size(folderPath('s1')) })
+    older()
+    expect((await ingest()).tasks).toBe(0)
+    expect(store.tasksOfSession('s1')).toEqual(before)
+    expect(store.unindexedSessions()).toEqual([])
+  }
+})
+
+test('a log that was read again replaces the tasks, so new numbering leaves none twice', async () => {
+  await put(task({ task: 'T-1', prompt: 'update the README', edits: 2, t0: 100000 }))
+  const ingest = () => new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  await ingest()
+  await put([...task({ task: 'T-1', prompt: 'fix the login bug', t0: 1000 }), ...task({ task: 'T-2', prompt: 'update the README', edits: 2, t0: 100000 })])
+  await ingest()
+  expect(store.tasksOfSession('s1').map((t) => [t.task_id, t.type_tag])).toEqual([['T-1', 'bugfix'], ['T-2', 'docs']])
+})
+
+test('new steps always become tasks, also when an older part of the log was rotated away', async () => {
+  const two = task({ task: 'T-2', prompt: 'update the README', edits: 2, t0: 100000 })
+  await put([...task({ task: 'T-1', prompt: 'fix the login bug', edits: 2, t0: 1000 }), ...two])
+  await new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  await put([...two, ...task({ task: 'T-3', prompt: 'deploy to production', t0: 200000 })])
+  await new JsonlIngestor(files, store, ROOT).ingestAll()
+  await new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  expect(store.tasksOfSession('s1').map((t) => t.task_id)).toContain('T-3')
+})

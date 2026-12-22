@@ -48,6 +48,10 @@ export class SessionTaskIndexer implements SessionIndexer {
 
   private async indexOne(target: IndexTarget): Promise<number> {
     const events = await this.reader.read(target.folder, target.session)
+    if (this.store.onlyRulesChanged(target.session) && this.lostSome(target.session, events)) {
+      this.store.keepTasks(target.session)
+      return 0
+    }
     if (events.length === 0) return 0
     const mapper = ActivityMapper.shared(this.config.mapping)
     const traces = new Map<string, Trace>(TraceBuilder.build(events, 'task').map((t) => [t.id, t]))
@@ -60,6 +64,12 @@ export class SessionTaskIndexer implements SessionIndexer {
     const session = await this.sessionRow(target.session, events)
     this.store.transaction(() => this.store.replaceSessionTasks(session, rows))
     return rows.length
+  }
+
+  /** steps are stored that the log no longer holds: written again, the tasks would come out poorer */
+  private lostSome(session: string, events: ProcessEvent[]): boolean {
+    const have = new Set(events.map((e) => e.id))
+    return this.store.stepsBySession(session).some((s) => !have.has(s.id))
   }
 
   private taskRow(profile: TaskProfile, events: ProcessEvent[], outcome: TaskRow['outcome'], mapper: ActivityMapper): TaskRow {

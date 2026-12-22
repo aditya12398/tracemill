@@ -46,21 +46,6 @@ describe('ReworkRule', () => {
   })
 })
 
-describe('CostRule', () => {
-  const spend = () => [1, 2, 3, 4, 5, 6].map(() => StepFixture.row({ tool: 'Bash', cmd_head: 'node', tokens_in: 10000 }))
-
-  test('60000 tokens with no yield hits every step', () => {
-    const rows = spend()
-    expect(hitIds('cost', rows)).toEqual(rows.map((r) => r.id))
-    expect(hitsOf('cost', rows)[0].mode_id).toBe('cost')
-  })
-
-  test('the same tokens with a successful Edit give no hit', () => {
-    const rows = [...spend(), StepFixture.row({ tool: 'Edit', files: ['/p/a.ts'], outcome: 'ok' })]
-    expect(hitIds('cost', rows)).toEqual([])
-  })
-})
-
 describe('friction rules', () => {
   const kinds: [string, string][] = [
     ['permission_denial', 'permission_denial'],

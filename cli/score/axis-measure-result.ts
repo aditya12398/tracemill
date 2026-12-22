@@ -14,4 +14,6 @@ export interface AxisMeasureResult {
   enough: boolean
   /** set when trust is 'ai-judged' */
   judgeId: string | null
+  /** plain words why the axis has no value; set by a measure that knows the cause */
+  missingReason?: string
 }

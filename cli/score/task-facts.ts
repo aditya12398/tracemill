@@ -35,6 +35,10 @@ export interface TaskFacts {
   finalTests: 'pass' | 'fail' | 'none'
   /** the task's session has at least one user_prompt step */
   signalsRecorded: boolean
+  /** the task's project has at least one commit step or test result, whole project */
+  resultsRecorded?: boolean
+  /** the task's project has at least one commit step, whole project */
+  commitsRecorded?: boolean
   lastStepId: string
   /** step ids, each at most 20 */
   evidence: { failed: string[]; repeated: string[]; unfocused: string[]; prompts: string[]; permission: string[]; reverts: string[] }

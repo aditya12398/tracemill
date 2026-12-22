@@ -43,3 +43,33 @@ test('work with no result to check (not verified, nothing committed) is left out
   expect(m.taskValue(task({ outcome: 'failing', verified: false }), ctx)).toBe(0)
   expect(m.taskValue(task({ outcome: 'committed', verified: false }), ctx)).toBe(1)
 })
+
+test('a project with no commit and no test result is not measured: null, with a reason', () => {
+  const none = [task({ outcome: 'committed', resultsRecorded: false }), task({ outcome: 'failing', resultsRecorded: false })]
+  for (const t of none) expect(m.taskValue(t, ctx)).toBeNull()
+  const r = m.measure(none, ctx)
+  expect(r.raw).toBeNull()
+  expect(r.enough).toBe(false)
+  expect(r.missingReason).toBe('No commits or test results were recorded for this project, so success cannot be measured.')
+})
+
+test('with results recorded the value is as before', () => {
+  expect(m.taskValue(task({ outcome: 'committed', resultsRecorded: true }), ctx)).toBe(1)
+  expect(m.taskValue(task({ outcome: 'failing', resultsRecorded: true }), ctx)).toBe(0)
+  expect(m.measure([task({ resultsRecorded: true })], ctx).missingReason).toBeUndefined()
+})
+
+test('no commits in the project, but tests pass: 1; tests not passing: null', () => {
+  expect(m.taskValue(task({ outcome: 'none', commitsRecorded: false, finalTests: 'pass' }), ctx)).toBe(1)
+  expect(m.taskValue(task({ outcome: 'none', commitsRecorded: false, finalTests: 'fail' }), ctx)).toBeNull()
+  expect(m.taskValue(task({ outcome: 'none', commitsRecorded: false, finalTests: 'none' }), ctx)).toBeNull()
+})
+
+test('no commits in the project, failing outcome with failing tests: 0', () => {
+  expect(m.taskValue(task({ outcome: 'failing', commitsRecorded: false, finalTests: 'fail' }), ctx)).toBe(0)
+})
+
+test('commits recorded: outcome none keeps its old rule', () => {
+  expect(m.taskValue(task({ outcome: 'none', verified: false, commitsRecorded: true }), ctx)).toBeNull()
+  expect(m.taskValue(task({ outcome: 'none', verified: true, commitsRecorded: true, finalTests: 'pass' }), ctx)).toBe(0)
+})

@@ -17,6 +17,8 @@ export interface AxisScore {
   dropped: null | 'no-data' | 'not-in-mode'
   evidenceRefs: string[]
   judgeId: string | null
+  /** set when dropped is 'no-data' and the measure gave a reason */
+  missingReason?: string
 }
 
 export interface ScoreResult {

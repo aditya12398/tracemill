@@ -13,6 +13,10 @@ export abstract class BaseMeasure implements AxisMeasure {
   abstract taskValue(task: TaskFacts, ctx: MeasureContext): number | null
   /** step ids that explain this task's value */
   protected abstract evidenceOf(task: TaskFacts): string[]
+  /** why the axis has no value, when the measure knows; undefined by default */
+  protected missingReasonFor(_tasks: TaskFacts[]): string | undefined {
+    return undefined
+  }
   /** trust word and judge id for the finished tasks that had a value */
   protected trustFor(_tasks: TaskFacts[], _ctx: MeasureContext): { trust: Trust; judgeId: string | null } {
     return { trust: 'counted', judgeId: null }
@@ -27,7 +31,9 @@ export abstract class BaseMeasure implements AxisMeasure {
     }
     const n = valued.length
     const { trust, judgeId } = this.trustFor(valued.map((v) => v.task), ctx)
-    if (n === 0) return { axis: this.axis, raw: null, n: 0, trust, evidenceRefs: [], enough: false, judgeId }
+    const missingReason = this.missingReasonFor(tasks)
+    const why = missingReason === undefined ? {} : { missingReason }
+    if (n === 0) return { axis: this.axis, raw: null, n: 0, trust, evidenceRefs: [], enough: false, judgeId, ...why }
     const raw = valued.reduce((s, v) => s + v.value, 0) / n
     const refs = new Set<string>()
     for (const { task } of [...valued].sort((a, b) => a.value - b.value)) {
@@ -37,7 +43,7 @@ export abstract class BaseMeasure implements AxisMeasure {
       }
       if (refs.size >= MAX_EVIDENCE) break
     }
-    return { axis: this.axis, raw, n, trust, evidenceRefs: [...refs], enough: true, judgeId }
+    return { axis: this.axis, raw, n, trust, evidenceRefs: [...refs], enough: true, judgeId, ...why }
   }
 
   /** a NaN or infinite value is no value */

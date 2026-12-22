@@ -38,7 +38,7 @@ test('migration: a database at the previous latest opens at the new latest with 
   // make the database look one version behind: drop what the last step made
   const old = new Database(path)
   for (const t of ['baseline_task', 'baseline_evidence', 'baseline_first_step', 'baseline_type', 'baseline_file', 'baseline_file_evidence', 'baseline_meta']) old.run(`DROP TABLE ${t}`)
-  old.run(`PRAGMA user_version = ${before - 1}`)
+  old.run(`PRAGMA user_version = ${before - 2}`) // one version behind the baseline step (v8), which is no longer the latest
   old.run("INSERT INTO ingest_cursor VALUES ('f', 1, 1, 'h')")
   old.close()
   store.open(path)
