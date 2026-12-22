@@ -58,6 +58,7 @@ export class RecoverCommand {
     }
     if (unlogged > 0) env.out(RecoverCommand.leftOut(unlogged))
     if (!apply) {
+      env.out('Close open Claude Code sessions first: an open one rewrites its log and would drop the added commits.')
       env.out('Nothing was changed. To add them: tracemill recover commits --apply')
       return 0
     }
@@ -84,6 +85,7 @@ export class RecoverCommand {
       }
     }
     env.out(`added ${added} commits`)
+    env.out('If a Claude Code session was open, close it and run this again: it may have dropped the added commits.')
     env.out('Now run: tracemill migrate')
     return 0
   }

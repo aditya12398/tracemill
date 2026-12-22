@@ -238,3 +238,14 @@ test('bad arguments print usage and exit 2', async () => {
   }
   rmSync(f.root, { recursive: true, force: true })
 })
+
+test('preview and apply both say what an open session does to added commits', async () => {
+  const f = await fixture()
+  const a = env(f)
+  await RecoverCommand.run(['commits'], a.env, f.projects)
+  expect(a.out).toContain('Close open Claude Code sessions first: an open one rewrites its log and would drop the added commits.')
+  const b = env(f)
+  await RecoverCommand.run(['commits', '--apply'], b.env, f.projects)
+  expect(b.out).toContain('If a Claude Code session was open, close it and run this again: it may have dropped the added commits.')
+  rmSync(f.root, { recursive: true, force: true })
+})

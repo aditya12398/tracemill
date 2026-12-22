@@ -51,6 +51,8 @@ Older versions sometimes did not record a git commit. The transcripts on disk st
 bun cli/main.ts recover commits
 ```
 
+Close open Claude Code sessions first: an open one rewrites its log and would drop the added commits. If that happens, run the command again.
+
 To add the missing commits, for one case or for every case:
 
 ```sh

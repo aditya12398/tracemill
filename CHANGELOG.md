@@ -10,7 +10,8 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - An import that finished, or moved to the background, could be noted as still running, so a second one could start beside it. Fixed.
 - **More tasks have a type.** Two new kinds: design (work in a design tool) and research (mostly looking, nothing changed). A word inside a folder or file name no longer decides the type.
 - **Quiet commits count.** `git commit -q` prints nothing, and Tracemill only looked for git's printed line, so it missed nearly every commit made that way. It now records them. It leaves out commits that git refused or that may never have run.
-- `recover commits` finds the commits older versions missed, from the transcripts on your disk. It shows them first, leaves out commits from work that was never logged, and backs up your logs before it adds any with `--apply`.
+- `recover commits` finds the commits older versions missed, from the transcripts on your disk. It shows them first, leaves out commits from work that was never logged, and backs up your logs before it adds any with `--apply`. It tells you to close open sessions first, because an open one would drop the added commits.
+- `guards` says when the commit guard is missing only because the logs hold too few commits, and how to look for them.
 - Stored tasks are written again once when the rules that sort them change, and when a session grew in an import that did not write tasks (`ingest`, `hotspots`).
 - `apply` and `judge` marking now take the answer you type. Before, every answer was read as none and nothing was written.
 - `undo` lists the rule lines and guards you installed, and `undo <id>` takes one back. If nothing else changed since, the file is byte for byte what it was.

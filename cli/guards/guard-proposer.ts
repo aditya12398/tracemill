@@ -7,7 +7,7 @@ import { GuardCalls } from './guard-calls'
 
 const EDIT_TOOLS = ['Edit', 'MultiEdit', 'Write']
 const READ_TOOLS = ['Read', 'Write', 'Edit']
-const COMMIT_MIN = 5
+export const COMMIT_MIN = 5
 const REPEAT_ROWS = 3
 const REPEAT_TIMES = 2
 const TEST_COMMANDS = ['bun test', 'npm test', 'pytest', 'vitest', 'jest', 'cargo test', 'go test']
@@ -18,6 +18,13 @@ export class GuardProposer {
   static propose(mistakes: MistakePattern[], traces: Trace[]): GuardRule[] {
     const rules = [GuardProposer.readBeforeEdit(mistakes), GuardProposer.stopRepeating(traces), GuardProposer.testBeforeCommit(traces)]
     return rules.filter((r): r is GuardRule => r !== null)
+  }
+
+  /** the commits seen, when tests are run but the commits are too few to offer the commit guard; null otherwise */
+  static tooFewCommits(traces: Trace[]): number | null {
+    const calls = GuardProposer.calls(traces)
+    const commits = GuardProposer.commits(calls)
+    return commits < COMMIT_MIN && GuardProposer.passedTests(calls).length > 0 ? commits : null
   }
 
   private static readBeforeEdit(mistakes: MistakePattern[]): GuardRule | null {
@@ -71,10 +78,9 @@ export class GuardProposer {
   }
 
   private static testBeforeCommit(traces: Trace[]): GuardRule | null {
-    const calls: GuardCall[] = traces.flatMap((t) => GuardCalls.of(t.events).map((c) => c.call))
-    const commits = calls.filter((c) => c.head === 'git' && c.sub === 'commit').length
-    if (commits < COMMIT_MIN) return null
-    const tests = calls.filter((c) => c.ok === true && TEST_COMMANDS.includes(c.sub === '' ? c.head : `${c.head} ${c.sub}`))
+    const calls = GuardProposer.calls(traces)
+    if (GuardProposer.commits(calls) < COMMIT_MIN) return null
+    const tests = GuardProposer.passedTests(calls)
     if (tests.length === 0) return null
     return {
       v: 1,
@@ -86,6 +92,18 @@ export class GuardProposer {
       message: 'No test is known to have passed since the last edit. A piped test run does not count: its result is hidden.',
       fromMistakes: [],
     }
+  }
+
+  private static calls(traces: Trace[]): GuardCall[] {
+    return traces.flatMap((t) => GuardCalls.of(t.events).map((c) => c.call))
+  }
+
+  private static commits(calls: GuardCall[]): number {
+    return calls.filter((c) => c.head === 'git' && c.sub === 'commit').length
+  }
+
+  private static passedTests(calls: GuardCall[]): GuardCall[] {
+    return calls.filter((c) => c.ok === true && TEST_COMMANDS.includes(c.sub === '' ? c.head : `${c.head} ${c.sub}`))
   }
 
   /** the same failing step again: same tool, head, sub and files, and the earlier one failed too */

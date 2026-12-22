@@ -3,7 +3,7 @@ import { GuardFile, type GuardMode, type LiveGuard } from '../../hooks/process/g
 import { GuardFireLog, type LiveCount } from '../../hooks/process/guard/guard-fire-log'
 import type { GuardRule } from '../../hooks/process/guard/guard-rule'
 import { HandCheck } from '../handcheck/hand-check'
-import { GuardProposer } from '../guards/guard-proposer'
+import { COMMIT_MIN, GuardProposer } from '../guards/guard-proposer'
 import { GuardReplay, type ReplayResult } from '../guards/guard-replay'
 import { InstallLog } from '../installs/install-log'
 import { MistakeMiner } from '../mining/mistake-miner'
@@ -17,6 +17,7 @@ const WORTH_TRYING = 'worth trying'
 const WORTH = 0.6
 const IN_THE_WAY = 0.5
 const FOOTER = 'A rule does nothing until you switch it on: --watch <id> only counts, --on <id> lets it act. These numbers come from past logs; a live run can differ, because a stopped step changes what comes next.'
+const COMMIT_GUARD = 'test-before-commit'
 const NONE = 'No guard fits what the logs show.'
 
 interface Found { rule: GuardRule; replay: ReplayResult; verdict: string }
@@ -56,11 +57,19 @@ export class GuardsCommand {
       return 2
     }
     const counts = await new GuardFireLog(env.files, env.pipelineDir).counts(name)
-    if (watch !== undefined || on !== undefined) return GuardsCommand.switchOn((on ?? watch)!, on !== undefined ? 'on' : 'watch', found, live, counts, name, path, env)
+    const few = GuardProposer.tooFewCommits(tasks)
+    const why = few === null ? null : `The guard ${COMMIT_GUARD} needs at least ${COMMIT_MIN} commits in the logs; ${name} has ${few}. Older versions missed many. To look for them: tracemill recover commits ${name}`
+    if (watch !== undefined || on !== undefined) {
+      const id = (on ?? watch)!
+      const code = await GuardsCommand.switchOn(id, on !== undefined ? 'on' : 'watch', found, live, counts, name, path, env)
+      if (code !== 0 && id === COMMIT_GUARD && why !== null) env.err(why)
+      return code
+    }
     if (json) {
       env.out(JSON.stringify({ case: name, guards: found.map((f) => ({ rule: f.rule, replay: f.replay, verdict: f.verdict })), live: live.map((g) => ({ id: g.rule.id, mode: g.mode, ...GuardsCommand.count(counts, g) })) }, null, 2))
       return 0
     }
+    if (why !== null) env.err(why)
     if (found.length === 0 && live.length === 0) {
       env.out(NONE)
       return 0
