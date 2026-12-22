@@ -276,8 +276,8 @@ describe('CompareSetupsPage', () => {
   })
 
   test('tasks no type rule matched show as Untyped with their count, never as "general" (v1-01 item 4)', () => {
-    // one task whose prompt no type rule matches
-    const vague = makeTaskEvents({ sessionId: 's-sonnet', taskId: 'son-vague', baseTs: 1_800_000_000_000, model: 'claude-sonnet-5-5', harness: 'claude-code', prompt: 'hmm, carry on', runId: 'r1', withRework: false, withLoop: false, finish: true })
+    // one task whose prompt no type rule matches, and too long to be a follow-up of the request before it
+    const vague = makeTaskEvents({ sessionId: 's-sonnet', taskId: 'son-vague', baseTs: 1_800_000_000_000, model: 'claude-sonnet-5-5', harness: 'claude-code', prompt: 'hmm, so now we are here and I would like this to be as nice as it was on that day, with the same feel and the same kind of calm to it, you know the one', runId: 'r1', withRework: false, withLoop: false, finish: true })
     const root = renderAt('#compare/setups', {
       events: [...makeRichEvents(), ...vague],
       config: { ...DEFAULT_CONFIG, thresholds: { ...DEFAULT_CONFIG.thresholds, tooFew: 5 } },
