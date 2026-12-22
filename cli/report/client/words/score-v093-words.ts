@@ -12,6 +12,7 @@ export const SCORE_V093_WORDS = {
   notMeasured: 'Not measured yet',
   noDataYet: 'no data yet',
   notUsedInMode: 'not used in this mode',
+  successNoEvidence: 'No commit or test result was recorded, so finishing cannot be checked.',
   successNoData: 'needs commits, recorded from 0.9.0-beta.2',
   smallSample: 'small sample',
   legendPoor: 'poor, under 50',

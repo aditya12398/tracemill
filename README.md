@@ -20,7 +20,7 @@ npx tracemill        # stable 0.8
 npx tracemill@beta   # 0.9.0-beta.1 (five-tab report)
 ```
 
-Live recording works with Claude Code. Logs from other tools can be [imported](docs/import-format.md). Logs stay in `~/.claude/pipeline` on your machine. Recording and viewing them call no model and cost 0 tokens.
+Live recording works with Claude Code. Logs from other tools can be [imported](docs/import-format.md). Logs stay in `~/.claude/pipeline` on your machine. Recording and viewing them call no model and cost 0 tokens. The AI check uses your own Claude and is the only part that spends tokens.
 
 ## An example
 
@@ -112,11 +112,11 @@ Re-running is safe: already-imported events are skipped automatically.
 
 ## Tokens and network
 
-Recording your sessions and viewing the report use 0 tokens and call no model.
+Recording your sessions, counting them and viewing the report use 0 tokens and call no model. The AI check uses your own Claude and is the only part that spends tokens.
 
 Two features can call a model:
 
-- **The AI check** (on by default with your own Claude Haiku, run only for flagged tasks). It sends redacted step text cut to 200 characters to your own Claude session via `claude -p`, within a token budget shown on the Score page (default 100,000 tokens per build).
+- **The AI check** (on by default with your own Claude Haiku). It sends up to 8 recent steps per task, redacted and cut to 200 characters, to your own Claude session via `claude -p` whenever a report is built, including at session start and end, within a token budget shown on the Score page (default 100,000 tokens per build).
   Switch to a matching fast default for another harness or provider with one command:
 
 | Harness / Provider | Command | Default fast model | Where it runs |

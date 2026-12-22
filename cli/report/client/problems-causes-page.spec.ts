@@ -214,3 +214,19 @@ describe('ProblemsCausesPage', () => {
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 })
+
+describe('ProblemsCausesPage fix terminal', () => {
+  test('the fix text sits inside .tm-term and the copy button still works', () => {
+    const data = makeReportFixture()
+    const root = renderAt('#problems/causes', data)
+    const term = cls(root, 'tm-term')[0]
+    expect(term).toBeDefined()
+    const hook = data.failureModes[0].fixOptions.find((o) => o.kind === 'hook')!
+    expect(term.textContent).toContain(hook.title)
+    expect(term.textContent).toContain(hook.summary)
+    const btn = all(term, (n) => n.nodeName === 'button' && n.textContent === 'Copy the hook')[0]
+    expect(btn).toBeDefined()
+    btn.dispatch('click')
+    expect(btn.textContent).toBe('Copied')
+  })
+})
