@@ -19,6 +19,7 @@ export const FILES_V093_WORDS = {
     `A file is ranked from 5 touches across 3 tasks. The ${n} files you touched are listed below with their counts.`,
   patternsTitle: 'Patterns in this file',
   noPatterns: 'No patterns recorded for this file.',
+  noSteps: 'No step references recorded for this pattern.',
   onThisFile: (time: string, tokens: string) => `On this file: ${time} of agent time, ${tokens} tokens.`,
   openCauses: 'Open the patterns in Causes ›',
   seeTasks: 'See these steps in Tasks ›',

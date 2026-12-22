@@ -274,4 +274,17 @@ describe('CompareSetupsPage', () => {
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
     expect(root.textContent).toContain(hostile)
   })
+
+  test('tasks no type rule matched show as Untyped with their count, never as "general" (v1-01 item 4)', () => {
+    // one task whose prompt no type rule matches
+    const vague = makeTaskEvents({ sessionId: 's-sonnet', taskId: 'son-vague', baseTs: 1_800_000_000_000, model: 'claude-sonnet-5-5', harness: 'claude-code', prompt: 'hmm, have a look', runId: 'r1', withRework: false, withLoop: false, finish: true })
+    const root = renderAt('#compare/setups', {
+      events: [...makeRichEvents(), ...vague],
+      config: { ...DEFAULT_CONFIG, thresholds: { ...DEFAULT_CONFIG.thresholds, tooFew: 5 } },
+      sessionBranches: { 's-sonnet': 'feature/a', 's-opus': 'feature/b', 's-haiku': 'fix/c' },
+    })
+    const typeCells = all(root, (n) => n.nodeName === 'td').map((c) => c.textContent)
+    expect(typeCells).not.toContain('general')
+    expect(typeCells).toContain('Untyped')
+  })
 })

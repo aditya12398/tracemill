@@ -31,6 +31,8 @@ export class ScorePage {
   private static readonly TREND_W = 280
   private static readonly TREND_H = 120
   private static readonly TREND_PAD = 16
+  /** room on the right for the 70 and 50 labels */
+  private static readonly TREND_RIGHT = 26
 
   static render(host: HTMLElement, ctx: PageContext): void {
     const view = ScorePage.stateFor(ctx)
@@ -380,7 +382,7 @@ export class ScorePage {
     if (pulls.length > 0) {
       for (const note of pulls) col.appendChild(Dom.el('p', { class: 'tm-score-note' }, note))
     } else {
-      col.appendChild(Dom.el('p', { class: 'tm-score-note' }, W.evidenceLine(ax?.n ?? 0)))
+      col.appendChild(Dom.el('p', { class: 'tm-score-note' }, W.nothingPullsDown(label)))
     }
     col.appendChild(Dom.el('p', { class: 'tm-score-why-link' },
       Dom.el('a', { href: ReportRouter.link('problems', 'causes'), class: 'tm-btn-link' }, `${W.causesLink} ›`)))
@@ -410,16 +412,29 @@ export class ScorePage {
     }
 
     const { TREND_W: width, TREND_H: height, TREND_PAD: pad } = ScorePage
-    const xAt = (i: number): number => pad + (i / (weeks.length - 1)) * (width - 2 * pad)
+    const right = ScorePage.TREND_RIGHT
+    const xAt = (i: number): number => pad + (i / (weeks.length - 1)) * (width - 2 * pad - right)
     const yAt = (v: number): number => pad + ((100 - v) / 100) * (height - 2 * pad)
     const svgAttrs = { viewBox: `0 0 ${width} ${height}`, class: 'tm-score-trend-svg', role: 'img', 'aria-label': `${label} by week` }
     const svg = Dom.svg('svg', svgAttrs,
-      Dom.svg('line', { x1: String(pad), x2: String(width - pad), y1: String(yAt(70)), y2: String(yAt(70)), class: 'tm-score-ref' }),
-      Dom.svg('line', { x1: String(pad), x2: String(width - pad), y1: String(yAt(50)), y2: String(yAt(50)), class: 'tm-score-ref' }),
+      Dom.svg('line', { x1: String(pad), x2: String(width - pad - right), y1: String(yAt(70)), y2: String(yAt(70)), class: 'tm-score-ref' }),
+      Dom.svg('line', { x1: String(pad), x2: String(width - pad - right), y1: String(yAt(50)), y2: String(yAt(50)), class: 'tm-score-ref' }),
+      Dom.svg('text', { x: String(width - pad - right + 6), y: String(yAt(70) + 3), class: 'tm-score-ref-label' }, document.createTextNode('70')),
+      Dom.svg('text', { x: String(width - pad - right + 6), y: String(yAt(50) + 3), class: 'tm-score-ref-label' }, document.createTextNode('50')),
       Dom.svg('polyline', {
         points: weeks.map((w, i) => `${xAt(i)},${yAt(w.value)}`).join(' '),
         class: 'tm-score-trend-line',
         fill: 'none',
+      }),
+      // each week's value at its point: below the line when it would hit the top edge
+      ...weeks.flatMap((w, i) => {
+        const y = yAt(w.value)
+        const ty = y - 10 < 8 ? y + 16 : y - 8
+        const anchor = i === 0 ? 'start' : i === weeks.length - 1 ? 'end' : 'middle'
+        return [
+          Dom.svg('circle', { cx: String(xAt(i)), cy: String(y), r: '3', class: 'tm-score-trend-dot' }),
+          Dom.svg('text', { x: String(xAt(i)), y: String(ty), 'text-anchor': anchor, class: 'tm-score-trend-val' }, document.createTextNode(String(Math.round(w.value)))),
+        ]
       }))
     wrap.appendChild(svg)
     wrap.appendChild(Dom.el('p', { class: 'tm-score-note' }, weeks.map((w) => w.key).join(' · ')))

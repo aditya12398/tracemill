@@ -107,13 +107,16 @@ export class FlowText {
     return `Editing, testing and fixing take ${loopSharePct}% of the time. Running tests alone takes ${testsSharePct}%.`
   }
 
-  static failCalloutTitle(everyN: number): string {
-    return `Tests fail 1 run in ${Math.max(1, everyN)}, and Claude keeps going back to edit.`
+  /** "keeps going back" only when most failed runs were followed straight away by another edit */
+  static failCalloutTitle(everyN: number, editBack = 0, failed = 0): string {
+    const head = `Tests fail 1 run in ${Math.max(1, everyN)}`
+    return failed > 0 && editBack * 2 >= failed ? `${head}, and Claude keeps going back to edit.` : `${head}.`
   }
 
   static failCalloutDetail(failed: number, total: number, pct: number, editBack: number): string {
     const base = `${failed} of ${total} runs failed (${pct}%).`
-    return editBack > 0 ? `${base} Claude edited again right after ${editBack} test runs.` : base
+    // editBack counts test runs followed straight away by an edit, failed or not
+    return editBack > 0 ? `${base} After ${editBack} test ${editBack === 1 ? 'run' : 'runs'}, Claude went straight back to editing.` : base
   }
 
   static failCalloutLink(failed: number): string {

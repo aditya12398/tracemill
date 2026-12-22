@@ -21,14 +21,16 @@ export const SCORE_V093_WORDS = {
   legendUsual: '| your usual',
   levelWithUsual: 'level with usual',
   pullsDownHeading: 'What pulls it down',
-  evidenceLine(n: number): string {
-    return `Evidence: ${n} recorded for this area.`
+  nothingPullsDown(label: string): string {
+    return `No single pattern pulls ${label} down.`
   },
   sourceHeading(label: string, score: number): string {
-    return `Where ${label} ${score} comes from`
+    return `Where ${label} ${score} comes from:`
   },
+  /** "26 steps, counted from your logs" or "… and judged by the AI check" */
   sourceLine(n: number, trustWord: string): string {
-    return `${n} ${n === 1 ? 'step' : 'steps'}, ${trustWord}.`
+    const how = trustWord === 'counted' ? 'counted from your logs' : trustWord
+    return `${n} ${n === 1 ? 'step' : 'steps'}, ${how}.`
   },
   notEnoughData: 'Not enough recorded data yet.',
   emptyTitle: 'Not scored yet.',

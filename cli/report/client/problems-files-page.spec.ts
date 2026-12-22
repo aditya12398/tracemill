@@ -190,4 +190,18 @@ describe('ProblemsFilesPage', () => {
     const root = renderAt('#problems/files')
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
+
+  test('a pattern opens the exact steps behind it, and See these steps filters Tasks to the file (restored)', () => {
+    const root = renderAt('#problems/files/src%2Fcart%2Fcheckout.py')
+    const tags = all(root, (n) => n.nodeName === 'button' && (n.attributes.class ?? '').includes('tm-files-tag'))
+    expect(tags.length).toBeGreaterThan(0)
+    expect(tags[0].attributes['aria-expanded']).toBe('false')
+    tags[0].dispatch('click')
+    expect(tags[0].attributes['aria-expanded']).toBe('true')
+    const steps = all(root, (n) => n.nodeName === 'a' && (n.attributes.href ?? '').startsWith('#work/event/'))
+    const note = all(root, (n) => (n.attributes.class ?? '').includes('tm-files-evidence'))[0]
+    expect(steps.length > 0 || note.textContent.includes('No step references')).toBe(true)
+    const tasks = all(root, (n) => n.nodeName === 'a' && n.textContent === 'See these steps in Tasks ›')[0]
+    expect(tasks.attributes.href).toBe('#work/tasks?file=src%2Fcart%2Fcheckout.py')
+  })
 })

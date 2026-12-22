@@ -223,6 +223,18 @@ describe('ScorePage', () => {
       },
     }))
     expect(all(three, (n) => n.nodeName === 'polyline').length).toBeGreaterThan(0)
+    // each week carries its value, and the 70 and 50 lines say what they are
+    const vals = all(three, (n) => (n.attributes.class ?? '') === 'tm-score-trend-val')
+    expect(vals).toHaveLength(3)
+    for (const v of vals) expect(v.textContent).toMatch(/^\d+$/)
+    expect(all(three, (n) => (n.attributes.class ?? '') === 'tm-score-ref-label').map((t) => t.textContent)).toEqual(['70', '50'])
+  })
+
+  test('no filler: an area nothing names says so plainly, and the source line reads as a sentence', () => {
+    const root = renderAt('#score')
+    expect(root.textContent).not.toContain('recorded for this area')
+    expect(root.textContent).toMatch(/No single pattern pulls \w+ down\.|What pulls it down/)
+    expect(root.textContent).not.toMatch(/steps, counted\./)
   })
 
   test('the scope switch changes between Session, Project and Week scores', () => {

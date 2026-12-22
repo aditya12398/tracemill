@@ -19,6 +19,7 @@ export const COMPARE_WORDS = {
     fewestNote: 'Green marks the fewest detours in a type.',
     loopsOnlyNote: 'A side with no recorded stages shows no rework, and its detours count loops only, so nothing is marked green.',
     allTypes: 'All types',
+    untyped: 'Untyped',
     columns: ['Type', '', 'Tasks', 'Finished', 'Finish rate', 'Loops / task', 'Rework / task', 'Detours / task', 'Steps to finish'] as const,
     dimensions: [
       ['model', 'Model'],

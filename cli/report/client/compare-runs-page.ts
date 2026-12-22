@@ -82,7 +82,7 @@ export class CompareRunsPage {
     host.appendChild(root)
 
     if (choices.length < 2) {
-      root.appendChild(AnswerHeader.render({ question: W.question, headline: W.headline.notEnough, sub: W.sub }))
+      root.appendChild(AnswerHeader.render({ question: W.question, headline: W.headline.notEnough, sub: W.subEarly }))
       root.appendChild(CompareRunsPage.byRow(host, ctx, st, options))
       root.appendChild(Dom.el('p', { class: 'tm-empty-note' },
         st.by === 'session' ? COMPARE_WORDS.runs.singleSession(ctx.data.caseName) : W.singleOption(W.by[st.by])))
@@ -114,7 +114,8 @@ export class CompareRunsPage {
     root.appendChild(AnswerHeader.render({
       question: W.question,
       headline: enough ? CompareRunsPage.headline(rows) : W.headline.notEnough,
-      sub: W.sub,
+      // the colour key only when colours are shown
+      sub: enough ? W.sub : W.subEarly,
     }))
     root.appendChild(CompareRunsPage.picker(host, ctx, st, options, choices, combined, idA, idB))
 

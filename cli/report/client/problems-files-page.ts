@@ -194,10 +194,33 @@ export class ProblemsFilesPage {
   private static renderDetail(file: FileHotspot): HTMLElement {
     const b = file.breakdown
     const tags: HTMLElement[] = []
+    // each pattern opens the steps it was counted from
+    const evidence = Dom.el('div', { class: 'tm-files-evidence', hidden: '' })
+    let openKey: SignalKey | null = null
     for (const key of SIGNAL_KEYS) {
       const count = b[key].count
       if (count === 0) continue
-      tags.push(ProblemsFilesPage.tag(W.signals[key], count, key === 'corrections' || key === 'reverts' ? 'warn' : 'bad'))
+      const refs = (b[key] as { evidence?: string[] }).evidence ?? []
+      const tag = ProblemsFilesPage.tag(W.signals[key], count, key === 'corrections' || key === 'reverts' ? 'warn' : 'bad')
+      tag.addEventListener('click', () => {
+        const closing = openKey === key
+        for (const t of tags) t.setAttribute('aria-expanded', 'false')
+        Dom.clear(evidence)
+        if (closing) {
+          openKey = null
+          evidence.setAttribute('hidden', '')
+          return
+        }
+        openKey = key
+        if (refs.length === 0) evidence.appendChild(Dom.el('span', { class: 'tm-muted' }, W.noSteps))
+        for (const ref of refs.slice(0, 12)) {
+          const id = ref.replace(/^step:/, '')
+          evidence.appendChild(Dom.el('a', { class: 'tm-btn-link tm-mono', href: ReportRouter.link('work', 'event', id) }, id))
+        }
+        tag.setAttribute('aria-expanded', 'true')
+        evidence.removeAttribute('hidden')
+      })
+      tags.push(tag)
     }
 
     return Dom.el('section', { class: 'tm-files-detail' },
@@ -206,14 +229,15 @@ export class ProblemsFilesPage {
       tags.length > 0
         ? Dom.el('div', { class: 'tm-files-tags' }, ...tags)
         : Dom.el('p', { class: 'tm-muted' }, W.noPatterns),
+      evidence,
       Dom.el('p', {}, W.onThisFile(Format.duration(file.agentTimeMs), Format.count(file.tokens))),
       Dom.el('p', { class: 'tm-files-links' },
         Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('problems', 'causes') }, W.openCauses),
-        Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'tasks') }, W.seeTasks)))
+        Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'tasks', undefined, { file: file.path }) }, W.seeTasks)))
   }
 
   private static tag(label: string, count: number, dot: 'bad' | 'warn'): HTMLElement {
-    return Dom.el('span', { class: 'tm-files-tag' },
+    return Dom.el('button', { type: 'button', class: 'tm-files-tag', 'aria-expanded': 'false' },
       Dom.el('span', { class: `tm-files-dot ${dot}`, 'aria-hidden': 'true' }),
       `${label} ${count}`)
   }

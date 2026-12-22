@@ -1,6 +1,7 @@
 export const RUNS_V093_WORDS = {
   question: 'Did this change make things better?',
   sub: 'Per task, so sides of different size compare fairly. Green: B is better. Red: B is worse. Changes under 10% stay grey.',
+  subEarly: 'Per task, so sides of different size compare fairly. Better and worse are marked once each side has enough tasks.',
   pickDifferent: 'Pick two different sides.',
   compareBy: 'Compare by',
   by: {

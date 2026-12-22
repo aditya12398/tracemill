@@ -115,6 +115,9 @@ export const SCORE_STYLE = `
   stroke-width: 1;
   stroke-dasharray: 4 3;
 }
+.tm-score-ref-label { font: 400 9px 'IBM Plex Mono', ui-monospace, monospace; fill: var(--muted); }
+.tm-score-trend-val { font: 600 10px 'IBM Plex Mono', ui-monospace, monospace; fill: var(--ink); }
+.tm-score-trend-dot { fill: var(--accent); }
 .tm-score-trend-line {
   stroke: var(--accent);
   stroke-width: 2;

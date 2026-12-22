@@ -209,7 +209,8 @@ export class CompareSetupsPage {
       const isStart = r.problem_class !== currentType
       currentType = r.problem_class
 
-      const typeLabel = !isStart ? '' : r.problem_class === 'all' ? COMPARE_WORDS.setups.allTypes : r.problem_class
+      // "general" is what the classifier gives a task no rule matched: shown as Untyped, never folded away
+      const typeLabel = !isStart ? '' : r.problem_class === 'all' ? COMPARE_WORDS.setups.allTypes : r.problem_class === 'general' ? COMPARE_WORDS.setups.untyped : r.problem_class
       const cells: HTMLElement[] = [
         Dom.el('td', { style: r.problem_class === 'all' ? 'font-weight:700;' : 'font-weight:600;' }, typeLabel),
       ]
