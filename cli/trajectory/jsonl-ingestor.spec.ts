@@ -297,3 +297,22 @@ test('shouldStop returning true inside a 6,000-row file stops at a 5,000 chunk w
   expect(store.countSteps()).toBe(6000)
   expect(store.cursor(LIVE)?.offset).toBe(Buffer.byteLength(raw, 'utf8'))
 })
+
+test('a rewritten import that leaves a step out: the step leaves the database', async () => {
+  await files.write(BACKFILL, lines([ev(0), ev(1), ev(2)]))
+  await ing.ingestAll()
+  await files.write(BACKFILL, lines([ev(0), ev(2)]))
+  await ing.ingestAll()
+  expect(store.stepIds()).toEqual(['s1:0', 's1:2'])
+})
+
+test('a step the rewritten import leaves out stays when another log of the session holds it', async () => {
+  await files.write(BACKFILL, lines([ev(0), ev(1)]))
+  await ing.ingestAll()
+  await files.write(LIVE, lines([ev(1)]))
+  await files.write(`${FOLDER}/s1.1.jsonl`, lines([ev(3)]))
+  await files.gzip(`${FOLDER}/s1.1.jsonl`, `${FOLDER}/s1.1.jsonl.gz`)
+  await files.write(BACKFILL, lines([ev(3, { source: 'backfill' })]))
+  await ing.ingestAll()
+  expect(store.stepIds()).toEqual(['s1:1', 's1:3'])
+})

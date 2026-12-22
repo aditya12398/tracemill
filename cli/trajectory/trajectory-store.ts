@@ -22,4 +22,7 @@ export interface TrajectoryStore extends TaskStore, SignalQueries, BaselineStore
   cursor(file: string): IngestCursor | null
   setCursor(cursor: IngestCursor): void
   deleteCursors(): void
+  /** ids of a session's steps first read from a log whose path ends like this (the data folder may have moved) */
+  stepIdsOfLog(sessionId: string, tail: string): string[]
+  deleteSteps(ids: string[]): void
 }

@@ -45,7 +45,7 @@ export class GapsCommand {
     const lines: string[] = [`Repeated mistakes in ${name} (${traces.length} tasks looked at)`]
     if (mistakes.length === 0) lines.push('No mistake came back in more than one task.')
     mistakes.slice(0, TOP).forEach((m, i) => {
-      lines.push(`${i + 1}. ${JudgeText.clean(m.label)}. Seen ${m.occurrences} times in ${m.tasksHit} tasks. ${GapsCommand.tokens(m.tokensSpent, 'spent on it')}`)
+      lines.push(`${i + 1}. ${JudgeText.clean(m.label)}. Seen ${m.occurrences} times in ${m.tasksHit} tasks. ${GapsCommand.tokens(m.tokensSpent, 'spent until it worked again')}`)
       lines.push(`   Could help: ${GapAdvice.for(m, gaps[i].part)}.`)
     })
     lines.push('Work you repeat')

@@ -12,6 +12,7 @@ import type { TrajectoryStore } from './trajectory-store'
 const CHUNK_ROWS = 5000
 const PREFIX_BYTES = 256
 const NEWLINE = 0x0a
+const IMPORTED = '.backfill.jsonl'
 
 interface LogFile { path: string; gz: boolean }
 type Attempt<T> = { ok: true; value: T } | { ok: false; error: unknown }
@@ -85,8 +86,35 @@ export class JsonlIngestor implements Ingestor {
       const start = cur && cur.prefix_hash === prefix && size.value >= cur.size ? cur.offset : 0
       const end = bytes.lastIndexOf(NEWLINE) + 1
       this.commit(log.path, bytes, start, end, { size: size.value, prefix_hash: prefix }, report, shouldStop)
+      if (start === 0 && !report.stopped && log.path.endsWith(IMPORTED)) await this.dropLeftOut(log.path, text.value)
     }
     return { ok: true, value: undefined }
+  }
+
+  /** an import is written whole each time: steps it no longer holds, and no other log of the session holds, leave the store */
+  private async dropLeftOut(path: string, text: string): Promise<void> {
+    const cut = path.lastIndexOf('/')
+    const session = SessionEventReader.sessionOf(path.slice(cut + 1))
+    if (session === null) return
+    const gone = new Set(this.store.stepIdsOfLog(session, path.slice(path.lastIndexOf('/', cut - 1))))
+    JsonlIngestor.keep(gone, text)
+    if (gone.size === 0) return
+    for (const name of await this.files.list(path.slice(0, cut))) {
+      const other = `${path.slice(0, cut)}/${name}`
+      if (other === path || SessionEventReader.sessionOf(name) !== session) continue
+      const read = await attempt(() => (name.endsWith('.gz') ? this.files.readGz(other) : this.files.read(other)))
+      // a log that cannot be read may hold them: drop nothing
+      if (!read.ok) return
+      JsonlIngestor.keep(gone, read.value ?? '')
+    }
+    this.store.deleteSteps([...gone])
+  }
+
+  private static keep(gone: Set<string>, text: string): void {
+    for (const line of text.split('\n')) {
+      const event = line === '' ? null : EventLine.parse(line)
+      if (event !== null) gone.delete(event.id)
+    }
   }
 
   /** remembers the session of a file that was read, so it gets indexed */

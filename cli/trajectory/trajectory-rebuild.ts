@@ -26,16 +26,24 @@ export class TrajectoryRebuild {
       }
       const run = ingestor ?? IngestorFactory.create(env, store)
       let last = -Infinity
-      const report = await run.ingestAll((done, total) => {
+      const progress = (done: number, total: number): void => {
         const t = env.now()
         if (done === total || t - last >= PROGRESS_MS) {
           last = t
           env.out(`ingest: ${done} of ${total} files`)
         }
-      })
+      }
+      let report = await run.ingestAll(progress)
       if (report.malformed > 0) env.out(`malformed: ${report.malformed}`)
       const { config } = await ConfigFile.load(env.files, `${env.pipelineDir}/process-config.json`)
-      const c = await new CountChecker(env.files, env.eventsRoot, config).check(store)
+      const checker = new CountChecker(env.files, env.eventsRoot, config)
+      let c = await checker.check(store)
+      if (!c.ok) {
+        // an earlier version may have left steps behind: read every log again from the top
+        store.deleteCursors()
+        report = await run.ingestAll(progress)
+        c = await checker.check(store)
+      }
       env.out(`counts: source ${c.sourceEvents} events in ${c.sourceSessions} sessions, database ${c.dbSteps} steps in ${c.dbSessions} sessions`)
       if (!c.ok) {
         env.out('MISMATCH')

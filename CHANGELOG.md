@@ -27,6 +27,7 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - One count per thing. A failed call was counted twice on some pages, task totals included other projects, and "your usual" for the total and for the areas came from different sessions.
 - Search finds commands and files, and the filters for stage, kind of problem and period work. They did nothing before. The page says "all history", which is what it shows; it used to say "last 30 days".
 - In the flow, your next request is no longer drawn as Claude going back.
+- Steps a new import leaves out also leave the database. They stayed before, and `doctor` then reported a mismatch that `migrate` could not mend.
 - `report`, `flags` and `compare` stop at a project they do not know and list the ones they do.
 
 ## 0.9.0-beta.2

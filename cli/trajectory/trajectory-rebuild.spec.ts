@@ -78,6 +78,20 @@ test('a loop and a permission denial get their failure modes after the rebuild; 
   expect(out.join('\n')).toContain('failure modes:')
 })
 
+test('a step an earlier version left behind: migrate takes it out, also after the data folder moved', async () => {
+  await seed([])
+  const log = join(root, 'events', 'case-0', 's1.backfill.jsonl')
+  await writeFile(log, [event(0), event(1)].map((e) => EventLine.serialize(e) + '\n').join(''))
+  expect(await TrajectoryRebuild.run(env())).toBe(0)
+  const s = new SqliteTrajectoryStore()
+  s.open(join(root, 'trajectories.db'))
+  const left = s.stepsBySession('s1')[0]!
+  s.upsertSteps([{ ...left, id: 's1:old', src_file: '/elsewhere/events/case-0/s1.backfill.jsonl' }])
+  s.close()
+  expect(await TrajectoryRebuild.run(env())).toBe(0)
+  expect(out.join('\n')).toContain('database 2 steps')
+})
+
 test('a second rebuild marks 0 steps', async () => {
   await seed(loopAndDenial())
   expect(await TrajectoryRebuild.run(env())).toBe(0)

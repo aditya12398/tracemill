@@ -50,7 +50,7 @@ test('gaps: text lists repeated mistakes, repeated work and what goes with faile
   expect(await GapsCommand.run(['demo', '--root', ROOT], env())).toBe(0)
   const text = out.join('\n')
   expect(text).toContain('Repeated mistakes in demo (24 tasks looked at)')
-  expect(text).toContain('1. Edit on .ts files hit a tool error. Seen 12 times in 12 tasks. About 60 tokens spent on it.')
+  expect(text).toContain('1. Edit on .ts files hit a tool error. Seen 12 times in 12 tasks. About 60 tokens spent until it worked again.')
   expect(text).toContain('   Could help: a safer tool for this step.')
   expect(text).toContain('Work you repeat')
   expect(text).toContain('1. Read .ts, Edit .ts, bun test. In 24 tasks. About 30 tokens each time. The commands in it could run as one.')

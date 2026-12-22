@@ -178,6 +178,23 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
     this.conn().run('DELETE FROM ingest_cursor')
   }
 
+  stepIdsOfLog(sessionId: string, tail: string): string[] {
+    const rows = this.conn().query('SELECT id, src_file FROM step WHERE session_id = ?').all(sessionId) as { id: string; src_file: string }[]
+    return rows.filter((r) => r.src_file.endsWith(tail)).map((r) => r.id)
+  }
+
+  deleteSteps(ids: string[]): void {
+    const db = this.conn()
+    const stale = db.prepare('DELETE FROM task_rules WHERE session_id = (SELECT session_id FROM step WHERE id = ?)')
+    const drops = ['DELETE FROM step_file WHERE step_id = ?', 'DELETE FROM step_content WHERE step_id = ?', 'DELETE FROM judgment WHERE step_id = ?', 'DELETE FROM step WHERE id = ?'].map((sql) => db.prepare(sql))
+    db.transaction(() => {
+      for (const id of ids) {
+        stale.run(id)
+        for (const drop of drops) drop.run(id)
+      }
+    })()
+  }
+
   replaceSessionTasks(session: SessionRow, tasks: TaskRow[]): void { this.sql().replaceSessionTasks(session, tasks) }
   keepTasks(sessionId: string): void { this.sql().keepTasks(sessionId) }
   onlyRulesChanged(sessionId: string): boolean { return this.sql().onlyRulesChanged(sessionId) }
