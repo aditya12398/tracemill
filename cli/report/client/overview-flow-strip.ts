@@ -73,7 +73,7 @@ export class OverviewFlowStrip {
     const arcs = OverviewFlowStrip.arcs(backs, placed, index, maxCount)
 
     // crop the empty sky: start the view just above the highest arc label (or the loop band when there are no arcs)
-    const top = Math.max(0, Math.min(BOX_Y - 40, ...arcs.map((a) => a.apexY - LABEL_H - 12)))
+    const top = Math.max(0, Math.min(BOX_Y - 40, ...arcs.map((a) => a.apexY - LABEL_H - 4)))
     const svg = Dom.svg('svg', {
       class: 'tm-ofs-svg',
       viewBox: `0 ${top} ${VIEW_W} ${VIEW_H - top}`,
@@ -116,8 +116,8 @@ export class OverviewFlowStrip {
     }
 
     wrap.appendChild(Dom.el('div', { class: 'tm-ofs-stage' }, svg, tip))
-    wrap.appendChild(OverviewFlowStrip.caption(data))
-    wrap.appendChild(OverviewFlowStrip.table(data, backs))
+    // one line under the strip: the loop on the left; the table and the full flow on the right
+    wrap.appendChild(OverviewFlowStrip.caption(data, OverviewFlowStrip.table(data, backs)))
 
     if (animate) {
       Motion.onVisible(wrap, () => {
@@ -309,7 +309,7 @@ export class OverviewFlowStrip {
     return g
   }
 
-  private static caption(data: WorkFlowData): HTMLElement {
+  private static caption(data: WorkFlowData, table: HTMLElement): HTMLElement {
     const link = Dom.el('a', { class: 'tm-btn-link tm-ofs-open', href: ReportRouter.link('work', 'flow') }, W.openFlow)
     const band = data.loopBand
     const left = band
@@ -318,7 +318,7 @@ export class OverviewFlowStrip {
         Dom.el('strong', { class: 'tm-ofs-loopname' }, band.label),
         Dom.el('span', { class: 'tm-ofs-loopshare' }, W.loopShare(band.sharePct)))
       : Dom.el('span', {})
-    return Dom.el('div', { class: 'tm-ofs-caption' }, left, link)
+    return Dom.el('div', { class: 'tm-ofs-caption' }, left, table, link)
   }
 
   private static table(data: WorkFlowData, backs: FlowEdge[]): HTMLElement {

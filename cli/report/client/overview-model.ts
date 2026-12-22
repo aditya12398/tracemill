@@ -28,7 +28,7 @@ export interface OverviewViewData {
   headline: string
   meta: string
   kpis: OverviewKpi[]
-  needsAttention: Array<{ id: string; title: string; detail: string; stat: string; href: string }>
+  needsAttention: Array<{ id: string; title: string; detail: string; stat: string; href: string; example: string | null; fix: string | null }>
   totalFindings: number
   timeByStage: Array<{ stage: string; ms: number; share: number }>
   whatToDoNext: Array<{ id: string; title: string; summary: string; href: string }>
@@ -65,7 +65,10 @@ export class OverviewModel {
       ? OverviewWords.NO_SCORE
       : OverviewWords.headline(scoreVal, scoreDelta, topIssue)
 
-    const meta = [data.caseName, data.periodLabel, OverviewWords.tasksCount(tasks, sessions)]
+    // the failed share and token count ride on the meta line; each is left out when not recorded, never shown as 0
+    const meta = [data.caseName, data.periodLabel, OverviewWords.tasksCount(tasks, sessions),
+      toolCalls.length > 0 ? `${failPct}% of tool calls failed` : '',
+      tokens > 0 ? `${Format.count(tokens)} tokens` : '']
       .filter(Boolean)
       .join(' · ')
 
@@ -129,6 +132,9 @@ export class OverviewModel {
       detail: m.summary,
       stat: OverviewModel.formatModeStat(m, tokens),
       href: ReportRouter.link('problems', 'causes', m.id),
+      // one real step it happened on, and the first fix that can be installed today
+      example: OverviewModel.example(m),
+      fix: OverviewModel.firstFix(m),
     }))
 
     const totalFindings = data.failures.total > 0
@@ -151,6 +157,26 @@ export class OverviewModel {
     })
 
     return { headline, meta, kpis, needsAttention, totalFindings, timeByStage, whatToDoNext, taskPaths, radar }
+  }
+
+  /** one real tool step it happened on, as "09:01 Bash pytest · failed"; null when the samples are only internal records */
+  static example(mode: FailureModeSummary): string | null {
+    const internal = new Set(['model_turn', 'stage_move', 'user_turn', 'compaction', 'handoff'])
+    const e = mode.sampleEvents.find((s) => s.tool && !internal.has(s.tool))
+    if (!e) return null
+    // for a cost problem the step's own result is beside the point: it cost a lot either way
+    const outcome = mode.id === 'cost' ? '' : e.outcome === 'fail' ? 'failed' : e.outcome === 'ok' ? 'passed' : ''
+    return [e.time, e.tool, e.target].filter((x) => x).join(' ') + (outcome ? ` · ${outcome}` : '')
+  }
+
+  /** the first fix that can be installed today, a ready-made hook or tool before a line of text; short words, no long path */
+  static firstFix(mode: FailureModeSummary): string | null {
+    const ready = (mode.fixOptions ?? []).filter((f) => !f.planned)
+    const order = ['hook', 'tool', 'claude_md']
+    const f = [...ready].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))[0]
+    if (!f) return null
+    if (f.kind === 'claude_md') return `add a line to ${f.target.split('/').pop() || 'CLAUDE.md'}`
+    return f.title.charAt(0).toLowerCase() + f.title.slice(1)
   }
 
   private static formatModeStat(mode: FailureModeSummary, totalTokens: number): string {

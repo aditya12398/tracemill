@@ -65,8 +65,9 @@ export class OverviewCallField {
     const root = Dom.el('section', { class: 'tm-ocf', 'data-block-id': 'overview.calls', 'data-evidence-meaning': V1.calls.meaning })
     if (m.total === 0) return root
     const shown = m.calls.length < m.total ? V1.calls.latest(m.calls.length, m.total) : V1.calls.sub
-    root.appendChild(Dom.el('h3', { class: 'tm-ocf-title' }, V1.calls.title))
-    root.appendChild(Dom.el('p', { class: 'tm-ocf-sub' }, shown))
+    root.appendChild(Dom.el('div', { class: 'tm-ocf-head' },
+      Dom.el('h3', { class: 'tm-ocf-title' }, V1.calls.title),
+      Dom.el('p', { class: 'tm-ocf-sub' }, shown)))
 
     const callout = Dom.el('div', { class: 'tm-ocf-callout', 'aria-live': 'polite' })
     const fails = m.calls.filter((c) => c.result === 'fail')

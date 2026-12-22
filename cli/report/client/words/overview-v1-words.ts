@@ -28,6 +28,10 @@ export const OVERVIEW_V1_WORDS = {
     noFails: 'No failed calls. Hover any dot to see its call.',
   },
   bigOutOf: 'out of 100',
+  /** when the biggest loop takes under half the time, say so with its share instead of claiming "most" */
+  loopBiggest(loop: string, pct: number): string {
+    return `Its biggest loop is ${loop}, at ${pct}% of its time.`
+  },
   loopSentence(loop: string): string {
     return `Most of its time goes to one loop: ${loop}.`
   },

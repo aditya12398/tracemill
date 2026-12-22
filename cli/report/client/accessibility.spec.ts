@@ -177,11 +177,12 @@ describe('report accessibility audit', () => {
     for (const m of scored) expect(m.attributes['aria-label'] ?? '').toMatch(/ \d+ of 100/)
   })
 
-  test('MiniRadarSvg on the overview route carries role="img" and descriptive aria-label', () => {
+  test('MiniRadarSvg carries role="img" and a descriptive aria-label (none on the one-screen overview)', () => {
     for (const hash of ['#overview']) {
       const root = renderAt(hash)
       const radars = all(root, (n) => hasClass(n, 'tm-radar-svg'))
-      expect(radars.length).toBeGreaterThanOrEqual(1)
+      // the one-screen Overview carries no radar; the radar's own labelling is checked on a direct render below
+      expect(radars.length).toBe(0)
       for (const svg of radars) {
         expect(svg.attributes.role).toBe('img')
         expect(svg.attributes['aria-label']?.length ?? 0).toBeGreaterThan(0)

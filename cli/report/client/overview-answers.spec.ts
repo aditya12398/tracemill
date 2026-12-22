@@ -142,11 +142,12 @@ describe('OverviewAnswers', () => {
     ])
   })
 
-  test('the overview page includes the answers block', () => {
+  test('the one-screen overview page no longer includes the answers block', () => {
     const pages = DefaultPages.create().register('overview', 'main', OverviewPage.render)
     const root = (g.document as FakeDocument).createElement('div')
     ReportShell.render(root as unknown as HTMLElement, makeReportFixture(), pages)
-    expect(cls(root as unknown as FakeNode, 'tm-answers')).toHaveLength(1)
+    // the answer rows left the one-screen Overview (the top three problems and the tabs answer instead)
+    expect(cls(root as unknown as FakeNode, 'tm-answers')).toHaveLength(0)
   })
 
   test('harness line: real data gives the latest round against the baseline; sample data never shows here', () => {

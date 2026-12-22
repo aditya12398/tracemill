@@ -88,7 +88,7 @@ export const SETTINGS_WORDS = {
     sentRows: [
       ['Recording and viewing', 'Nothing. No model and no network.', 'Always', []],
       ['Setup question (once, if you say yes)', 'Instruction files only, no logs or code, to Claude Haiku through your Claude Code session', 'Once, when you say yes', []],
-      ['AI check, Your Claude', 'Up to 8 recent steps per task go to Anthropic through your own claude -p: tool, first word of the command, file paths, the task goal cut to 200 characters, redacted', 'When a report is built, including at session start and end. Within a token budget', ['tracemill config judge.budgetTokens 0', 'tracemill config viewer.autoBuild false']],
+      ['AI check, Your Claude', 'Up to 8 recent steps per task go to Anthropic through your own claude -p: for each: its stage, tool, first two words of the command, up to 10 file paths and the outcome, plus the task type, steps and failures so far, any failure mode or friction the rules found, and the task goal cut to 200 characters. All of it redacted', 'When a report is built, including at session start and end. Within a token budget', ['tracemill config judge.budgetTokens 0', 'tracemill config viewer.autoBuild false']],
       ['AI check, local model or own endpoint', 'The same steps stay on your machine or go where you point it', 'When a report is built', ['tracemill config judge.budgetTokens 0']],
       ['AI check, hosted judge', 'The same steps go to the vendor, or to Google through your agy. Off until you set it with --confirm-send-data', 'When a report is built', ['tracemill config judge.budgetTokens 0']],
     ] as ReadonlyArray<readonly [string, string, string, readonly string[]]>,
