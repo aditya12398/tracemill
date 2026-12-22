@@ -208,7 +208,7 @@ export class WorkTasksPage {
         if (fileFilter) parts.push(`File: ${fileFilter}`)
         if (activeFilter === 'loop') parts.push('Tasks with loops (repeated edit → test cycles)')
         else if (activeFilter === 'after-commit') parts.push('Tasks with edits or failures after a commit')
-        else if (activeFilter === 'friction') parts.push('Tasks that hit friction, blocks, or errors')
+        else if (activeFilter === 'friction') parts.push('Tasks with a blocked or failed call')
         else if (activeFilter === 'failed') parts.push('Tasks with failed tool calls or tests')
         else if (activeFilter === 'correction') parts.push('Tasks where you corrected Claude')
         if (stepFilter) parts.push(`Step: ${stepFilter}`)

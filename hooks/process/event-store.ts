@@ -62,12 +62,15 @@ export class EventStore {
     const dir = this.dir(caseName)
     const live: ProcessEvent[][] = []
     const backfill: ProcessEvent[][] = []
+    let damaged = 0
+    const parse = (text: string | null): ProcessEvent[] => EventStore.parse(text, () => { damaged += 1 })
     for (const name of (await this.o.files.list(dir)).sort()) {
       const path = `${dir}/${name}`
-      if (name.endsWith(GZ_SUFFIX)) live.push(EventStore.parse(await this.o.files.readGz(path)))
-      else if (name.endsWith(BACKFILL_SUFFIX)) backfill.push(EventStore.parse(await this.o.files.read(path)))
-      else if (name.endsWith('.jsonl')) live.push(EventStore.parse(await this.o.files.read(path)))
+      if (name.endsWith(GZ_SUFFIX)) live.push(parse(await this.o.files.readGz(path)))
+      else if (name.endsWith(BACKFILL_SUFFIX)) backfill.push(parse(await this.o.files.read(path)))
+      else if (name.endsWith('.jsonl')) live.push(parse(await this.o.files.read(path)))
     }
+    if (damaged > 0) this.o.warn(`${damaged} damaged ${damaged === 1 ? 'line' : 'lines'} in the logs of ${caseName}: skipped, so counts can be too low`)
     return EventMerger.merge([...live, ...backfill])
   }
 
@@ -112,11 +115,16 @@ export class EventStore {
     this.o.warn(`event log write failed: ${e instanceof Error ? e.message : String(e)}`)
   }
 
-  private static parse(text: string | null): ProcessEvent[] {
+  /** the last line may still be being written, so it is never called damaged */
+  private static parse(text: string | null, onDamaged: () => void): ProcessEvent[] {
     if (text === null) return []
-    return text
-      .split('\n')
-      .map((line) => EventLine.parse(line))
-      .filter((e): e is ProcessEvent => e !== null)
+    const lines = text.split('\n')
+    const events: ProcessEvent[] = []
+    lines.forEach((line, i) => {
+      const event = EventLine.parse(line)
+      if (event !== null) events.push(event)
+      else if (i < lines.length - 1 && line.trim() !== '') onDamaged()
+    })
+    return events
   }
 }

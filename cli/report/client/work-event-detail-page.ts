@@ -15,7 +15,7 @@ const TYPE_LABEL: Record<ProcessEvent['event_type'], string> = {
   decision: 'Decision',
   user_prompt: 'Prompt',
   context_loss: 'Context loss',
-  friction: 'Friction',
+  friction: 'Problem',
   commit: 'Commit',
   agent_spawn: 'Agent spawn',
   agent_return: 'Agent return',
@@ -80,7 +80,8 @@ export class WorkEventDetailPage {
       }
 
       const cmd = [e.command_head, e.command_sub].filter(Boolean).join(' ')
-      const detail = e.intent || e.file_paths[0] || cmd || mapped.step
+      const problem = e.event_type === 'friction' && e.friction_kind ? Format.step(e.friction_kind) : null
+      const detail = e.intent || e.file_paths[0] || cmd || (problem === null ? mapped.step : 'the call before it')
       const statusText = WorkEventDetailPage.shortStatus(e)
       const dotCls = WorkEventDetailPage.dotClass(e)
       const statusCls = e.outcome.status === 'fail' ? 'tm-trace-status tm-bad' : e.outcome.status === 'ok' ? 'tm-trace-status tm-good' : 'tm-trace-status tm-muted'
@@ -91,7 +92,7 @@ export class WorkEventDetailPage {
       },
       Dom.el('span', { class: 'tm-trace-time tm-mono tm-muted' }, time),
       Dom.el('span', { class: dotCls }),
-      Dom.el('span', { class: 'tm-trace-type' }, `${TYPE_LABEL[e.event_type]}  ·  ${mapped.group}`),
+      Dom.el('span', { class: 'tm-trace-type' }, `${TYPE_LABEL[e.event_type]}  ·  ${problem ?? mapped.group}`),
       Dom.el('span', { class: 'tm-trace-detail' }, detail),
       Dom.el('span', { class: statusCls }, statusText))
     })

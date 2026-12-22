@@ -40,7 +40,7 @@ const HOOK_TITLE = 'Check each edited file with a hook'
 const HOOK_SUMMARY = 'A hook runs a syntax check on every file Claude edits and shows the error straight away.'
 const HOOK_COST = 'One quick check after each edit, a few milliseconds, no tokens. Needs jq, and bun or python3, installed.'
 
-/** ranked fix options per failure mode: a tool or hook, a planned guard, then a CLAUDE.md line; pure, nothing applied */
+/** ranked fix options per failure mode: a tool or hook, a guard, then a CLAUDE.md line; pure, nothing applied */
 export class RankedFixCatalogue implements FixCatalogue {
   options(modeId: string, ctx: FixContext): FixOption[] {
     const mode = FailureModeTaxonomy.byId(modeId)

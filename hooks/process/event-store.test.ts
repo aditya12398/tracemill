@@ -128,3 +128,11 @@ test('one large batch is spread over parts, and a full log from before is left a
   for (const n of await files.list(`${ROOT}/expense`)) if (n !== 's1.jsonl') expect(await files.size(`${ROOT}/expense/${n}`)).toBeLessThanOrEqual(2000)
   expect((await s.readCase('expense')).length).toBe(12)
 })
+
+test('damaged lines are said with their number; a last line still being written is not', async () => {
+  const files = new MemoryFileStore()
+  const warnings: string[] = []
+  await files.write(`${ROOT}/demo/s1.jsonl`, '{"v":1,"id"\nnot json\n{"v":1,"to')
+  expect(await store(files, warnings).readCase('demo')).toEqual([])
+  expect(warnings).toEqual(['2 damaged lines in the logs of demo: skipped, so counts can be too low'])
+})

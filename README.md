@@ -33,7 +33,7 @@ You can edit it, accept it or reject it. Once approved, Tracemill keeps counting
 ## Features
 
 - Scores **overall**, by **project**, by **path**, by **session**, by **week**, and by **task** from 0 to 100 with a grade (A–E), grade-band scale bar, and six areas: Success, Reliability, Focus, Efficiency, Autonomy and Quality.
-- Groups repeated failures in **Diagnostics** into causes with a step-by-step why chain and ranked fixes (tool or hook, planned guard, or a `CLAUDE.md` line).
+- Groups repeated failures in **Diagnostics** into causes with a step-by-step why chain and ranked fixes (tool or hook, guard, or a `CLAUDE.md` line).
 - Ranks the files that cause the most trouble per touch across your sessions, with one-click drill-downs to the exact matching tasks and steps.
 - Stores steps in a local SQLite trajectory database you can search with `query`.
 - Compares models, harnesses, branches or single runs by type of task, and shows whether mistakes are going down.

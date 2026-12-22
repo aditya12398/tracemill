@@ -118,7 +118,10 @@ export class Backfill {
     const files = new NodeFileStore()
     const tagger = new PromptTagger(config.tagger)
     const reader = new TranscriptReader({ sessionId: s.sessionId, tagger, actor: { kind: 'main' }, intentMax: config.intentMax })
-    const main = [...reader.feed(await files.read(s.file) ?? ''), ...reader.flush()]
+    const fed = reader.feed(await files.read(s.file) ?? '')
+    // counted before the flush: the last line may still be being written
+    if (reader.badLines > 0) console.error(`${reader.badLines} damaged ${reader.badLines === 1 ? 'line' : 'lines'} in Claude's log of session ${s.sessionId}: skipped, so counts can be too low`)
+    const main = [...fed, ...reader.flush()]
     const spawns = main.filter((e) => e.event_type === 'agent_spawn')
     const ids = s.agents.map((a) => a.id)
     const linked = AgentLinker.link(spawns, ids)

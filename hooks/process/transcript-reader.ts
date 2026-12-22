@@ -60,6 +60,8 @@ const textOf = (content: unknown): string =>
 
 export class TranscriptReader {
   readonly warnings: string[] = []
+  /** lines that are no JSON */
+  badLines = 0
   private buffer = ''
   private open: Message | null = null
   private readonly finalized = new Set<string>()
@@ -99,6 +101,7 @@ export class TranscriptReader {
     try {
       parsed = JSON.parse(line)
     } catch {
+      this.badLines += 1
       this.warn('bad line')
       return
     }

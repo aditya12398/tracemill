@@ -173,7 +173,7 @@ Pick a failure mode on the left rail to see what happened, sample events, and a 
 Fixes are ranked most reliable first:
 
 1. **Tool or hook**: always runs, no model call.
-2. **Guard**: strict live check (shown as planned for wave 2).
+2. **Guard**: strict live check that stops the step; off until you switch it on.
 3. **A `CLAUDE.md` line**: works only when Claude remembers it.
 
 You can accept, edit or reject a fix with `tracemill fix`. Rejecting is recorded so Tracemill stops suggesting it. Nothing is written to `CLAUDE.md` or skills until you approve.
