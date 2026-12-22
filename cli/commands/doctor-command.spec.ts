@@ -159,7 +159,7 @@ describe('DoctorCommand', () => {
     expect(text).toContain('events-7d: 2')
     expect(text).toContain(`database: present (schema v${ForwardMigrator.latest()})`)
     expect(text).toContain('counts: match')
-    expect(text).toContain('judge: default (claude)')
+    expect(text).toContain('judge: off (not asked yet)')
     expect(text).toContain('modes: OK (0600/0700)')
     expect(text).toContain('disk:')
     expect(text).toContain('newest-event: 2026-12-20T11:59:00.000Z')
@@ -406,6 +406,7 @@ describe('DoctorCommand', () => {
   test('reports last judge test score when present in database', async () => {
     const fx = makeHome()
     await seedHealthy(fx)
+    writeFileSync(fx.configPath, JSON.stringify({ judge: { kind: 'claude' } }), { mode: 0o600 })
     const judgeStore = new SqliteJudgeStore()
     judgeStore.open(fx.dbPath)
     judgeStore.saveJudge({

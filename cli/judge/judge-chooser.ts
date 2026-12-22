@@ -14,6 +14,8 @@ import type { FetchFn } from './openai-caller'
 export interface JudgeChoice { judge: JudgeAdapter | null; reason: string; offer: FoundModel | null }
 
 const NO_CLAUDE = 'Claude is not available on this machine (the claude command was not found), so the AI check is off (agy users can allow it with: config judge agy --confirm-send-data)'
+const NOT_ASKED = 'nobody has turned it on. It sends steps to your own Claude; to allow it run: config judge claude'
+const TURNED_OFF = 'you turned it off. To turn it on run: config judge claude'
 const NO_AGY = 'agy is not available on this machine (the agy command was not found), so the AI check is off'
 
 /** Picks the judge from the settings. Checks only that one can be built; the first real call may still be unavailable. No silent fall-back to another judge. */
@@ -44,9 +46,11 @@ export class JudgeChooser {
   }
 
   private async pick(s: JudgeSettings): Promise<{ judge: JudgeAdapter | null; reason: string }> {
-    if (s.kind === null || s.kind === 'claude') {
+    if (s.kind === null) return { judge: null, reason: NOT_ASKED }
+    if (s.kind === 'off') return { judge: null, reason: TURNED_OFF }
+    if (s.kind === 'claude') {
       if (!(await this.claudeAvailable())) return { judge: null, reason: NO_CLAUDE }
-      return { judge: new ClaudeJudge({ spawn: this.spawn }), reason: `${s.kind === null ? 'default' : 'configured'}: your Claude (Haiku)` }
+      return { judge: new ClaudeJudge({ spawn: this.spawn }), reason: 'configured: your Claude (Haiku)' }
     }
     if (s.kind === 'agy') {
       if (s.agyConsent !== true) return { judge: null, reason: 'agy sends your steps to Google; to allow it run: config judge agy --confirm-send-data' }

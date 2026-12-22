@@ -34,9 +34,11 @@ test('whole numbers and booleans', () => {
 })
 
 test('judge plans and what leaves the machine', () => {
-  for (const [args, opts] of [[['claude'], {}], [['agy'], {}], [['agy'], { model: 'gemini-4-hydrogen-low' }], [['local'], {}], [['local'], { model: 'Selene-1-Mini-Llama-3.1-8B' }]] as const) {
+  for (const [args, opts] of [[['off'], {}], [['claude'], {}], [['local'], {}], [['local'], { model: 'Selene-1-Mini-Llama-3.1-8B' }]] as const) {
     expect(plan('judge', [...args], opts).send).toBeNull()
   }
+  // agy sends steps to Google, so it needs --confirm-send-data
+  for (const opts of [{}, { model: 'gemini-4-hydrogen-low' }]) expect(plan('judge', ['agy'], opts).send).toContain('Google')
   expect(plan('judge', ['agy']).summary).toBe('judge = agy (gemini-4-hydrogen-low)')
   const gemini = plan('judge', ['gemini'])
   expect(gemini.sets).toEqual([
@@ -66,7 +68,7 @@ test('judge plans and what leaves the machine', () => {
   expect(() => plan('judge', ['hosted', URL1])).toThrow('judge hosted needs --key-env NAME: the environment variable that holds your key')
   expect(() => plan('judge', ['claude'], { model: 'x' })).toThrow('judge claude takes no options')
   expect(() => plan('judge', ['local'], { model: 'llama3' })).toThrow('llama3 is not on the list of Apache-2.0 judge models (Selene Mini 8B, Flow Judge 3.8B)')
-  expect(() => plan('judge', [])).toThrow('judge needs one of: claude, agy, gemini, deepseek, local, hosted, endpoint')
+  expect(() => plan('judge', [])).toThrow('judge needs one of: off, claude, agy, gemini, deepseek, local, hosted, endpoint')
   expect(() => plan('judge', ['bogus'])).toThrow('judge needs one of')
   expect(plan('judge.url', ['http://localhost:1/v1']).send).toBeNull()
   expect(plan('judge.url', ['https://x.example/v1']).send).not.toBeNull()
@@ -86,12 +88,12 @@ test('key variable names: a name only, never a key', () => {
 })
 
 test('JudgeSettingsReader falls back on garbage and round-trips a valid block', () => {
-  const dflt = { kind: null, url: null, keyEnv: null, model: null, budgetTokens: 100000 }
+  const dflt = { kind: null, url: null, keyEnv: null, model: null, agyConsent: false, budgetTokens: 100000 }
   for (const g of [null, [], { kind: 7 }, { url: 'file:///x' }, { keyEnv: 'sk-ant-1234567890123456' }, { budgetTokens: -5 }, 'x', { budgetTokens: 1.5 }]) {
     expect(JudgeSettingsReader.from(g)).toEqual(dflt)
   }
   const ok = { kind: 'hosted', url: 'https://x.example/v1', keyEnv: 'X_KEY', model: 'm', budgetTokens: 5000 }
-  expect(JudgeSettingsReader.from(ok)).toEqual(ok)
+  expect(JudgeSettingsReader.from(ok)).toEqual({ ...ok, agyConsent: false })
   expect(JudgeSettingsReader.DEFAULT_LOCAL_URL).toBe('http://127.0.0.1:11434/v1')
 })
 

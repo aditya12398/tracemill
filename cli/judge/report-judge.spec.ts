@@ -66,3 +66,13 @@ test('agy is never used without consent', async () => {
   expect((await chooser.choose(JudgeSettingsReader.from({ kind: 'agy' }))).judge).toBeNull()
   expect((await chooser.choose(JudgeSettingsReader.from({ kind: 'agy', sendConsent: 'agy' }))).judge?.kind).toBe('agy')
 })
+
+test('the outcome says whether the user was asked and what they answered', async () => {
+  const of = async (raw: unknown) => (await new ReportJudge({ env: {}, openStore: store }).run(db(), 'p', JudgeSettingsReader.from(raw)))
+  const never = await of(undefined)
+  expect([never.judgeId, never.consent]).toEqual([null, 'not-asked'])
+  const no = await of({ kind: 'off' })
+  expect([no.judgeId, no.consent]).toEqual([null, 'no'])
+  const yes = await new ReportJudge({ env: {}, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: store }).run(db(), 'p', JudgeSettingsReader.from({ kind: 'claude' }))
+  expect([yes.judgeId, yes.consent]).toEqual(['fake', 'yes'])
+})

@@ -15,7 +15,11 @@ export interface ReportJudgeOutcome {
   tokensUsed: number
   answers: { yes: number; no: number; unsure: number }
   notice: string | null
+  /** what the user answered when asked to turn the check on */
+  consent?: JudgeConsentAnswer
 }
+
+export type JudgeConsentAnswer = 'not-asked' | 'yes' | 'no'
 
 export interface ReportJudging {
   run(dbPath: string, caseName: string, settings: JudgeSettings): Promise<ReportJudgeOutcome>
@@ -35,7 +39,8 @@ export class ReportJudge implements ReportJudging {
 
   async run(dbPath: string, caseName: string, settings: JudgeSettings): Promise<ReportJudgeOutcome> {
     const env = this.deps.env ?? process.env
-    const off = (notice: string | null): ReportJudgeOutcome => ({ judgeId: null, kind: null, name: null, tokensUsed: 0, answers: { yes: 0, no: 0, unsure: 0 }, notice })
+    const consent: JudgeConsentAnswer = settings.kind === null ? 'not-asked' : settings.kind === 'off' ? 'no' : 'yes'
+    const off = (notice: string | null): ReportJudgeOutcome => ({ judgeId: null, kind: null, name: null, tokensUsed: 0, answers: { yes: 0, no: 0, unsure: 0 }, notice, consent })
     if (env[JUDGE_ENV_FLAG] !== undefined) return off(null)
     try {
       const choice = await (this.deps.chooser ?? new JudgeChooser()).choose(settings)
@@ -57,7 +62,7 @@ export class ReportJudge implements ReportJudging {
       const notice = pending > 0
         ? `AI check is working in the background on ${pending} more steps. The next report includes them.`
         : null
-      return { judgeId: judge.id, kind: judge.kind, name: judge.name, tokensUsed: 0, answers, notice }
+      return { judgeId: judge.id, kind: judge.kind, name: judge.name, tokensUsed: 0, answers, notice, consent }
     } catch (e) {
       return off(`AI check is off: ${e instanceof Error ? e.message : String(e)}. The rest of the report is unchanged.`)
     }

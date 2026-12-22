@@ -2,6 +2,11 @@
 
 All notable changes to Tracemill are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+- **The AI check is off until you say yes.** Beta.2 ran it by default, while some pages said otherwise. Tracemill now asks once and says what is sent, where it goes and what it costs. Closing the question means no. If you never chose a judge, you are asked too. A judge you set by command keeps working. `config judge off` turns it off.
+- The privacy page and README now say what the check really reads: up to 8 recent steps of each task, flagged or not, including the start of your request.
+
 ## 0.9.0-beta.2
 
 - The AI check runs in the background after every report build (`judge run <project>`, one at a time per project) and the report reads its cached answers, so builds stay fast and the next report is fuller. Judge rubric v2 reads step context and answers "unsure" far less.

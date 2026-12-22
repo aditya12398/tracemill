@@ -45,4 +45,19 @@ describe('ReportBuilder', () => {
       rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  test('with no judge running the report says the AI check is off, not that Claude is in use', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tm-rb-'))
+    try {
+      const demo = DemoData.build()
+      const data = await ReportBuilder.collect({
+        caseName: 'p', periodLabel: 'last 30 days', dbPath: join(dir, 'missing.db'), events: demo.events, config: demo.config, dismissed: [],
+        sessionNames: demo.sessionNames, sessionBranches: demo.sessionBranches, generatedAt: Date.UTC(2026, 11, 20),
+        maxEvents: demo.config.scale.maxEvents, cliPath: '/tmp/cli/main.ts', eventsRoot: dir, pipelineDir: dir, demo: false,
+      })
+      expect([data.judge.active, data.judge.activeLabel]).toEqual(['', 'Off'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

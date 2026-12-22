@@ -2,7 +2,7 @@ import type { JudgeAdapter, JudgeResult, JudgeStep } from './judge-adapter'
 import { ClaudeCaller, type SpawnFn } from './claude-caller'
 import { RubricJudge } from './rubric-judge'
 
-/** the default judge: the user's own Claude (Haiku) through `claude -p` */
+/** the user's own Claude (Haiku) through `claude -p` */
 export class ClaudeJudge implements JudgeAdapter {
   readonly id = 'claude-haiku'
   readonly kind = 'claude'

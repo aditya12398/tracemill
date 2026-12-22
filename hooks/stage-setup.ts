@@ -1,3 +1,4 @@
+import { FirstUseConfig } from './first-use-config'
 import { StageSettings, type StageSetting } from './process/stages/stage-setting'
 
 const QUESTION =
@@ -43,13 +44,15 @@ export interface SetupHost {
 /** Asks a new user, once, how to name the stages of their work and saves the answer in the config. */
 export class StageSetup {
   private readonly config: string
+  private readonly settings: FirstUseConfig
 
   constructor(private readonly host: SetupHost, private readonly home: string, private readonly cwd: string) {
-    this.config = `${home}/.claude/pipeline/process-config.json`
+    this.settings = new FirstUseConfig(host, home)
+    this.config = this.settings.path
   }
 
   async run(): Promise<void> {
-    const before = await this.load()
+    const before = await this.settings.load()
     if (before === null || 'stages' in before) return
     let answer = NO
     try {
@@ -59,24 +62,9 @@ export class StageSetup {
     }
     const stages = answer === YES ? await this.detect() : StageSettings.parse(null)
     // read again: the file may have been edited while the question was open
-    const now = await this.load()
+    const now = await this.settings.load()
     if (now === null || 'stages' in now) return
     await this.host.write(this.config, `${JSON.stringify({ ...now, stages }, null, 2)}\n`)
-  }
-
-  /** The config object, {} when there is no file, null when the file must not be touched. */
-  private async load(): Promise<Record<string, unknown> | null> {
-    const text = await this.text(this.config)
-    if (text === null) {
-      const dir = this.config.slice(0, this.config.lastIndexOf('/'))
-      return (await this.names(dir)).includes('process-config.json') ? null : {}
-    }
-    try {
-      const parsed: unknown = JSON.parse(text)
-      return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null
-    } catch {
-      return null
-    }
   }
 
   private async detect(): Promise<StageSetting> {

@@ -5,6 +5,7 @@ import { LogGuard } from './log-guard'
 import { ManifestStage } from './manifest-stage'
 import { HookRecorder, type RecorderHost } from './process-recorder'
 import { ConfigLoader } from './process/config'
+import { JudgeConsent } from './judge-consent'
 import { REPLY_SCHEMA, StageSetup } from './stage-setup'
 import { StatusLineHook } from './status-line/status-line-hook'
 import { TracemillCommand } from './tracemill-command'
@@ -114,7 +115,7 @@ async function welcome($: EngineInterface): Promise<void> {
 }
 
 /** Asks once how to name the stages of the user's work (see StageSetup). Runs in the background: the question waits for them. */
-async function setUpStages($: EngineInterface, cwd: string): Promise<void> {
+async function setUpStages($: EngineInterface, home: string, cwd: string): Promise<void> {
   const host = {
     read: (path: string) => $.fs.read(path),
     write: (path: string, data: string) => $.fs.write(path, data),
@@ -127,7 +128,25 @@ async function setUpStages($: EngineInterface, cwd: string): Promise<void> {
     },
     toast: (text: string) => $.ui.toast(text),
   }
-  await new StageSetup(host, (await $.env.get('HOME')) ?? '', cwd).run()
+  await new StageSetup(host, home, cwd).run()
+}
+
+/** Asks once whether the AI check may send steps to the user's own Claude (see JudgeConsent). Nothing is judged before a yes. */
+async function askForJudge($: EngineInterface, home: string): Promise<void> {
+  const host = {
+    read: (path: string) => $.fs.read(path),
+    write: (path: string, data: string) => $.fs.write(path, data),
+    list: async (dir: string) => (await $.fs.list(dir)).map((e) => e.name),
+    ask: (question: string, options: string[]) => $.ui.ask(question, { options, header: 'AI check' }),
+  }
+  await new JudgeConsent(host, home).run()
+}
+
+/** The first-use questions, one at a time: both write the same settings file. */
+async function firstUse($: EngineInterface, cwd: string): Promise<void> {
+  const home = (await $.env.get('HOME')) ?? ''
+  await quietly(() => setUpStages($, home, cwd))
+  await quietly(() => askForJudge($, home))
 }
 
 /** Keeps the viewer file current without being asked (viewer.autoBuild). The build runs in the background at session start. */
@@ -172,7 +191,7 @@ export const register: Register = on => {
     void quietly(async () => $.process.run(['chmod', '-R', 'go-rwx', `${(await $.env.get('HOME')) ?? ''}/.claude/pipeline`], { cwd: $.plugin.root }))
     if (e.isInteractive) {
       await quietly(() => welcome($))
-      void quietly(() => setUpStages($, e.cwd))
+      void quietly(() => firstUse($, e.cwd))
     }
     // this session's own choice (kept across reloads), else the folder it runs in
     const mine = await read($, chosen)

@@ -240,15 +240,16 @@ export class ReportBuilder {
 
     const loaded = new BenchmarkLoader().load()
     const judge: JudgeStatusSnapshot = {
-      active: judged?.kind ?? 'claude',
-      activeLabel: judged === null ? 'Your Claude (Haiku)' : judged.name ?? 'Off',
+      active: judged?.kind ?? '',
+      activeLabel: judged?.name ?? 'Off',
       notice: judged?.notice ?? null,
       answers: judged?.answers,
+      consent: judged?.consent,
       localFound: null,
       tokensUsed: judged?.tokensUsed ?? 0,
       rows: [
         { id: 'local', name: 'Local open model', subtitle: 'Selene Mini 8B or Flow Judge 3.8B, through Ollama or LM Studio', licence: 'Apache-2.0', runsWhere: 'Your machine. Nothing leaves it.', cost: 'Free. Slower.', testedRight: null, testedOf: 30 },
-        { id: 'claude', name: 'Your Claude', subtitle: 'Haiku by default', licence: 'Your Claude plan', runsWhere: 'Your steps go to Anthropic, as in normal use.', cost: 'About 14k tokens per 4 sessions.', testedRight: null, testedOf: 30 },
+        { id: 'claude', name: 'Your Claude', subtitle: 'Haiku by default', licence: 'Your Claude plan', runsWhere: 'Your steps go to Anthropic, as in normal use.', cost: 'About 1,200 tokens a step, at most 100,000 per report.', testedRight: null, testedOf: 30 },
         { id: 'hosted', name: 'Hosted decision judge', subtitle: 'JEV or another vendor judge, with your own key', licence: 'Vendor terms', runsWhere: 'Step text goes to the vendor. Opt in.', cost: 'Vendor price. Fast.', testedRight: null, testedOf: 30 },
         { id: 'endpoint', name: 'Your own endpoint', subtitle: 'Any OpenAI-compatible server', licence: 'Your choice', runsWhere: 'Where you point it.', cost: 'Yours.', testedRight: null, testedOf: 30 },
       ],

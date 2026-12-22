@@ -17,7 +17,7 @@ and lets you see where time goes, why, what to change, and whether it helped.</p
 
 ```
 npx tracemill        # stable 0.8
-npx tracemill@beta   # 0.9.0-beta.1 (five-tab report)
+npx tracemill@beta   # 0.9.0-beta.2 (five-tab report)
 ```
 
 Live recording works with Claude Code. Logs from other tools can be [imported](docs/import-format.md). Logs stay in `~/.claude/pipeline` on your machine. Recording and viewing them call no model and cost 0 tokens.
@@ -116,12 +116,12 @@ Recording your sessions and viewing the report use 0 tokens and call no model.
 
 Two features can call a model:
 
-- **The AI check** (on by default with your own Claude Haiku, run only for flagged tasks). It sends redacted step text cut to 200 characters to your own Claude session via `claude -p`, within a token budget shown on the Score page (default 100,000 tokens per build).
+- **The AI check** (off until you say yes). Tracemill asks once, in your first session. If you agree, it reads up to 8 recent steps from each task and sends each one, redacted, to your own Claude through `claude -p`: tool, command name, file paths, result and the start of your request. About 1,200 tokens a step, at most 100,000 per report. Turn it off with `config judge off`.
   Switch to a matching fast default for another harness or provider with one command:
 
 | Harness / Provider | Command | Default fast model | Where it runs |
 | --- | --- | --- | --- |
-| Claude Code (CLI / VS Code) | `config judge claude` *(default)* | `haiku` | Your Claude (`claude -p`) |
+| Claude Code (CLI / VS Code) | `config judge claude` | `haiku` | Your Claude (`claude -p`) |
 | Antigravity (`agy` CLI) | `config judge agy --confirm-send-data` | `gemini-4-hydrogen-low` | Your `agy` (`agy -p`) |
 | Gemini API | `config judge gemini --confirm-send-data` | `gemini-2.5-flash` | Off-machine (`GEMINI_API_KEY`) |
 | DeepSeek API | `config judge deepseek --confirm-send-data` | `deepseek-chat` (`--model deepseek-flash`) | Off-machine (`DEEPSEEK_API_KEY`) |

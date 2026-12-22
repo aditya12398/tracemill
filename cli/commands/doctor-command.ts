@@ -408,7 +408,7 @@ export class DoctorCommand {
 
   private static checkJudge(dbPath: string, db: DbInspection, rawJudge: Record<string, unknown> | null): DoctorCheck {
     const settings: JudgeSettings = JudgeSettingsReader.from(rawJudge ?? undefined)
-    const parts: string[] = [settings.kind === null ? 'default (claude)' : settings.kind]
+    const parts: string[] = [settings.kind === null ? 'off (not asked yet)' : settings.kind]
     if (settings.model) parts.push(`model=${settings.model}`)
     if (settings.keyEnv) parts.push(`keyEnv=${settings.keyEnv}`)
     if (settings.url) parts.push(`url=${DoctorCommand.safeUrlDisplay(settings.url)}`)
@@ -452,7 +452,9 @@ export class DoctorCommand {
       }
     }
 
-    const lastTest = DoctorCommand.readLastJudgeTest(dbPath, db, settings.kind ?? 'claude')
+    if (settings.kind === null || settings.kind === 'off') return { id: 'judge', label: 'Judge setting', status: 'ok', detail: parts.join(', ') }
+
+    const lastTest = DoctorCommand.readLastJudgeTest(dbPath, db, settings.kind)
     parts.push(lastTest)
     return { id: 'judge', label: 'Judge setting', status: 'ok', detail: parts.join(', ') }
   }
