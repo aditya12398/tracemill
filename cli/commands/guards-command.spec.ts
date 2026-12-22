@@ -168,8 +168,15 @@ test('guards: tests but hardly any commits in the logs says why the commit guard
 test('guards: asking for the commit guard with too few commits says why, and writes nothing', async () => {
   await seed([[readOk(), editOk(), testOk()]])
   expect(await GuardsCommand.run(['demo', '--watch', 'test-before-commit', '--root', ROOT], env())).toBe(1)
-  expect(err).toEqual(['No guard called test-before-commit fits what the logs show. Run guards <case> for the list.', FEW])
+  expect(err).toEqual(['No guard called test-before-commit fits what the logs show. Run guards demo for the list.', FEW])
   expect(await files.read(GuardFile.path('/pipeline', 'demo'))).toBeNull()
+})
+
+test('guards: commits but no test known to have passed says that, not only that nothing fits', async () => {
+  await seed([Array.from({ length: 6 }, () => commitOk())])
+  expect(await GuardsCommand.run(['demo', '--watch', 'test-before-commit', '--root', ROOT], env())).toBe(1)
+  expect(err.join('\n')).toContain('needs a test run that is known to have passed; demo has none')
+  expect(err.join('\n')).not.toContain('<case>')
 })
 
 test('guards: json output stays clean, and enough commits or no tests gives no such line', async () => {

@@ -70,7 +70,7 @@ export class UndoCommand {
 
   /** the list of applied rules follows what still stands */
   private static async follow(i: Install, left: InstallHistory, env: CliEnv): Promise<void> {
-    if (i.kind === 'guards') return new ProofBook(env.files, env.pipelineDir, i.caseName, env.now).sync(GuardFile.parse(await env.files.read(i.path)))
+    if (i.kind === 'guards') return new ProofBook(env.files, env.pipelineDir, i.caseName, env.now, env.lock).sync(GuardFile.parse(await env.files.read(i.path)))
     const still = left.standing().map((s) => s.install).filter((o) => o.kind === 'text' && o.id === i.id).at(-1)
     await AppliedFile.undone(env, i.id, still?.kind === 'text' ? { text: still.bullet.slice(2), ts: still.ts } : null)
   }

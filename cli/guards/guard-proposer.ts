@@ -10,7 +10,7 @@ const READ_TOOLS = ['Read', 'Write', 'Edit']
 export const COMMIT_MIN = 5
 const REPEAT_ROWS = 3
 const REPEAT_TIMES = 2
-const TEST_COMMANDS = ['bun test', 'npm test', 'pytest', 'vitest', 'jest', 'cargo test', 'go test']
+export const TEST_COMMANDS = ['bun test', 'npm test', 'pytest', 'vitest', 'jest', 'cargo test', 'go test']
 const LIST_MAX = 20
 
 /** guard rules from the mistakes and the repeated calls, from fixed templates; no model */
@@ -25,6 +25,11 @@ export class GuardProposer {
     const calls = GuardProposer.calls(traces)
     const commits = GuardProposer.commits(calls)
     return commits < COMMIT_MIN && GuardProposer.passedTests(calls).length > 0 ? commits : null
+  }
+
+  /** true when no test run is known to have passed, so there is nothing the commit guard could wait for */
+  static noPassedTest(traces: Trace[]): boolean {
+    return GuardProposer.passedTests(GuardProposer.calls(traces)).length === 0
   }
 
   private static readBeforeEdit(mistakes: MistakePattern[]): GuardRule | null {

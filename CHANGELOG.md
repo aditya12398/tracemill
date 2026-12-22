@@ -19,6 +19,10 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - `apply` and `judge` marking now take the answer you type. Before, every answer was read as none and nothing was written.
 - `prove` tests a guard on tasks with and without it, and calls it proven only when the result is very unlikely to be luck. A guard that failed its test cannot be switched on. `guards` says whether one that is on was proven.
 - `undo` lists the rule lines and guards you installed, and `undo <id>` takes one back. If nothing else changed since, the file is byte for byte what it was.
+- `prove` is harder to fool: one task under several names counts once, a plan changed after it was made gives no verdict, a second plan for the same guard is refused once the first has results, and two commands at once spend two tests. A task that always breaks no longer blocks a verdict. `guards` says when a guard that is on failed its test, and refuses `--on` when the record of tests is damaged.
+- Installed copies run: the installer left out `bin/` and `package.json`.
+- The page shows only guards that are really on. A test loop counts only when a test failed and tests ran again.
+- `compare` covers whole projects and names a project it does not know. `forget` removes the page made by `report` and names what it keeps. `backfill` no longer puts commits made while no session was open on the agent. `config judge agy` says what is sent and where.
 
 ## 0.9.0-beta.2
 

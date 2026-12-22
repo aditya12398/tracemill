@@ -9,6 +9,9 @@ import type { FixTransition } from '../harness/fix-record'
 import type { FixStatus } from '../harness/harness-data'
 import { ReuseGate, type GateState } from '../harness/reuse-gate'
 
+/** runs the work while nobody else changes the file at this path */
+export type Lock = <T>(path: string, work: () => Promise<T>) => Promise<T>
+
 export interface ProofVerdict { accepted: boolean; p: number; threshold: number }
 
 /** one rule is tested at a time, fixed for good: the gate's budget counts with it */
@@ -20,7 +23,7 @@ export class ProofBook {
   private readonly ledger: FixLedger
   private readonly gate = new ReuseGate(PER_ROUND)
 
-  constructor(private readonly files: FileStore, pipelineDir: string, caseName: string, private readonly now: () => number) {
+  constructor(files: FileStore, pipelineDir: string, caseName: string, private readonly now: () => number, private readonly lock: Lock = (_, work) => work()) {
     this.path = GuardFile.path(pipelineDir, caseName).replace(/\/guards\/([^/]+)\.json$/, '/proofs/$1.jsonl')
     this.ledger = new FixLedger(files, this.path)
   }
@@ -42,6 +45,16 @@ export class ProofBook {
   async verdict(rule: GuardRule): Promise<ProofVerdict | null> {
     const g = (await this.ledger.history(ProofBook.fixId(rule))).find((t) => t.gate !== undefined)?.gate
     return g ?? null
+  }
+
+  /** true when a line of the record cannot be read: a failed test may be in it */
+  async damaged(): Promise<boolean> {
+    return (await this.ledger.read()).damaged
+  }
+
+  /** the verdict the rule has, or a new one; asked twice at once, one test is spent and both get its verdict */
+  async settle(rule: GuardRule, wins: number, losses: number): Promise<ProofVerdict> {
+    return this.lock(`${this.path}.lock`, async () => (await this.verdict(rule)) ?? this.decide(rule, wins, losses))
   }
 
   /** the fewest tasks the next rule must win, with none lost */
@@ -67,6 +80,11 @@ export class ProofBook {
 
   /** a proven rule that acts is enforced, and one that does not is proven again; an untested rule stays without a status */
   async sync(live: LiveGuard[]): Promise<void> {
+    if ((await this.transitions()).length === 0) return
+    await this.lock(`${this.path}.lock`, () => this.follow(live))
+  }
+
+  private async follow(live: LiveGuard[]): Promise<void> {
     const acting = new Set(live.filter((g) => g.mode === 'on').map((g) => ProofBook.fixId(g.rule)))
     const { round } = ProofBook.stateOf(await this.transitions())
     const last = new Map((await this.transitions()).map((t) => [t.fixId, t.to]))
@@ -77,8 +95,8 @@ export class ProofBook {
   }
 
   private async state(): Promise<GateState> {
-    const all = await this.transitions()
-    if (all.length < ((await this.files.read(this.path)) ?? '').split('\n').filter((l) => l.trim() !== '').length) {
+    const { all, damaged } = await this.ledger.read()
+    if (damaged) {
       throw new Error(`${this.path} is damaged, so it is not known how many tests were done before. Put it back from a copy`)
     }
     return ProofBook.stateOf(all)

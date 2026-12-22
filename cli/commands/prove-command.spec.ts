@@ -170,3 +170,112 @@ test('a guard that is on without a test says so', async () => {
   await guards()
   expect(out.join('\n')).toContain('Proof: none yet. It is on because you chose it')
 })
+
+const FULL = (): Promise<string | null> => files.read(READY)
+const change = async (f: (p: { tasks: { id: string; set: string; dir: string; prompt: string }[] }) => void): Promise<void> => {
+  const p = JSON.parse((await FULL())!)
+  f(p)
+  await files.write(READY, JSON.stringify(p))
+}
+
+test('one task under many names counts once: refused before any run', async () => {
+  const p = base(8) as { tasks: { dir: string }[] }
+  p.tasks.forEach((t) => { t.dir = 't0' })
+  await files.write(PLAN, JSON.stringify(p))
+  expect(await prove('demo', ID, '--plan', PLAN)).toBe(1)
+  expect(err.join('\n')).toContain('t0 and t1 are the same task')
+  expect(await FULL()).toBeNull()
+})
+
+test('tasks taken out or moved to another set after the runs: no verdict, no test spent', async () => {
+  const cuts = [
+    (p: { tasks: { id: string; set: string }[] }) => { p.tasks.forEach((t) => { if (Number(t.id.slice(1)) >= 9) t.set = 'learn' }) },
+    (p: { tasks: { id: string }[] }) => { p.tasks = p.tasks.filter((t) => Number(t.id.slice(1)) < 9) },
+  ]
+  await prove('demo', ID, '--plan', PLAN)
+  const made = (await FULL())!
+  for (const cut of cuts) {
+    await files.write(READY, made)
+    await finish((n) => n >= 9, (n) => n < 9)
+    await change(cut as never)
+    err = []
+    expect(await prove('demo', ID, '--plan', READY)).toBe(1)
+    expect(err.join('\n')).toContain('not the plan that was written down')
+  }
+  expect(await files.read('/p/proofs/demo.jsonl')).toBeNull()
+})
+
+test('a second plan for the same guard is refused once the first has results', async () => {
+  await prove('demo', ID, '--plan', PLAN)
+  await finish(() => true, () => true, 10)
+  await files.write('/lab/again.json', JSON.stringify(base(20, { name: 'again' })))
+  err = []
+  expect(await prove('demo', ID, '--plan', '/lab/again.json')).toBe(1)
+  expect(err.join('\n')).toContain('already has a test with results')
+})
+
+/** every try of one task broke, on the side given */
+async function breakTasks(ids: string[], guarded: boolean): Promise<void> {
+  const plan = LabPlanReader.read((await FULL())!, '/lab')
+  const path = `/lab/${plan.name}.runs.jsonl`
+  const broke = new Set(LabSchedule.jobs(plan).filter((j) => ids.includes(j.task.id) && (j.harness.guard !== undefined) === guarded).map((j) => j.id))
+  const lines = (await files.read(path))!.trim().split('\n').flatMap((l) => {
+    const r = JSON.parse(l) as RunRecord
+    return broke.has(r.id) ? ['', '~r2', '~r3'].map((x) => JSON.stringify({ ...r, id: `${r.id}${x}`, passed: null })) : [l]
+  })
+  await files.write(path, `${lines.join('\n')}\n`)
+}
+
+test('a task that always breaks without the guard is left out; the others still give a verdict', async () => {
+  await prove('demo', ID, '--plan', PLAN)
+  await finish((n) => n >= 9, () => true)
+  await breakTasks(['t19'], false)
+  expect(await prove('demo', ID, '--plan', READY)).toBe(0)
+  expect(out.join('\n')).toContain('kept breaking without the guard too: t19')
+  expect(out.join('\n')).toContain('9 tasks passed only with it, 0 only without it, 10 the same')
+})
+
+test('a task that always breaks with the guard counts against the guard', async () => {
+  await prove('demo', ID, '--plan', PLAN)
+  await finish((n) => n >= 9, () => true)
+  await breakTasks(['t19'], true)
+  await prove('demo', ID, '--plan', READY)
+  expect(out.join('\n')).toContain('9 tasks passed only with it, 1 only without it')
+})
+
+test('too few tasks left after breaking: no test is spent, and a new plan is allowed', async () => {
+  await prove('demo', ID, '--plan', PLAN)
+  await finish((n) => n >= 9, () => true)
+  await breakTasks(Array.from({ length: 13 }, (_, i) => `t${i}`), false)
+  err = []
+  expect(await prove('demo', ID, '--plan', READY)).toBe(1)
+  expect(err.join('\n')).toContain('7 tasks are left and a verdict needs at least 8')
+  expect(await files.read('/p/proofs/demo.jsonl')).toBeNull()
+  await files.write('/lab/again.json', JSON.stringify(base(20, { name: 'again' })))
+  expect(await prove('demo', ID, '--plan', '/lab/again.json')).toBe(0)
+})
+
+test('a guard that is on and fails its test: said at once and in the list', async () => {
+  await guards('--on', ID)
+  await prove('demo', ID, '--plan', PLAN)
+  await finish(() => true, () => true)
+  out = []
+  await prove('demo', ID, '--plan', READY)
+  expect(out.join('\n')).toContain('Switch it off with: guards demo --off read-before-edit')
+  out = []
+  await guards()
+  expect(out.join('\n')).toContain('the test did not show that it helps')
+  expect(out.join('\n')).not.toContain('Proof: none')
+})
+
+test('a damaged record of tests: the guard cannot be switched on, watching it is still possible', async () => {
+  await prove('demo', ID, '--plan', PLAN)
+  await finish(() => true, () => true)
+  await prove('demo', ID, '--plan', READY)
+  const lines = (await files.read('/p/proofs/demo.jsonl'))!.trim().split('\n')
+  await files.write('/p/proofs/demo.jsonl', `${[...lines.slice(0, -1), lines.at(-1)!.slice(0, 40)].join('\n')}\n`)
+  err = []
+  expect(await guards('--on', ID)).toBe(1)
+  expect(err.join('\n')).toContain('is damaged')
+  expect(await guards('--watch', ID)).toBe(0)
+})

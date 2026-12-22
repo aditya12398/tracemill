@@ -30,7 +30,14 @@ export class FixLedger {
   }
 
   async all(): Promise<FixTransition[]> {
-    return FixLedger.parse((await this.files.read(this.path)) ?? '')
+    return (await this.read()).all
+  }
+
+  /** `damaged`: a line cannot be read, so something that happened is not known */
+  async read(): Promise<{ all: FixTransition[]; damaged: boolean }> {
+    const text = (await this.files.read(this.path)) ?? ''
+    const all = FixLedger.parse(text)
+    return { all, damaged: all.length < text.split('\n').filter((l) => l.trim() !== '').length }
   }
 
   private static parse(text: string): FixTransition[] {

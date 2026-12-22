@@ -29,6 +29,7 @@ import { ProposalsCommand } from './commands/proposals-command'
 import { UndoCommand } from './commands/undo-command'
 import { ViewCommand } from './commands/view-command'
 import { spawn } from 'node:child_process'
+import { FileLock } from './proof/file-lock'
 import { ReportJudge } from './judge/report-judge'
 import { ReportCommand } from './commands/report-command'
 import { StatusCacheCommand } from './commands/status-cache-command'
@@ -184,6 +185,7 @@ function viewerEnv(args: string[]): CliEnv {
     sessionNames: (ids) => new SessionNames(`${home}/.claude/projects`).read(ids),
     sessionBranches: (ids) => new SessionNames(`${home}/.claude/projects`).branches(ids),
     readLine: readStdinLine,
+    lock: (path, work) => FileLock.hold(path, work),
     judgeRun: async (dbPath, caseName) => new ReportJudge({ start: (name) => startJudge(name) }).run(dbPath, caseName, await JudgeCommand.settings({ pipelineDir, files: new NodeFileStore() } as CliEnv)),
   }
 }

@@ -30,7 +30,8 @@ export interface LabRunResult { done: number; skipped: number; broken: number; l
 
 type RunBase = Omit<RunRecord, 'passed' | 'tokens' | 'durationMs' | 'mistakes' | 'codeSteps' | 'modelSteps'>
 
-const MAX_TRIES = 3
+/** a run that broke this often is not tried again */
+export const MAX_TRIES = 3
 const BROKEN_IN_A_ROW = 3
 /** the only variables of the parent that reach a run */
 const PASS_ENV = ['PATH', 'HOME', 'LANG', 'TMPDIR']

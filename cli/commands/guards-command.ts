@@ -3,7 +3,7 @@ import { GuardFile, type GuardMode, type LiveGuard } from '../../hooks/process/g
 import { GuardFireLog, type LiveCount } from '../../hooks/process/guard/guard-fire-log'
 import type { GuardRule } from '../../hooks/process/guard/guard-rule'
 import { HandCheck } from '../handcheck/hand-check'
-import { COMMIT_MIN, GuardProposer } from '../guards/guard-proposer'
+import { COMMIT_MIN, GuardProposer, TEST_COMMANDS } from '../guards/guard-proposer'
 import { GuardReplay, type ReplayResult } from '../guards/guard-replay'
 import { InstallLog } from '../installs/install-log'
 import { ProofBook } from '../proof/proof-book'
@@ -47,7 +47,7 @@ export class GuardsCommand {
     const tasks = TraceBuilder.build(events, 'task')
     const sessions = TraceBuilder.build(events, 'session')
     const rules = GuardProposer.propose(MistakeMiner.mine(tasks), tasks)
-    const proofs = new ProofBook(env.files, env.pipelineDir, name, env.now)
+    const proofs = new ProofBook(env.files, env.pipelineDir, name, env.now, env.lock)
     const found: Found[] = rules.map((rule) => {
       const replay = GuardReplay.run(rule, sessions)
       return { rule, replay, verdict: GuardsCommand.verdict(rule, replay) }
@@ -64,7 +64,10 @@ export class GuardsCommand {
     if (watch !== undefined || on !== undefined) {
       const id = (on ?? watch)!
       const code = await GuardsCommand.switchOn(id, on !== undefined ? 'on' : 'watch', found, live, counts, name, path, env)
-      if (code !== 0 && id === COMMIT_GUARD && why !== null) env.err(why)
+      if (code !== 0 && id === COMMIT_GUARD) {
+        if (why !== null) env.err(why)
+        else if (GuardProposer.noPassedTest(tasks)) env.err(`The guard ${COMMIT_GUARD} needs a test run that is known to have passed; ${name} has none. It knows ${TEST_COMMANDS.join(', ')}. A piped test run does not count: its result is hidden.`)
+      }
       return code
     }
     if (json) {
@@ -88,11 +91,20 @@ export class GuardsCommand {
     for (const g of live) {
       const c = GuardsCommand.count(counts, g)
       lines.push(`Live: ${g.rule.title} (${g.rule.id}), ${g.mode === 'on' ? 'on' : 'watching'}. Fired ${c.fired} ${c.fired === 1 ? 'time' : 'times'} in real sessions: ${c.failed} failed, ${c.worked} worked, ${c.fired - c.failed - c.worked} did not run or unknown.`)
-      if (g.mode === 'on') lines.push(`   Proof: ${ProofBook.proven(await proofs.status(g.rule)) ? 'proven in a test.' : 'none yet. It is on because you chose it. To test it: prove <case> <guard>.'}`)
+      if (g.mode === 'on') lines.push(`   Proof: ${await GuardsCommand.proof(proofs, g.rule, name)}`)
     }
     lines.push(FOOTER)
     env.out(lines.join('\n'))
     return 0
+  }
+
+  private static async proof(proofs: ProofBook, rule: GuardRule, name: string): Promise<string> {
+    const status = await proofs.status(rule)
+    if (status === 'rejected') return `it was tested, and the test did not show that it helps. Switch it off with: guards ${name} --off ${rule.id}`
+    if (await proofs.damaged()) return 'not known, the record of tests is damaged.'
+    if (ProofBook.proven(status)) return 'proven in a test.'
+    if (rule.action === 'ask') return 'none. It is on because you chose it. A rule that asks you cannot be tested with nobody there.'
+    return `none yet. It is on because you chose it. To test it: prove ${name} ${rule.id} --plan <plan.json>`
   }
 
   private static count(counts: Map<string, LiveCount>, g: LiveGuard): LiveCount {
@@ -118,17 +130,22 @@ export class GuardsCommand {
   private static async save(id: string, what: string, after: string, caseName: string, path: string, env: CliEnv): Promise<void> {
     const before = await env.files.read(path)
     await new InstallLog(env.files, env.pipelineDir, env.now).around({ kind: 'guards', id, path, caseName, what, before, after }, () => env.files.write(path, after))
-    await new ProofBook(env.files, env.pipelineDir, caseName, env.now).sync(GuardFile.parse(after))
+    await new ProofBook(env.files, env.pipelineDir, caseName, env.now, env.lock).sync(GuardFile.parse(after))
   }
 
   /** a rule that refuses calls may act only when its past numbers earned it; watching is always allowed */
   private static async switchOn(id: string, mode: GuardMode, found: Found[], live: LiveGuard[], counts: Map<string, LiveCount>, name: string, path: string, env: CliEnv): Promise<number> {
     const f = found.find((x) => x.rule.id === id)
     if (f === undefined) {
-      env.err(`No guard called ${id} fits what the logs show. Run guards <case> for the list.`)
+      env.err(`No guard called ${id} fits what the logs show. Run guards ${name} for the list.`)
       return 1
     }
-    const proof = await new ProofBook(env.files, env.pipelineDir, name, env.now).status(f.rule)
+    const book = new ProofBook(env.files, env.pipelineDir, name, env.now)
+    const proof = await book.status(f.rule)
+    if (mode === 'on' && await book.damaged()) {
+      env.err(`The record of tests of ${name} is damaged, so it is not known whether ${id} failed one. Put it back from a copy. --watch ${id} is still possible.`)
+      return 1
+    }
     if (mode === 'on' && proof === 'rejected') {
       env.err(`${id} was tested, and the test did not show that it helps, so it stays off. --watch ${id} is still possible.`)
       return 1
