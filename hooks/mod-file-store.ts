@@ -59,7 +59,7 @@ export class ModFileStore implements FileStore {
     try {
       return String(await this.fs.read(path))
     } catch {
-      if ((await this.size(path)) > 0) throw new Error(`${path} is there but cannot be read, so nothing was written to it`)
+      if ((await this.onDisk(path)) > 0) throw new Error(`${path} is there but cannot be read, so nothing was written to it`)
       return ''
     }
   }
@@ -110,6 +110,11 @@ export class ModFileStore implements FileStore {
   async size(path: string): Promise<number> {
     const held = this.texts.get(path)
     if (held !== undefined) return EventLine.bytes(held)
+    // lines that wait for the file to be readable will be in it too
+    return (await this.onDisk(path)) + EventLine.bytes(this.unread.get(path) ?? '')
+  }
+
+  private async onDisk(path: string): Promise<number> {
     try {
       return (await this.fs.stat(path)).size
     } catch {

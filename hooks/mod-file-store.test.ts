@@ -110,6 +110,7 @@ test('a log that is there but cannot be read is never written over, and its line
   const store = new ModFileStore({ ...fs, read: async (p, o) => { if (refused) throw new Error('over 4 MiB'); return fs.read(p, o) } })
   await store.append('/l/a.jsonl', 'one\n')
   await store.append('/l/a.jsonl', 'two\n')
+  expect(await store.size('/l/a.jsonl')).toBe('old\none\ntwo\n'.length)
   await store.append('/l/b.jsonl', 'other\n')
   await expect(store.flush()).rejects.toThrow('cannot be read')
   expect(files).toEqual({ '/l/a.jsonl': 'old\n', '/l/b.jsonl': 'other\n' })
