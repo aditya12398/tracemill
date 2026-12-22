@@ -132,3 +132,43 @@ describe('fallback and edge cases', () => {
     expect(ProblemClassifier.classify(s)).toEqual(ProblemClassifier.classify(s))
   })
 })
+
+describe('names are not requests', () => {
+  test('a word inside a folder, file or package name says nothing about the task', () => {
+    for (const request of ['look at my-pipeline-app', 'see src/test/x', 'open release.md', 'what is @acme/config', 'check test_data']) {
+      expect(classify({ request }).problem_class, request).toBe('general')
+    }
+    expect(classify({ request: 'run the test.' }).problem_class).toBe('test')
+    expect(classify({ request: '(fix) it' }).problem_class).toBe('bugfix')
+  })
+})
+
+describe('what the task did', () => {
+  const tools = (...t: string[]) => t
+
+  test('a third or more of the calls in a design tool, and no code edited: design', () => {
+    const t = tools('mcp__penpot__execute_code', 'mcp__penpot__export_shape', 'mcp__claude_ai_Figma__get_screenshot', 'Read', 'Bash')
+    expect(classify({ tools: t })).toEqual({ problem_class: 'design', reason: 'design: 3 of 5 steps used a design tool' })
+    expect(classify({ tools: t, edited: ['src/a.ts'] }).problem_class).toBe('general')
+    expect(classify({ tools: tools('mcp__penpot__execute_code', 'Read') }).problem_class).toBe('general')
+  })
+
+  test('mostly reading and searching, nothing changed: research', () => {
+    expect(classify({ tools: tools('Read', 'Grep', 'WebSearch', 'mcp__context7__query-docs', 'Bash'), commands: ['python3'] }))
+      .toEqual({ problem_class: 'research', reason: 'research: 4 of 5 steps only looked, and nothing was changed' })
+    expect(classify({ tools: tools('Bash', 'Bash', 'Bash'), commands: ['cat', 'grep', 'git log'] }).problem_class).toBe('research')
+  })
+
+  test('not research: a commit, an edit, a test run, or mostly other steps', () => {
+    const look = tools('Read', 'Read', 'Read', 'Bash')
+    expect(classify({ tools: look, commands: ['git commit'] }).problem_class).toBe('general')
+    expect(classify({ tools: look, edited: ['a.ts'] }).problem_class).toBe('general')
+    expect(classify({ tools: look, ranTests: true, edited: ['a.ts'] }).problem_class).toBe('general')
+    expect(classify({ tools: tools('Read', 'mcp__x__do', 'mcp__x__do', 'mcp__x__do') }).problem_class).toBe('general')
+    expect(classify({ tools: tools('Read', 'Read') }).problem_class).toBe('general')
+  })
+
+  test('the request still wins', () => {
+    expect(classify({ request: 'fix it', tools: tools('Read', 'Read', 'Read') }).problem_class).toBe('bugfix')
+  })
+})

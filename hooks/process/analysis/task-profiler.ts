@@ -121,6 +121,7 @@ export class TaskProfiler {
       edited: calls.filter((_, i) => groups[i] === 'Edit code' || groups[i] === 'Edit test').flatMap((e) => e.file_paths),
       commands: calls.filter((e) => e.raw_tool === 'Bash' && e.command_head !== '').map((e) => `${e.command_head} ${e.command_sub}`.trim()),
       ranTests: groups.includes('Run tests'),
+      tools: calls.map((e) => e.raw_tool),
     })
   }
 }

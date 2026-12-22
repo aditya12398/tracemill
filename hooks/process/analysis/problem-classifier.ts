@@ -1,5 +1,5 @@
-export type ProblemClass = 'bugfix' | 'feature' | 'refactor' | 'test' | 'docs' | 'ops' | 'general'
-export const PROBLEM_CLASSES: ProblemClass[] = ['bugfix', 'feature', 'refactor', 'test', 'docs', 'ops', 'general']
+export type ProblemClass = 'bugfix' | 'feature' | 'refactor' | 'test' | 'docs' | 'ops' | 'design' | 'research' | 'general'
+export const PROBLEM_CLASSES: ProblemClass[] = ['bugfix', 'feature', 'refactor', 'test', 'docs', 'ops', 'design', 'research', 'general']
 
 /** Facts about one task, already gathered by the caller. */
 export interface TaskSignals {
@@ -8,6 +8,8 @@ export interface TaskSignals {
   edited: string[]       // paths the task edited or wrote (may repeat)
   commands: string[]     // "head sub" or "head", one per shell call
   ranTests: boolean
+  /** the tool of every call, in order */
+  tools?: string[]
 }
 
 export interface Classified { problem_class: ProblemClass; reason: string }
@@ -21,6 +23,11 @@ const REQUEST_WORDS: [ProblemClass, string[]][] = [
   ['ops', ['deploy', 'release', 'publish', 'install', 'config', 'pipeline', 'push', 'version']],
   ['feature', ['add', 'implement', 'build', 'create', 'support']],
 ]
+
+const MIN_STEPS = 3
+const DESIGN_TOOL = /^mcp__.*(?:penpot|figma|sketch|canva).*__/i
+const LOOK_TOOL = /^(?:Read|Grep|Glob|LS|WebSearch|WebFetch|ToolSearch|mcp__.*(?:context7|docs|search).*)$/i
+const LOOK_COMMANDS = new Set(['cat', 'grep', 'rg', 'ls', 'head', 'tail', 'find', 'wc', 'tree', 'stat', 'which', 'pwd', 'cd', 'diff', 'git log', 'git status', 'git diff', 'git show', 'git branch', 'gh view', 'npm view'])
 
 const OPS_HEADS = new Set(['wrangler', 'vercel', 'netlify', 'fly', 'kubectl', 'terraform', 'docker'])
 const OPS_SUBS = new Set(['deploy', 'publish', 'push'])
@@ -72,6 +79,8 @@ export class ProblemClassifier {
     if (fromFiles) return fromFiles
     const fromCommands = ProblemClassifier.fromCommands(s)
     if (fromCommands) return fromCommands
+    const fromSteps = ProblemClassifier.fromSteps(s)
+    if (fromSteps) return fromSteps
     return { problem_class: 'general', reason: 'general: no rule matched' }
   }
 
@@ -79,7 +88,7 @@ export class ProblemClassifier {
     if (s.request === '') return null
     for (const [cls, words] of REQUEST_WORDS) {
       for (const word of words) {
-        const pattern = new RegExp(`\\b${word.split(' ').join('\\s+')}\\b`, 'i')
+        const pattern = new RegExp(`(?<![\\w@./-])${word.split(' ').join('\\s+')}(?![\\w/-]|\\.\\w)`, 'i')
         if (pattern.test(s.request)) {
           const said = s.inherited ? 'earlier request said' : 'prompt said'
           return { problem_class: cls, reason: `${cls}: ${said} "${word}"` }
@@ -87,6 +96,18 @@ export class ProblemClassifier {
       }
     }
     return null
+  }
+
+  /** what the steps were, for a task whose words and files said nothing */
+  private static fromSteps(s: TaskSignals): Classified | null {
+    const tools = s.tools ?? []
+    if (tools.length < MIN_STEPS || s.edited.length > 0) return null
+    const design = tools.filter((t) => DESIGN_TOOL.test(t)).length
+    if (design * 3 >= tools.length) return { problem_class: 'design', reason: `design: ${design} of ${tools.length} steps used a design tool` }
+    if (s.ranTests || s.commands.some((c) => c === 'git commit')) return null
+    const looked = tools.filter((t) => LOOK_TOOL.test(t)).length + s.commands.filter((c) => LOOK_COMMANDS.has(c) || LOOK_COMMANDS.has(c.split(' ')[0]!)).length
+    if (looked * 2 <= tools.length) return null
+    return { problem_class: 'research', reason: `research: ${looked} of ${tools.length} steps only looked, and nothing was changed` }
   }
 
   private static fromFiles(edited: string[]): Classified | null {

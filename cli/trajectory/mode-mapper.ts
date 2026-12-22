@@ -6,6 +6,8 @@ export class ModeMapper {
     switch (type) {
       case 'bugfix': return 'Fix bugs'
       case 'ops': return 'Set up and ops'
+      case 'design':
+      case 'research': return 'Research'
       case 'general': return editCount > 0 ? 'Build features' : 'Research'
       default: return 'Build features'
     }

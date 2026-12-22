@@ -4,6 +4,7 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 
 ## Unreleased
 
+- **More tasks have a type.** Two new kinds: design (work in a design tool) and research (mostly looking, nothing changed). A word inside a folder or file name no longer decides the type.
 - **Quiet commits count.** `git commit -q` prints nothing, and Tracemill only looked for git's printed line, so it missed nearly every commit made that way. It now records them. It leaves out commits that git refused or that may never have run.
 - `recover commits` finds the commits older versions missed, from the transcripts on your disk. It shows them first, leaves out commits from work that was never logged, and backs up your logs before it adds any with `--apply`.
 
