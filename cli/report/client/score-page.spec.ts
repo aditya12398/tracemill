@@ -472,3 +472,57 @@ test('efficiency that counts is not described as left out', () => {
   expect(root.textContent).toContain('Efficiency: tokens and time per task against your usual.')
   expect(root.textContent).not.toContain('not counted in the score')
 })
+
+test('where "your usual" appears, one line says what it is, on a part of Score and on Overview', () => {
+  const means = 'Your usual is the middle of your per-session scores in this project.'
+  const base = makeReportFixture()
+  const sessions = { s1: base.score!, s2: base.score!, s3: base.score! }
+  expect(partPanel('focus', makeReportFixture({ scoresByScope: { session: sessions, week: {} } })).textContent).toContain(means)
+  expect(renderAt('#overview').textContent).toContain(means)
+})
+
+test('the scoring mode dropdown changes the number at once, to the score for that kind of work', () => {
+  const root = renderAt('#score?more=method')
+  const shown = (): string => cls(root, 'tm-wf-number')[0]!.textContent
+  expect(shown()).toBe('72')
+  const select = all(root, (n) => n.attributes['data-control'] === 'scoring-mode')[0]!
+  select.value = 'research'
+  select.dispatch('change')
+  expect(shown()).toBe('70')
+})
+
+describe('ScorePage autonomy: prompts and denials are told apart', () => {
+  test('a denial by a rule is named and said not to count, since you were not asked', () => {
+    const line = SCORE_V093_WORDS.autonomyPulls(3, 0, 1, 1)
+    expect(line).toContain('3 corrections, 0 permission prompts and 1 question.')
+    expect(line).toContain('The 1 permission denial on Evidence was a rule refusing a call, not a prompt you answered, so it is not counted here.')
+  })
+
+  test('without denials the sentence says nothing about them', () => {
+    expect(SCORE_V093_WORDS.autonomyPulls(3, 0, 1, 0)).not.toContain('denial')
+    expect(SCORE_V093_WORDS.autonomyPulls(3, 0, 1)).not.toContain('denial')
+  })
+
+  test('the autonomy panel gives the counts sentence', () => {
+    const base = makeReportFixture()
+    const axes = base.score!.axes.map((a) => a.axis === 'autonomy' ? { ...a, score: 32, weight: 10, dropped: null, n: 11 } : a)
+    const text = partPanel('autonomy', makeReportFixture({ score: { ...base.score!, axes } })).textContent
+    expect(text).toMatch(/\d+ corrections?, \d+ permission prompts? and \d+ questions?/)
+    expect(text).not.toContain('No single pattern pulls Autonomy down')
+  })
+})
+
+test('no filler: a part nothing names says so plainly, and the source line reads as a sentence', () => {
+  const text = partPanel('quality', makeReportFixture()).textContent
+  expect(text).toContain('No single pattern pulls Quality down.')
+  expect(text).not.toContain('recorded for this area')
+  expect(text).not.toMatch(/steps, counted\./)
+})
+
+test('trend values are whole numbers, and the table names its Tasks column', () => {
+  const data = lossy({ scoresByScope: { session: {}, week: weeksOf([['2026-11-30', 70.4], ['2026-12-07', 51.6], ['2026-12-14', 34.5]]) } })
+  const panel = partPanel('focus', data)
+  const values = all(panel, (n) => n.attributes.class === 'tm-score-trend-val').map((n) => n.textContent)
+  expect(values).toEqual(['70', '52', '35'])
+  expect(all(panel, (n) => n.nodeName === 'th').map((n) => n.textContent)).toEqual(['Week', 'Focus', 'Tasks'])
+})
