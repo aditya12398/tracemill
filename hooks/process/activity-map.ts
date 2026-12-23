@@ -73,6 +73,7 @@ export class ActivityMapper {
   }
 
   private static resolve(text: string, e: Input): string {
+    if (!text.includes('$')) return text
     return text.replace(/\$(tool|head|sub|server)/g, (_, key: string) => {
       if (key === 'tool') return ActivityMapper.tool(e.raw_tool)
       if (key === 'head') return e.command_head

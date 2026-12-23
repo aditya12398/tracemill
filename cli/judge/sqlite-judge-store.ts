@@ -61,6 +61,11 @@ export class SqliteJudgeStore implements JudgeStore {
     ).run(j.step_id, j.judge_id, j.rubric_version, j.verdict, j.reason, j.tokens, Date.now())
   }
 
+  /** many answers in one write: all are saved, or none */
+  putJudgments(list: Judgment[]): void {
+    this.need().transaction(() => list.forEach((j) => this.putJudgment(j)))()
+  }
+
   recordTest(judgeId: string, rubricVersion: number, right: number, of: number): void {
     const r = this.need().query('UPDATE judge SET tested_right = ?, tested_of = ? WHERE id = ? AND rubric_version = ?').run(right, of, judgeId, rubricVersion)
     if (r.changes === 0) throw new Error('rubric version mismatch')

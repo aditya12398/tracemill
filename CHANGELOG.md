@@ -6,7 +6,7 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 
 - **The demo shows a month of work:** 20 sessions on two made-up models, so Setups reaches a verdict, and an AI check that is on, with sample answers. `demo --help` no longer rebuilds the demo.
 - Settings, AI check shows the tokens it used and how many of your marks it got right. It used to say 0 and "not tested" whatever happened.
-- Reports with the AI check on are built faster: its answers are read once, not once per task. The demo with 110 tasks took 13 seconds and now takes 4.
+- Reports with the AI check on are built faster: its answers are read once, not once per task. Scoring also reads what holds for a whole project once, not once per task. The demo with 110 tasks took 13 seconds and now takes about 2.
 - "Why it happens" counts every failed run. It used to stop at 20.
 - The weekly trend on Score names fewer weeks when they sit too close to read. The table under it has them all.
 - The report is called **Tracemill Report**. The Harness tabs that are not built yet (Growth, Fixes, How it works now) say "Coming soon", point to Gaps and link to an example. The demo report opens them with the example, labelled as made up.

@@ -89,3 +89,13 @@ test('23: hostile reason stored as text', () => {
   expect(s.getJudgment('s1', 'j1', 1)?.reason).toBe("'); DROP TABLE judgment;--")
   expect(s.tokensUsed('j1', 1)).toBe(10)
 })
+
+test('putJudgments saves many answers in one write; one bad answer saves none', () => {
+  store = new SqliteJudgeStore()
+  store.open(path)
+  store.saveJudge(J)
+  store.putJudgments([G, { ...G, step_id: 's2', tokens: 5 }])
+  expect(store.tokensUsed('j1', 1)).toBe(15)
+  expect(() => store!.putJudgments([{ ...G, step_id: 's3' }, { ...G, step_id: 's4', verdict: 'maybe' as never }])).toThrow()
+  expect(store.getJudgment('s3', 'j1', 1)).toBeNull()
+})

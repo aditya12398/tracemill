@@ -35,6 +35,8 @@ const MODES: Record<string, TaskMode> = {
 export class SqliteMeasureSource implements MeasureSource {
   private readonly db: Database
   private pooled: TaskFacts[] | null = null
+  private middle: MeasureContext | null = null
+  private byProject: Map<string, ProjectRow> | null = null
 
   constructor(dbPath: string) {
     this.db = new Database(dbPath, { readonly: true })
@@ -62,10 +64,21 @@ export class SqliteMeasureSource implements MeasureSource {
 
   context(): MeasureContext {
     const all = this.finishedTasks()
-    return {
+    this.middle ??= {
       medianTokensPerTask: SqliteMeasureSource.median(all.map((t) => t.tokens)),
       medianMsPerTask: SqliteMeasureSource.median(all.map((t) => t.durationMs)),
     }
+    return this.middle
+  }
+
+  /** per project, over the whole project (not only the scope): commits and test results recorded. It reads every step, so once per source */
+  private recorded(): Map<string, ProjectRow> {
+    this.byProject ??= new Map((this.db.query(
+      `SELECT s.project AS project, MAX(p.event_type = 'commit') AS commits,
+        MAX(p.event_type = 'commit' OR p.tests_passed + p.tests_failed > 0 OR (${TestStep.SQL} AND p.outcome <> 'unknown')) AS results
+       FROM step p JOIN session s ON s.id = p.session_id GROUP BY s.project`,
+    ).all() as ProjectRow[]).map((r) => [r.project, r]))
+    return this.byProject
   }
 
   private static median(values: number[]): number | null {
@@ -104,13 +117,7 @@ export class SqliteMeasureSource implements MeasureSource {
        FROM step WHERE ${inScope} GROUP BY session_id, task_id`,
     ).all(...params) as AggRow[]) agg.set(key(r.session_id, r.task_id), r)
 
-    // per project, over the whole project (not only the scope): commits and test results recorded
-    const recorded = new Map<string, ProjectRow>()
-    for (const r of this.db.query(
-      `SELECT s.project AS project, MAX(p.event_type = 'commit') AS commits,
-        MAX(p.event_type = 'commit' OR p.tests_passed + p.tests_failed > 0 OR (${TestStep.SQL} AND p.outcome <> 'unknown')) AS results
-       FROM step p JOIN session s ON s.id = p.session_id GROUP BY s.project`,
-    ).all() as ProjectRow[]) recorded.set(r.project, r)
+    const recorded = this.recorded()
 
     const tests = new Map<string, TestRow>()
     for (const r of this.db.query(

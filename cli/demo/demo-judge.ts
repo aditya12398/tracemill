@@ -24,10 +24,7 @@ export class DemoJudge {
     store.open(dbPath)
     try {
       store.saveJudge({ id: DemoJudge.ID, kind: 'claude', name: DemoJudge.NAME, licence: '', runs_where: 'your Claude', rubric_version: JudgeRubric.VERSION })
-      jobs.forEach((job, i) => {
-        const a = answers[i]!
-        store.putJudgment({ step_id: job.step.id, judge_id: DemoJudge.ID, rubric_version: JudgeRubric.VERSION, verdict: a.verdict, reason: a.reason, tokens: a.tokens })
-      })
+      store.putJudgments(jobs.map((job, i) => ({ step_id: job.step.id, judge_id: DemoJudge.ID, rubric_version: JudgeRubric.VERSION, ...answers[i]! })))
       store.recordTest(DemoJudge.ID, JudgeRubric.VERSION, 29, 30)
     } finally {
       store.close()

@@ -158,3 +158,18 @@ test('resultsRecorded and commitsRecorded are per project, over the whole projec
   expect(sc.every((t) => t.resultsRecorded === false && t.commitsRecorded === false)).toBe(true)
   s.close()
 })
+
+test('scoring task by task stays fast: what holds for a whole project is read once, not once per task', () => {
+  m.db.transaction(() => {
+    for (let t = 0; t < 300; t++) {
+      m.task({ session: `s${t % 30}`, task: `T-${t}` })
+      for (let i = 0; i < 40; i++) m.step({ id: `x${t}-${i}`, session: `s${t % 30}`, task: `T-${t}`, ts: t * 100 + i })
+    }
+  })()
+  const s = new SqliteMeasureSource(m.path)
+  const ids = s.finishedTasks().map((t) => t.taskId)
+  const t0 = performance.now()
+  for (const id of ids) expect(s.tasksInScope({ kind: 'task', id }).length).toBe(1)
+  expect([ids.length, performance.now() - t0 < 1000]).toEqual([300, true])
+  s.close()
+})

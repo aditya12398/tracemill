@@ -95,7 +95,9 @@ export class FlowGraph {
         acc.tokensOut += e.tokens.output
         if (e.outcome.status === 'fail') acc.failed += 1
         if (e.intent !== '') acc.intents.push({ ts: e.ts, text: e.intent, id: e.id })
-        perTrace.set(id, [...(perTrace.get(id) ?? []), e])
+        const run = perTrace.get(id)
+        if (run) run.push(e)
+        else perTrace.set(id, [e])
         if (i === 0) return
         const prev = seq[i - 1]
         const gap = e.ts - prev.e.ts
@@ -142,7 +144,8 @@ export class FlowGraph {
   }
 
   private static pair(pairs: Map<string, Pair>, from: string, to: string): Pair {
-    const key = JSON.stringify([from, to])
+    // the length keeps two pairs apart whose joined text is the same
+    const key = `${from.length}:${from}${to}`
     const have = pairs.get(key)
     if (have) return have
     const fresh: Pair = { from, to, count: 0, total: 0 }
