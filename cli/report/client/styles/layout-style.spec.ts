@@ -51,6 +51,32 @@ test('the content column is 1600 wide at 1920 and 1360 at 1440, as board 1 shows
   expect(contentWidth(1440)).toBe(1360)
 })
 
+// Left edge of the inner column, from the bars' padding rule and from .tm-content's max-width.
+const evalAt = (expr: string, vw: number): number => {
+  const js = expr
+    .replace(/var\(--w-margin\)/g, String(margin(vw)))
+    .replace(/var\(--w-page\)/g, token('--w-page').replace('px', ''))
+    .replace(/100%/g, String(vw))
+    .replace(/max\(/g, 'Math.max(')
+    .replace(/calc\(/g, '(')
+    .replace(/px/g, '')
+  return Function(`return (${js})`)() as number
+}
+
+test('the top bars centre their contents on the same column as the page', () => {
+  const BARS = 'max(var(--w-margin), calc((100% - var(--w-page)) / 2))'
+  for (const sel of ['.tm-top-brand', '.tm-tabs', '.tm-sections']) {
+    expect(rule(REPORT_STYLE, sel)).toContain(BARS)
+  }
+  const contentMax = rule(REPORT_STYLE, '.tm-content').match(/max-width: ([^;]+);/)![1]
+  for (const vw of [1280, 1440, 1920]) {
+    const contentInnerLeft = (vw - Math.min(vw, evalAt(contentMax, vw))) / 2 + margin(vw)
+    expect(evalAt(BARS, vw)).toBe(contentInnerLeft)
+  }
+  expect(evalAt(BARS, 1920)).toBe(160)
+  expect(evalAt(BARS, 1440)).toBe(40)
+})
+
 test('no UI style rule sets a font size below 13px', () => {
   const sizes = [...UI_STYLE.matchAll(/font(?:-size)?:[^;}]*?(\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1]))
   expect(sizes.length).toBeGreaterThan(0)
