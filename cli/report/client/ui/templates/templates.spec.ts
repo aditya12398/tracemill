@@ -149,9 +149,19 @@ test('every big number shows its hint on hover and focus', () => {
   expect(rule(TEMPLATES_STYLE, '.tm-hint')).toContain('150ms')
 })
 
+test('BrowsePage draws `initial` rows of a group first, then 50 more at a time', () => {
+  const h = host()
+  BrowsePage.render(asHost(h), browse({ initial: 5, groups: [{ tag: 'Big', tone: 'muted', items: many(124) }] }))
+  expect(byClass(h, 'tm-t3-item').length).toBe(5)
+  expect(byClass(h, 'tm-more-rows')[0].textContent).toBe(PAGE_WORDS.showOther(119))
+  byClass(h, 'tm-more-rows')[0].dispatch('click')
+  expect(byClass(h, 'tm-t3-item').length).toBe(55)
+})
+
 test('the node and accent tones have a dot colour', () => {
   expect(rule(TEMPLATES_STYLE, '.tm-tone-dot.node')).toContain('var(--node-outline)')
   expect(TEMPLATES_STYLE).toContain('.tm-tone-dot.accent { background: var(--accent); }')
+  expect(TEMPLATES_STYLE).toContain('.tm-tone-dot.plain { background: var(--muted); }')
 })
 
 test('numbers are regular weight', () => {

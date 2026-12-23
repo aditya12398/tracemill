@@ -1,12 +1,17 @@
 import { Conformance, type RuleResult } from '../../../hooks/process/conformance/conformance'
+import { FailureEcho } from '../../../hooks/process/failure-echo'
+import type { FailureModeSummary } from '../report-data'
+import { ChecksView } from '../../viewer/client/checks-view'
 import { Dom } from '../../viewer/client/dom'
 import { EvidenceModel, type EvidenceItem } from './evidence-model'
+import { EvidencePanels } from './evidence-panels'
+import { MistakeStory } from './mistakes/mistake-story'
 import type { PageContext } from './page-registry'
-import { ProblemsFindingsPage } from './problems-findings-page'
 import { ProblemsRulesPage } from './problems-rules-page'
 import { ReportRouter } from './report-router'
 import { SessionLabels } from './session-labels'
 import { EmptyState } from './ui/empty-state'
+import { SidePanel } from './ui/side-panel'
 import { NextLink } from './ui/next-link'
 import { BrowsePage } from './ui/templates/browse-page'
 import { CappedRows } from './ui/templates/capped-rows'
@@ -17,6 +22,8 @@ import { PROBLEMS_WORDS } from './words/problems-words'
 
 const W = EVIDENCE_V093_WORDS
 const RULE = 'rule:'
+/** rows of a group before "Show the other n", as board 4 draws it */
+const ROWS_SHOWN = 5
 
 /** One kind of problem: its findings, newest first. */
 interface Kind {
@@ -34,11 +41,11 @@ export class ProblemsEvidencePage {
     const items = EvidenceModel.items(ctx)
     const rules = Conformance.of(ctx.events, ctx.data.config)
     const next = NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'files'))
-    if (items.length === 0 && rules.every((r) => r.broken.length === 0)) {
-      host.appendChild(Dom.el('p', { class: 'tm-answer-q' }, W.question))
-      host.appendChild(EmptyState.render({ title: W.emptyTitle, body: W.emptyBody(ctx.events.length) }))
-      host.appendChild(NextLink.row(next))
-      return
+    const broken = rules.filter((r) => r.broken.length > 0).map((r) => r.name)
+    // nothing flagged says so above the page; the rules, the guards and the audit stay below it
+    if (items.length === 0) {
+      const body = broken.length > 0 ? W.emptyBodyBroken : W.emptyBody
+      host.appendChild(EmptyState.render({ title: W.emptyTitle, body: body(ctx.events.length) }))
     }
 
     const kinds = ProblemsEvidencePage.kinds(items)
@@ -57,13 +64,18 @@ export class ProblemsEvidencePage {
       })
     }
 
+    // the mistake ids come from the stories, so a link never names a story that is not there
+    const stories = new Set(MistakeStory.build(ctx.data, ctx.data.harness ?? null).map((m) => m.id))
     BrowsePage.render(host, {
+      initial: ROWS_SHOWN,
       answer: {
         question: W.question,
-        answer: kinds.length > 0 ? W.answer(items.length, kinds[0].items.length, W.inAnswer[kinds[0].label] ?? kinds[0].label.toLowerCase()) : W.answerNone(ctx.events.length),
+        answer: kinds.length > 0
+          ? W.answer(items.length, kinds[0].items.length, W.inAnswer[kinds[0].label] ?? kinds[0].label.toLowerCase())
+          : broken.length > 0 ? W.answerBroken(broken) : ChecksView.sentence(rules),
         numbers: [],
         hero: kinds.length > 0 ? ProblemsEvidencePage.bar(kinds, items.length) : undefined,
-        more: { id: 'how', title: W.howTitle, body: () => ProblemsEvidencePage.how(ctx, kinds) },
+        more: { id: 'how', title: W.howTitle, body: () => EvidencePanels.rules(ctx, items, ProblemsEvidencePage.checked(kinds), rules) },
         next: [next],
       },
       groups,
@@ -71,7 +83,7 @@ export class ProblemsEvidencePage {
       renderDetail: (id) => {
         const item = byId.get(id)
         return item
-          ? ProblemsEvidencePage.finding(ctx, item, items, sessions)
+          ? ProblemsEvidencePage.finding(ctx, item, items, sessions, stories)
           : ProblemsEvidencePage.rule(rules.find((r) => RULE + r.id === id)!)
       },
       linkFor: (id) => ReportRouter.link('problems', 'evidence', undefined, { item: id }),
@@ -93,7 +105,7 @@ export class ProblemsEvidencePage {
     if (label === 'Deviation') return 'node'
     if (label === W.groups.loops) return 'bad'
     if (label === W.groups.rework) return 'warn'
-    return label === W.groups.blocked ? 'accent' : 'muted'
+    return label === W.groups.blocked ? 'accent' : 'plain'
   }
 
   /** `?item=` picks a row; else `?tag=` picks the first of its group, so that the group opens. */
@@ -131,7 +143,8 @@ export class ProblemsEvidencePage {
     }))
   }
 
-  private static finding(ctx: PageContext, item: EvidenceItem, items: EvidenceItem[], sessions: Map<string, string>): HTMLElement {
+  private static finding(ctx: PageContext, item: EvidenceItem, items: EvidenceItem[], sessions: Map<string, string>, stories: Set<string>): HTMLElement {
+    const mode = ProblemsEvidencePage.mode(ctx, item)
     const session = sessions.get(item.sessionId) ?? W.notRecorded
     const same = items.filter((i) => i.ruleId === item.ruleId)
     const hit = new Set(same.map((i) => i.sessionId).filter(Boolean)).size
@@ -159,9 +172,17 @@ export class ProblemsEvidencePage {
       ...(checks ? [Dom.el('section', {}, Dom.el('h4', {}, W.paneRule), Dom.el('p', {}, checks))] : []),
       Dom.el('h4', {}, W.paneEvent),
       Dom.el('dl', { class: 'tm-evd-kv' }, ...rows.flatMap(([k, v]) => [Dom.el('dt', {}, k), Dom.el('dd', {}, v)])),
-      ...(item.eventId
-        ? [Dom.el('p', { class: 'tm-evd-link' }, Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'event', item.eventId) }, W.seeStep))]
-        : []))
+      Dom.el('div', { class: 'tm-evd-link' },
+        ...(item.eventId
+          ? [Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'event', item.eventId) }, W.seeStep)]
+          : []),
+        ...(mode && stories.has(mode.id)
+          ? [Dom.el('p', { class: 'tm-evd-help' }, Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('problems', 'mistakes', mode.id) }, W.openStory))]
+          : [])),
+      Dom.el('p', { class: 'tm-evd-more' }, SidePanel.trigger('finding', W.moreFinding, () => ({
+        title: W.findingTitle,
+        body: EvidencePanels.finding(ctx, item, mode?.fixOptions[0]?.summary),
+      }))))
   }
 
   private static rule(rule: RuleResult): HTMLElement {
@@ -174,12 +195,7 @@ export class ProblemsEvidencePage {
         into: list,
         count: rule.broken.length,
         selected: -1,
-        row: (i) => {
-          const b = rule.broken[i]
-          return Dom.el('p', { class: 'tm-evd-breach tm-wrap' },
-            Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'tasks', undefined, { task: b.key }) }, b.prompt || W.noPrompt),
-            Dom.el('span', { class: 'tm-muted' }, b.why))
-        },
+        row: (i) => ProblemsRulesPage.renderBreach(rule.broken[i]),
         limits: new Map(),
         key: rule.id,
       })
@@ -197,20 +213,21 @@ export class ProblemsEvidencePage {
       list)
   }
 
-  /** The method, the guards and what has no steps behind it: the old Rules and Findings pages' notes. */
-  private static how(ctx: PageContext, kinds: Kind[]): HTMLElement {
-    const seen = new Map(kinds.flatMap((k) => k.items).map((i) => [i.ruleId, EvidenceModel.kindLabel(i.kind)]))
-    const guards = Dom.el('div', {})
-    ProblemsRulesPage.renderGuards(guards, ctx)
-    return Dom.el('div', { class: 'tm-evd-how' },
-      Dom.el('p', {}, W.footnote),
-      Dom.el('h3', {}, W.howFindings),
-      ...[...seen].map(([ruleId, label]) => Dom.el('p', {}, Dom.el('strong', {}, `${label}. `), EvidenceModel.checks(ruleId) ?? '')),
-      Dom.el('p', { class: 'tm-muted' }, PROBLEMS_WORDS.rules.footer),
-      Dom.el('h3', {}, PROBLEMS_WORDS.rules.guardsTitle),
-      Dom.el('p', { class: 'tm-muted' }, PROBLEMS_WORDS.rules.guardsSub),
-      guards,
-      ProblemsFindingsPage.renderAudit(ctx.data.evidenceAudit))
+  /** each kind found, named as the list names it; a failed call keeps its own name */
+  private static checked(kinds: Kind[]): Map<string, string> {
+    return new Map(kinds.flatMap((k) => k.items.map((i): [string, string] => [i.ruleId, i.label === '' ? EvidenceModel.kindLabel(i.kind) : k.tag])))
+  }
+
+  /**
+   * The mistake whose story this finding belongs to. A failed call goes by its step first
+   * (a tool error may be counted as a syntax error), else by its kind.
+   */
+  private static mode(ctx: PageContext, item: EvidenceItem): FailureModeSummary | undefined {
+    const call = FailureEcho.callId(item.eventId)
+    const byStep = item.label === ''
+      ? ctx.data.failureModes.find((m) => (m.stepIds ?? []).some((id) => FailureEcho.callId(id) === call))
+      : undefined
+    return byStep ?? ctx.data.failureModes.find((m) => m.id === item.kind)
   }
 
   private static rowTitle(item: EvidenceItem): string {

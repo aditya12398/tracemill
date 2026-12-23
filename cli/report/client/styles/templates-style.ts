@@ -21,6 +21,7 @@ export const TEMPLATES_STYLE = `
 .tm-tone-dot { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; }
 .tm-tone-dot.bad { background: var(--bad); } .tm-tone-dot.warn { background: var(--warn); } .tm-tone-dot.good { background: var(--good); }
 .tm-tone-dot.node { background: var(--node-outline); } .tm-tone-dot.accent { background: var(--accent); }
+.tm-tone-dot.plain { background: var(--muted); }
 .tm-tone-dot.muted { margin: 0; border: 2px solid var(--muted); }
 .tm-scroll-own { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .tm-t2 { display: grid; grid-template-columns: 280px 1fr; gap: 32px; align-items: start; }

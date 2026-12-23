@@ -92,7 +92,7 @@ export class ProblemsRulesPage {
     return Dom.el('div', { class: 'tm-rule-item', 'data-rule-id': r.id }, head, breachesHost)
   }
 
-  private static renderBreach(b: Breach): HTMLElement {
+  static renderBreach(b: Breach): HTMLElement {
     const d = new Date(b.ts)
     const dateStr = `${d.getUTCDate()} ${W.months[d.getUTCMonth()]} ${d.toISOString().slice(11, 16)}`
     return Dom.el('div', { class: 'tm-pop-row tm-breach-row' },

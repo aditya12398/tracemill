@@ -3,8 +3,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { DefaultPages } from '../client/default-pages'
-import { ProblemsFindingsPage } from '../client/problems-findings-page'
-import { ReportState } from '../client/report-state'
 import { FactsView } from '../client/facts-view'
 import { ReportShell } from '../client/report-shell'
 import { FactFixture } from '../fixtures/fact-fixture'
@@ -160,13 +158,10 @@ describe('the same quantity has one number across pages', () => {
     else expect(text).not.toContain('left out here')
   })
 
-  test('Findings names its kinds as Causes does, and gives for each the same step count Causes shows', () => {
+  test('Evidence names its kinds as Causes does, and gives for each the same step count Causes shows', () => {
     const data = factFixture()
-    // the Findings page is no longer a route; its wording is still checked directly
-    g.location = { hash: '#problems/findings' }
-    const host = (g.document as FakeDocument).createElement('div')
-    ProblemsFindingsPage.render(host as unknown as HTMLElement, { data, events: data.events, route: { tab: 'problems', section: 'findings' }, state: new ReportState(), navigate: () => {}, rerender: () => {} })
-    const text = host.textContent
+    const counts = all(renderAt('#problems/evidence?more=how', data), (n) => (n.attributes.class ?? '').split(' ').includes('tm-evd-counts'))
+    const text = counts.map((n) => n.textContent).join(' ')
     for (const m of data.failureModes.filter((x) => x.id === 'rework' || x.id === 'loop')) {
       if (m.count === 0) continue
       const short = m.name.replace(/ \(.*\)$/, '')

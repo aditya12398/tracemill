@@ -19,6 +19,7 @@ export class BrowsePage {
         into: box,
         count: group.items.length,
         total: group.total,
+        initial: spec.initial,
         selected: selected ? group.items.indexOf(selected) : -1,
         row: (i) => BrowsePage.row(group.items[i], group.items[i] === selected, spec.linkFor(group.items[i].id)),
         limits: memory.limits,

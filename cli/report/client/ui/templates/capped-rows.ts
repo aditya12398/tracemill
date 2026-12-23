@@ -6,6 +6,8 @@ export interface CappedList {
   count: number
   /** how many there are in all, where the page holds back some */
   total?: number
+  /** rows drawn before any is asked for; STEP when left out */
+  initial?: number
   /** index of the selected row, -1 for none; it is drawn even past the cap */
   selected: number
   row: (index: number) => HTMLElement
@@ -14,13 +16,13 @@ export interface CappedList {
   key: string
 }
 
-/** Draws a list 50 rows at a time, with a "Show the other n" link that adds the next 50 in place. */
+/** Draws a list 50 rows at a time (the first batch may be smaller), with a "Show the other n" link that adds the next 50 in place. */
 export class CappedRows {
   private static readonly STEP = 50
 
   /** Returns the selected row, where this list holds it. */
   static fill(list: CappedList): HTMLElement | null {
-    let drawn = Math.min(list.count, list.limits.get(list.key) ?? CappedRows.STEP)
+    let drawn = Math.min(list.count, list.limits.get(list.key) ?? list.initial ?? CappedRows.STEP)
     const selected = list.selected < 0 ? null : list.row(list.selected)
     const more = Dom.el('button', { type: 'button', class: 'tm-more-rows' })
     const left = Dom.el('p', { class: 'tm-rows-left' })

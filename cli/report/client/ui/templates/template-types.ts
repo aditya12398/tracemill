@@ -28,7 +28,7 @@ export interface StoryItem {
   id: string
   title: string
   meta: string
-  tone: 'bad' | 'warn' | 'good' | 'muted' | 'node' | 'accent'
+  tone: 'bad' | 'warn' | 'good' | 'muted' | 'node' | 'accent' | 'plain'
 }
 
 export interface ListStorySpec {
@@ -53,6 +53,8 @@ export interface BrowseGroup {
 export interface BrowseSpec {
   answer: AnswerSpec
   groups: BrowseGroup[]
+  /** rows of a group drawn before "Show the other n", 50 when left out; each click then adds 50 */
+  initial?: number
   selectedId: string | null
   renderDetail: (id: string) => HTMLElement
   linkFor: (id: string) => string

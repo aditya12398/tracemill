@@ -1,4 +1,5 @@
 import type { ProcessEvent } from '../../../hooks/process/event'
+import { FailureEcho } from '../../../hooks/process/failure-echo'
 import type { Flag, FlagKind } from '../../../hooks/process/analysis/flags'
 import { FindingWords } from '../../viewer/client/finding-words'
 import { FlagsView } from '../../viewer/client/flags-view'
@@ -16,6 +17,12 @@ export interface EvidenceItem {
   reason: string
   /** the flag's own label, such as "Build -> Ship"; empty for a stopped or failed call */
   label: string
+  /** what it is, in a sentence */
+  what: string
+  /** the rule that counted it */
+  how: string
+  /** the recorded events behind it, first first */
+  eventIds: string[]
   sessionId: string
   stepIndex: number | null
   ruleId: string
@@ -44,7 +51,7 @@ export class EvidenceModel {
   static items(ctx: PageContext): EvidenceItem[] {
     const positions = FlagsView.positions(ctx.events)
     const eventById = new Map<string, ProcessEvent>(ctx.events.map((e) => [e.id, e]))
-    const friction = EvidenceModel.frictionItems(ctx.events, positions)
+    const friction = EvidenceModel.frictionItems(ctx.events, eventById, positions)
     const flags = EvidenceModel.flagItems(FlagsView.findings(ctx.events, ctx.data.config), eventById, positions)
     return [...friction, ...flags].sort((a, b) => b.time - a.time)
   }
@@ -82,21 +89,26 @@ export class EvidenceModel {
     return { id: ruleId, checks, example }
   }
 
-  private static frictionItems(events: ProcessEvent[], positions: Map<string, number>): EvidenceItem[] {
+  private static frictionItems(events: ProcessEvent[], eventById: Map<string, ProcessEvent>, positions: Map<string, number>): EvidenceItem[] {
     const items: EvidenceItem[] = []
     for (const e of events) {
       if (e.event_type !== 'friction') continue
       if (!e.friction_kind || !ALLOWED_FRICTION_SET.has(e.friction_kind)) continue
       const fk = e.friction_kind as AllowedFrictionKind
+      // the echo of a failed call may carry less than the call itself
+      const call = eventById.get(FailureEcho.callId(e.id))
       items.push({
         id: `friction:${e.id}`,
         kind: fk,
         group: W.groups.blocked,
         time: e.ts,
-        tool: e.raw_tool || 'Tool',
-        target: e.command_head || e.file_paths[0] || '—',
-        reason: e.intent || e.hook_decision?.reason || e.permission?.rule || FRICTION_DESCRIPTIONS[fk],
+        tool: e.raw_tool || call?.raw_tool || 'Tool',
+        target: e.command_head || e.file_paths[0] || call?.command_head || call?.file_paths[0] || '—',
+        reason: e.intent || e.hook_decision?.reason || e.permission?.rule || FailureEcho.reason(call?.error_kind) || FRICTION_DESCRIPTIONS[fk],
         label: '',
+        what: FRICTION_DESCRIPTIONS[fk],
+        how: FRICTION_RULES[fk],
+        eventIds: [e.id],
         sessionId: e.session_id,
         stepIndex: positions.get(e.id) ?? null,
         ruleId: fk,
@@ -119,6 +131,9 @@ export class EvidenceModel {
         target: firstEv?.command_head || firstEv?.file_paths[0] || f.label,
         reason: FindingWords.of(f),
         label: f.label,
+        what: FindingWords.of(f),
+        how: W.flagRule(FlagsView.kindLabel(f.kind).toLowerCase(), FlagsView.measure(f)),
+        eventIds: f.evidence,
         sessionId: firstEv?.session_id ?? '',
         stepIndex: firstId ? (positions.get(firstId) ?? null) : null,
         ruleId: f.kind,

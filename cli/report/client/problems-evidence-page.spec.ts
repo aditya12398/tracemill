@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { OldTabScan } from '../../evidence/old-tab-scan'
 import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
 import { Conformance } from '../../../hooks/process/conformance/conformance'
+import { ChecksView } from '../../viewer/client/checks-view'
 import { makeReportFixture } from '../fixtures/report-fixture'
 import { DefaultPages } from './default-pages'
 import { EvidenceModel } from './evidence-model'
@@ -12,6 +13,7 @@ import { ReportState } from './report-state'
 import { ReportShell } from './report-shell'
 import { ListMemory } from './ui/templates/list-memory'
 import { EVIDENCE_V093_WORDS as W } from './words/evidence-v093-words'
+import { PROBLEMS_WORDS } from './words/problems-words'
 
 const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
 let saved: [unknown, unknown, unknown, unknown]
@@ -150,6 +152,99 @@ describe('ProblemsEvidencePage', () => {
     expect(cls(root, 'tm-t3-detail').length).toBe(1)
   })
 
+  const panelText = (root: FakeNode): string => cls(root, 'tm-side-panel')[0].textContent
+  const links = (root: FakeNode, href: string): FakeNode[] => all(root, (n) => n.nodeName === 'a' && n.attributes.href === href)
+
+  /** the fixture has no mode for a repeated step: lend it one */
+  const withLoopMode = () => {
+    const [first, ...rest] = makeReportFixture().failureModes
+    return makeReportFixture({ failureModes: [{ ...first, id: 'loop', name: 'Repeated failing step' }, ...rest] })
+  }
+
+  test('a finding\'s panel keeps the old page detail: what would help, how it was computed, the events behind it', () => {
+    const data = withLoopMode()
+    const help = data.failureModes.find((m) => m.id === 'loop')!.fixOptions[0].summary
+    const root = renderAt('#problems/evidence?tag=loop&more=finding', data)
+    const text = panelText(root)
+    for (const part of [W.paneHelp, help, W.whatItIs, W.howComputed, 'Rule: detected loop from recorded process events', W.eventsBehind, W.openInTasks]) expect(text).toContain(part)
+    const loop = items(data).find((i) => i.kind === 'loop')!
+    expect(links(root, `#work/tasks?ids=${encodeURIComponent(loop.eventIds.join(','))}`).length).toBe(1)
+    expect(links(root, `#work/event/${encodeURIComponent(loop.eventIds[0])}`).length).toBeGreaterThan(0)
+  })
+
+  test('a finding with a story links to it, and one without does not', () => {
+    const root = renderAt('#problems/evidence?tag=loop', withLoopMode())
+    expect(links(detail(root), '#problems/mistakes/loop').map((n) => n.textContent)).toEqual([W.openStory])
+    const none = renderAt('#problems/evidence?tag=loop', makeReportFixture({ failureModes: [] }))
+    expect(detail(none).textContent).not.toContain(W.openStory)
+  })
+
+  test('a failed call counted under another mode by its step links to that story', () => {
+    const data = makeReportFixture()
+    const call = items(data).find((i) => i.group === W.groups.blocked)!
+    const [first] = data.failureModes
+    const moded = makeReportFixture({ failureModes: [{ ...first, id: 'syntax_edit', stepIds: [call.eventId] }] })
+    const root = renderAt(`#problems/evidence?item=${encodeURIComponent(call.id)}`, moded)
+    expect(links(detail(root), '#problems/mistakes/syntax_edit').length).toBe(1)
+  })
+
+  test('the rules panel keeps the old pages\' counts and caveats', () => {
+    const data = makeReportFixture()
+    const found = items(data)
+    const blocked = found.filter((i) => i.group === W.groups.blocked).length
+    const text = panelText(renderAt('#problems/evidence?more=how', data))
+    for (const part of [
+      PROBLEMS_WORDS.findings.countLine(found.length, blocked, found.length - blocked),
+      PROBLEMS_WORDS.findings.retryNote,
+      PROBLEMS_WORDS.findings.sub,
+      PROBLEMS_WORDS.findings.kindMeanings.loop,
+      PROBLEMS_WORDS.findings.offTrackMeaning,
+      'stopped or failed call',
+      ChecksView.sentence(Conformance.of(data.events, data.config)),
+    ]) expect(text).toContain(part)
+  })
+
+  test('each task that broke a rule shows its date', () => {
+    const data = makeReportFixture()
+    const rule = Conformance.of(data.events, data.config).find((r) => r.broken.length > 0)!
+    const root = renderAt(`#problems/evidence/${rule.id}?tag=rules`, data)
+    const rows = cls(detail(root), 'tm-breach-row')
+    expect(rows.length).toBe(Math.min(50, rule.broken.length))
+    expect(rows[0].textContent).toMatch(/\d{1,2} [A-Z][a-z]{2} \d\d:\d\d/)
+  })
+
+  test('a clean project keeps the rules, the guards and the audit under the empty-state line', () => {
+    const events = makeReportFixture().events.filter((e) => e.event_type === 'user_prompt').slice(0, 1)
+    const data = makeReportFixture({ events, evidenceAudit: { shown: 1, total: 2, missing: ['Spend chart'] } })
+    expect(items(data).length).toBe(0)
+    const root = renderAt('#problems/evidence?more=how', data)
+    expect(root.textContent).toContain(W.emptyTitle)
+    expect(root.textContent).toContain(W.emptyBody(1))
+    expect(groupsOf(root).map(tagOf)).toEqual([W.rulesTag])
+    expect(cls(root, 'tm-t3-item').length).toBe(Conformance.rules(data.config).length)
+    for (const part of ['Guards', 'Spend chart']) expect(panelText(root)).toContain(part)
+  })
+
+  test('a group shows 5 rows, then the rest behind one link', () => {
+    const found = items()
+    const top = EvidenceModel.groups(found).slice(1).sort((a, b) => b.count - a.count)[0]
+    expect(top.count).toBeGreaterThan(5)
+    const root = renderAt('#problems/evidence')
+    expect(cls(groupsOf(root)[0], 'tm-t3-item').length).toBe(5)
+    expect(cls(groupsOf(root)[0], 'tm-more-rows')[0].textContent).toBe(`Show the other ${top.count - 5} ›`)
+  })
+
+  test('the old filter names friction and off_track open a group', () => {
+    expect(openTags(renderAt('#problems/evidence?tag=friction'))).toEqual([W.groups.blocked])
+    ListMemory.clear()
+    expect(openTags(renderAt('#problems/evidence?tag=off_track'))).toEqual([W.groups.offTrack])
+  })
+
+  test('the answer and the bar stay true at the edges', () => {
+    expect(W.answer(3, 1, 'blocked calls')).toBe('3 findings, no two of one kind.')
+    expect(W.barHint('Rework', 1, 1000)).toBe('Rework: 1 of 1,000 findings, under 1% of all findings.')
+  })
+
   test('at #problems/evidence the Evidence section is active and the page content is present', () => {
     const root = renderAt('#problems/evidence')
     const active = cls(root, 'tm-section-link').filter((a) => a.attributes['aria-current'] === 'page').map((a) => a.textContent)
@@ -179,6 +274,6 @@ describe('ProblemsEvidencePage', () => {
     })
     expect(host.textContent).toContain('Nothing flagged.')
     expect(host.textContent).toContain('No rule matched any of your 0 recorded steps.')
-    expect(cls(host, 'tm-t3-item').length).toBe(0)
+    expect(cls(host, 'tm-t3-item').length).toBe(Conformance.rules(data.config).length)
   })
 })

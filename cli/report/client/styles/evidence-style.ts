@@ -8,7 +8,6 @@ export const EVIDENCE_STYLE = `
 .tm-evd-seg.tm-evd-accent { background: var(--accent); }
 .tm-evd-seg:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .tm-evd-seg .tm-hint.end { left: auto; right: 0; }
-.tm-content:has(.tm-evd-bar) .tm-tone-dot.muted { background: var(--muted); border: 0; }
 .tm-evd { min-width: 0; padding-top: 6px; }
 .tm-evd-title { margin: 0 0 4px; font-size: 20px; font-weight: 700; }
 .tm-evd-sub { margin: 0 0 24px; font: var(--fs-mono) "IBM Plex Mono", ui-monospace, monospace; color: var(--muted); }
@@ -19,6 +18,8 @@ export const EVIDENCE_STYLE = `
 .tm-evd-kv dt { color: var(--muted); }
 .tm-evd-kv dd { margin: 0; overflow-wrap: anywhere; }
 .tm-evd-link { margin: 24px 0 0; padding-top: 16px; border-top: 1px solid var(--hairline); }
-.tm-evd-breach { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 0; padding: 8px 0; border-top: 1px solid var(--hairline); }
-.tm-evd-breach .tm-btn-link { text-align: left; }
+.tm-evd .tm-breach-row { flex-wrap: wrap; justify-content: flex-start; font-size: var(--fs-label); }
+.tm-evd .tm-breach-row .tm-btn-link { text-align: left; }
+.tm-evd-more { margin: 20px 0 0; }
+.tm-evd-help { margin: 8px 0 0; }
 `
