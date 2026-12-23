@@ -208,9 +208,18 @@ export class OverviewFlowStrip {
       'data-edge-kind': 'forward', 'data-from': e.from, 'data-to': e.to, 'marker-end': `url(#${ARROW_FWD})`,
     })
     svg.appendChild(el)
-    if (!Motion.reduced()) OverviewFlowStrip.flowDots(svg, `M ${x1} ${y} L ${x2} ${y}`, Math.max(1, Math.round((e.count / max) * MAX_FLOW)), 'tm-ofs-flow')
+    if (Motion.reduced()) OverviewFlowStrip.chevrons(svg, x1, x2, OverviewFlowStrip.width(e.count, max))
+    else OverviewFlowStrip.flowDots(svg, d, Math.max(1, Math.round((e.count / max) * MAX_FLOW)), 'tm-ofs-flow')
     const length = Math.abs(x2 - x1)
     return { el, length }
+  }
+
+  /** still arrowheads along a line, so its direction shows without motion: three on a thick line, one on a thin one */
+  private static chevrons(svg: SVGElement, x1: number, x2: number, width: number): void {
+    for (const at of width > 3 ? [0.25, 0.5, 0.75] : [0.6]) {
+      const x = x1 + (x2 - x1) * at
+      svg.appendChild(Dom.svg('path', { d: `M ${x - 4} ${CY - 6} L ${x + 6} ${CY} L ${x - 4} ${CY + 6} Z`, class: 'tm-ofs-chevron', 'data-role': 'chevron' }))
+    }
   }
 
   /**
@@ -311,20 +320,22 @@ export class OverviewFlowStrip {
       d: arc.d, fill: 'none', class: arc.forward ? 'tm-ofs-skip' : 'tm-ofs-arc', 'stroke-width': String(arc.forward ? MIN_W : arc.width),
       'data-edge-kind': arc.forward ? 'skip' : 'back', 'data-from': arc.edge.from, 'data-to': arc.edge.to, 'marker-end': `url(#${arc.forward ? ARROW_SKIP : ARROW_BACK})`,
     })
-    if (!arc.forward) {
-      const title = Dom.svg('title', {})
-      title.appendChild(document.createTextNode(W.backHint(arc.edge.from, arc.edge.to)))
-      el.appendChild(title)
-    }
-    svg.appendChild(el)
     if (arc.forward) {
+      svg.appendChild(el)
       return { el, length: arc.length }
     }
+    // one group, so hovering the number says what it counts, as hovering the line does
+    const group = Dom.svg('g', {})
+    const title = Dom.svg('title', {})
+    title.appendChild(document.createTextNode(W.backHint(arc.edge.from, arc.edge.to)))
+    group.appendChild(title)
+    group.appendChild(el)
     const label = Dom.svg('text', {
       x: String(arc.labelX), y: String(arc.labelY), 'text-anchor': 'middle', class: 'tm-ofs-arc-label',
     })
     label.appendChild(document.createTextNode(arc.label))
-    svg.appendChild(label)
+    group.appendChild(label)
+    svg.appendChild(group)
     // one red dot keeps going round a go-back; a forward curve gets the forward marks
     if (!Motion.reduced()) OverviewFlowStrip.flowDots(svg, arc.d, 1, 'tm-ofs-loopdot', 2.8)
     return { el, length: arc.length, label }

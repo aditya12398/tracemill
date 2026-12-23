@@ -100,7 +100,7 @@ describe('OverviewPage', () => {
     const rows = cls(list, 'tm-otp-row')
     expect(rows).toHaveLength(3)
     expect(cls(rows[0], 'tm-otp-name')[0].textContent).toBe('Repeated failing step')
-    expect(cls(rows[0], 'tm-otp-stat')[0].textContent).toBe('8m 37s lost · 47 steps')
+    expect(cls(rows[0], 'tm-otp-stat')[0].children[0]!.textContent).toBe('8m 37s lost · 47 steps')
     const buttons = all(list, (n) => n.nodeName === 'button')
     expect(buttons.map((b) => b.textContent)).toEqual(['Copy the fix', 'Copy the fix ›', 'Copy the fix ›'])
     expect(buttons[0].attributes.class).toContain('tm-btn-primary')
@@ -132,6 +132,46 @@ describe('OverviewPage', () => {
     for (const action of ['Copy as text for an AI chat', 'Download .md', 'Steps as CSV', 'Steps for process-mining tools (XES)']) {
       expect(all(panel, (n) => n.nodeName === 'button' && n.textContent === action)).toHaveLength(1)
     }
+  })
+
+  test('every figure says what it is on hover and keyboard focus', () => {
+    const root = renderDemo()
+    const hinted = cls(root, 'tm-hinted')
+    expect(hinted.map((n) => n.attributes.class!.split(' ')[0])).toEqual(['tm-otp-stat', 'tm-otp-stat', 'tm-otp-stat', 'tm-ocf-title', 'tm-ocf-sub'])
+    for (const n of hinted) {
+      const tip = cls(n, 'tm-hint')[0]!
+      expect([n.attributes.tabindex, n.attributes['aria-describedby'], tip.attributes.hidden]).toEqual(['0', tip.attributes.id, ''])
+      n.dispatch('focus')
+      expect(tip.attributes.hidden).toBeUndefined()
+      n.dispatch('blur')
+      n.dispatch('click')
+      expect(tip.attributes.hidden).toBeUndefined()
+    }
+    expect(hinted[0]!.textContent).toContain('Time of every step this mistake flagged.')
+    expect(hinted[3]!.textContent).toContain('One dot is one tool call. Red means it failed.')
+  })
+
+  test('the text to take away has the answer, what was recorded, the numbers and up to six mistakes', () => {
+    const copied: string[] = []
+    const many = ['loop', 'rework', 'wrong_file', 'syntax_edit', 'tool_error', 'hook_block', 'permission_denial'].map((id, i) => mode(id, id, 10 - i, (10 - i) * 1000, []))
+    const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator')!
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: (t: string) => { copied.push(t); return Promise.resolve() } } } })
+    try {
+      g.location = { hash: '#overview?more=method' }
+      const root = renderOverview(makeReportFixture({ events: demo.events, failureModes: many }))
+      all(root, (n) => n.nodeName === 'button' && n.textContent === 'Copy as text for an AI chat')[0]!.dispatch('click')
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', before)
+    }
+    const lines = copied[0]!.split('\n')
+    expect(lines[0]).toBe('# demo-shop')
+    expect(lines[2]).toBe('Doing fairly, 6 points above your usual. Three things to fix first.')
+    expect(lines[3]).toMatch(/^demo-shop · last 30 days · \d+ tasks in \d+ sessions · \d+% of tool calls failed · \S+ output tokens$/)
+    expect(copied[0]).toContain('- score out of 100, usual 66, early estimate: 72 (B)')
+    const mistakes = lines.slice(lines.indexOf('## Needs attention') + 1).filter((l) => l.startsWith('- '))
+    expect(mistakes).toHaveLength(6)
+    expect(mistakes[0]).toContain(`- Repeated failing step: ${many[0]!.summary} (10s lost · 10 steps). Fix: `)
+    expect(mistakes[2]).toContain('- Rule broken: read a file before editing it: ')
   })
 
   test('the page is the numbers, must fix beside every call, then the flow, with no old tab names', () => {

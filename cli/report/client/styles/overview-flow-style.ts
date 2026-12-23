@@ -1,19 +1,17 @@
 /** Styles for the Overview process strip and the live AI check column (v1). */
 export const OVERVIEW_FLOW_STYLE = `
-.tm-ofs-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
-.tm-ofs-sub { margin: 4px 0 8px; font-size: 13px; color: var(--muted); }
-.tm-ofs-question { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 .tm-ofs { margin: 0 0 8px; }
 .tm-ofs-stage { position: relative; }
 .tm-ofs-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .tm-ofs-fwd { stroke: var(--asagi); stroke-linecap: round; transition: stroke-dashoffset 0.25s ease-out, opacity 0.2s; }
 .tm-ofs-skip { stroke: var(--muted); stroke-linecap: round; opacity: 0.7; transition: stroke-dashoffset 0.25s ease-out, opacity 0.2s; }
 .tm-ofs-arc { stroke: var(--bad); stroke-linecap: round; transition: stroke-dashoffset 0.3s ease-out, opacity 0.2s; }
-.tm-ofs-arc-label { fill: var(--bad); font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; font-weight: 400; transition: opacity 0.3s; }
+.tm-ofs-arc-label { fill: var(--bad); font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: var(--fs-row); font-weight: 400; transition: opacity 0.3s; }
 .tm-ofs-flow { fill: var(--accent); opacity: 0.85; pointer-events: none; }
 .tm-ofs-arrow.fwd { fill: var(--asagi); }
 .tm-ofs-arrow.back { fill: var(--bad); }
 .tm-ofs-arrow.skip { fill: var(--muted); }
+.tm-ofs-chevron { fill: var(--accent); pointer-events: none; }
 .tm-ofs-loopdot { fill: var(--bad); pointer-events: none; }
 .tm-ofs-node { cursor: pointer; outline: none; transition: opacity 0.2s; }
 .tm-ofs-hit { fill: transparent; }
@@ -71,7 +69,11 @@ export const OVERVIEW_FLOW_STYLE = `
 .tm-otp-row .tm-btn-primary, .tm-otp-row .tm-btn-link { min-width: 132px; min-height: 38px; font-size: var(--fs-body); font-weight: 600; text-align: center; }
 .tm-ocf { min-width: 0; padding-top: 16px; }
 .tm-ocf-head, .tm-ov-flow-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; }
-.tm-ocf-title { cursor: help; }
+.tm-hinted { position: relative; cursor: help; }
+.tm-hinted:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tm-hinted .tm-hint { font: 400 var(--fs-label)/1.4 'IBM Plex Sans', system-ui, sans-serif; }
+.tm-ocf-sub .tm-hint { left: auto; right: 0; }
+.tm-otp-stat { align-self: flex-start; }
 .tm-ocf-sub, .tm-ov-flow-note { margin: 0; font-size: var(--fs-label); color: var(--muted); }
 .tm-ocf-grid { display: grid; grid-template-columns: repeat(45, minmax(0, 1fr)); margin: 16px 0 10px; }
 .tm-ocf-dot { display: block; width: 72%; aspect-ratio: 1; margin: 14% 0; border-radius: 50%; cursor: pointer; transition: opacity 0.25s, transform 0.15s; }

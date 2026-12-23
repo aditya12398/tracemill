@@ -1,6 +1,7 @@
 import { Dom } from '../../viewer/client/dom'
 import { HeaderMenus } from './header-menus'
 import type { MustFixRow } from './overview-model'
+import { HintTip } from './ui/hint-tip'
 import { OVERVIEW_V1_WORDS as V1 } from './words/overview-v1-words'
 import { OverviewWords } from './words/overview-words'
 
@@ -20,7 +21,7 @@ export class OverviewTopProblems {
       Dom.el('span', { class: 'tm-otp-rank' }, String(i + 1)),
       Dom.el('div', { class: 'tm-otp-body' },
         Dom.el('a', { class: 'tm-otp-name', href: row.href }, row.title),
-        Dom.el('span', { class: 'tm-otp-stat' }, row.meta)),
+        HintTip.attach(Dom.el('span', { class: 'tm-otp-stat tm-hinted' }, row.meta), row.id.startsWith('rule:') ? V1.mustFix.ruleHint : V1.mustFix.lostHint)),
       OverviewTopProblems.action(row, i === 0)))))
     return root
   }

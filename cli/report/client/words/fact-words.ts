@@ -26,10 +26,6 @@ export class FactWords {
     return parts.join(' · ')
   }
 
-  static loopBiggest(loop: string): string {
-    return `The agent's biggest loop is ${loop}, at {time.loopShare} ${FactWords.STEP_TIME}.`
-  }
-
   static loopShare(): string {
     return `{time.loopShare} ${FactWords.STEP_TIME}.`
   }

@@ -34,7 +34,7 @@ describe('OverviewTopProblems', () => {
     const root = OverviewTopProblems.render([row('a'), row('b'), row('c')]) as unknown as FakeNode
     expect(cls(root, 'tm-otp-rank').map((n) => n.textContent)).toEqual(['1', '2', '3'])
     expect(cls(root, 'tm-otp-name').map((n) => n.attributes.href)).toEqual(['#problems/causes/a', '#problems/causes/b', '#problems/causes/c'])
-    expect(cls(root, 'tm-otp-stat')[0]!.textContent).toBe('33s lost · 3 steps')
+    expect(cls(root, 'tm-otp-stat')[0]!.children[0]!.textContent).toBe('33s lost · 3 steps')
   })
 
   test('copying puts that row\'s fix on the clipboard and says so', () => {

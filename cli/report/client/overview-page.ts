@@ -1,4 +1,5 @@
 import { EventExport } from '../../../hooks/process/analysis/event-export'
+import { FactTemplate } from '../facts/fact-template'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
 import { FactText } from './fact-text'
@@ -19,6 +20,9 @@ import { OVERVIEW_V1_WORDS as V1 } from './words/overview-v1-words'
 import { OverviewWords } from './words/overview-words'
 import { SCORE_V093_WORDS } from './words/score-v093-words'
 import { WorkFlowModel, type WorkFlowData } from './work-flow-model'
+
+/** the text taken away lists more than the page's three */
+const EXPORTED = 6
 
 /** Overview: how the agent is doing, four numbers, what to fix beside every call, and what it does. */
 export class OverviewPage {
@@ -46,14 +50,23 @@ export class OverviewPage {
     host.appendChild(page)
   }
 
-  private static spec(ctx: PageContext, flow: WorkFlowData, rows: MustFixRow[], notRead: boolean): AnswerSpec {
+  /** how it is doing against usual, and how many things to fix */
+  private static answer(ctx: PageContext, rows: MustFixRow[], notRead: boolean): string {
     const composite = ctx.data.score?.composite ?? null
     const usual = ctx.data.usualScore === null ? null : Math.round(ctx.data.usualScore)
     const lead = composite === null ? (notRead ? OverviewWords.NOT_READ : OverviewWords.NO_SCORE) : V1.answer(Math.round(composite), usual)
+    return notRead && rows.length === 0 ? lead : `${lead} ${V1.toFix(rows.length)}`
+  }
+
+  private static usual(ctx: PageContext): number | null {
+    return ctx.data.usualScore === null ? null : Math.round(ctx.data.usualScore)
+  }
+
+  private static spec(ctx: PageContext, flow: WorkFlowData, rows: MustFixRow[], notRead: boolean): AnswerSpec {
     return {
       question: V1.question,
-      answer: notRead && rows.length === 0 ? lead : `${lead} ${V1.toFix(rows.length)}`,
-      numbers: OverviewPage.numbers(ctx, usual),
+      answer: OverviewPage.answer(ctx, rows, notRead),
+      numbers: OverviewPage.numbers(ctx, OverviewPage.usual(ctx)),
       more: { id: 'method', title: V1.howTitle, body: () => OverviewPage.how(ctx, flow, rows) },
     }
   }
@@ -129,17 +142,22 @@ export class OverviewPage {
       button(OverviewWords.DOWNLOAD_XES, () => HeaderMenus.download(`${name}.xes`, 'application/xml', EventExport.xes(ctx.events, ctx.data.config, false, []))))
   }
 
-  /** the page as plain text, with the same figures it shows */
+  /** the page as plain text to paste elsewhere: its answer, what was recorded, its numbers and a longer list of mistakes */
   private static markdown(ctx: PageContext, rows: MustFixRow[]): string {
-    const usual = ctx.data.usualScore === null ? null : Math.round(ctx.data.usualScore)
+    const facts = FactsView.of(ctx)
+    const meta = [ctx.data.caseName, ctx.data.periodLabel, FactTemplate.plain(FactWords.overviewMeta(facts), facts)].filter(Boolean).join(' · ')
+    const mistakes = OverviewModel.mistakes(ctx.data, ctx.events, EXPORTED)
     return `${[
       `# ${ctx.data.caseName || 'Tracemill Report'}`,
       '',
-      '## Key numbers',
-      ...OverviewPage.numbers(ctx, usual).map((n) => `- ${n.label}: ${n.missing ? 'not measured' : `${n.value}${n.grade ? ` (${n.grade})` : ''}`}`),
+      OverviewPage.answer(ctx, rows, Boolean(ctx.data.health?.dbUnreadable)),
+      meta,
       '',
-      '## Must fix',
-      ...(rows.length ? rows.map((r) => `- ${r.title}: ${r.meta}${r.copy === null ? '' : `. Fix: ${r.copy}`}`) : ['None.']),
+      '## Key numbers',
+      ...OverviewPage.numbers(ctx, OverviewPage.usual(ctx)).map((n) => `- ${n.label}: ${n.missing ? 'not measured' : `${n.value}${n.grade ? ` (${n.grade})` : ''}`}`),
+      '',
+      '## Needs attention',
+      ...(mistakes.length ? mistakes.map((r) => `- ${r.title}: ${r.detail} (${r.meta})${r.copy === null ? '' : `. Fix: ${r.copy}`}`) : ['None.']),
     ].join('\n')}\n`
   }
 }

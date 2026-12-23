@@ -33,7 +33,13 @@ export const OVERVIEW_V1_WORDS = {
     copy: 'Copy the fix',
     copied: 'Copied',
     see: 'See the fix ›',
-    lost: (duration: string | null): string => (duration === null ? 'time lost not measured' : `${duration} lost`),
+    /** newest: the steps kept, when some flagged ones are not among them */
+    lost(duration: string | null, newest: number | null): string {
+      const text = duration === null ? 'time lost not measured' : `${duration} lost`
+      return newest === null ? text : `${text} in the newest ${newest.toLocaleString('en-US')} steps`
+    },
+    lostHint: 'Time of every step this mistake flagged.',
+    ruleHint: 'Tasks where this rule was broken, of the tasks it applies to.',
     steps: (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'step' : 'steps'}`,
     rule: (name: string): string => `Rule broken: ${name.charAt(0).toLowerCase()}${name.slice(1)}`,
     ruleTasks: (broken: number, applies: number): string => `${broken} of ${applies} tasks`,

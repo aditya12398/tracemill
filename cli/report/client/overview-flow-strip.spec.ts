@@ -225,7 +225,23 @@ describe('OverviewFlowStrip', () => {
 
   test('the red go-back says on hover what it counts', () => {
     const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
-    const titles = all(root, (n) => n.nodeName === 'title').map((n) => n.textContent)
-    expect(titles).toContain('How often the agent went back from fixing to testing.')
+    // on the number itself, not only on the line: one group holds both and the title
+    for (const label of all(root, (n) => n.attributes.class === 'tm-ofs-arc-label')) {
+      const group = all(root, (n) => n.children.includes(label))[0]!
+      expect(group.nodeName).toBe('g')
+      expect(group.children.map((c) => c.nodeName)).toEqual(['title', 'path', 'text'])
+    }
+    const titled = all(root, (n) => n.nodeName === 'g' && n.children.some((c) => c.nodeName === 'title' && c.textContent === 'How often the agent went back from fixing to testing.'))
+    expect(titled).toHaveLength(1)
+  })
+
+  test('without motion, chevrons on each forward line say which way it goes', () => {
+    const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
+    const lines = all(root, (n) => n.attributes['data-edge-kind'] === 'forward')
+    const marks = all(root, (n) => n.attributes['data-role'] === 'chevron')
+    expect(marks).toHaveLength(lines.reduce((n, l) => n + (Number(l.attributes['stroke-width']) > 3 ? 3 : 1), 0))
+    g.matchMedia = () => ({ matches: false })
+    // moving marks say it instead
+    expect(all(OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode, (n) => n.attributes['data-role'] === 'chevron')).toHaveLength(0)
   })
 })

@@ -2,6 +2,7 @@ import type { ProcessEvent } from '../../../hooks/process/event'
 import { Dom } from '../../viewer/client/dom'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
+import { HintTip } from './ui/hint-tip'
 import { Motion } from './ui/motion'
 import { ToolCalls } from '../facts/tool-calls'
 import { OVERVIEW_V1_WORDS as V1 } from './words/overview-v1-words'
@@ -63,8 +64,8 @@ export class OverviewCallField {
     const root = Dom.el('section', { class: 'tm-ocf', 'data-block-id': 'overview.calls', 'data-evidence-meaning': V1.calls.meaning })
     if (m.total === 0) return root
     root.appendChild(Dom.el('div', { class: 'tm-ocf-head' },
-      Dom.el('h3', { class: 'tm-ocf-title tm-h2', title: V1.calls.hint }, V1.calls.title),
-      Dom.el('p', { class: 'tm-ocf-sub' }, V1.calls.sub(m.calls.length, m.total, m.failed, m.none))))
+      HintTip.attach(Dom.el('h3', { class: 'tm-ocf-title tm-h2 tm-hinted' }, V1.calls.title), V1.calls.hint),
+      HintTip.attach(Dom.el('p', { class: 'tm-ocf-sub tm-hinted' }, V1.calls.sub(m.calls.length, m.total, m.failed, m.none)), V1.calls.hint)))
 
     const grid = Dom.el('div', { class: 'tm-ocf-grid', role: 'img', 'aria-label': V1.calls.aria(m.passed, m.failed, m.none) })
     const animate = !Motion.reduced()
