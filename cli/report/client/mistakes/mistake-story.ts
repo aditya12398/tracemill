@@ -1,0 +1,173 @@
+import { ENOUGH_TASKS, RuleEffect, type AppliedRule } from '../../../../hooks/process/analysis/rule-effect'
+import { TaskTags } from '../../../../hooks/process/analysis/task-tags'
+import type { ProcessEvent } from '../../../../hooks/process/event'
+import { FailureEcho } from '../../../../hooks/process/failure-echo'
+import { FlagsView } from '../../../viewer/client/flags-view'
+import { Format } from '../../../viewer/client/format'
+import type { FixOption } from '../../../fixes/fix-option'
+import type { FailureModeSummary, ReportData } from '../../report-data'
+import { CliCommand } from '../cli-command'
+import type { HarnessData, HarnessFix, HarnessGap } from '../harness/harness-data'
+import { MISTAKE_WORDS as W } from '../words/mistake-words'
+import { CauseGapJoin, type Entry } from './cause-gap-join'
+
+export type StageName = 'seen' | 'why' | 'fix' | 'tested' | 'kept'
+export interface Stage { name: StageName; state: 'done' | 'not-yet' | 'not-measured'; when?: string; note: string }
+export interface Mistake {
+  id: string
+  title: string
+  /** null: not measured */
+  lostMs: number | null
+  tokens: number | null
+  tasksHit: number
+  /** null: a gap alone does not record its sessions */
+  sessions: number | null
+  stages: Stage[]
+  fixCommand: string | null
+  source: 'recorded' | 'sample'
+}
+
+/** One story per repeated mistake, from seen to kept, told only from what the report holds. */
+export class MistakeStory {
+  /** most lost time first, then most tasks hit; a sample harness tells sample mistakes only, never mixed with real ones */
+  static build(data: ReportData, harness: HarnessData | null): Mistake[] {
+    if (harness?.source === 'sample') return CauseGapJoin.of([], harness.gaps, []).map((e) => MistakeStory.sample(e.gap!, harness))
+    const byId = new Map(data.events.map((e) => [e.id, e]))
+    return CauseGapJoin.of(data.failureModes, harness?.gaps ?? [], data.events)
+      .map((entry) => MistakeStory.recorded(entry, data, harness, byId))
+  }
+
+  private static recorded({ cause, gap }: Entry, data: ReportData, harness: HarnessData | null, byId: Map<string, ProcessEvent>): Mistake {
+    const steps = (cause?.stepIds ?? []).map(FailureEcho.callId)
+    const events = [...new Set(steps)].map((id) => byId.get(id)).filter((e) => e !== undefined)
+    // the report may keep only part of a long log, so a joined gap can know of more tasks
+    const tasksHit = Math.max(new Set(events.map(TaskTags.key)).size, gap?.tasksHit ?? 0)
+    // a recorded fix is this mistake's only when it was built from these steps: the harness part alone is too broad a match
+    const fix = MistakeStory.best((harness?.fixes ?? []).filter((f) => f.evidence.some((id) => steps.includes(FailureEcho.callId(id)))))
+    const option = cause?.fixOptions[0]
+    return {
+      id: cause?.id ?? gap!.id,
+      title: cause?.name ?? gap!.failure,
+      lostMs: cause?.lostMs || null,
+      tokens: (cause === null ? gap!.tokensSpent : cause.tokens) || null,
+      tasksHit,
+      sessions: cause?.sessions ?? null,
+      stages: [
+        cause === null ? MistakeStory.seenGap(gap!) : MistakeStory.seenCause(cause, events, tasksHit),
+        MistakeStory.why(cause?.why.join(' ') || gap?.advice),
+        MistakeStory.offer(cause === null, option, gap?.advice),
+        MistakeStory.tested(cause?.id, data),
+        MistakeStory.kept(fix, harness),
+      ],
+      fixCommand: option === undefined ? null : MistakeStory.command(option),
+      source: 'recorded',
+    }
+  }
+
+  private static sample(gap: HarnessGap, harness: HarnessData): Mistake {
+    // sample fixes name the harness part they fill, not a gap
+    const fix = MistakeStory.best(harness.fixes.filter((f) => f.gap === gap.part))
+    const understood = fix?.story.find((s) => s.stage === 'understood')?.note
+    return {
+      id: gap.id,
+      title: gap.failure,
+      lostMs: null,
+      tokens: gap.tokensSpent || null,
+      tasksHit: gap.tasksHit,
+      sessions: null,
+      stages: [
+        MistakeStory.seenGap(gap),
+        MistakeStory.why(understood ?? gap.advice),
+        fix === undefined
+          ? MistakeStory.offer(true, undefined, gap.advice)
+          : MistakeStory.stage('fix', 'done', W.built(fix.title), MistakeStory.round(fix, harness)),
+        MistakeStory.unseen(fix, harness),
+        MistakeStory.kept(fix, harness),
+      ],
+      fixCommand: null,
+      source: 'sample',
+    }
+  }
+
+  private static stage(name: StageName, state: Stage['state'], note: string, when?: string): Stage {
+    return { name, state, note, ...(when === undefined ? {} : { when }) }
+  }
+
+  private static seenCause(cause: FailureModeSummary, events: ProcessEvent[], tasksHit: number): Stage {
+    if (events.length === 0) return MistakeStory.stage('seen', 'done', W.flaggedUndated(cause.count))
+    const times = events.map((e) => e.ts).sort((a, b) => a - b)
+    const first = Format.dayTime(times[0]!)
+    return MistakeStory.stage('seen', 'done', W.flagged(tasksHit, first, Format.dayTime(times.at(-1)!)), first)
+  }
+
+  private static seenGap(gap: HarnessGap): Stage {
+    return MistakeStory.stage('seen', 'done', W.seenTimes(gap.occurrences, gap.tasksHit))
+  }
+
+  private static why(text: string | undefined): Stage {
+    return text ? MistakeStory.stage('why', 'done', text) : MistakeStory.stage('why', 'not-yet', W.whyUnknown)
+  }
+
+  /** `alone`: a gap with no cause, whose advice is then the only fix there is */
+  private static offer(alone: boolean, option: FixOption | undefined, advice: string | undefined): Stage {
+    if (option !== undefined) {
+      return option.planned
+        ? MistakeStory.stage('fix', 'not-yet', W.planned(option.title))
+        : MistakeStory.stage('fix', 'done', W.offered(option.title))
+    }
+    return alone && advice ? MistakeStory.stage('fix', 'done', W.couldHelp(advice)) : MistakeStory.stage('fix', 'not-yet', W.noFix)
+  }
+
+  /** a hook comes with its install command; for the rest the command records the choice */
+  private static command(option: FixOption): string | null {
+    if (option.planned) return null
+    return option.kind === 'hook' && option.copy_text ? CliCommand.inText(option.copy_text) : CliCommand.of(`fix accept ${option.id}`)
+  }
+
+  /** the newest applied rule aimed at this mistake that can be judged; else the newest one aimed at it */
+  private static tested(causeId: string | undefined, data: ReportData): Stage {
+    const rules = (data.applied ?? [])
+      .filter((r) => (r.kinds as string[]).includes(causeId ?? ''))
+      .sort((a: AppliedRule, b: AppliedRule) => b.ts - a.ts)
+    if (rules.length === 0) return MistakeStory.stage('tested', 'not-yet', W.notTested)
+    const flags = FlagsView.findings(data.events, data.config)
+    const effects = rules.map((r) => RuleEffect.of(r, flags, data.events))
+    const { rule, before, after, verdict } = effects.find((e) => e.verdict !== 'few') ?? effects[0]!
+    const when = Format.dayTime(rule.ts)
+    if (verdict === 'few') return MistakeStory.stage('tested', 'not-measured', W.fewTasks(before.tasks, after.tasks, ENOUGH_TASKS), when)
+    if (verdict === 'unmeasured') return MistakeStory.stage('tested', 'not-measured', W.uncountable, when)
+    const note = W.rates(W.verdict[verdict], RuleEffect.rate(before), before.tasks, RuleEffect.rate(after), after.tasks)
+    return MistakeStory.stage('tested', 'done', note, when)
+  }
+
+  private static unseen(fix: HarnessFix | undefined, harness: HarnessData): Stage {
+    if (fix === undefined) return MistakeStory.stage('tested', 'not-yet', W.notTested)
+    const range = fix.observed.unseen
+    const when = MistakeStory.round(fix, harness)
+    if (range === null) return MistakeStory.stage('tested', 'not-measured', W.unseenMissing, when)
+    const pct = (share: number): number => Math.round(share * 100)
+    return MistakeStory.stage('tested', 'done', W.unseen(pct(range.mean), pct(range.lo), pct(range.hi), range.tasks, range.runs), when)
+  }
+
+  private static isKept(fix: HarnessFix): boolean {
+    return fix.status === 'proven' || fix.status === 'enforced'
+  }
+
+  /** a kept fix speaks for the mistake before one that was dropped */
+  private static best(fixes: HarnessFix[]): HarnessFix | undefined {
+    return fixes.find(MistakeStory.isKept) ?? fixes[0]
+  }
+
+  private static kept(fix: HarnessFix | undefined, harness: HarnessData | null): Stage {
+    if (fix === undefined) return MistakeStory.stage('kept', 'not-yet', W.notKept)
+    if (MistakeStory.isKept(fix)) return MistakeStory.stage('kept', 'done', W.kept(fix.title), MistakeStory.round(fix, harness))
+    const say = fix.status === 'removed' ? W.removed : fix.status === 'rejected' ? W.rejected : W.onTrial
+    return MistakeStory.stage('kept', 'not-yet', say(fix.title))
+  }
+
+  /** the date of the round that added the fix; undefined when not recorded */
+  private static round(fix: HarnessFix, harness: HarnessData | null): string | undefined {
+    const round = harness?.rounds.find((r) => r.round === fix.addedRound)
+    return round === undefined ? undefined : Format.dayTime(round.at)
+  }
+}
