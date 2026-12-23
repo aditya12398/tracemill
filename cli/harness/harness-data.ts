@@ -58,6 +58,8 @@ export interface HarnessGap {
   runs: string[]
   /** what could help, in the words of the gaps command; absent on older data */
   advice?: string
+  /** the mistake's `kind|step signature|error kind`, the key a cause joins on; absent on older data */
+  signature?: string
 }
 
 /** what the report knows about the harness; null always means "not measured" */

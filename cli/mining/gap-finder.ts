@@ -31,6 +31,7 @@ export class GapFinder {
       // a step always costs tokens, so 0 means the log did not say
       tokensSpent: m.tokensSpent === 0 ? null : m.tokensSpent,
       runs: m.tasks,
+      signature: m.signature,
       }
     })
   }

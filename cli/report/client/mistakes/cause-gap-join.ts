@@ -1,0 +1,64 @@
+import type { ProcessEvent } from '../../../../hooks/process/event'
+import { StepSignature } from '../../../mining/step-signature'
+import type { FailureModeSummary } from '../../report-data'
+import type { HarnessGap } from '../harness/harness-data'
+
+interface Entry { cause: FailureModeSummary | null; gap: HarnessGap | null }
+interface Pair { cause: FailureModeSummary; gap: HarnessGap; steps: number }
+
+/** one entry per mistake: a cause and a gap are the same mistake when a step of the cause has the gap's step signature */
+export class CauseGapJoin {
+  /** most lost time first, then most tasks hit; each cause and each gap appears once */
+  static of(causes: FailureModeSummary[], gaps: HarnessGap[], events: ProcessEvent[]): Entry[] {
+    const byId = new Map(events.map((e) => [e.id, e]))
+    const joined = new Map<FailureModeSummary, HarnessGap>()
+    const taken = new Set<HarnessGap>()
+    for (const p of CauseGapJoin.pairs(causes, gaps, byId)) {
+      if (joined.has(p.cause) || taken.has(p.gap)) continue
+      joined.set(p.cause, p.gap)
+      taken.add(p.gap)
+    }
+    const entries: Entry[] = [
+      ...causes.map((cause): Entry => ({ cause, gap: joined.get(cause) ?? null })),
+      ...gaps.filter((gap) => !taken.has(gap)).map((gap): Entry => ({ cause: null, gap })),
+    ]
+    return entries
+      .map((entry) => ({ entry, tasks: CauseGapJoin.tasks(entry, byId) }))
+      // a gap alone has no measured time: -1 puts it after a measured 0
+      .sort((a, b) => (b.entry.cause?.lostMs ?? -1) - (a.entry.cause?.lostMs ?? -1) || b.tasks - a.tasks)
+      .map((x) => x.entry)
+  }
+
+  /** every cause and gap that share steps, the strongest first */
+  private static pairs(causes: FailureModeSummary[], gaps: HarnessGap[], byId: Map<string, ProcessEvent>): Pair[] {
+    const bySignature = new Map<string, HarnessGap[]>()
+    for (const gap of gaps) {
+      const signature = CauseGapJoin.step(gap)
+      if (signature === '') continue
+      const list = bySignature.get(signature)
+      if (list) list.push(gap)
+      else bySignature.set(signature, [gap])
+    }
+    const out: Pair[] = []
+    for (const cause of causes) {
+      const steps = new Map<HarnessGap, number>()
+      for (const id of cause.stepIds ?? []) {
+        const e = byId.get(id)
+        if (e === undefined) continue
+        for (const gap of bySignature.get(StepSignature.of(e)) ?? []) steps.set(gap, (steps.get(gap) ?? 0) + 1)
+      }
+      for (const [gap, n] of steps) out.push({ cause, gap, steps: n })
+    }
+    return out.sort((a, b) => b.steps - a.steps || a.cause.id.localeCompare(b.cause.id) || a.gap.id.localeCompare(b.gap.id))
+  }
+
+  /** the step part of `kind|tool|head|sub|ext[|errorKind]`; '' on older data */
+  private static step(gap: HarnessGap): string {
+    return gap.signature?.split('|').slice(1, 5).join('|') ?? ''
+  }
+
+  private static tasks({ cause, gap }: Entry, byId: Map<string, ProcessEvent>): number {
+    if (gap !== null) return gap.tasksHit
+    return new Set((cause?.stepIds ?? []).flatMap((id) => byId.get(id)?.task_id ?? [])).size
+  }
+}

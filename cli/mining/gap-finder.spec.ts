@@ -71,3 +71,8 @@ test('gap: carries what could help, in the same words as the gaps command', () =
   const [gap] = GapFinder.find([mistake('failed', 'failed|Bash|pytest||', 'pytest failed')])
   expect(gap.advice).toBe('a quicker check right after each edit: the one failing pytest test alone, before the full run')
 })
+
+test('gap-finder puts the signature on each gap', () => {
+  const [gap] = GapFinder.find([mistake('failed', 'failed|Bash|bun|test||tests_failed')])
+  expect(gap.signature).toBe('failed|Bash|bun|test||tests_failed')
+})
