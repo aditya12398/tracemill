@@ -90,7 +90,7 @@ describe('event fields', () => {
 
 describe('ordinary text stays', () => {
   test('names that only look like a secret', () => {
-    for (const text of ['CACHE_KEY=user-list', 'MAX_TOKEN=4096', 'ssh --no-password host', 'PRIMARY_KEY=user_id', 'SORT_KEY=createdAt', 'token: "Unexpected token"']) expect(Redactor.text(text)).toBe(text)
+    for (const text of ['CACHE_KEY=user-list', 'MAX_TOKEN=4096', 'ssh --no-password host', 'PRIMARY_KEY=user_id', 'SORT_KEY=createdAt', 'PUBLIC_KEY: string', 'STORAGE_KEY: "theme"', 'error in API_KEY: missing from .env', 'token: "Unexpected token"']) expect(Redactor.text(text)).toBe(text)
   })
 
   test('a secret that is a plain word, a number or starts like a folder goes too', () => {
@@ -100,6 +100,14 @@ describe('ordinary text stays', () => {
       'DB_PASS: Zq8xK2', '"STRIPE_KEY": "abcd1234"', '--a-b-c-d-e-f-g-h-password hunter', `--${'x'.repeat(40)}-password hunter`, `${'s'.repeat(40)}://me:hunter@host`, `https://${'u'.repeat(300)}:hunter@host`, 'redis://:hunter@host', 'reset my-password hunter', 'x-api_key = $hunter', '--no-pass=hunter', 'no-password hunter',
     ]
     for (const text of texts) expect([text, Redactor.text(text).includes('[redacted]')]).toEqual([text, true])
+  })
+
+  test('the name of the next secret is not taken for a value', () => {
+    const texts = [
+      "SECRET_KEY:\n  secret: 'hunter two'", 'DB_PASSWORD:\n  password: "hunter two"', 'APP_KEY: api_key: "hunter two"', '{API_KEY:process.env.K,password:"hunter two"}',
+      '{APP_KEY:1,secret:"hunter two"}', '"MY_API_KEY": token="hunter two"', 'vault kv put secret/app-secret password="hunter two"',
+    ]
+    for (const text of texts) expect([text, /hunter|two/.test(Redactor.text(text))]).toEqual([text, false])
   })
 
   test('a password is never taken for an ordinary word', () => {

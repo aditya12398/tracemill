@@ -72,10 +72,7 @@ export class Backfill {
     const kept = new Map<string, ProcessEvent[]>()
     for (const [id, now] of bySession) {
       if (now.length === 0) continue
-      const old = Backfill.onlyBefore(earlier.get(id) ?? [], now)
-      kept.set(id, old)
-      const ids = new Set(old.map((e) => e.id))
-      bySession.set(id, now.filter((e) => !ids.has(e.id)))
+      kept.set(id, Backfill.onlyBefore(earlier.get(id) ?? [], now, until))
     }
     const ranges = this.ranges(new Map([...bySession].map(([id, now]) => [id, [...now, ...(kept.get(id) ?? [])]])))
     // moves and quiet commits that an import kept from before holds already
@@ -126,7 +123,10 @@ export class Backfill {
     for (const r of ranges) {
       const batch = bySession.get(r.id) ?? []
       const done = enricher.completeAll(batch).map((e) => (gitIds.has(e.id) || e.event_type === 'stage_move' ? { ...e, approximate: true } : e))
-      const all = [...done, ...(kept.get(r.id) ?? [])].sort((a, b) => a.ts - b.ts)
+      const before = kept.get(r.id) ?? []
+      const ids = new Set(before.map((e) => e.id))
+      // left out only now: the steps after a call take their task from it
+      const all = [...done.filter((e) => !ids.has(e.id)), ...before].sort((a, b) => a.ts - b.ts)
       // swapped in whole: what is kept from before stands nowhere else
       await files.write(join(dir, `${r.id}${BACKFILL_SUFFIX}`), all.map((e) => `${EventLine.serialize(e, o.config.intentMax)}\n`).join(''))
       events += all.length
@@ -157,11 +157,11 @@ export class Backfill {
    * A call whose result was cut off keeps the result it had. When nothing is missing, a mark that no longer
    * follows from a call (its error, commit or retry) is left out, as the reading of today is the better one.
    */
-  private static onlyBefore(earlier: ProcessEvent[], now: ReadEvent[]): ProcessEvent[] {
+  private static onlyBefore(earlier: ProcessEvent[], now: ReadEvent[], until: number): ProcessEvent[] {
     const read = new Map(now.map((e) => [e.id, e.outcome.status !== 'unknown']))
     const lost = (e: ProcessEvent): boolean => !e.approximate && (read.has(e.id) ? !read.get(e.id)! && e.outcome.status !== 'unknown' : true)
     const missing = earlier.filter(lost)
-    const mark = (e: ProcessEvent): boolean => !read.has(e.id) && read.get(e.id.slice(0, e.id.lastIndexOf(':'))) === true
+    const mark = (e: ProcessEvent): boolean => e.ts <= until && !read.has(e.id) && read.get(e.id.slice(0, e.id.lastIndexOf(':'))) === true
     return missing.every(mark) ? [] : missing
   }
 
