@@ -8,6 +8,7 @@ import { HealthBanners } from './health-banners'
 import type { PageContext, PageRegistry } from './page-registry'
 import { ReportRouter } from './report-router'
 import { ReportState, type ReportPeriod } from './report-state'
+import { SidePanel } from './ui/side-panel'
 import { HEALTH_BANNER_WORDS } from './words/first-run-words'
 
 const DEMO_DISMISSED_KEY = 'tm-demo-dismissed'
@@ -55,8 +56,10 @@ export class ReportShell {
   private static readonly states = new WeakMap<object, ReportState>()
 
   static render(root: HTMLElement, data: ReportData, registry?: PageRegistry): void {
-    const hash = typeof location === 'undefined' ? '' : location.hash
-    const route = ReportRouter.parse(hash)
+    const fullHash = typeof location === 'undefined' ? '' : location.hash
+    const route = ReportRouter.parse(fullHash)
+    // the side panel's `more=` is not another page: history and the back link ignore it
+    const hash = SidePanel.baseHash(fullHash)
     const state = ReportShell.states.get(root) ?? new ReportState()
     ReportShell.states.set(root, state)
     state.clearListeners()
@@ -93,6 +96,7 @@ export class ReportShell {
       root.setAttribute('class', 'tm-app tm-stage-app')
       const stageHost = Dom.el('main', { class: 'tm-stage-host' })
       root.appendChild(stageHost)
+      SidePanel.attach(null)
       const stageCtx: PageContext = { data, events: data.events, route, state, navigate, rerender }
       registry.get('harness', 'stage')?.(stageHost, stageCtx)
       return
@@ -191,6 +195,10 @@ export class ReportShell {
     const content = Dom.el('main', { class: 'tm-content' })
     root.appendChild(content)
 
+    const panelHost = Dom.el('div', { class: 'tm-panel-host' })
+    root.appendChild(panelHost)
+    SidePanel.attach(panelHost)
+
     const hideShellBack = route.tab === 'score' && (route.section === 'benchmarks' || route.section === 'method')
     if (route.tab !== 'overview' && !hideShellBack && data.events.length > 0) {
       const stackTop = state.historyStack[state.historyStack.length - 1]
@@ -241,12 +249,17 @@ export class ReportShell {
 
     if (typeof window !== 'undefined') {
       window.onkeydown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape' && state.openMenu !== null) {
+        if (e.key === 'Escape' && SidePanel.isOpen()) SidePanel.close()
+        else if (e.key === 'Escape' && state.openMenu !== null) {
           state.set({ openMenu: null })
           rerender()
         }
       }
-      window.onhashchange = () => ReportShell.render(root, data, registry)
+      window.onhashchange = () => {
+        // only the panel changed: leave the page as it is
+        if (SidePanel.baseHash(location.hash || '#overview') === state.lastHash) SidePanel.sync(ReportRouter.parse(location.hash).query?.more)
+        else ReportShell.render(root, data, registry)
+      }
     }
 
     content.addEventListener('click', () => {
@@ -268,6 +281,7 @@ export class ReportShell {
     const renderer = registry?.get(route.tab, route.section)
     if (renderer) renderer(pageHost, ctx)
     else pageHost.appendChild(Dom.el('p', { class: 'tm-placeholder' }, `${route.tab} · ${route.section}`))
+    SidePanel.sync(route.query?.more)
 
     if (sameRoute && prevScrollY > 0 && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       window.scrollTo(0, prevScrollY)
