@@ -19,8 +19,8 @@ export const RUNS_STYLE = `
 .tm-cmp-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
 .tm-cmp-ends > :first-child { text-align: right; }
 .tm-cmp-group { grid-column: span 3; margin: 0; padding: 8px 0 2px; font-size: var(--fs-row); font-weight: 700; }
-.tm-cmp-row { width: 100%; min-height: 40px; padding: 0 0 0 10px; margin-left: -10px; border: 0; border-left: 3px solid transparent; background: none; color: var(--ink); font: var(--fs-body) "IBM Plex Sans", system-ui, sans-serif; text-align: left; cursor: pointer; }
-.tm-cmp-group-line { margin-left: -10px; padding-left: 10px; border-left: 3px solid transparent; }
+.tm-cmp-row { width: calc(100% + 10px); box-sizing: border-box; min-height: 40px; padding: 0 0 0 7px; margin: 0 0 0 -10px; border: 0; border-left: 3px solid transparent; background: none; color: var(--ink); font: var(--fs-body) "IBM Plex Sans", system-ui, sans-serif; text-align: left; cursor: pointer; }
+.tm-cmp-group-line { margin-left: -10px; padding-left: 7px; border-left: 3px solid transparent; }
 .tm-cmp-row:hover { background: var(--track); }
 .tm-cmp-row:focus-visible, .tm-cmp-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tm-cmp-row.selected { border-left-color: var(--accent); }
