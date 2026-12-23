@@ -99,3 +99,16 @@ test('no number class sets weight 600 or more', () => {
     }
   }
 })
+
+// The header's height from its own rules: brand row, tab row, the nav bar's line, and the section row.
+test('--hdr-h is the real header height, with and without the section row', () => {
+  const px = (css: string, re: RegExp): number => Number(css.match(re)![1])
+  const line = px(REPORT_STYLE, /\.tm-app \{[^}]*font: 400 14px\/([\d.]+)/)
+  const tab = rule(REPORT_STYLE, '.tm-tab')
+  const brand = px(rule(REPORT_STYLE, '.tm-top-brand'), /min-height: (\d+)px/)
+  const tabs = 2 * px(tab, /padding: (\d+)px 0/) + px(tab, /font-size: (\d+)px/) * line
+  const bare = brand + tabs + px(rule(REPORT_STYLE, '.tm-nav-bar'), /border-bottom: (\d+)px/)
+  const sections = px(rule(REPORT_STYLE, '.tm-sections'), /min-height: (\d+)px/)
+  expect(parseFloat(LAYOUT_STYLE.match(/:root \{[^}]*--hdr-h: ([\d.]+)px/)![1])).toBeCloseTo(bare, 1)
+  expect(parseFloat(LAYOUT_STYLE.match(/\.tm-app:has\(\.tm-sections\) \{ --hdr-h: ([\d.]+)px/)![1])).toBeCloseTo(bare + sections, 1)
+})

@@ -1,6 +1,7 @@
 import { LAYOUT_STYLE } from './styles/layout-style'
 import { UI_STYLE } from './styles/ui-style'
 import { SIDE_PANEL_STYLE } from './styles/side-panel-style'
+import { TEMPLATES_STYLE } from './styles/templates-style'
 import { HARNESS_ALL_STYLE } from './styles/harness-all-style'
 import { CAUSES_STYLE } from './styles/causes-style'
 import { SCORE_STYLE } from './styles/score-style'
@@ -375,6 +376,6 @@ const BASE_STYLE = `
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
-${SIDE_PANEL_STYLE}`
+${SIDE_PANEL_STYLE}${TEMPLATES_STYLE}`
 
 export const REPORT_STYLE = [LAYOUT_STYLE, BASE_STYLE, UI_STYLE, CAUSES_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_FLOW_STYLE, HARNESS_ALL_STYLE].join('\n')

@@ -1,0 +1,62 @@
+/** What a page hands to one of the four templates. */
+export type Scope = 'project' | 'harness'
+
+export interface BigNumber {
+  value: string
+  label: string
+  /** one line on how the number is made, shown on hover, focus and tap */
+  hint: string
+  tone?: 'good' | 'bad' | 'warn'
+  /** reads "not measured" in place of the value, never 0 */
+  missing?: boolean
+}
+
+export interface AnswerSpec {
+  question: string
+  answer: string
+  numbers: BigNumber[]
+  hero?: HTMLElement
+  more?: { id: string; title: string; body: () => HTMLElement }
+  next?: HTMLElement[]
+}
+
+export interface StoryItem {
+  id: string
+  title: string
+  meta: string
+  tone: 'bad' | 'warn' | 'good' | 'muted'
+}
+
+export interface ListStorySpec {
+  scope: Scope
+  answer: AnswerSpec
+  items: StoryItem[]
+  selectedId: string | null
+  renderDetail: (id: string, scope: Scope) => HTMLElement
+  linkFor: (id: string) => string
+}
+
+export interface BrowseGroup {
+  tag: string
+  tone: StoryItem['tone']
+  items: StoryItem[]
+}
+
+export interface BrowseSpec {
+  answer: AnswerSpec
+  groups: BrowseGroup[]
+  selectedId: string | null
+  renderDetail: (id: string) => HTMLElement
+  linkFor: (id: string) => string
+}
+
+export interface CompareSide {
+  name: string
+  numbers: BigNumber[]
+}
+
+export interface CompareSpec {
+  answer: AnswerSpec
+  sides: CompareSide[]
+  rows: HTMLElement[]
+}

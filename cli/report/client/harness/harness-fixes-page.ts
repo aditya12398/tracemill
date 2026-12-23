@@ -39,9 +39,9 @@ export class HarnessFixesPage {
     const gain = HarnessFixesPage.gain(data, fix)
 
     host.appendChild(AnswerHeader.render({ question: W.question, headline: HarnessFixesPage.headline(fix, gain), sub: HarnessFixesPage.sub(fix) }))
-    host.appendChild(Dom.el('div', { class: 'tm-fixes' },
+    host.appendChild(Dom.el('div', { class: 'tm-t2' },
       HarnessFixesPage.rail(fixes, fix, ctx),
-      Dom.el('div', { class: 'tm-fixes-detail' },
+      Dom.el('div', { class: 'tm-t2-cols' },
         Dom.el('section', { class: 'tm-fixes-col' }, Dom.el('h3', { class: 'tm-fixes-h' }, W.storyTitle), FixStory.render(fix)),
         HarnessFixesPage.codeColumn(fix),
         HarnessFixesPage.measuredColumn(fix, gain))))
@@ -102,7 +102,7 @@ export class HarnessFixesPage {
           Dom.el('span', { class: 'tm-fixes-item-title' }, f.title),
           Dom.el('span', { class: 'tm-fixes-item-meta' }, W.railMeta(f.level, f.addedRound))))
     })
-    return Dom.el('nav', { class: 'tm-fixes-rail', 'aria-label': W.railLabel }, ...items)
+    return Dom.el('nav', { class: 'tm-t2-rail', 'aria-label': W.railLabel }, ...items)
   }
 
   private static tone(line: string): TerminalTone {
