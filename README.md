@@ -11,7 +11,7 @@
 <a href="https://ytann.github.io/tracemill/demo/"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/overview-dark.gif">
 <img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/overview-light.gif"
-alt="The Tracemill overview of a made-up project: a score of 68, the three things to fix first, the steps the agent takes with a red loop between running tests and fixing, and one dot for every tool call" width="100%">
+alt="The Tracemill overview of a made-up project: a score of 88, the three things to fix first, and the steps the agent takes with a red loop between running tests and fixing" width="100%">
 </picture></a>
 </p>
 
