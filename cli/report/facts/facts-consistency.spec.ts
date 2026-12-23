@@ -19,9 +19,9 @@ const g = globalThis as { document?: unknown; location?: unknown; localStorage?:
 let saved: [unknown, unknown, unknown, unknown]
 
 const ROUTES = [
-  '#overview', '#score/score', '#score/benchmarks', '#score/method', '#work/flow', '#work/tasks', '#work/paths', '#work/helpers',
+  '#overview', '#score/score', '#score/benchmarks', '#score/method', '#work/flow', '#work/tasks', '#work/paths', '#work/helpers', '#work/cost',
   '#problems/causes', '#problems/evidence', '#problems/evidence?tag=rules', '#problems/files',
-  '#compare/setups', '#compare/runs', '#compare/cost',
+  '#compare/setups', '#compare/runs',
   '#harness/growth', '#overview?more=method', '#settings/judge', '#settings/thresholds', '#settings/privacy', '#settings/access',
 ]
 
@@ -29,7 +29,6 @@ const ROUTES = [
 const EXPECTED: Record<string, FactId[]> = {
   '#overview?more=method': ['tasks.all', 'sessions.all', 'calls.failedPct', 'tokens.output', 'time.loopShare', 'findings.total'],
   '#work/flow': ['time.loopShare', 'time.testsShare', 'tests.failed', 'tests.runs', 'tests.failedPct'],
-  '#compare/cost': ['time.thinkingShare', 'time.waitingShare'],
   '#score/score': ['tasks.scored'],
   '#work/paths': ['tasks.committed', 'tasks.all'],
 }

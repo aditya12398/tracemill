@@ -17,7 +17,6 @@ const MODULES: Record<string, { forbidden: RegExp[]; uses: RegExp }> = {
   'overview-flow-strip.ts': { forbidden: [/band\.sharePct/], uses: /FactWords\.loopShare\(\)/ },
   'work-flow-model.ts': { forbidden: [/loopBand\.sharePct\)/, /testsStep\.failed \/ testsStep\.count/], uses: /FactWords\./ },
   'work-flow-page.ts': { forbidden: [/loopBand\.sharePct/], uses: /FactsView\.of\(/ },
-  'compare-cost-page.ts': { forbidden: [/totals\.thinking, totals\.total/, /totals\.waiting, totals\.total/, /startBack/], uses: /FactsView\.of\(/ },
   'score-page.ts': { forbidden: [], uses: /FactWords\.scoreBasedOn\(/ },
   'work-paths-page.ts': { forbidden: [/summary\.committed/], uses: /FactWords\.pathsHeadline\(/ },
 }

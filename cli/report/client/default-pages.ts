@@ -1,6 +1,6 @@
 import type { ReportTab } from '../report-data'
-import { CompareCostPage } from './compare-cost-page'
 import { CompareRunsPage } from './compare-runs-page'
+import { CostPage } from './cost/cost-page'
 import { CompareSetupsPage } from './compare-setups-page'
 import { FirstRunPage } from './first-run-page'
 import { HarnessFixesPage } from './harness/harness-fixes-page'
@@ -55,6 +55,7 @@ export class DefaultPages implements PageRegistry {
       .register('work', 'paths', WorkPathsPage.render)
       .register('work', 'helpers', WorkHelpersPage.render)
       .register('work', 'agent', (host, ctx) => WorkHelpersPage.render(host, ctx, ctx.route.id))
+      .register('work', 'cost', CostPage.render)
       .register('problems', 'mistakes', MistakesPage.render)
       .register('problems', 'growth', HarnessGrowthPage.render)
       .register('problems', 'process', HarnessProcessPage.render)
@@ -64,7 +65,6 @@ export class DefaultPages implements PageRegistry {
       .register('problems', 'files', (host, ctx) => ProblemsFilesPage.render(host, ctx, ctx.route.id))
       .register('compare', 'setups', CompareSetupsPage.render)
       .register('compare', 'runs', CompareRunsPage.render)
-      .register('compare', 'cost', CompareCostPage.render)
       .register('harness', 'growth', HarnessGrowthPage.render)
       .register('harness', 'gaps', HarnessGapsPage.render)
       .register('harness', 'fixes', HarnessFixesPage.render)

@@ -13,7 +13,7 @@ const DEFAULT_SECTION: Record<ReportTab, string> = {
 const VALID_SECTIONS: Record<ReportTab, Set<string>> = {
   overview: new Set(['main']),
   score: new Set(['score', 'benchmarks', 'method']),
-  work: new Set(['flow', 'tasks', 'paths', 'helpers', 'event', 'step', 'agent']),
+  work: new Set(['flow', 'tasks', 'paths', 'helpers', 'cost', 'event', 'step', 'agent']),
   problems: new Set(['mistakes', 'growth', 'process', 'stage', 'causes', 'evidence', 'findings', 'files', 'rules']),
   compare: new Set(['setups', 'runs', 'cost']),
   harness: new Set(['growth', 'gaps', 'fixes', 'process', 'stage']),

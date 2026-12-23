@@ -31,6 +31,7 @@ const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>>
     { id: 'tasks', label: 'Tasks' },
     { id: 'paths', label: 'Paths' },
     { id: 'helpers', label: 'Helpers' },
+    { id: 'cost', label: 'Cost' },
   ],
   problems: [
     { id: 'mistakes', label: 'Mistakes' },
@@ -41,7 +42,6 @@ const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>>
   ],
   compare: [
     { id: 'runs', label: 'Before and after' },
-    { id: 'cost', label: 'Cost' },
   ],
   harness: [
     { id: 'gaps', label: 'Gaps' },

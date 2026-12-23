@@ -89,9 +89,9 @@ describe('ReportShell', () => {
 
   test('renders exact sections for Score, Work, Problems, Compare, and Settings routes', () => {
     expect(cls(renderAt('#score/benchmarks'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Score'])
-    expect(cls(renderAt('#work/flow'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Flow', 'Tasks', 'Paths', 'Helpers'])
+    expect(cls(renderAt('#work/flow'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Flow', 'Tasks', 'Paths', 'Helpers', 'Cost'])
     expect(cls(renderAt('#problems/causes'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Mistakes', 'Growth', 'How it works now', 'Evidence', 'Files'])
-    expect(cls(renderAt('#compare/setups'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Before and after', 'Cost'])
+    expect(cls(renderAt('#compare/setups'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Before and after'])
     expect(cls(renderAt('#settings/judge'), 'tm-sections').length).toBe(0)
   })
 
