@@ -28,7 +28,7 @@ export interface StoryItem {
   id: string
   title: string
   meta: string
-  tone: 'bad' | 'warn' | 'good' | 'muted'
+  tone: 'bad' | 'warn' | 'good' | 'muted' | 'node' | 'accent'
 }
 
 export interface ListStorySpec {

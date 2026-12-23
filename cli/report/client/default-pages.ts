@@ -13,8 +13,6 @@ import type { PageRegistry, PageRenderer } from './page-registry'
 import { ProblemsCausesPage } from './problems-causes-page'
 import { ProblemsEvidencePage } from './problems-evidence-page'
 import { ProblemsFilesPage } from './problems-files-page'
-import { ProblemsFindingsPage } from './problems-findings-page'
-import { ProblemsRulesPage } from './problems-rules-page'
 import { ScoreBenchmarksPage } from './score-benchmarks-page'
 import { ScoreMethodPage } from './score-method-page'
 import { ScorePage } from './score-page'
@@ -58,9 +56,7 @@ export class DefaultPages implements PageRegistry {
       .register('work', 'agent', (host, ctx) => WorkHelpersPage.render(host, ctx, ctx.route.id))
       .register('problems', 'causes', ProblemsCausesPage.render)
       .register('problems', 'evidence', ProblemsEvidencePage.render)
-      .register('problems', 'findings', ProblemsFindingsPage.render)
       .register('problems', 'files', (host, ctx) => ProblemsFilesPage.render(host, ctx, ctx.route.id))
-      .register('problems', 'rules', (host, ctx) => ProblemsRulesPage.render(host, ctx, ctx.route.id))
       .register('compare', 'setups', CompareSetupsPage.render)
       .register('compare', 'runs', CompareRunsPage.render)
       .register('compare', 'cost', CompareCostPage.render)

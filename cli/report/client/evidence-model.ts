@@ -14,6 +14,8 @@ export interface EvidenceItem {
   tool: string
   target: string
   reason: string
+  /** the flag's own label, such as "Build -> Ship"; empty for a stopped or failed call */
+  label: string
   sessionId: string
   stepIndex: number | null
   ruleId: string
@@ -67,10 +69,13 @@ export class EvidenceModel {
     return FlagsView.kindLabel(kind as FlagKind)
   }
 
+  /** what a finding's rule checks, in one sentence */
+  static checks(ruleId: string): string | undefined {
+    return ALLOWED_FRICTION_SET.has(ruleId) ? FRICTION_RULES[ruleId as AllowedFrictionKind] : W.flagChecks[ruleId]
+  }
+
   static rule(ctx: PageContext, ruleId: string): RuleInfo | null {
-    let checks: string | undefined
-    if (ALLOWED_FRICTION_SET.has(ruleId)) checks = FRICTION_RULES[ruleId as AllowedFrictionKind]
-    else checks = W.flagChecks[ruleId]
+    const checks = EvidenceModel.checks(ruleId)
     if (checks === undefined) return null
     const first = EvidenceModel.items(ctx).find((item) => item.ruleId === ruleId)
     const example = first ? `${first.tool} ${first.target}: ${first.reason}` : ''
@@ -91,6 +96,7 @@ export class EvidenceModel {
         tool: e.raw_tool || 'Tool',
         target: e.command_head || e.file_paths[0] || '—',
         reason: e.intent || e.hook_decision?.reason || e.permission?.rule || FRICTION_DESCRIPTIONS[fk],
+        label: '',
         sessionId: e.session_id,
         stepIndex: positions.get(e.id) ?? null,
         ruleId: fk,
@@ -112,6 +118,7 @@ export class EvidenceModel {
         tool: firstEv?.raw_tool || f.kind,
         target: firstEv?.command_head || firstEv?.file_paths[0] || f.label,
         reason: FindingWords.of(f),
+        label: f.label,
         sessionId: firstEv?.session_id ?? '',
         stepIndex: firstId ? (positions.get(firstId) ?? null) : null,
         ruleId: f.kind,

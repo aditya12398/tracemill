@@ -149,6 +149,11 @@ test('every big number shows its hint on hover and focus', () => {
   expect(rule(TEMPLATES_STYLE, '.tm-hint')).toContain('150ms')
 })
 
+test('the node and accent tones have a dot colour', () => {
+  expect(rule(TEMPLATES_STYLE, '.tm-tone-dot.node')).toContain('var(--node-outline)')
+  expect(TEMPLATES_STYLE).toContain('.tm-tone-dot.accent { background: var(--accent); }')
+})
+
 test('numbers are regular weight', () => {
   const blocks = [...(LAYOUT_STYLE + TEMPLATES_STYLE).matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((b) => /\.tm-num(?![\w-])/.test(b[1]))
   expect(blocks.length).toBeGreaterThan(0)

@@ -294,7 +294,7 @@ export class ProblemsFindingsPage {
       }, W.openInTasks)))
   }
 
-  private static renderAudit(audit: { shown: number; total: number; missing: string[] }): HTMLElement {
+  static renderAudit(audit: { shown: number; total: number; missing: string[] }): HTMLElement {
     const kids: (Node | string)[] = [
       Dom.el('h3', { class: 'tm-pop-title' }, W.auditTitle),
       Dom.el('p', { class: 'tm-muted' }, W.auditLine(audit.shown, audit.total)),

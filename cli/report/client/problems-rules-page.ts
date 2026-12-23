@@ -105,7 +105,7 @@ export class ProblemsRulesPage {
   }
 
   /** only what is really switched on and what it really did; the page never changes a setting */
-  private static renderGuards(host: HTMLElement, ctx: PageContext): void {
+  static renderGuards(host: HTMLElement, ctx: PageContext): void {
     const guards = ctx.data.guards
     if (guards === undefined || guards.length === 0) {
       // one paragraph brings in the command below, so it is introduced once

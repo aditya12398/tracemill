@@ -1,205 +1,227 @@
-import { Conformance } from '../../../hooks/process/conformance/conformance'
-import { OverviewWords } from './words/overview-words'
+import { Conformance, type RuleResult } from '../../../hooks/process/conformance/conformance'
 import { Dom } from '../../viewer/client/dom'
 import { EvidenceModel, type EvidenceItem } from './evidence-model'
 import type { PageContext } from './page-registry'
+import { ProblemsFindingsPage } from './problems-findings-page'
+import { ProblemsRulesPage } from './problems-rules-page'
 import { ReportRouter } from './report-router'
-import { AnswerHeader } from './ui/answer-header'
+import { SessionLabels } from './session-labels'
 import { EmptyState } from './ui/empty-state'
 import { NextLink } from './ui/next-link'
+import { BrowsePage } from './ui/templates/browse-page'
+import { CappedRows } from './ui/templates/capped-rows'
+import { NumberRow } from './ui/templates/number-row'
+import type { BrowseGroup, StoryItem } from './ui/templates/template-types'
 import { EVIDENCE_V093_WORDS } from './words/evidence-v093-words'
+import { PROBLEMS_WORDS } from './words/problems-words'
 
 const W = EVIDENCE_V093_WORDS
-const PER_GROUP = 20
+const RULE = 'rule:'
 
-/** Diagnostics · Evidence: findings and rules merged into one inbox (v0.9.3). */
+/** One kind of problem: its findings, newest first. */
+interface Kind {
+  label: string
+  tag: string
+  tone: StoryItem['tone']
+  items: EvidenceItem[]
+}
+
+/** Troubleshoot · Evidence: every finding by kind of problem, and the rules, on the browse template. */
 export class ProblemsEvidencePage {
   static render(host: HTMLElement, ctx: PageContext): void {
     Dom.clear(host)
 
     const items = EvidenceModel.items(ctx)
-    if (items.length === 0) {
+    const rules = Conformance.of(ctx.events, ctx.data.config)
+    const next = NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'files'))
+    if (items.length === 0 && rules.every((r) => r.broken.length === 0)) {
       host.appendChild(Dom.el('p', { class: 'tm-answer-q' }, W.question))
       host.appendChild(EmptyState.render({ title: W.emptyTitle, body: W.emptyBody(ctx.events.length) }))
-      host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'files'))))
+      host.appendChild(NextLink.row(next))
       return
     }
 
-    const groups = EvidenceModel.groups(items)
-    host.appendChild(AnswerHeader.render({
-      question: W.question,
-      headline: ProblemsEvidencePage.headline(items, groups, OverviewWords.inPeriod(ctx.data.periodLabel)),
-      sub: W.sub,
+    const kinds = ProblemsEvidencePage.kinds(items)
+    const sessions = SessionLabels.of(ctx.events, (n) => `S${n}`)
+    const byId = new Map(items.map((i) => [i.id, i]))
+    const groups: BrowseGroup[] = kinds.map((k) => ({
+      tag: k.tag,
+      tone: k.tone,
+      items: k.items.map((i) => ({ id: i.id, title: ProblemsEvidencePage.rowTitle(i), meta: ProblemsEvidencePage.clock(i.time), tone: k.tone })),
     }))
-
-    const groupParam = ctx.route.query?.group
-    const activeGroup = groups.some((g) => g.label === groupParam) ? groupParam as string : W.groups.all
-    const ruleIds = [...new Set(items.map((i) => i.ruleId))]
-    const ruleParam = ctx.route.query?.rule
-    const activeRule = ruleParam && ruleIds.includes(ruleParam) ? ruleParam : ''
-    const hrefFor = (group: string, rule: string): string => {
-      const query: Record<string, string> = {}
-      if (group !== W.groups.all) query.group = group
-      if (rule) query.rule = rule
-      return ReportRouter.link('problems', 'evidence', undefined, query)
+    if (rules.length > 0) {
+      groups.push({
+        tag: W.rulesTag,
+        tone: 'accent',
+        items: rules.map((r) => ({ id: RULE + r.id, title: r.name, meta: W.ruleMeta(r.held, r.applies), tone: 'accent' })),
+      })
     }
 
-    const tabRow = Dom.el('div', { class: 'tm-evidence-tabs', role: 'group', 'aria-label': 'Finding groups' })
-    for (const grp of groups) {
-      const on = grp.label === activeGroup
-      const tab = Dom.el('button', {
-        type: 'button',
-        class: on ? 'tm-evidence-tab active' : 'tm-evidence-tab',
-        'aria-pressed': String(on),
-      }, grp.label, ' ', Dom.el('span', { class: 'tm-evidence-tab-count' }, String(grp.count)))
-      tab.addEventListener('click', () => ctx.navigate(hrefFor(grp.label, activeRule)))
-      tabRow.appendChild(tab)
+    BrowsePage.render(host, {
+      answer: {
+        question: W.question,
+        answer: kinds.length > 0 ? W.answer(items.length, kinds[0].items.length, W.inAnswer[kinds[0].label] ?? kinds[0].label.toLowerCase()) : W.answerNone(ctx.events.length),
+        numbers: [],
+        hero: kinds.length > 0 ? ProblemsEvidencePage.bar(kinds, items.length) : undefined,
+        more: { id: 'how', title: W.howTitle, body: () => ProblemsEvidencePage.how(ctx, kinds) },
+        next: [next],
+      },
+      groups,
+      selectedId: ProblemsEvidencePage.selected(ctx, kinds, rules),
+      renderDetail: (id) => {
+        const item = byId.get(id)
+        return item
+          ? ProblemsEvidencePage.finding(ctx, item, items, sessions)
+          : ProblemsEvidencePage.rule(rules.find((r) => RULE + r.id === id)!)
+      },
+      linkFor: (id) => ReportRouter.link('problems', 'evidence', undefined, { item: id }),
+    })
+  }
+
+  private static kinds(items: EvidenceItem[]): Kind[] {
+    return EvidenceModel.groups(items).slice(1)
+      .sort((a, b) => b.count - a.count)
+      .map(({ label }) => ({
+        label,
+        tag: W.tags[label] ?? label,
+        tone: ProblemsEvidencePage.tone(label),
+        items: items.filter((i) => i.group === label),
+      }))
+  }
+
+  private static tone(label: string): StoryItem['tone'] {
+    if (label === 'Deviation') return 'node'
+    if (label === W.groups.loops) return 'bad'
+    if (label === W.groups.rework) return 'warn'
+    return label === W.groups.blocked ? 'accent' : 'muted'
+  }
+
+  /** `?item=` picks a row; else `?tag=` picks the first of its group, so that the group opens. */
+  private static selected(ctx: PageContext, kinds: Kind[], rules: RuleResult[]): string | null {
+    const { item, tag } = ctx.route.query ?? {}
+    if (item) return item
+    if (tag === 'rules') {
+      const named = rules.find((r) => r.id === ctx.route.id) ?? rules[0]
+      return named ? RULE + named.id : null
     }
-    const select = Dom.el('select', { class: 'tm-evidence-rule-select', 'aria-label': W.ruleFilter },
-      Dom.el('option', { value: '' }, W.ruleAny),
-      ...ruleIds.map((id) => Dom.el('option', {
-        value: id,
-        ...(id === activeRule ? { selected: '' } : {}),
-      }, EvidenceModel.kindLabel(id)))) as HTMLSelectElement
-    select.addEventListener('change', () => ctx.navigate(hrefFor(activeGroup, select.value)))
-    tabRow.appendChild(Dom.el('label', { class: 'tm-evidence-rule' }, `${W.ruleFilter} ▾ `, select))
-    host.appendChild(tabRow)
+    if (!tag) return null
+    const holding = (test: (i: EvidenceItem) => boolean): Kind | undefined => kinds.find((k) => k.items.some(test))
+    // the old Findings page named two filters that are not kinds of their own
+    const found = tag === 'friction' ? holding((i) => i.group === W.groups.blocked)
+      : tag === 'off_track' ? holding((i) => i.kind === 'drift') ?? holding((i) => i.kind === 'deviation')
+        : holding((i) => i.kind === tag)
+    return found?.items[0].id ?? null
+  }
 
-    const shown = items.filter((i) =>
-      (activeGroup === W.groups.all || i.group === activeGroup) && (!activeRule || i.ruleId === activeRule))
-    const sessionLabels = ProblemsEvidencePage.sessionShortLabels(ctx)
-    const listHost = Dom.el('div', { class: 'tm-evidence-list' })
-    const paneHost = Dom.el('div', { class: 'tm-evidence-pane-host' })
-    const expanded = new Set<string>()
-    let selectedId: string | null = null
-
-    const draw = (): void => {
-      Dom.clear(listHost)
-      Dom.clear(paneHost)
-      const sel = shown.find((i) => i.id === selectedId) ?? shown[0]
-      selectedId = sel?.id ?? null
-
-      const byKind = new Map<string, EvidenceItem[]>()
-      for (const item of shown) byKind.set(item.kind, [...(byKind.get(item.kind) ?? []), item])
-      if (shown.length === 0) listHost.appendChild(Dom.el('p', { class: 'tm-muted' }, W.nothingInGroup))
-      for (const [kind, rows] of byKind) {
-        listHost.appendChild(Dom.el('h3', { class: 'tm-evidence-group-head' }, `${EvidenceModel.kindLabel(kind)} ${rows.length}`))
-        const open = expanded.has(kind)
-        for (const item of open ? rows : rows.slice(0, PER_GROUP)) {
-          const row = Dom.el('div', {
-            class: item.id === selectedId ? 'tm-evidence-row selected' : 'tm-evidence-row',
-            role: 'button',
-            tabindex: '0',
-            'data-item-id': item.id,
-            'data-kind': EvidenceModel.kindLabel(item.kind),
-            'data-group': item.group,
-          },
-            Dom.el('span', { class: 'tm-mono tm-muted tm-evidence-time' }, ProblemsEvidencePage.clock(item.time)),
-            Dom.el('strong', { class: 'tm-evidence-tool' }, item.tool),
-            Dom.el('span', { class: 'tm-mono tm-evidence-target' }, item.target),
-            Dom.el('span', { class: 'tm-muted tm-evidence-reason' }, item.reason))
-          row.addEventListener('click', () => {
-            selectedId = item.id
-            draw()
-          })
-          listHost.appendChild(row)
-        }
-        if (!open && rows.length > PER_GROUP) {
-          const more = Dom.el('button', { type: 'button', class: 'tm-btn-link tm-evidence-more' }, W.showAll(rows.length))
-          more.addEventListener('click', () => {
-            expanded.add(kind)
-            draw()
-          })
-          listHost.appendChild(more)
-        }
+  private static bar(kinds: Kind[], total: number): HTMLElement {
+    return Dom.el('div', { class: 'tm-evd-bar', role: 'group', 'aria-label': W.barLabel }, ...kinds.map((kind, i) => {
+      const hint = W.barHint(kind.tag, kind.items.length, total)
+      const tip = Dom.el('span', { class: i * 2 < kinds.length ? 'tm-hint' : 'tm-hint end', hidden: '' }, hint)
+      const seg = Dom.el('a', {
+        class: `tm-evd-seg tm-evd-${kind.tone}`,
+        style: `flex-grow:${kind.items.length}`,
+        href: ReportRouter.link('problems', 'evidence', undefined, { tag: kind.items[0].kind }),
+        'aria-label': hint,
+      }, tip)
+      for (const [on, off] of [['mouseenter', 'mouseleave'], ['focus', 'blur']]) {
+        seg.addEventListener(on, () => tip.removeAttribute('hidden'))
+        seg.addEventListener(off, () => tip.setAttribute('hidden', ''))
       }
-
-      if (sel) paneHost.appendChild(ProblemsEvidencePage.pane(ctx, sel, items, sessionLabels))
-    }
-
-    draw()
-    host.appendChild(Dom.el('div', { class: 'tm-evidence-layout' }, listHost, paneHost))
-    host.appendChild(Dom.el('p', { class: 'tm-pop-note tm-evidence-foot' }, W.footnote))
-    host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'files'))))
+      return seg
+    }))
   }
 
-  private static headline(items: EvidenceItem[], groups: Array<{ label: string; count: number }>, period: string): string {
-    const top = groups.slice(1).reduce((best, g) => (g.count > best.count ? g : best), groups[1])
-    const kinds = new Map<string, number>()
-    for (const item of items) if (item.group === top.label) kinds.set(item.kind, (kinds.get(item.kind) ?? 0) + 1)
-    const [topKind, topKindCount] = [...kinds].reduce((best, k) => (k[1] > best[1] ? k : best), ['', 0])
-    const kindLabel = EvidenceModel.kindLabel(topKind).toLowerCase()
-    const most = topKindCount * 2 > top.count && kindLabel !== top.label.toLowerCase() ? W.headlineMost(kindLabel) : ''
-    return `${items.length} findings ${W.headlineSuffix(period)} ${top.count} were ${top.label.toLowerCase()}${most}.`
-  }
-
-  private static pane(ctx: PageContext, item: EvidenceItem, items: EvidenceItem[], sessionLabels: Map<string, string>): HTMLElement {
-    const kindLabel = EvidenceModel.kindLabel(item.kind)
-    const sessionLabel = sessionLabels.get(item.sessionId) ?? '—'
-    const pane = Dom.el('aside', { class: 'tm-evidence-pane', 'data-item-id': item.id })
-    pane.appendChild(Dom.el('h3', { class: 'tm-evidence-pane-title' }, kindLabel))
-    pane.appendChild(Dom.el('p', { class: 'tm-evidence-tag' },
-      Dom.el('span', { class: `tm-evidence-dot ${ProblemsEvidencePage.tone(item.group)}`, 'aria-hidden': 'true' }),
-      W.paneSession(sessionLabel, ProblemsEvidencePage.clock(item.time))))
-
-    const rule = EvidenceModel.rule(ctx, item.ruleId)
-    if (rule) {
-      pane.appendChild(Dom.el('h4', { class: 'tm-evidence-h' }, W.paneRule))
-      pane.appendChild(Dom.el('div', { class: 'tm-evidence-rule-block' },
-        Dom.el('span', { class: 'tm-mono tm-evidence-rule-id' }, rule.id),
-        Dom.el('p', { class: 'tm-muted' }, rule.checks),
-        rule.example ? Dom.el('p', { class: 'tm-mono tm-muted' }, rule.example) : ''))
-    }
-
-    pane.appendChild(Dom.el('h4', { class: 'tm-evidence-h' }, W.paneEvent))
-    pane.appendChild(Dom.el('dl', { class: 'tm-evidence-kv tm-mono' },
-      Dom.el('dt', {}, 'tool'), Dom.el('dd', {}, item.tool),
-      Dom.el('dt', {}, 'target'), Dom.el('dd', {}, item.target),
-      Dom.el('dt', {}, 'reason'), Dom.el('dd', {}, item.reason),
-      Dom.el('dt', {}, 'session'), Dom.el('dd', {}, sessionLabel),
-      Dom.el('dt', {}, 'step'), Dom.el('dd', {}, item.stepIndex === null ? '—' : String(item.stepIndex))))
-
+  private static finding(ctx: PageContext, item: EvidenceItem, items: EvidenceItem[], sessions: Map<string, string>): HTMLElement {
+    const session = sessions.get(item.sessionId) ?? W.notRecorded
     const same = items.filter((i) => i.ruleId === item.ruleId)
-    const sessionsHit = new Set(same.map((i) => i.sessionId).filter(Boolean)).size
-    const sessionsAll = new Set(ctx.events.map((e) => e.session_id)).size
-    pane.appendChild(Dom.el('h4', { class: 'tm-evidence-h' }, W.paneOften))
-    pane.appendChild(Dom.el('p', { class: 'tm-muted' }, W.oftenLine(same.length, sessionsHit, sessionsAll)))
+    const hit = new Set(same.map((i) => i.sessionId).filter(Boolean)).size
+    const [from, to] = item.label.split(' -> ')
+    const deviation = item.kind === 'deviation'
+    const friction = item.label === ''
+    const title = deviation ? W.skipped(from, to) : friction ? EvidenceModel.kindLabel(item.kind) : item.reason
+    const rows: Array<[string, string]> = [
+      ['tool', item.tool],
+      ['target', deviation ? W.order(from, to) : item.target],
+      // a finding's reason is its heading; a failed call's is what went wrong
+      ...(friction ? [['reason', item.reason] as [string, string]] : []),
+      ['session', session],
+      ['step', item.stepIndex === null ? W.notRecorded : String(item.stepIndex)],
+    ]
+    const checks = EvidenceModel.checks(item.ruleId)
 
-    const mode = ctx.data.failureModes.find((m) => m.id === item.kind)
-    const fix = mode?.fixOptions[0]
-    if (fix) {
-      pane.appendChild(Dom.el('h4', { class: 'tm-evidence-h' }, W.paneHelp))
-      pane.appendChild(Dom.el('p', { class: 'tm-muted' }, fix.summary))
+    return Dom.el('article', { class: 'tm-evd', 'data-item-id': item.id },
+      Dom.el('h3', { class: 'tm-evd-title tm-wrap' }, title),
+      Dom.el('p', { class: 'tm-evd-sub' }, W.sessionLine(session, ProblemsEvidencePage.clock(item.time))),
+      NumberRow.render([
+        { value: same.length.toLocaleString('en-US'), label: W.times(same.length), hint: W.timesHint },
+        { value: W.sessionsValue(hit, new Set(ctx.events.map((e) => e.session_id)).size), label: W.sessions, hint: W.sessionsHint },
+      ]),
+      ...(checks ? [Dom.el('section', {}, Dom.el('h4', {}, W.paneRule), Dom.el('p', {}, checks))] : []),
+      Dom.el('h4', {}, W.paneEvent),
+      Dom.el('dl', { class: 'tm-evd-kv' }, ...rows.flatMap(([k, v]) => [Dom.el('dt', {}, k), Dom.el('dd', {}, v)])),
+      ...(item.eventId
+        ? [Dom.el('p', { class: 'tm-evd-link' }, Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'event', item.eventId) }, W.seeStep))]
+        : []))
+  }
+
+  private static rule(rule: RuleResult): HTMLElement {
+    const checks = PROBLEMS_WORDS.rules.appliesTo[rule.id]
+    const list = Dom.el('div', { class: 'tm-evd-breaches' })
+    if (rule.broken.length === 0) {
+      list.appendChild(Dom.el('p', { class: 'tm-muted' }, rule.applies === 0 ? W.ruleNoTask : W.ruleNoBreach))
+    } else {
+      CappedRows.fill({
+        into: list,
+        count: rule.broken.length,
+        selected: -1,
+        row: (i) => {
+          const b = rule.broken[i]
+          return Dom.el('p', { class: 'tm-evd-breach tm-wrap' },
+            Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'tasks', undefined, { task: b.key }) }, b.prompt || W.noPrompt),
+            Dom.el('span', { class: 'tm-muted' }, b.why))
+        },
+        limits: new Map(),
+        key: rule.id,
+      })
     }
-
-    const links: HTMLElement[] = []
-    if (mode) links.push(ProblemsEvidencePage.linkRow(W.openPattern(kindLabel), ReportRouter.link('problems', 'causes', mode.id)))
-    if (item.eventId) links.push(ProblemsEvidencePage.linkRow(W.seeStep, ReportRouter.link('work', 'event', item.eventId)))
-    links.push(ProblemsEvidencePage.linkRow(W.allRules(Conformance.rules(ctx.data.config).length), ReportRouter.link('problems', 'rules')))
-    pane.appendChild(Dom.el('div', { class: 'tm-evidence-links' }, ...links))
-    return pane
+    const measured = rule.applies > 0
+    return Dom.el('article', { class: 'tm-evd', 'data-item-id': RULE + rule.id },
+      Dom.el('h3', { class: 'tm-evd-title tm-wrap' }, rule.name),
+      Dom.el('p', { class: 'tm-evd-sub' }, rule.builtIn ? PROBLEMS_WORDS.rules.builtIn : PROBLEMS_WORDS.rules.custom),
+      NumberRow.render([
+        { value: rule.broken.length.toLocaleString('en-US'), label: W.ruleBroken(rule.broken.length), hint: W.ruleBrokenHint, missing: !measured },
+        { value: W.sessionsValue(rule.held, rule.applies), label: W.ruleHeld, hint: W.ruleHeldHint, missing: !measured },
+      ]),
+      ...(checks ? [Dom.el('section', {}, Dom.el('h4', {}, W.ruleChecks), Dom.el('p', {}, checks))] : []),
+      Dom.el('h4', {}, W.ruleTasks),
+      list)
   }
 
-  private static linkRow(label: string, href: string): HTMLElement {
-    return Dom.el('p', {}, Dom.el('a', { class: 'tm-btn-link', href }, label))
+  /** The method, the guards and what has no steps behind it: the old Rules and Findings pages' notes. */
+  private static how(ctx: PageContext, kinds: Kind[]): HTMLElement {
+    const seen = new Map(kinds.flatMap((k) => k.items).map((i) => [i.ruleId, EvidenceModel.kindLabel(i.kind)]))
+    const guards = Dom.el('div', {})
+    ProblemsRulesPage.renderGuards(guards, ctx)
+    return Dom.el('div', { class: 'tm-evd-how' },
+      Dom.el('p', {}, W.footnote),
+      Dom.el('h3', {}, W.howFindings),
+      ...[...seen].map(([ruleId, label]) => Dom.el('p', {}, Dom.el('strong', {}, `${label}. `), EvidenceModel.checks(ruleId) ?? '')),
+      Dom.el('p', { class: 'tm-muted' }, PROBLEMS_WORDS.rules.footer),
+      Dom.el('h3', {}, PROBLEMS_WORDS.rules.guardsTitle),
+      Dom.el('p', { class: 'tm-muted' }, PROBLEMS_WORDS.rules.guardsSub),
+      guards,
+      ProblemsFindingsPage.renderAudit(ctx.data.evidenceAudit))
   }
 
-  private static tone(group: string): string {
-    if (group === W.groups.blocked) return 'tm-evidence-dot-bad'
-    if (group === W.groups.rework || group === W.groups.loops) return 'tm-evidence-dot-warn'
-    return 'tm-evidence-dot-neutral'
+  private static rowTitle(item: EvidenceItem): string {
+    if (item.kind === 'deviation') {
+      const [from, to] = item.label.split(' -> ')
+      return W.order(from, to)
+    }
+    return item.label === '' ? `${item.tool} ${item.target}` : item.reason
   }
 
   private static clock(ts: number): string {
     return new Date(ts).toISOString().slice(11, 19)
-  }
-
-  /** S1, S2 ... in the order sessions first appear, as on the Findings page (sessionShortLabels there is private). */
-  private static sessionShortLabels(ctx: PageContext): Map<string, string> {
-    const order = new Map<string, number>()
-    for (const e of [...ctx.events].sort((a, b) => a.ts - b.ts)) {
-      if (!order.has(e.session_id)) order.set(e.session_id, order.size + 1)
-    }
-    return new Map([...order].map(([id, n]) => [id, `S${n}`]))
   }
 }

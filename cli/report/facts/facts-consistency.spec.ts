@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { DefaultPages } from '../client/default-pages'
+import { ProblemsFindingsPage } from '../client/problems-findings-page'
+import { ReportState } from '../client/report-state'
 import { FactsView } from '../client/facts-view'
 import { ReportShell } from '../client/report-shell'
 import { FactFixture } from '../fixtures/fact-fixture'
@@ -20,7 +22,7 @@ let saved: [unknown, unknown, unknown, unknown]
 
 const ROUTES = [
   '#overview', '#score/score', '#score/benchmarks', '#score/method', '#work/flow', '#work/tasks', '#work/paths', '#work/helpers',
-  '#problems/causes', '#problems/findings', '#problems/files', '#problems/rules',
+  '#problems/causes', '#problems/evidence', '#problems/evidence?tag=rules', '#problems/files',
   '#compare/setups', '#compare/runs', '#compare/cost',
   '#harness/growth', '#settings/judge', '#settings/thresholds', '#settings/privacy', '#settings/access',
 ]
@@ -160,7 +162,11 @@ describe('the same quantity has one number across pages', () => {
 
   test('Findings names its kinds as Causes does, and gives for each the same step count Causes shows', () => {
     const data = factFixture()
-    const text = renderAt('#problems/findings', data).textContent
+    // the Findings page is no longer a route; its wording is still checked directly
+    g.location = { hash: '#problems/findings' }
+    const host = (g.document as FakeDocument).createElement('div')
+    ProblemsFindingsPage.render(host as unknown as HTMLElement, { data, events: data.events, route: { tab: 'problems', section: 'findings' }, state: new ReportState(), navigate: () => {}, rerender: () => {} })
+    const text = host.textContent
     for (const m of data.failureModes.filter((x) => x.id === 'rework' || x.id === 'loop')) {
       if (m.count === 0) continue
       const short = m.name.replace(/ \(.*\)$/, '')
