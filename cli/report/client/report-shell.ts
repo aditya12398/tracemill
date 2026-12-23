@@ -88,6 +88,8 @@ export class ReportShell {
     }
     const rerender = (): void => ReportShell.render(root, data, registry)
 
+    // read before the old page goes: a redraw of the same page keeps the panel's scroll and focus
+    SidePanel.keep(sameRoute)
     Dom.clear(root)
     root.setAttribute('class', 'tm-app')
 

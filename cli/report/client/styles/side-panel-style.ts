@@ -12,7 +12,7 @@ export const SIDE_PANEL_STYLE = `
 .tm-side-panel-close { appearance: none; flex: 0 0 auto; background: transparent; border: 0; padding: 2px 0; cursor: pointer; color: var(--accent); font: 600 14px "IBM Plex Sans", system-ui, sans-serif; }
 .tm-side-panel-body { padding-top: 20px; overflow-wrap: anywhere; }
 .tm-side-panel-body h3 { margin: 40px 0 4px; font-size: 15px; /* token: --fs-body */ line-height: 1.3; font-weight: 700; }
-.tm-side-panel-body h3:first-child, .tm-side-panel-body > :first-child > h3:first-child { margin-top: 0; }
+.tm-side-panel-body > h3:first-child, .tm-side-panel-body > :first-child > h3:first-child { margin-top: 0; }
 .tm-side-panel-body p { margin: 0; font-size: 15px; /* token: --fs-body */ line-height: 1.45; color: var(--muted); }
 .tm-side-panel-body a { color: var(--accent); font-size: 15px; /* token: --fs-body */ font-weight: 600; text-decoration: none; }
 .tm-side-panel-body footer { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--hairline); }

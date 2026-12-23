@@ -43,7 +43,10 @@ beforeEach(() => {
   g.matchMedia = undefined
   g.window = { onkeydown: null, onhashchange: null }
   focused = null
-  proto.focus = function (this: FakeNode) { focused = this }
+  proto.focus = function (this: FakeNode) {
+    focused = this
+    ;(g.document as unknown as { activeElement: FakeNode }).activeElement = this
+  }
 })
 
 afterEach(() => {
@@ -63,7 +66,7 @@ function goTo(next: string): void {
   win().onhashchange()
 }
 
-function start(at: string): void {
+function start(at: string, pages: PageRegistry = registry): void {
   g.location = { hash: at }
   entries = [at]
   const states: unknown[] = [null]
@@ -75,8 +78,16 @@ function start(at: string): void {
     back: () => { entries.pop(); states.pop(); goTo(entries[entries.length - 1]) },
   }
   root = (g.document as FakeDocument).createElement('div')
-  ReportShell.render(root as unknown as HTMLElement, data, registry)
+  ReportShell.render(root as unknown as HTMLElement, data, pages)
 }
+
+/** An in-app link: a new, unmarked history entry and a hash change. */
+function follow(url: string): void {
+  ;(g.history as { pushState(s: unknown, t: string, u: string): void }).pushState(null, '', url)
+  win().onhashchange()
+}
+
+const back = (): void => (g.history as { back(): void }).back()
 
 describe('SidePanel', () => {
   test('a trigger is a link-styled button labelled More by default', () => {
@@ -223,6 +234,105 @@ describe('SidePanel', () => {
     trigger('method').dispatch('click')
     expect(cls('tm-side-panel').length).toBe(1)
     expect(cls('tm-side-panel-in').length).toBe(0)
+  })
+
+  test('a deep link then Back closes the panel and stays on the page', () => {
+    start('#overview?more=method')
+    const opener = trigger('method')
+    expect(entries).toEqual(['#overview', '#overview?more=method'])
+    back()
+
+    expect(SidePanel.isOpen()).toBe(false)
+    expect(hash()).toBe('#overview')
+    expect(entries).toEqual(['#overview'])
+    expect(trigger('method')).toBe(opener)
+    expect(focused).toBe(opener)
+  })
+
+  test('a link to ?more= from another page: Back closes the panel and stays on the linked page', () => {
+    start('#work/flow')
+    follow('#overview?more=method')
+    expect(SidePanel.isOpen()).toBe(true)
+    back()
+
+    expect(SidePanel.isOpen()).toBe(false)
+    expect(hash()).toBe('#overview')
+    expect(entries).toEqual(['#work/flow', '#overview'])
+  })
+
+  test('a click-opened panel then Back closes it and focuses the opener', () => {
+    start('#work/flow')
+    const opener = trigger('method')
+    opener.dispatch('click')
+    back()
+
+    expect(SidePanel.isOpen()).toBe(false)
+    expect(entries).toEqual(['#work/flow'])
+    expect(focused).toBe(opener)
+  })
+
+  test('focus returns to the clicked trigger when two share an id', () => {
+    const twice: PageRegistry = {
+      get: () => (host) => {
+        for (const label of ['top', 'bottom']) host.appendChild(SidePanel.trigger('method', label, () => ({ title: 'T', body: body('b') })))
+      },
+    }
+    start('#overview', twice)
+    const [top, bottom] = all(root, (n) => n.attributes['data-more'] === 'method')
+    top.dispatch('click')
+    control('close-side-panel').dispatch('click')
+    expect(focused).toBe(top)
+
+    bottom.dispatch('click')
+    ReportShell.render(root as unknown as HTMLElement, data, twice)
+    control('close-side-panel').dispatch('click')
+    expect(focused).toBe(all(root, (n) => n.attributes['data-more'] === 'method')[1])
+  })
+
+  test('keeps the first opener while a panel is open', () => {
+    const nested: PageRegistry = {
+      get: () => (host) => {
+        host.appendChild(SidePanel.trigger('first', 'first', () => ({
+          title: 'First',
+          body: SidePanel.trigger('second', 'second', () => ({ title: 'Second', body: body('b') })),
+        })))
+      },
+    }
+    start('#overview', nested)
+    const opener = trigger('first')
+    opener.dispatch('click')
+    trigger('second').dispatch('click')
+    expect(cls('tm-side-panel-title')[0].textContent).toBe('Second')
+    control('close-side-panel').dispatch('click')
+    expect(focused).toBe(opener)
+  })
+
+  test('a rerender while open keeps the scroll position and the focus', () => {
+    const linked: PageRegistry = {
+      get: () => (host) => {
+        host.appendChild(SidePanel.trigger('method', undefined, () => {
+          const link = document.createElement('a')
+          link.setAttribute('data-control', 'full-method')
+          return { title: 'T', body: link }
+        }))
+      },
+    }
+    start('#overview', linked)
+    trigger('method').dispatch('click')
+    const link = control('full-method')
+    ;(cls('tm-side-panel')[0] as unknown as { scrollTop: number }).scrollTop = 120
+    ;(link as unknown as { focus(): void }).focus()
+
+    ReportShell.render(root as unknown as HTMLElement, data, linked)
+
+    expect(control('full-method')).not.toBe(link)
+    expect(focused).toBe(control('full-method'))
+    expect((cls('tm-side-panel')[0] as unknown as { scrollTop: number }).scrollTop).toBe(120)
+  })
+
+  test('the first heading of a body has no gap above, and only that one', () => {
+    expect(SIDE_PANEL_STYLE).toContain('.tm-side-panel-body > h3:first-child')
+    expect(SIDE_PANEL_STYLE).not.toContain('.tm-side-panel-body h3:first-child')
   })
 
   test('the report carries the panel style, sized as the board', () => {
