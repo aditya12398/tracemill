@@ -3,9 +3,10 @@ import type { ScoreResult } from '../../../score/score-result'
 import { Format } from '../../../viewer/client/format'
 import { BeforeAfterModel, type SideFigures } from '../before-after-model'
 import { COMPARE_BOARD_WORDS as W, type CompareRowId } from '../words/compare-board-words'
+import type { Signals } from './side-signals'
 
-/** One side of the comparison: its per-task figures, and the score of its session when it is one session. */
-export interface CompareInput {
+/** One side of the comparison: its per-task figures, what Autonomy and Quality rest on, and its session's score when it is one session. */
+export interface CompareInput extends Signals {
   figures: SideFigures
   /** the report scorer's result; null when the side is not one scored session */
   score: ScoreResult | null
@@ -51,8 +52,8 @@ export class CompareRows {
     { id: 'steps', value: (s) => CompareRows.positive(s, s.figures.stepsPerTask), format: (n) => n.toFixed(1), events: (s) => CompareRows.calls(s) },
     { id: 'lost', value: () => null, format: String, events: () => 0 },
     { id: 'finish', up: true, points: true, value: (s) => (s.figures.finished === null || !s.figures.tasks ? null : s.figures.finished / s.figures.tasks), format: (n) => `${Math.round(n * 100)}%`, events: (s) => s.figures.tasks },
-    { id: 'autonomy', up: true, value: (s) => CompareRows.axis(s, 'autonomy', 'raw'), format: (n) => String(Math.round(n)), events: (s) => CompareRows.calls(s) },
-    { id: 'quality', up: true, value: (s) => CompareRows.axis(s, 'quality', 'score'), format: (n) => String(Math.round(n)), events: (s) => CompareRows.calls(s) },
+    { id: 'autonomy', up: true, value: (s) => CompareRows.axis(s, 'autonomy', 'raw'), format: (n) => String(Math.round(n)), events: (s) => s.stepIns },
+    { id: 'quality', up: true, value: (s) => CompareRows.axis(s, 'quality', 'score'), format: (n) => String(Math.round(n)), events: (s) => s.qualitySignals },
   ]
 
   static of(a: CompareInput, b: CompareInput): CompareRow[] {

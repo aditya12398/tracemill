@@ -15,6 +15,7 @@ import { ReportRouter } from './report-router'
 import { ComparePage } from './ui/templates/compare-page'
 import { CompareRows, type CompareInput, type CompareRow, type Tally } from './compare/compare-rows'
 import { PerTaskPane, type PaneSide } from './compare/per-task-pane'
+import { SideSignals } from './compare/side-signals'
 import { ScoreTokensPane } from './compare/score-tokens-pane'
 import { COMPARE_BOARD_WORDS as B } from './words/compare-board-words'
 import type { PageContext } from './page-registry'
@@ -123,8 +124,8 @@ export class CompareRunsPage {
     const sideA: Side = { summary: RunComparison.summarize(eventsA, choiceA.id, input), extras: RunComparison.extras(eventsA, choiceA.id, input) }
     const sideB: Side = { summary: RunComparison.summarize(eventsB, choiceB.id, input), extras: RunComparison.extras(eventsB, choiceB.id, input) }
     const compared: [CompareInput, CompareInput] = [
-      { figures: figA, score: CompareRunsPage.scoreOf(ctx, choiceA) },
-      { figures: figB, score: CompareRunsPage.scoreOf(ctx, choiceB) },
+      { figures: figA, score: CompareRunsPage.scoreOf(ctx, choiceA), ...SideSignals.of(eventsA) },
+      { figures: figB, score: CompareRunsPage.scoreOf(ctx, choiceB), ...SideSignals.of(eventsB) },
     ]
     const rows = CompareRows.of(...compared)
 
@@ -135,9 +136,9 @@ export class CompareRunsPage {
 
     let pane: ((row: CompareRow['id']) => void) | null = null
     const aside = CompareRunsPage.aside(ctx, st, rows, [
-      { name: choiceA.label, events: eventsA, session: CompareRunsPage.sessionOf(choiceA) },
-      { name: choiceB.label, events: eventsB, session: CompareRunsPage.sessionOf(choiceB) },
-    ], (show) => { pane = show })
+      { name: choiceA.label, events: eventsA, session: CompareRunsPage.sessionOf(choiceA), otherRun: choiceA.fromOther === true },
+      { name: choiceB.label, events: eventsB, session: CompareRunsPage.sessionOf(choiceB), otherRun: choiceB.fromOther === true },
+    ], enough, (show) => { pane = show })
     aside.appendChild(Dom.el('div', { class: 'tm-cmp-care' },
       Dom.el('h3', {}, B.care.title),
       Dom.el('p', {}, (hasOther ? B.care.other : B.care.noChange)(unitsA.count, unitsB.count, unitsA.unit))))
@@ -260,7 +261,7 @@ export class CompareRunsPage {
       const text = Dom.el('span', { class: 'tm-cmp-change' }, r.text)
       if (r.verdict === 'better') { better.appendChild(bar); better.appendChild(text) } else { worse.appendChild(text); worse.appendChild(bar) }
     } else {
-      better.appendChild(Dom.el('span', { class: 'tm-cmp-words' }, r.text))
+      better.appendChild(Dom.el('span', { class: 'tm-cmp-words', ...(r.verdict === 'same' ? { title: B.tallyHint.same } : {}) }, r.text))
     }
     return Dom.el('span', { class: 'tm-cmp-plot' }, worse, better)
   }
@@ -268,7 +269,8 @@ export class CompareRunsPage {
   /** the right pane and its two tabs; `bind` hands back how a picked row redraws it */
   private static aside(
     ctx: PageContext, st: RunsState, rows: CompareRow[],
-    sides: { name: string; events: ProcessEvent[]; session: string | null }[],
+    sides: { name: string; events: ProcessEvent[]; session: string | null; otherRun: boolean }[],
+    enough: boolean,
     bind: (show: (row: CompareRow['id']) => void) => void,
   ): HTMLElement {
     const body = Dom.el('div', { role: 'tabpanel' })
@@ -277,14 +279,17 @@ export class CompareRunsPage {
       Dom.clear(body)
       if (st.tab === 'score') {
         const data = ScoreTokensPane.data(ctx.data.events, ctx.data.config, ctx.data.scoresByScope.session, ctx.data.sessionNames ?? {}, ctx.data.usualScore)
-        body.appendChild(ScoreTokensPane.render(data, sides[0]!.session, sides[1]!.session))
+        body.appendChild(ScoreTokensPane.render(data, sides[0]!.session, sides[1]!.session, {
+          otherRun: sides.some((s) => s.otherRun),
+          filtered: ctx.events.length !== ctx.data.events.length,
+        }))
         return
       }
       const row = rows.find((r) => r.id === st.row) ?? rows[0]!
       const format = row.id === 'time' ? Format.duration
         : row.id === 'output' ? (n: number) => Format.count(Math.round(n))
         : (n: number) => String(Math.round(n * 10) / 10)
-      body.appendChild(PerTaskPane.render(row, a!, b!, format))
+      body.appendChild(PerTaskPane.render(row, a!, b!, format, enough))
     }
     const tabs = (['perTask', 'score'] as const).map((tab) => {
       const button = Dom.el('button', { type: 'button', role: 'tab', class: 'tm-cmp-tab', 'data-tab': tab, 'aria-selected': String(st.tab === tab) }, B.tabs[tab])

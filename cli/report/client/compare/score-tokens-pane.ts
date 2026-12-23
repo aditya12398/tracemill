@@ -65,7 +65,7 @@ export class ScoreTokensPane {
     return [from, to]
   }
 
-  static render(data: ScoreTokens, a: string | null, b: string | null): HTMLElement {
+  static render(data: ScoreTokens, a: string | null, b: string | null, about: { otherRun?: boolean; filtered?: boolean } = {}): HTMLElement {
     const root = Dom.el('div', { class: 'tm-cmp-pane' })
     if (!data.points.length) {
       root.appendChild(Dom.el('p', { class: 'tm-cmp-none' }, W.scatter.none))
@@ -77,8 +77,9 @@ export class ScoreTokensPane {
     root.appendChild(ScoreTokensPane.plot(data, pointA, pointB))
     const reading = pointA && pointB
       ? W.scatter.reading(Math.round(pointB.score - pointA.score), Math.round((pointB.tokens / pointA.tokens - 1) * 100))
-      : W.scatter.notOneSession
+      : about.otherRun ? W.scatter.otherRun : W.scatter.notOneSession
     root.appendChild(Dom.el('p', { class: 'tm-cmp-reading' }, reading))
+    if (about.filtered) root.appendChild(Dom.el('p', { class: 'tm-cmp-note' }, W.scatter.unfiltered))
     if (data.left > 0) root.appendChild(Dom.el('p', { class: 'tm-cmp-note' }, W.scatter.left(data.left)))
     return root
   }

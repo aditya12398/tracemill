@@ -15,7 +15,7 @@ const all = (n: FakeNode, pred: (x: FakeNode) => boolean): FakeNode[] => [...(pr
 const side = (name: string, outputs: number[]): PaneSide => ({
   name, tasks: outputs.map((o, i) => ({ name: `${name} ${i}`, figures: { tasks: 1, outputPerTask: o } as SideFigures })),
 })
-const row = (id: CompareRow['id'], label: string): CompareRow => ({ id, label, aText: '1,500', bText: '2,160' } as CompareRow)
+const row = (id: CompareRow['id'], label: string): CompareRow => ({ id, label, aText: '1,500', bText: '2,160', verdict: 'worse' } as CompareRow)
 const render = (r: CompareRow): FakeNode => PerTaskPane.render(r, side('A side', [900, 900, 900, 900, 900, 4500]), side('B side', [900, 900, 1800, 1800, 5400]), String) as unknown as FakeNode
 
 describe('PerTaskPane', () => {
@@ -38,6 +38,36 @@ describe('PerTaskPane', () => {
   test('a tall stack stays inside the plot', () => {
     const pane = PerTaskPane.render(row('output', 'Tokens per task'), side('A', Array(400).fill(900)), side('B', [900]), String) as unknown as FakeNode
     for (const d of all(pane, (n) => n.nodeName === 'circle')) expect(Number(d.attributes.cy)).toBeGreaterThanOrEqual(0)
+  })
+
+  test('a task with nothing logged is left out of the dots and the median, and counted', () => {
+    const pane = PerTaskPane.render(row('output', 'Tokens per task'), side('A', [0, 0, 900]), side('B', [1800, 0]), String) as unknown as FakeNode
+    expect(all(pane, (n) => n.nodeName === 'circle').map((d) => d.textContent)).toEqual(['A 2: 900 output tokens.', 'B 0: 1800 output tokens.'])
+    expect(pane.textContent).toContain('3 tasks not measured')
+    expect(pane.textContent).toContain('The middle task used twice the tokens in B.')
+    const one = PerTaskPane.render(row('output', 'Tokens per task'), side('A', [0, 900]), side('B', [900]), String) as unknown as FakeNode
+    expect(one.textContent).toContain('1 task not measured')
+  })
+
+  test('a row that reads not measured says so, with no dots', () => {
+    const missing = { ...row('output', 'Tokens per task'), verdict: 'missing' } as CompareRow
+    const pane = PerTaskPane.render(missing, side('A', [900]), side('B', [0]), String) as unknown as FakeNode
+    expect(pane.textContent).toContain('Tokens per task: not measured.')
+    expect(all(pane, (n) => n.nodeName === 'circle').length).toBe(0)
+  })
+
+  test('the averages sentence names the bar only where the row draws one', () => {
+    const text = (r: CompareRow, bars: boolean): string =>
+      (PerTaskPane.render(r, side('A', [900]), side('B', [900]), String, bars) as unknown as FakeNode).textContent
+    expect(text({ ...row('output', 'T'), verdict: 'worse' } as CompareRow, true)).toContain('The bar on the left compares averages')
+    expect(text({ ...row('output', 'T'), verdict: 'same' } as CompareRow, true)).toContain('The row on the left compares averages')
+    expect(text({ ...row('output', 'T'), verdict: 'worse' } as CompareRow, false)).not.toContain('compares averages')
+  })
+
+  test('the two value labels do not sit on each other at the right edge', () => {
+    const pane = PerTaskPane.render(row('output', 'T'), side('A', [299_000_000, 299_000_000, 300_000_000]), side('B', [1]), (n) => n.toLocaleString('en-US')) as unknown as FakeNode
+    const [mid, max] = all(pane, (n) => n.nodeName === 'text').slice(0, 2).map((t) => Number(t.attributes.x))
+    expect(max! - mid!).toBeGreaterThanOrEqual(96)
   })
 
   test('tasks are read from the events by task id', () => {

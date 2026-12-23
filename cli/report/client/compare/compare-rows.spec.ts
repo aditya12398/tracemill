@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 
 import type { ScoreResult } from '../../../score/score-result'
 import type { SideFigures } from '../before-after-model'
+import { COMPARE_BOARD_WORDS } from '../words/compare-board-words'
 import { CompareRows, type CompareInput } from './compare-rows'
 
 const figures = (over: Partial<SideFigures> = {}): SideFigures => ({
@@ -10,7 +11,7 @@ const figures = (over: Partial<SideFigures> = {}): SideFigures => ({
 const score = (autonomy: number, quality: number): ScoreResult => ({
   axes: [{ axis: 'autonomy', raw: autonomy, score: 50 }, { axis: 'quality', raw: 1, score: quality }],
 } as unknown as ScoreResult)
-const side = (over: Partial<SideFigures> = {}, s: ScoreResult | null = score(25, 100)): CompareInput => ({ figures: figures(over), score: s })
+const side = (over: Partial<SideFigures> = {}, s: ScoreResult | null = score(25, 100), signals = { stepIns: 8, qualitySignals: 8 }): CompareInput => ({ figures: figures(over), score: s, ...signals })
 const row = (a: CompareInput, b: CompareInput, id: string) => CompareRows.of(a, b).find((r) => r.id === id)!
 
 describe('CompareRows', () => {
@@ -54,5 +55,25 @@ describe('CompareRows', () => {
     const rows = CompareRows.of(side({ loopsPerTask: 1 }), side({ loopsPerTask: 0, outputPerTask: 2160, tasks: 5, finished: 4 }))
     expect(CompareRows.answer(rows, 'Languages', 'Cart')).toBe('Cart used more tokens and finished less than Languages.')
     expect(CompareRows.answer(CompareRows.of(side(), side()), 'A1', 'B1')).toBe('No clear difference between A1 and B1.')
+  })
+
+  test('autonomy rests on step-ins, not on tool calls', () => {
+    const at = (a: number, b: number) => row(side({}, score(25, 100), { stepIns: a, qualitySignals: 0 }), side({}, score(13, 100), { stepIns: b, qualitySignals: 0 }), 'autonomy')
+    expect(at(0, 2).thin).toBe(true)
+    expect(at(4, 5).thin).toBe(true)
+    expect(at(4, 6).thin).toBe(false)
+  })
+
+  test('quality rests on corrections, reverts and failing final tests, not on tool calls', () => {
+    const at = (a: number, b: number) => row(side({}, score(25, 100), { stepIns: 0, qualitySignals: a }), side({}, score(25, 60), { stepIns: 0, qualitySignals: b }), 'quality')
+    expect(at(0, 9).thin).toBe(true)
+    expect(at(0, 10).thin).toBe(false)
+  })
+
+  test('the hover lines are the approved ones', () => {
+    const rows = CompareRows.of(side(), side())
+    expect(rows.find((r) => r.id === 'time')!.hint).toBe('Active time per task: from your request to the next one, pauses over 10 minutes left out.')
+    expect(rows.find((r) => r.id === 'autonomy')!.hint).toBe('Steps for each time you stepped in.')
+    expect(COMPARE_BOARD_WORDS.tallyHint.same).toBe('The two sides differ by less than 10%.')
   })
 })

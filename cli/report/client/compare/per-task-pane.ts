@@ -24,6 +24,10 @@ export class PerTaskPane {
   private static readonly PAD = 16
   private static readonly R = 8
   private static readonly NAME_MAX = 60
+  /** about one character of the mono label, in viewBox units */
+  private static readonly CHAR = 8
+  /** rows where 0 is a measurement */
+  private static readonly COUNTS = new Set<CompareRowId>(['loops', 'rework'])
   private static readonly VALUES: Partial<Record<CompareRowId, (f: SideFigures) => number>> = {
     time: (f) => f.activeMsPerTask,
     output: (f) => f.outputPerTask,
@@ -49,7 +53,8 @@ export class PerTaskPane {
     }))
   }
 
-  static render(row: CompareRow, a: PaneSide, b: PaneSide, format: (n: number) => string): HTMLElement {
+  /** bars: whether the left side draws rows at all (not when it is too early to call) */
+  static render(row: CompareRow, a: PaneSide, b: PaneSide, format: (n: number) => string, bars = true): HTMLElement {
     const root = Dom.el('div', { class: 'tm-cmp-pane' }, Dom.el('h3', { class: 'tm-cmp-pane-title' }, row.label))
     const value = PerTaskPane.VALUES[row.id]
     const unit = W.perTask.unit[row.id]
@@ -57,19 +62,31 @@ export class PerTaskPane {
       root.appendChild(Dom.el('p', { class: 'tm-cmp-none' }, W.perTask.none[row.id] ?? W.perTask.noTasks))
       return root
     }
+    // 0 time, tokens or steps means nothing was logged for the task; 0 repeats or returns is a count of none
+    const logged = (t: TaskPoint): boolean => PerTaskPane.COUNTS.has(row.id) || value(t.figures) > 0
+    const [sideA, sideB] = [a, b].map((side) => ({ name: side.name, tasks: side.tasks.filter(logged) })) as [PaneSide, PaneSide]
+    const left = a.tasks.length + b.tasks.length - sideA.tasks.length - sideB.tasks.length
+    const unmeasured = (): HTMLElement => Dom.el('p', { class: 'tm-cmp-note' }, W.perTask.notMeasured(left))
+    if (row.verdict === 'missing' || !sideA.tasks.length || !sideB.tasks.length) {
+      root.appendChild(Dom.el('p', { class: 'tm-cmp-none' }, W.perTask.missing(row.label)))
+      if (left > 0) root.appendChild(unmeasured())
+      return root
+    }
     root.appendChild(Dom.el('p', { class: 'tm-cmp-note' }, W.perTask.note))
-    const valuesA = a.tasks.map((t) => value(t.figures))
-    const valuesB = b.tasks.map((t) => value(t.figures))
+    const valuesA = sideA.tasks.map((t) => value(t.figures))
+    const valuesB = sideB.tasks.map((t) => value(t.figures))
     const top = [...valuesA, ...valuesB].reduce((m, v) => Math.max(m, v), 0)
     const domain = PerTaskPane.ceiling(top)
-    for (const [side, values, cls, letter] of [[a, valuesA, 'a', 'A'], [b, valuesB, 'b', 'B']] as const) {
+    for (const [side, values, cls, letter] of [[sideA, valuesA, 'a', 'A'], [sideB, valuesB, 'b', 'B']] as const) {
       root.appendChild(Dom.el('h4', { class: `tm-cmp-pane-side ${cls} tm-wrap` }, `${letter}  ${side.name}`))
       root.appendChild(PerTaskPane.strip(side, values, domain, cls, unit, format))
     }
+    if (left > 0) root.appendChild(unmeasured())
     const midA = PerTaskPane.median(valuesA)
     const midB = PerTaskPane.median(valuesB)
-    root.appendChild(Dom.el('p', { class: 'tm-cmp-reading' },
-      `${W.perTask.middle(row.id, midA, midB, format(midA), format(midB))} ${W.perTask.averages(row.aText, row.bText)}`))
+    const drawn = row.verdict === 'better' || row.verdict === 'worse'
+    const averages = bars ? ` ${W.perTask.averages(drawn ? 'bar' : 'row', row.aText, row.bText)}` : ''
+    root.appendChild(Dom.el('p', { class: 'tm-cmp-reading' }, `${W.perTask.middle(row.id, midA, midB, format(midA), format(midB))}${averages}`))
     return root
   }
 
@@ -112,11 +129,18 @@ export class PerTaskPane {
     svg.appendChild(tick)
     const max = values.reduce((m, v) => Math.max(m, v), 0)
     const label = (at: number, v: number, kind: string): void => {
-      svg.appendChild(Dom.svg('text', { class: `tm-cmp-val ${kind}`, x: String(Math.min(WIDTH - 24, Math.max(24, at))), y: String(PLOT + 38), 'text-anchor': 'middle' }, document.createTextNode(format(v))))
+      svg.appendChild(Dom.svg('text', { class: `tm-cmp-val ${kind}`, x: String(at), y: String(PLOT + 38), 'text-anchor': 'middle' }, document.createTextNode(format(v))))
     }
-    label(x(mid), mid, 'mid')
-    // the biggest task is named too, moved aside when it would sit on the median's label
-    if (max !== mid) label(Math.max(x(max), x(mid) + 56), max, 'max')
+    const inside = (at: number): number => Math.min(WIDTH - 24, Math.max(24, at))
+    if (max === mid) {
+      label(inside(x(mid)), mid, 'mid')
+      return svg
+    }
+    // the biggest task is named too: moved right of the median's label, which gives way at the right edge
+    const apart = ((format(mid).length + format(max).length) / 2) * PerTaskPane.CHAR + PerTaskPane.CHAR
+    const maxAt = inside(Math.max(x(max), x(mid) + apart))
+    label(inside(Math.min(x(mid), maxAt - apart)), mid, 'mid')
+    label(maxAt, max, 'max')
     return svg
   }
 }

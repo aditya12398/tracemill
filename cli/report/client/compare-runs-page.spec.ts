@@ -6,6 +6,7 @@ import { OldTabScan } from '../../evidence/old-tab-scan'
 import { makeReportFixture } from '../fixtures/report-fixture'
 import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
 import { CompareRunsPage } from './compare-runs-page'
+import { RUNS_STYLE } from './styles/runs-style'
 import { DefaultPages } from './default-pages'
 import { ReportShell } from './report-shell'
 
@@ -216,6 +217,26 @@ describe('CompareRunsPage', () => {
     expect(root.textContent).not.toContain('Too early to call.')
     // the default row is tokens: one dot per task on each side
     expect(all(root, (n) => n.nodeName === 'circle' && hasClass(n, 'tm-cmp-dot')).length).toBe(12)
+  })
+
+  test('a better bar sits in the right half, a worse one in the left, and a thin row is drawn faint', () => {
+    const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
+    // B writes half the tokens (better, on 24 tool calls) and needs one correction in A only
+    const events = [
+      ...makeTasks('run-a', 's1', 6, t0),
+      ...makeTasks('run-b', 's2', 6, t0 + 86_400_000).map((e) => ({ ...e, tokens: { ...e.tokens, output: 500 } })),
+    ]
+    const session = (raw: number): never => ({ composite: 90, axes: [{ axis: 'autonomy', raw, score: 50 }] }) as never
+    const root = renderAt('#compare/runs', { events, sessionBranches: {}, other: undefined, scoresByScope: { session: { s1: session(25), s2: session(10) }, week: {} } })
+    const rowOf = (id: string): FakeNode => all(root, (n) => n.attributes['data-row'] === id)[0]!
+    const bars = (id: string, half: string): number =>
+      all(rowOf(id), (n) => hasClass(n, 'tm-cmp-half') && hasClass(n, half)).flatMap((h) => all(h, (n) => hasClass(n, 'tm-cmp-bar'))).length
+    expect([bars('output', 'better'), bars('output', 'worse')]).toEqual([1, 0])
+    expect([bars('autonomy', 'better'), bars('autonomy', 'worse')]).toEqual([0, 1])
+    // no step-ins were logged, so the autonomy change rests on nothing
+    expect(hasClass(rowOf('autonomy'), 'thin')).toBe(true)
+    expect(hasClass(rowOf('output'), 'thin')).toBe(false)
+    expect(RUNS_STYLE).toContain('.tm-cmp-row.thin .tm-cmp-bar { opacity:')
   })
 
   test('picking a row redraws the right pane, and the score tab has one dot per scored session', () => {

@@ -51,6 +51,13 @@ describe('ScoreTokensPane', () => {
     expect((ScoreTokensPane.render(data(), null, 'b') as unknown as FakeNode).textContent).toContain('The arrow shows when A and B are each one session with a score.')
   })
 
+  test('says why there is no arrow for a --compare run, and that filters do not apply here', () => {
+    const run = ScoreTokensPane.render(data(), 'a', null, { otherRun: true, filtered: true }) as unknown as FakeNode
+    expect(run.textContent).toContain('A --compare run has no session score in this report, so no arrow is drawn.')
+    expect(run.textContent).toContain('Every session is shown in full: session and stage filters do not apply here.')
+    expect((ScoreTokensPane.render(data(), 'a', 'b') as unknown as FakeNode).textContent).not.toContain('filters do not apply')
+  })
+
   test('the log axis contains every session', () => {
     for (const tokens of [[1350, 16_075], [900, 900], [1000, 300_000_000], [3, 7]]) {
       const [from, to] = ScoreTokensPane.domain(tokens)

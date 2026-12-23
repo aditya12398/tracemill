@@ -5,19 +5,22 @@ export type CompareRowId = 'time' | 'output' | 'loops' | 'rework' | 'steps' | 'l
 
 const counts = (a: number, b: number, unit: string): string => `${a} ${a === 1 ? unit.replace(/s$/, '') : unit} against ${b}`
 
+/** the task count a side needs before chance is no longer the first thing to say (as on Compare setups) */
+const FIRM_FROM = 20
+
 const signed = (n: number): string => Math.round(n).toLocaleString('en-US')
 
 export const COMPARE_BOARD_WORDS = {
   rowsMeans: 'What each row means',
   rows: {
-    time: { label: 'Time per task', hint: 'Active time per task: every pause over 10 minutes is left out. Lower is better.' },
+    time: { label: 'Time per task', hint: 'Active time per task: from your request to the next one, pauses over 10 minutes left out.' },
     output: { label: 'Tokens per task', hint: 'Output tokens per task, averaged over the side. Lower is better.' },
     loops: { label: 'Repeated failing steps', hint: 'Per task: a step that kept failing, 3 runs or more with 2 or more failed. Lower is better.' },
     rework: { label: 'Redone work', hint: 'Per task: returns to an earlier stage before the next commit. Lower is better.' },
     steps: { label: 'Steps per task', hint: 'Logged tool calls per task. Lower is better.' },
     lost: { label: 'Tokens lost', hint: 'Not measured here: tokens are logged per reply, not per step.' },
     finish: { label: 'Tasks finished', hint: 'Share of tasks that ended in a commit, or a passing test after the last failure, with no correction. Higher is better.' },
-    autonomy: { label: 'Autonomy', hint: 'Steps the agent took per time you had to step in, at most 100, from the score. Higher is better.' },
+    autonomy: { label: 'Autonomy', hint: 'Steps for each time you stepped in.' },
     quality: { label: 'Quality', hint: 'How clean the result was, from the score: corrections, reverts and failing final tests. Higher is better.' },
   } as Record<CompareRowId, { label: string; hint: string }>,
   down: 'Should go down',
@@ -31,7 +34,7 @@ export const COMPARE_BOARD_WORDS = {
   tallyHint: {
     better: 'Rows where B changed the good way by 10% or more.',
     worse: 'Rows where B changed the bad way by 10% or more.',
-    same: 'Rows where B is within 10% of A.',
+    same: 'The two sides differ by less than 10%.',
     missing: 'Rows that one side or both did not record.',
   },
   axis: (a: string): string => `B against A: every bar is the change from A, ${a}`,
@@ -74,6 +77,8 @@ export const COMPARE_BOARD_WORDS = {
       quality: 'Quality is scored for a side as a whole, so there is no value per task to plot.',
     } as Partial<Record<CompareRowId, string>>,
     noTasks: 'No task ids were logged, so there is no value per task to plot.',
+    missing: (label: string): string => `${label}: not measured.`,
+    notMeasured: (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'task' : 'tasks'} not measured`,
     unit: {
       time: 'of active time',
       output: 'output tokens',
@@ -92,7 +97,7 @@ export const COMPARE_BOARD_WORDS = {
       const pct = signed(Math.abs((b - a) / a) * 100)
       return `The middle task used ${pct}% ${b > a ? 'more' : 'less'} ${what} in B than in A.`
     },
-    averages: (a: string, b: string): string => `The bar on the left compares averages: ${a} and ${b}.`,
+    averages: (where: 'bar' | 'row', a: string, b: string): string => `The ${where} on the left compares averages: ${a} and ${b}.`,
   },
 
   scatter: {
@@ -115,6 +120,8 @@ export const COMPARE_BOARD_WORDS = {
       return `B scored ${score} and used ${tokens}${way ? `: ${way}` : ''}.`
     },
     notOneSession: 'The arrow shows when A and B are each one session with a score.',
+    otherRun: 'A --compare run has no session score in this report, so no arrow is drawn.',
+    unfiltered: 'Every session is shown in full: session and stage filters do not apply here.',
     left: (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'session has' : 'sessions have'} no score or no logged tokens, and ${n === 1 ? 'is' : 'are'} not shown.`,
     none: 'No session has both a score and logged tokens: not measured.',
   },
@@ -122,6 +129,7 @@ export const COMPARE_BOARD_WORDS = {
   care: {
     title: 'Read with care',
     noChange: (a: number, b: number, unit: string): string => `${counts(a, b, unit)}, and no change was recorded between them. The work itself may explain this.`,
-    other: (a: number, b: number, unit: string): string => `${counts(a, b, unit)}. So few can differ by chance.`,
+    other: (a: number, b: number, unit: string): string =>
+      `${counts(a, b, unit)}. ${Math.min(a, b) < FIRM_FROM ? 'So few can differ by chance.' : 'The work itself may explain some of the difference.'}`,
   },
 } as const
