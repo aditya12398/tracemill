@@ -32,7 +32,7 @@ export interface MeasureRow {
   max: number
   verdict: 'better' | 'worse' | 'same'
   verdictText: string
-  /** lowest to highest single-task value on each side, when known */
+  /** lowest to highest request on each side, each value that request's total per task in it, when known */
   aRange?: string
   bRange?: string
 }
@@ -44,6 +44,20 @@ interface Judgement {
 }
 
 type RowId = keyof typeof RUNS_V093_WORDS.rows
+
+/** one request's events, linked to the next request of the same group */
+interface RequestChain {
+  list: ProcessEvent[]
+  next: RequestChain | null
+}
+
+/** requests joined by a shared task; `into` points at the group that took it in, null while it stands on its own */
+interface RequestGroup {
+  stamp: number
+  head: RequestChain
+  tail: RequestChain
+  into: RequestGroup | null
+}
 
 const SIDE_RUN = 'side'
 const SCALE_HEADROOM = 1.25
@@ -135,7 +149,20 @@ export class BeforeAfterModel {
    * requests that share a task (a subagent still running) are joined, and one with no task joins the first.
    */
   private static requestGroups(events: ProcessEvent[]): ProcessEvent[][] {
-    let groups: { keys: Set<string>; events: ProcessEvent[] }[] = []
+    // linear: a task key points at its group (union-find), and a join links the request chains instead of copying events.
+    // A joined group goes last, its parts in the order they were last joined, then the new request: the order before this was linear.
+    const owner = new Map<string, RequestGroup>()
+    const root = (g: RequestGroup): RequestGroup => {
+      let r = g
+      while (r.into !== null) r = r.into
+      for (let n = g; n !== r; ) {
+        const up: RequestGroup = n.into!
+        n.into = r
+        n = up
+      }
+      return r
+    }
+    const live: RequestGroup[] = []
     const loose: ProcessEvent[] = []
     for (const list of ActiveTime.requests(events)) {
       const keys = new Set(list.filter((e) => e.task_id !== '').map((e) => TaskTags.key(e)))
@@ -143,12 +170,26 @@ export class BeforeAfterModel {
         loose.push(...list)
         continue
       }
-      const shared = groups.filter((g) => [...keys].some((k) => g.keys.has(k)))
-      groups = groups.filter((g) => !shared.includes(g))
-      groups.push({ keys: new Set([...shared.flatMap((g) => [...g.keys]), ...keys]), events: [...shared.flatMap((g) => g.events), ...list] })
+      const shared = [...new Set([...keys].flatMap((k) => { const g = owner.get(k); return g === undefined ? [] : [root(g)] }))].sort((x, y) => x.stamp - y.stamp)
+      const link: RequestChain = { list, next: null }
+      const group: RequestGroup = { stamp: live.length, head: link, tail: link, into: null }
+      for (const g of shared.reverse()) {
+        g.tail.next = group.head
+        group.head = g.head
+        g.into = group
+      }
+      for (const k of keys) if (!owner.has(k)) owner.set(k, group)
+      live.push(group)
     }
-    groups[0]?.events.push(...loose)
-    return groups.map((g) => g.events)
+    const out: ProcessEvent[][] = []
+    for (const g of live) {
+      if (g.into !== null) continue
+      const all: ProcessEvent[] = []
+      for (let c: RequestChain | null = g.head; c !== null; c = c.next) for (const e of c.list) all.push(e)
+      out.push(all)
+    }
+    for (const e of loose) out[0]?.push(e)
+    return out
   }
 
   private static taskCount(events: ProcessEvent[]): number {

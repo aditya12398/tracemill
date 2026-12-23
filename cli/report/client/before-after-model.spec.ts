@@ -45,7 +45,7 @@ describe('BeforeAfterModel', () => {
     expect(f.finished).toBe(2)
   })
 
-  test('ranges: each measure gives the lowest and highest single-task value, so a mean over few tasks shows its spread', () => {
+  test('ranges: each measure gives the lowest and highest per-task value of one request, so a mean over few tasks shows its spread', () => {
     const events = [...[1, 2, 3].map((i) => call(`a-${i}`, 's1', 'a', 1000 + i)), call('b-1', 's2', 'b', 2000)]
     const r = BeforeAfterModel.ranges(events)
     expect(r.steps).toEqual({ low: 1, high: 3 })
@@ -130,6 +130,41 @@ describe('BeforeAfterModel', () => {
     expect(BeforeAfterModel.figures(events).activeMsPerTask).toBe(32_500)
     expect(inRange(events).low).toBe(32_500)
   })
+
+  test('ranges: requests joined by shared tasks give the same groups, in the same order, and the same ranges', () => {
+    // pinned from the version before the grouping was made linear: a later request joins two earlier groups, one request has no task
+    const t = (id: string, task: string, ts: number, session = 's1'): ProcessEvent => ({ ...call(id, session, task, ts), tokens: { input: 0, output: 10, cache_read: 0, cache_write: 0 } })
+    const ask = (id: string, task: string, ts: number, session = 's1'): ProcessEvent => ({ ...request(id, session, task, ts), tokens: { input: 0, output: 10, cache_read: 0, cache_write: 0 } })
+    const events = [
+      ask('p1', 'a', 0), t('a1', 'a', 2_000),
+      ask('p2', 'b', 10_000), t('b1', 'b', 13_000), t('b2', 'b', 14_000),
+      ask('p3', 'a', 20_000), t('a2', 'a', 24_000),
+      ask('p4', '', 30_000), t('l1', '', 31_000),
+      ask('p5', 'c', 40_000), t('c1', 'c', 45_000),
+      ask('p6', 'a', 50_000), t('m1', 'b', 51_000), t('m2', 'a', 57_000),
+      ask('q1', 'd', 5_000, 's2'), t('d1', 'd', 9_000, 's2'), t('d2', 'c', 12_000, 's2'),
+    ]
+    const groups = BeforeAfterModel['requestGroups'](events).map((g) => g.map((e) => e.id))
+    expect(groups).toEqual([['q1', 'd1', 'd2', 'p4', 'l1'], ['p5', 'c1'], ['p2', 'b1', 'b2', 'p1', 'a1', 'p3', 'a2', 'p6', 'm1', 'm2']])
+    expect(BeforeAfterModel.ranges(events)).toEqual({
+      time: { low: 4_000, high: 8_500 }, output: { low: 20, high: 50 }, loops: { low: 0, high: 0 }, rework: { low: 0, high: 0 }, steps: { low: 1, high: 3 },
+    })
+  })
+
+  test('ranges: grouping 4,000 requests that share one task id (100k events) is linear, well under 500 ms', () => {
+    // the quadratic version took about 7.5 s here; the linear one a few tens of ms, so 500 ms leaves room for a loaded machine
+    const events: ProcessEvent[] = []
+    for (let r = 0; r < 4_000; r++) {
+      events.push(request(`${r}-p`, 's1', 'T-1', r * 100_000))
+      for (let i = 1; i < 25; i++) events.push(call(`${r}-${i}`, 's1', 'T-1', r * 100_000 + i * 1_000))
+    }
+    const start = performance.now()
+    const groups = BeforeAfterModel['requestGroups'](events)
+    const ms = performance.now() - start
+    expect(groups.length).toBe(1)
+    expect(groups[0]!.length).toBe(100_000)
+    expect(ms).toBeLessThan(500)
+  }, 30_000)
 
   test('time 73s to 47s is better and reads 36% faster', () => {
     const r = row(side({ activeMsPerTask: 73_000 }), side({ activeMsPerTask: 47_000 }), 'time')
