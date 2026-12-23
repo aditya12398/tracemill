@@ -1,3 +1,4 @@
+import { LAYOUT_STYLE } from './styles/layout-style'
 import { UI_STYLE } from './styles/ui-style'
 import { HARNESS_ALL_STYLE } from './styles/harness-all-style'
 import { CAUSES_STYLE } from './styles/causes-style'
@@ -40,7 +41,7 @@ const BASE_STYLE = `
 .tm-back-bar { margin: -8px 0 14px; }
 .tm-back-link { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; color: var(--muted); text-decoration: none; }
 .tm-back-link:hover { color: var(--accent); }
-.tm-content { min-width: 0; padding: 24px 32px 48px; max-width: 1440px; width: 100%; margin: 0 auto; }
+.tm-content { min-width: 0; padding: 24px var(--w-margin) 48px; max-width: var(--w-page); width: 100%; margin: 0 auto; }
 .tm-overlay { position: relative; height: 0; z-index: 40; }
 .tm-popover { position: absolute; top: 4px; right: 32px; width: min(420px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; padding: 16px; background: var(--panel); border: 1px solid var(--hairline); border-radius: 10px; box-shadow: 0 10px 28px var(--shadow); color: var(--ink); }
 .tm-popover.tm-popover-wide { width: min(560px, calc(100vw - 32px)); }
@@ -375,4 +376,4 @@ const BASE_STYLE = `
 }
 `
 
-export const REPORT_STYLE = [BASE_STYLE, UI_STYLE, CAUSES_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_FLOW_STYLE, HARNESS_ALL_STYLE].join('\n')
+export const REPORT_STYLE = [LAYOUT_STYLE, BASE_STYLE, UI_STYLE, CAUSES_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_FLOW_STYLE, HARNESS_ALL_STYLE].join('\n')
