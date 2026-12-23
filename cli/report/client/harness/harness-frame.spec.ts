@@ -66,6 +66,13 @@ describe('Harness frame and routes', () => {
     expect(view?.data.source).toBe('recorded')
   })
 
+  test('a record of gaps with no rounds yet does not hide the sample when it is asked for, and is shown when it is not', () => {
+    const observed = { ...HarnessSample.data(), source: 'recorded' as const, rounds: [], fixes: [] }
+    const at = (query?: Record<string, string>) => HarnessSource.of({ ...makeReportFixture(), harness: observed } as ReportData, { tab: 'harness', section: 'growth', query })
+    expect(at({ sample: '1' })?.sample).toBe(true)
+    expect(at()?.data).toBe(observed)
+  })
+
   test('stage view renders full screen: no header tabs or section links', () => {
     const root = renderAt('#harness/stage?sample=1')
     expect(hasClass(root, 'tm-stage-app')).toBe(true)

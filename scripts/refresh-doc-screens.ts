@@ -17,7 +17,7 @@ export const SCREEN_MAP: readonly ScreenEntry[] = [
   { dest: 'judge.png', source: '22-settings_judge-default-light.png' },
   { dest: 'agent-access.png', source: '29-settings_access-default-light.png' },
   { dest: 'dark.png', source: '03-overview-default-dark.png' },
-  { dest: 'harness.png', source: '30-harness_growth-sample-light.png' },
+  { dest: 'cost.png', source: '21-cost-default-light.png' },
 ]
 
 export interface RefreshResult {

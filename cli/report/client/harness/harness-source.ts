@@ -8,13 +8,12 @@ export interface HarnessView {
   sample: boolean
 }
 
-/** Where the Harness pages get their data: the report's own `harness` field, or labelled sample data when asked for with ?sample=1. */
+/** Where the Harness pages get their data: the report's own `harness` field, or labelled sample data when asked for with ?sample=1. Measured rounds always win; gaps seen in everyday logs, with no round yet, do not hide the sample. */
 export class HarnessSource {
   static of(data: ReportData, route: ReportRoute): HarnessView | null {
     const real = (data as ReportData & { harness?: HarnessData | null }).harness
-    if (real) return { data: real, sample: real.source === 'sample' }
-    if (route.query?.sample === '1') return { data: HarnessSample.data(), sample: true }
-    return null
+    if (route.query?.sample === '1' && !real?.rounds.length) return { data: HarnessSample.data(), sample: true }
+    return real ? { data: real, sample: real.source === 'sample' } : null
   }
 
   /** the same route with sample data switched on */

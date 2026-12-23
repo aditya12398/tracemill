@@ -4,6 +4,8 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 
 ## 1.0.0-beta.1
 
+- A shorter README with pictures recorded from the report as it is now, in light and dark. Install details moved to `docs/install.md`. The old pictures showed numbers the report no longer gives.
+- The Harness tab's sample (`?sample=1`, and the stage view) opens again when your logs show gaps but no measured rounds.
 - `report` and `view` bring the database up to date before they read it. After an upgrade the report used to say "not scored yet" and "no failure modes" until `migrate` was run by hand.
 - When the database cannot be read, the terminal and the report say "not read" and what to run, in place of an empty list.
 - The Harness tab's Gaps page shows the repeated mistakes found in your logs, the same ones `gaps` prints, marked as seen and not proven.

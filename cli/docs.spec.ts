@@ -282,6 +282,14 @@ describe('docs scan (Task 36)', () => {
     expect(broken).toEqual([])
   })
 
+  test('5b. README pictures exist here and are shown from the tag of this version, so npm and GitHub show the same ones', () => {
+    const { version } = JSON.parse(read(join(REPO, 'package.json'))) as { version: string }
+    const pictures = [...read(README_PATH).matchAll(/(?:src|srcset|href)="([^"]+\.(?:png|gif))"/g)].map((m) => m[1])
+    expect(pictures.length).toBeGreaterThan(10)
+    const base = `https://raw.githubusercontent.com/ytann/tracemill/v${version}/`
+    expect(pictures.filter((p) => !p.startsWith(base) || !existsSync(join(REPO, p.slice(base.length))))).toEqual([])
+  })
+
   test('6. privacy.md and README.md contain required disclosures including Windows is untested', () => {
     const privacy = read(PRIVACY_PATH)
     const readme = read(README_PATH)
