@@ -11,7 +11,7 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - Reports with the AI check on are built faster: its answers are read once, not once per task. Scoring also reads what holds for a whole project once, not once per task. The demo with 110 tasks took 13 seconds and now takes about 2.
 - "Why it happens" counts every failed run. It used to stop at 20.
 - The weekly trend on Score names fewer weeks when they sit too close to read. The table under it has them all.
-- The report is called **Tracemill Report**. The Harness tabs that are not built yet (Growth, Fixes, How it works now) say "Coming soon", point to Gaps and link to an example. The demo report opens them with the example, labelled as made up.
+- The report is called **Tracemill Report**. The Harness tabs that are not built yet (Growth, Fixes, How it works now) say "Coming soon", point to Gaps and offer "See this page with sample data", labelled as made up.
 - A shorter README with pictures recorded from the report as it is now, in light and dark. Install details moved to `docs/install.md`. The old pictures showed numbers the report no longer gives.
 - The Harness tab's sample (`?sample=1`, and the stage view) opens again when your logs show gaps but no measured rounds.
 - **Steps go only to the company whose agent recorded them.** A Claude Code session is checked only by Claude, an agy session only by agy. Anything else waits for your yes (`config judge.allow claude --confirm-send-data`), is counted as not checked, and is checked when you run `judge run` after allowing it.

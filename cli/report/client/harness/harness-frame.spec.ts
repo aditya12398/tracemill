@@ -86,9 +86,19 @@ describe('Harness frame and routes', () => {
   const observed = () => ({ ...HarnessSample.data(), source: 'recorded' as const, rounds: [], baseline: null, fixes: [], processBefore: undefined, processAfter: undefined })
   const SOON = 'Coming soon. This is what the page will show. Every number here is made up, and its commands do not work yet.'
 
-  test('the demo report opens the unbuilt pages with the example, labelled as made up and coming soon', () => {
+  test('the demo report says coming soon on the unbuilt pages and links to the sample; it never opens on it', () => {
     for (const s of ['growth', 'fixes', 'process']) {
       const root = renderAt(`#harness/${s}`, { demo: true, harness: observed() } as Partial<ReportData>)
+      expect(root.textContent).toContain('Coming soon')
+      expect(root.textContent).not.toContain('Sample data')
+      const links = all(root, (n) => n.attributes.href === `#harness/${s}?sample=1`)
+      expect(links.map((n) => n.textContent)).toEqual(['See this page with sample data ›'])
+    }
+  })
+
+  test('the sample opened from the link is labelled as made up and coming soon', () => {
+    for (const s of ['growth', 'fixes', 'process']) {
+      const root = renderAt(`#harness/${s}?sample=1`, { demo: true, harness: observed() } as Partial<ReportData>)
       expect(all(root, (n) => hasClass(n, 'sample')).length).toBe(1)
       expect(root.textContent).toContain('Sample data')
       expect(root.textContent.split(SOON).length).toBe(2)
