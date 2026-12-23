@@ -9,13 +9,22 @@ import { SidePanel } from '../side-panel'
 import { AnswerPage } from './answer-page'
 import { BrowsePage } from './browse-page'
 import { ComparePage } from './compare-page'
+import { ListMemory } from './list-memory'
 import { ListStoryPage } from './list-story-page'
 import type { AnswerSpec, BigNumber, BrowseSpec, ListStorySpec, Scope } from './template-types'
 
 let saved: unknown
+let savedLocation: unknown
 let panelHost: FakeNode
 
+const at = (hash: string): void => {
+  ;(globalThis as { location?: unknown }).location = { hash }
+}
+
 beforeEach(() => {
+  savedLocation = (globalThis as { location?: unknown }).location
+  at('#problems/evidence')
+  ListMemory.clear()
   saved = (globalThis as { document?: unknown }).document
   ;(globalThis as { document?: unknown }).document = new FakeDocument(['app'])
   panelHost = new FakeNode('div')
@@ -25,6 +34,8 @@ beforeEach(() => {
 afterEach(() => {
   SidePanel.attach(null)
   ;(globalThis as { document?: unknown }).document = saved
+  ;(globalThis as { location?: unknown }).location = savedLocation
+  for (const name of Object.keys(LAYOUT)) delete (FakeNode.prototype as unknown as Record<string, unknown>)[name]
 })
 
 const all = (n: FakeNode, pred: (x: FakeNode) => boolean): FakeNode[] => [...(pred(n) ? [n] : []), ...n.children.flatMap((c) => all(c, pred))]
@@ -49,6 +60,25 @@ const browse = (extra: Partial<BrowseSpec> = {}): BrowseSpec => ({
   groups: [{ tag: 'Out of order', tone: 'muted', items: [item('a'), item('b')] }, { tag: 'Rework', tone: 'warn', items: [item('c')] }],
   selectedId: null, renderDetail: (id) => el('p', `detail ${id}`), linkFor: (id) => `#e/${id}`, ...extra,
 })
+// A list 400 high with rows 40 high, so the fake DOM can say what is in view.
+const LAYOUT: Record<string, (node: FakeNode) => number> = {
+  clientHeight: () => 400,
+  scrollHeight: (n) => all(n, (x) => hasClass(x, 'tm-t2-item') || hasClass(x, 'tm-t3-item')).length * 40,
+  offsetHeight: () => 40,
+  offsetTop: (n) => (n.parentNode?.children.indexOf(n) ?? 0) * 40,
+}
+const fakeLayout = (): void => {
+  for (const [name, read] of Object.entries(LAYOUT)) {
+    Object.defineProperty(FakeNode.prototype, name, { configurable: true, get(this: FakeNode) { return read(this) } })
+  }
+}
+type Scrolled = FakeNode & { scrollTop?: number }
+const inView = (list: Scrolled, row: FakeNode): boolean => {
+  const top = LAYOUT.offsetTop(row)
+  return top >= (list.scrollTop ?? 0) && top + 40 <= (list.scrollTop ?? 0) + 400
+}
+const many = (count: number) => Array.from({ length: count }, (_, i) => item(`n${i}`))
+
 const rule = (css: string, selector: string): string => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return [...css.matchAll(new RegExp(`(?:^|\\n)\\s*${escaped} \\{[^}]*\\}`, 'g'))].map((m) => m[0]).join('\n')
@@ -176,6 +206,130 @@ test('a redraw keeps the list where the reader scrolled it', () => {
   const second = host()
   ListStoryPage.render(asHost(second), story({ items: [item('keep'), item('keep2')], selectedId: 'keep2' }))
   expect((byClass(second, 'tm-t2-rail')[0] as FakeNode & { scrollTop?: number }).scrollTop).toBe(240)
+})
+
+test('a long list draws 50 rows and offers the rest, 50 at a time, without a redraw', () => {
+  for (const [page, list, row] of [['t2', 'tm-t2-rail', 'tm-t2-item'], ['t3', 'tm-t3-list', 'tm-t3-item']] as const) {
+    const h = host()
+    let details = 0
+    const renderDetail = (): HTMLElement => (details++, el('p'))
+    if (page === 't2') ListStoryPage.render(asHost(h), story({ items: many(20000), renderDetail }))
+    else BrowsePage.render(asHost(h), browse({ groups: [{ tag: 'Big', tone: 'bad', items: many(20000) }], renderDetail }))
+    expect(byClass(h, row).length).toBe(50)
+    const more = byClass(h, 'tm-more-rows')[0]
+    expect(more.textContent).toBe('Show the other 19,950 ›')
+    more.dispatch('click')
+    expect(byClass(h, row).map((r) => r.attributes.href.split('/').pop()).slice(48, 52)).toEqual(['n48', 'n49', 'n50', 'n51'])
+    expect(byClass(h, row).length).toBe(100)
+    expect(more.textContent).toBe('Show the other 19,900 ›')
+    expect(byClass(h, list)[0].children.at(-1)).toBe(page === 't2' ? more : byClass(h, 'tm-t3-group')[0])
+    expect(details).toBe(1)
+  }
+})
+
+test('the count of rows left comes from total where given', () => {
+  const a = host()
+  ListStoryPage.render(asHost(a), story({ items: many(60), total: 124 }))
+  expect(byClass(a, 'tm-more-rows')[0].textContent).toBe('Show the other 74 ›')
+  const b = host()
+  BrowsePage.render(asHost(b), browse({ groups: [{ tag: 'Big', tone: 'bad', items: many(60), total: 124 }] }))
+  expect(byClass(b, 'tm-t3-count')[0].textContent).toBe('124')
+  expect(byClass(b, 'tm-more-rows')[0].textContent).toBe('Show the other 74 ›')
+})
+
+test('rows the page did not hand over are counted, not offered as a link', () => {
+  const h = host()
+  ListStoryPage.render(asHost(h), story({ items: many(50), total: 124 }))
+  expect(byClass(h, 'tm-more-rows').length).toBe(0)
+  expect(byClass(h, 'tm-rows-left')[0].textContent).toBe('74 more not listed')
+})
+
+test('a selected item past the cap is drawn, in view, and kept in order as more rows come', () => {
+  fakeLayout()
+  for (const page of ['t2', 't3'] as const) {
+    ListMemory.clear()
+    const h = host()
+    if (page === 't2') ListStoryPage.render(asHost(h), story({ items: many(20000), selectedId: 'n10000' }))
+    else BrowsePage.render(asHost(h), browse({ groups: [{ tag: 'Big', tone: 'bad', items: many(20000) }], selectedId: 'n10000' }))
+    const row = `tm-${page}-item`
+    expect(byClass(h, row).length).toBe(51)
+    const selected = byClass(h, 'selected')[0]
+    expect(selected.attributes.href.endsWith('/n10000')).toBe(true)
+    expect(inView(byClass(h, 'tm-scroll-own')[0], selected)).toBe(true)
+    byClass(h, 'tm-more-rows')[0].dispatch('click')
+    const ids = byClass(h, row).map((r) => r.attributes.href.split('/').pop())
+    expect(ids.length).toBe(101)
+    expect(ids.slice(-2)).toEqual(['n99', 'n10000'])
+  }
+})
+
+test('a redraw keeps the rows already asked for', () => {
+  const first = host()
+  ListStoryPage.render(asHost(first), story({ items: many(200) }))
+  byClass(first, 'tm-more-rows')[0].dispatch('click')
+  const second = host()
+  ListStoryPage.render(asHost(second), story({ items: many(200), selectedId: 'n60' }))
+  expect(byClass(second, 'tm-t2-item').length).toBe(100)
+})
+
+test('a deep link scrolls the list to the selected row', () => {
+  fakeLayout()
+  const h = host()
+  ListStoryPage.render(asHost(h), story({ items: many(40), selectedId: 'n30' }))
+  const rail = byClass(h, 'tm-t2-rail')[0] as Scrolled
+  expect(rail.scrollTop).toBe(1200)
+  expect(inView(rail, byClass(h, 'selected')[0])).toBe(true)
+})
+
+test('a restored scroll gives way when it would hide the selected row', () => {
+  fakeLayout()
+  const first = host()
+  ListStoryPage.render(asHost(first), story({ items: many(40) }))
+  const before = byClass(first, 'tm-t2-rail')[0] as Scrolled
+  before.scrollTop = 80
+  before.dispatch('scroll')
+  const second = host()
+  ListStoryPage.render(asHost(second), story({ items: many(40), selectedId: 'n35' }))
+  const rail = byClass(second, 'tm-t2-rail')[0] as Scrolled
+  expect(inView(rail, byClass(second, 'selected')[0])).toBe(true)
+})
+
+test('the scroll memory belongs to the route tab and section, not to the first item', () => {
+  const scrolled = (items: string[]): Scrolled => {
+    const h = host()
+    ListStoryPage.render(asHost(h), story({ items: items.map((i) => item(i)) }))
+    return byClass(h, 'tm-t2-rail')[0] as Scrolled
+  }
+  const first = scrolled(['a', 'b'])
+  first.scrollTop = 120
+  first.dispatch('scroll')
+  at('#problems/evidence/b?more=x')
+  expect(scrolled(['new', 'a']).scrollTop).toBe(120)
+  at('#problems/files')
+  expect(scrolled(['a', 'b']).scrollTop).toBeUndefined()
+})
+
+test('the key number uses the hero size, and the grade draws only when given', () => {
+  const h = host()
+  AnswerPage.render(asHost(h), answer({ numbers: [num('score', { value: '90', size: 'key', grade: 'A' }), num('runs'), num('lost', { size: 'key', grade: 'B', missing: true })] }))
+  const [key, plain, missing] = byClass(h, 'tm-num')
+  expect(hasClass(key, 'key')).toBe(true)
+  expect(byClass(key, 'tm-grade').map((g) => g.textContent)).toEqual(['A'])
+  expect(hasClass(plain, 'key')).toBe(false)
+  expect(byClass(plain, 'tm-grade').length).toBe(0)
+  expect(missing.textContent).toBe(PAGE_WORDS.notMeasured)
+  expect(rule(TEMPLATES_STYLE, '.tm-num.key')).toContain('font-size: var(--fs-hero)')
+  expect(rule(TEMPLATES_STYLE, '.tm-grade')).toContain('color: var(--accent)')
+  expect(rule(TEMPLATES_STYLE, '.tm-grade')).toContain('font-weight: 400')
+})
+
+test('T2 has a narrow-width rule so its three columns are never cut from 1280 up', () => {
+  const block = TEMPLATES_STYLE.match(/@media \(min-width: 1201px\) and \(max-width: (\d+)px\) \{([\s\S]*?)\n\}/)!
+  expect(Number(block[1])).toBeGreaterThanOrEqual(1365)
+  expect(block[2]).toContain('.tm-t2, .tm-locked > .tm-t2 { grid-template-columns: 240px minmax(0, 1fr);')
+  expect(block[2]).toContain('.tm-t2-cols { grid-template-columns: minmax(180px, 0.8fr) minmax(0, 1.8fr) minmax(230px, 1fr);')
+  expect(TEMPLATES_STYLE).toContain('(min-height: 700px)')
+  expect(rule(TEMPLATES_STYLE, '.tm-t2 .tm-t2-cols .tm-term-line')).toContain('white-space: pre-wrap')
 })
 
 test('BrowsePage groups show tag, dot and count, collapsed beyond the first', () => {

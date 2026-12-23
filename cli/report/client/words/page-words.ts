@@ -5,4 +5,6 @@ export const PAGE_WORDS = {
   moreNumbersLink: 'More numbers ›',
   howMade: (title: string): string => `${title} ›`,
   compared: 'Sides compared',
+  showOther: (n: number): string => `Show the other ${n.toLocaleString('en-US')} ›`,
+  notListed: (n: number): string => `${n.toLocaleString('en-US')} more not listed`,
 } as const

@@ -1,5 +1,6 @@
 import { Dom } from '../../../../viewer/client/dom'
 import { AnswerHead } from './answer-head'
+import { CappedRows } from './capped-rows'
 import { ListMemory } from './list-memory'
 import type { ListStorySpec, StoryItem } from './template-types'
 
@@ -7,8 +8,17 @@ import type { ListStorySpec, StoryItem } from './template-types'
 export class ListStoryPage {
   static render(host: HTMLElement, spec: ListStorySpec): void {
     const selected = spec.items.find((i) => i.id === spec.selectedId) ?? spec.items[0]
-    const rows = spec.items.map((i) => ListStoryPage.row(i, i === selected, spec.linkFor(i.id)))
-    const rail = Dom.el('nav', { class: 'tm-t2-rail tm-scroll-own', 'aria-label': spec.answer.question }, ...rows)
+    const key = ListMemory.key()
+    const rail = Dom.el('nav', { class: 'tm-t2-rail tm-scroll-own', 'aria-label': spec.answer.question })
+    const selectedRow = CappedRows.fill({
+      into: rail,
+      count: spec.items.length,
+      total: spec.total,
+      selected: selected ? spec.items.indexOf(selected) : -1,
+      row: (i) => ListStoryPage.row(spec.items[i], spec.items[i] === selected, spec.linkFor(spec.items[i].id)),
+      limits: ListMemory.of(key).limits,
+      key: '',
+    })
     const detail = Dom.el('div', { class: 'tm-t2-detail' })
     if (selected) detail.appendChild(spec.renderDetail(selected.id, spec.scope))
     const next = AnswerHead.next(spec.answer)
@@ -16,7 +26,7 @@ export class ListStoryPage {
     host.appendChild(Dom.el('div', { class: 'tm-t2-page tm-locked' },
       ...AnswerHead.render(spec.answer),
       Dom.el('div', { class: 'tm-t2' }, rail, detail)))
-    if (selected) ListMemory.follow(spec.linkFor(spec.items[0].id), rail, rows[spec.items.indexOf(selected)])
+    ListMemory.follow(key, rail, selectedRow)
   }
 
   private static row(item: StoryItem, selected: boolean, href: string): HTMLElement {

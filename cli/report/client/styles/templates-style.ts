@@ -8,6 +8,9 @@ export const TEMPLATES_STYLE = `
 .tm-stat:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .tm-stat:hover .tm-num-label, .tm-stat:focus .tm-num-label { text-decoration: underline dotted var(--accent); text-underline-offset: 4px; }
 .tm-num { max-width: 100%; overflow-wrap: anywhere; }
+.tm-num.key { font-size: var(--fs-hero); }
+.tm-grade { margin-left: 12px; font-size: var(--fs-num-sm); font-weight: 400; color: var(--accent); }
+.tm-stats:has(.tm-num.key) .tm-num { display: flex; flex-wrap: wrap; align-items: baseline; align-content: flex-end; min-height: calc(var(--fs-hero) * 1.1); }
 .tm-num.good { color: var(--good); } .tm-num.bad { color: var(--bad); } .tm-num.warn { color: var(--warn); }
 .tm-num.missing { color: var(--muted); font-size: var(--fs-num-sm); }
 .tm-hint { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: max-content; max-width: min(320px, 80vw); padding: 7px 12px; background: var(--ink); color: var(--page); border-radius: 4px; font-size: var(--fs-label); line-height: 1.4; animation: tm-hint-in 1ms linear 150ms both; }
@@ -23,6 +26,7 @@ export const TEMPLATES_STYLE = `
 .tm-t2-rail { display: flex; flex-direction: column; border-top: 1px solid var(--hairline); }
 .tm-t2-cols { display: grid; grid-template-columns: minmax(190px, 0.8fr) minmax(460px, 1.8fr) minmax(260px, 1fr); gap: 28px; align-items: start; min-width: 0; }
 .tm-t2-detail { min-width: 0; }
+.tm-t2 .tm-t2-cols .tm-term-line { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tm-t2-item { position: relative; flex: 0 0 auto; display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-bottom: 1px solid var(--hairline); color: var(--ink); text-decoration: none; }
 .tm-t2-item .tm-tone-dot { margin-top: 6px; }
 .tm-t2-item.selected { box-shadow: inset 3px 0 0 var(--accent); }
@@ -47,6 +51,10 @@ export const TEMPLATES_STYLE = `
 .tm-t3-detail { min-width: 0; min-height: 0; padding-left: 20px; border-left: 1px solid var(--hairline); }
 .tm-t2-item:hover, .tm-t3-item:hover, .tm-t3-head:hover { background: var(--track); }
 .tm-t2-item:focus-visible, .tm-t3-item:focus-visible, .tm-t3-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tm-more-rows { appearance: none; flex: 0 0 auto; align-self: flex-start; background: transparent; border: 0; padding: 10px 12px; cursor: pointer; color: var(--accent); font: 600 var(--fs-body) "IBM Plex Sans", system-ui, sans-serif; }
+.tm-more-rows:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tm-rows-left { flex: 0 0 auto; margin: 0; padding: 10px 12px; font-size: var(--fs-label); color: var(--muted); }
+.tm-t3-group > .tm-more-rows, .tm-t3-group > .tm-rows-left { display: block; margin-left: 42px; padding-left: 0; }
 .tm-t4-sides { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 40px; margin-bottom: 24px; }
 .tm-t4-side { flex: 0 1 auto; min-width: 210px; max-width: 100%; }
 .tm-t4-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: var(--fs-row); font-weight: 600; color: var(--accent); }
@@ -55,12 +63,17 @@ export const TEMPLATES_STYLE = `
 .tm-t4-side.first .tm-t4-dot { background: var(--muted); }
 .tm-t4-side .tm-stats { display: flex; flex-wrap: wrap; margin: 0; }
 .tm-t4-rows { min-width: 0; }
-@media (min-width: 1201px) and (min-height: 521px) {
+@media (min-width: 1201px) and (min-height: 700px) {
   .tm-content:has(.tm-locked) { height: calc(100vh - var(--hdr-h)); display: flex; flex-direction: column; padding-bottom: 16px; }
   .tm-content:has(.tm-locked) > .tm-page-host, .tm-locked { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   .tm-locked > .tm-t2, .tm-locked > .tm-t3 { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .tm-locked > .tm-t2 { grid-template-columns: clamp(280px, 20.6vw, 330px) minmax(0, 1fr); gap: clamp(32px, 2.9vw, 56px); }
   .tm-locked .tm-t2-detail, .tm-locked .tm-t3-detail { min-height: 0; overflow-y: auto; }
+}
+/* the three columns need 966px: up to here a narrower rail and columns keep cost and time in sight */
+@media (min-width: 1201px) and (max-width: 1379px) {
+  .tm-t2, .tm-locked > .tm-t2 { grid-template-columns: 240px minmax(0, 1fr); gap: 32px; }
+  .tm-t2-cols { grid-template-columns: minmax(180px, 0.8fr) minmax(0, 1.8fr) minmax(230px, 1fr); gap: 24px; }
 }
 @media (max-width: 1200px) {
   .tm-t2, .tm-t2-cols, .tm-t3 { grid-template-columns: minmax(0, 1fr); }

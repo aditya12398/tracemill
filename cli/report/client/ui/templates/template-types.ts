@@ -9,6 +9,10 @@ export interface BigNumber {
   tone?: 'good' | 'bad' | 'warn'
   /** reads "not measured" in place of the value, never 0 */
   missing?: boolean
+  /** the page's one key number, at the hero size */
+  size?: 'key'
+  /** the letter after the value; only Overview's score has one */
+  grade?: string
 }
 
 export interface AnswerSpec {
@@ -31,6 +35,8 @@ export interface ListStorySpec {
   scope: Scope
   answer: AnswerSpec
   items: StoryItem[]
+  /** how many there are in all, where `items` holds only some of them */
+  total?: number
   selectedId: string | null
   renderDetail: (id: string, scope: Scope) => HTMLElement
   linkFor: (id: string) => string
@@ -40,6 +46,8 @@ export interface BrowseGroup {
   tag: string
   tone: StoryItem['tone']
   items: StoryItem[]
+  /** how many there are in all, where `items` holds only some of them */
+  total?: number
 }
 
 export interface BrowseSpec {

@@ -18,8 +18,10 @@ export class NumberRow {
     const id = `tm-hint-${++NumberRow.seq}`
     const tone = number.missing ? 'missing' : number.tone
     const tip = Dom.el('span', { id, class: 'tm-hint', role: 'tooltip', hidden: '' }, number.hint)
+    const value = Dom.el('span', { class: ['tm-num', number.size, tone].filter(Boolean).join(' ') }, NumberRow.text(number))
+    if (number.grade && !number.missing) value.appendChild(Dom.el('span', { class: 'tm-grade' }, number.grade))
     const stat = Dom.el('div', { class: 'tm-stat', tabindex: '0', 'aria-describedby': id },
-      Dom.el('span', { class: tone ? `tm-num ${tone}` : 'tm-num' }, NumberRow.text(number)),
+      value,
       Dom.el('span', { class: 'tm-num-label tm-wrap' }, number.label),
       tip)
     const show = (): void => { tip.removeAttribute('hidden') }
