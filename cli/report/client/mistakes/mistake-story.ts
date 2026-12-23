@@ -19,11 +19,14 @@ export interface Mistake {
   /** null: not measured */
   lostMs: number | null
   tokens: number | null
-  tasksHit: number
+  /** null: not measured */
+  tasksHit: number | null
   /** null: a gap alone does not record its sessions */
   sessions: number | null
   stages: Stage[]
   fixCommand: string | null
+  /** 'command' makes a real change; 'record' only saves the choice */
+  fixKind: 'command' | 'record' | null
   source: 'recorded' | 'sample'
 }
 
@@ -39,9 +42,13 @@ export class MistakeStory {
 
   private static recorded({ cause, gap }: Entry, data: ReportData, harness: HarnessData | null, byId: Map<string, ProcessEvent>): Mistake {
     const steps = (cause?.stepIds ?? []).map(FailureEcho.callId)
-    const events = [...new Set(steps)].map((id) => byId.get(id)).filter((e) => e !== undefined)
-    // the report may keep only part of a long log, so a joined gap can know of more tasks
-    const tasksHit = Math.max(new Set(events.map(TaskTags.key)).size, gap?.tasksHit ?? 0)
+    const found = [...new Set(steps)].map((id) => byId.get(id))
+    const events = found.filter((e) => e !== undefined)
+    // the report may keep only the newest part of a long log: a count from it is whole only when every step is there
+    const complete = found.length > 0 && events.length === found.length
+    const tasksHit = cause === null
+      ? gap!.tasksHit
+      : cause.tasksHit ?? (complete ? Math.max(new Set(events.map(TaskTags.key)).size, gap?.tasksHit ?? 0) : null)
     // a recorded fix is this mistake's only when it was built from these steps: the harness part alone is too broad a match
     const fix = MistakeStory.best((harness?.fixes ?? []).filter((f) => f.evidence.some((id) => steps.includes(FailureEcho.callId(id)))))
     const option = cause?.fixOptions[0]
@@ -53,13 +60,13 @@ export class MistakeStory {
       tasksHit,
       sessions: cause?.sessions ?? null,
       stages: [
-        cause === null ? MistakeStory.seenGap(gap!) : MistakeStory.seenCause(cause, events, tasksHit),
+        cause === null ? MistakeStory.seenGap(gap!) : MistakeStory.seenCause(cause, events, tasksHit, complete),
         MistakeStory.why(cause?.why.join(' ') || gap?.advice),
         MistakeStory.offer(cause === null, option, gap?.advice),
         MistakeStory.tested(cause?.id, data),
         MistakeStory.kept(fix, harness),
       ],
-      fixCommand: option === undefined ? null : MistakeStory.command(option),
+      ...(option === undefined ? { fixCommand: null, fixKind: null } : MistakeStory.command(option)),
       source: 'recorded',
     }
   }
@@ -85,6 +92,7 @@ export class MistakeStory {
         MistakeStory.kept(fix, harness),
       ],
       fixCommand: null,
+      fixKind: null,
       source: 'sample',
     }
   }
@@ -93,11 +101,16 @@ export class MistakeStory {
     return { name, state, note, ...(when === undefined ? {} : { when }) }
   }
 
-  private static seenCause(cause: FailureModeSummary, events: ProcessEvent[], tasksHit: number): Stage {
-    if (events.length === 0) return MistakeStory.stage('seen', 'done', W.flaggedUndated(cause.count))
+  private static seenCause(cause: FailureModeSummary, events: ProcessEvent[], tasksHit: number | null, complete: boolean): Stage {
+    if (events.length === 0) {
+      return MistakeStory.stage('seen', 'done', tasksHit === null ? W.flaggedUndated(cause.count) : W.flaggedTasks(tasksHit))
+    }
     const times = events.map((e) => e.ts).sort((a, b) => a - b)
     const first = Format.dayTime(times[0]!)
-    return MistakeStory.stage('seen', 'done', W.flagged(tasksHit, first, Format.dayTime(times.at(-1)!)), first)
+    const last = Format.dayTime(times.at(-1)!)
+    // no `when` on a partial window: it would read as the first occurrence
+    if (!complete || tasksHit === null) return MistakeStory.stage('seen', 'done', W.flaggedShown(tasksHit, first, last))
+    return MistakeStory.stage('seen', 'done', W.flagged(tasksHit, first, last), first)
   }
 
   private static seenGap(gap: HarnessGap): Stage {
@@ -119,9 +132,11 @@ export class MistakeStory {
   }
 
   /** a hook comes with its install command; for the rest the command records the choice */
-  private static command(option: FixOption): string | null {
-    if (option.planned) return null
-    return option.kind === 'hook' && option.copy_text ? CliCommand.inText(option.copy_text) : CliCommand.of(`fix accept ${option.id}`)
+  private static command(option: FixOption): Pick<Mistake, 'fixCommand' | 'fixKind'> {
+    if (option.planned) return { fixCommand: null, fixKind: null }
+    return option.kind === 'hook' && option.copy_text
+      ? { fixCommand: CliCommand.inText(option.copy_text), fixKind: 'command' }
+      : { fixCommand: CliCommand.of(`fix accept ${option.id}`), fixKind: 'record' }
   }
 
   /** the newest applied rule aimed at this mistake that can be judged; else the newest one aimed at it */
@@ -131,7 +146,8 @@ export class MistakeStory {
       .sort((a: AppliedRule, b: AppliedRule) => b.ts - a.ts)
     if (rules.length === 0) return MistakeStory.stage('tested', 'not-yet', W.notTested)
     const flags = FlagsView.findings(data.events, data.config)
-    const effects = rules.map((r) => RuleEffect.of(r, flags, data.events))
+    // a rule may aim at several kinds: count only this mistake's
+    const effects = rules.map((r) => RuleEffect.of({ ...r, kinds: [causeId as AppliedRule['kinds'][number]] }, flags, data.events))
     const { rule, before, after, verdict } = effects.find((e) => e.verdict !== 'few') ?? effects[0]!
     const when = Format.dayTime(rule.ts)
     if (verdict === 'few') return MistakeStory.stage('tested', 'not-measured', W.fewTasks(before.tasks, after.tasks, ENOUGH_TASKS), when)

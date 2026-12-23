@@ -1,6 +1,6 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 
-import type { AppliedRule } from '../../../../hooks/process/analysis/rule-effect'
+import { RuleEffect, type AppliedRule } from '../../../../hooks/process/analysis/rule-effect'
 import { DEFAULT_CONFIG } from '../../../../hooks/process/config'
 import type { ProcessEvent } from '../../../../hooks/process/event'
 import type { FailureModeSummary, ReportData } from '../../report-data'
@@ -60,7 +60,7 @@ test('a cause tells what was seen, why, and the fix on offer', () => {
   const events = [call('a', 't1', START), call('b', 't2', START + 86_400_000)]
   const option = { id: 'loop:hook:1', kind: 'hook', title: 'Stop repeats', planned: false, copy_text: 'tracemill guards on loop' }
   const [m] = MistakeStory.build(data([cause('loop', ['b', 'a', 'a:err'], { fixOptions: [option] as never })], events), null)
-  expect(m).toMatchObject({ id: 'loop', title: 'name of loop', lostMs: 5000, tokens: 700, tasksHit: 2, sessions: 2, fixCommand: 'npx tracemill@beta guards on loop' })
+  expect(m).toMatchObject({ id: 'loop', title: 'name of loop', lostMs: 5000, tokens: 700, tasksHit: 2, sessions: 2, fixCommand: 'npx tracemill@beta guards on loop', fixKind: 'command' })
   expect(stage(m!, 'seen')).toEqual({ name: 'seen', state: 'done', when: '1 Dec 09:00', note: 'Flagged in 2 tasks. First 1 Dec 09:00, last 2 Dec 09:00.' })
   expect(stage(m!, 'why')).toEqual({ name: 'why', state: 'done', note: 'It failed. It ran again.' })
   expect(stage(m!, 'fix')).toEqual({ name: 'fix', state: 'done', note: 'Offered: Stop repeats' })
@@ -69,13 +69,13 @@ test('a cause tells what was seen, why, and the fix on offer', () => {
 test('an option with no command of its own is recorded with fix accept', () => {
   const option = { id: 'loop:claude_md:1', kind: 'claude_md', title: 'A line', planned: false, copy_text: 'Stop.' }
   const [m] = MistakeStory.build(data([cause('loop', [], { fixOptions: [option] as never })], []), null)
-  expect(m!.fixCommand).toBe('npx tracemill@beta fix accept loop:claude_md:1')
+  expect([m!.fixCommand, m!.fixKind]).toEqual(['npx tracemill@beta fix accept loop:claude_md:1', 'record'])
 })
 
 test('a planned fix is not offered as ready', () => {
   const option = { id: 'loop:guard:1', kind: 'guard', title: 'Block', planned: true, copy_text: '' }
   const [m] = MistakeStory.build(data([cause('loop', [], { fixOptions: [option] as never })], []), null)
-  expect(m!.fixCommand).toBeNull()
+  expect([m!.fixCommand, m!.fixKind]).toEqual([null, null])
   expect(stage(m!, 'fix')).toEqual({ name: 'fix', state: 'not-yet', note: 'Planned: Block' })
 })
 
@@ -143,4 +143,49 @@ test('a removed sample fix is not kept', () => {
   const only = { ...sample, gaps: [sample.gaps[2]!], fixes: sample.fixes.filter((f) => f.id === 'read-first') }
   const [m] = MistakeStory.build(makeReportFixture(), only)
   expect(stage(m!, 'kept')).toEqual({ name: 'kept', state: 'not-yet', note: 'Removed: Hint: read before editing' })
+})
+
+test('steps outside the shown window: tasks hit come from the whole log, else not measured', () => {
+  const events = tasks('shown', 1, START, 'fail')
+  const hit = (extra: Partial<FailureModeSummary>) => MistakeStory.build(data([cause('loop', ['old-1', 'old-2'], extra)], events), null)[0]!
+  expect(hit({ tasksHit: 4 }).tasksHit).toBe(4)
+  expect(stage(hit({ tasksHit: 4 }), 'seen')).toEqual({ name: 'seen', state: 'done', note: 'Flagged in 4 tasks.' })
+  expect(hit({}).tasksHit).toBeNull()
+  expect(stage(hit({}), 'seen')).toEqual({ name: 'seen', state: 'done', note: 'Flagged on 2 steps.' })
+})
+
+test('a cause with some steps outside the window does not claim its first occurrence', () => {
+  const events = [call('a', 't1', START), call('b', 't2', START + 86_400_000)]
+  const seen = (extra: Partial<FailureModeSummary>) => {
+    const [m] = MistakeStory.build(data([cause('loop', ['old', 'a', 'b'], extra)], events), null)
+    return { tasksHit: m!.tasksHit, ...stage(m!, 'seen') }
+  }
+  expect(seen({ tasksHit: 3 })).toEqual({ tasksHit: 3, name: 'seen', state: 'done', note: 'Flagged in 3 tasks. First seen in the shown window 1 Dec 09:00, last 2 Dec 09:00.' })
+  expect(seen({})).toEqual({ tasksHit: null, name: 'seen', state: 'done', note: 'First seen in the shown window 1 Dec 09:00, last 2 Dec 09:00.' })
+})
+
+test('a rule of several kinds is judged on this mistake\'s kind alone', () => {
+  // the tasks after the rule each sit idle for twenty minutes: an idle_wait finding, not a loop
+  const idle = Array.from({ length: 10 }, (_, t) => [0, 20].map((min) => call(`idle${t}-${min}`, `idle${t}`, RULE_AT + (t * 60 + min) * 60_000, 'ok'))).flat()
+  const events = [...tasks('before', 10, START - 86_400_000, 'fail'), ...idle]
+  const [m] = MistakeStory.build(data([cause('loop', ['before0-0'])], events, [rule(['loop', 'idle_wait'])]), null)
+  expect(stage(m!, 'tested').note).toBe('Fewer findings since the rule: 100 per 100 tasks in 10 before, 0 in 10 since.')
+})
+
+test('an applied rule with more findings says so', () => {
+  const events = [...tasks('before', 10, START, 'ok'), ...tasks('after', 10, RULE_AT, 'fail')]
+  const [m] = MistakeStory.build(data([cause('loop', ['after0-0'])], events, [rule(['loop'])]), null)
+  expect(stage(m!, 'tested')).toMatchObject({ state: 'done', note: 'More findings since the rule: 0 per 100 tasks in 10 before, 100 in 10 since.' })
+})
+
+test('a rule that cannot be counted is not measured', () => {
+  // RuleEffect says this only for a rule with no kinds, which never matches a mistake: the answer is forced here
+  const side = { findings: 0, tasks: 0 }
+  const forced = spyOn(RuleEffect, 'of').mockImplementation((r) => ({ rule: r, before: side, after: side, verdict: 'unmeasured' }))
+  try {
+    const [m] = MistakeStory.build(data([cause('loop', ['a'])], [call('a', 't1', START)], [rule(['loop'])]), null)
+    expect(stage(m!, 'tested')).toMatchObject({ state: 'not-measured', note: 'Not measured: Tracemill cannot count this one yet.' })
+  } finally {
+    forced.mockRestore()
+  }
 })

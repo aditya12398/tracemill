@@ -1,3 +1,4 @@
+import { Database } from 'bun:sqlite'
 import { describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -118,5 +119,20 @@ describe('ReportBuilder', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  test('a failure mode counts its tasks from the whole database, not the events the report keeps', async () => {
+    const db = new Database(':memory:')
+    db.run('CREATE TABLE step_file (step_id TEXT, path TEXT)')
+    const text = ['id', 'case_name', 'session_id', 'task_id', 'stage', 'event_type', 'tool', 'cmd_head', 'cmd_sub', 'outcome', 'actor_kind', 'agent_type', 'model', 'friction_kind', 'failure_mode_id', 'commit_sha', 'src_file']
+    const numbers = ['ts', 'tokens_in', 'tokens_out', 'cache_read', 'cache_write', 'duration_ms', 'src_offset']
+    db.run(`CREATE TABLE step (${[...text.map((c) => `${c} TEXT DEFAULT ''`), ...numbers.map((c) => `${c} INTEGER DEFAULT 0`)].join(', ')})`)
+    for (const [id, session, task] of [['a', 's1', 't1'], ['b', 's1', 't1'], ['c', 's2', 't1']]) {
+      db.run("INSERT INTO step (id, case_name, session_id, task_id, event_type, failure_mode_id) VALUES (?, 'p', ?, ?, 'tool_call', 'loop')", [id!, session!, task!])
+    }
+    const collect = (ReportBuilder as unknown as { collectFailureModes: (...a: unknown[]) => Promise<{ tasksHit?: number }[]> }).collectFailureModes
+    const modes = await collect.call(ReportBuilder, db, 'p', [], () => null)
+    expect(modes.map((m) => m.tasksHit)).toEqual([2])
+    db.close()
   })
 })

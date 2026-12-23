@@ -530,6 +530,7 @@ export class ReportBuilder {
         count: hits.length,
         sessions,
         rateLabel: `in ${tasksHit} of ${denom} tasks`,
+        tasksHit,
         lostMs,
         ...(mode.id === 'loop' ? { savableMs: RetrySavings.ms(hits.map((h) => FailureEcho.callId(h.id)), events) } : {}),
         tokens,

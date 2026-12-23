@@ -2,6 +2,10 @@
 export const MISTAKE_WORDS = {
   flagged: (tasks: number, first: string, last: string): string =>
     `Flagged in ${MISTAKE_WORDS.tasks(tasks)}. ${first === last ? `On ${first}.` : `First ${first}, last ${last}.`}`,
+  /** the report holds only part of this mistake's steps, so its first date is not the first occurrence */
+  flaggedShown: (tasks: number | null, first: string, last: string): string =>
+    `${tasks === null ? '' : `Flagged in ${MISTAKE_WORDS.tasks(tasks)}. `}First seen in the shown window ${first}${first === last ? '' : `, last ${last}`}.`,
+  flaggedTasks: (tasks: number): string => `Flagged in ${MISTAKE_WORDS.tasks(tasks)}.`,
   flaggedUndated: (steps: number): string => `Flagged on ${steps} ${steps === 1 ? 'step' : 'steps'}.`,
   seenTimes: (times: number, tasks: number): string => `Seen ${times} ${times === 1 ? 'time' : 'times'} in ${MISTAKE_WORDS.tasks(tasks)}.`,
   tasks: (n: number): string => `${n} ${n === 1 ? 'task' : 'tasks'}`,

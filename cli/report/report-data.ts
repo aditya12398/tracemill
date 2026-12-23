@@ -30,6 +30,8 @@ export interface FailureModeSummary {
   count: number
   sessions: number
   rateLabel: string
+  /** tasks with this pattern, counted over the whole log; absent in older data */
+  tasksHit?: number
   lostMs: number
   tokens: number
   why: string[]
