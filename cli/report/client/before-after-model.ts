@@ -1,4 +1,5 @@
 import { ActivityMapper } from '../../../hooks/process/activity-map'
+import { ActiveTime } from '../../../hooks/process/analysis/active-time'
 import { RunComparison, type FlagInputBase } from '../../../hooks/process/analysis/comparison'
 import { DEFAULT_CONFIG, type ProcessConfig } from '../../../hooks/process/config'
 import type { ProcessEvent } from '../../../hooks/process/event'
@@ -88,22 +89,14 @@ export class BeforeAfterModel {
     return out
   }
 
-  /** per measure, the lowest and highest value of one task on this side: the spread behind a mean over few tasks */
+  /** per measure, the lowest and highest per-task value of one request on this side: the spread behind a mean over few tasks */
   static ranges(events: ProcessEvent[], config: ProcessConfig = DEFAULT_CONFIG): Partial<Record<RowId, { low: number; high: number }>> {
-    const byTask = new Map<string, ProcessEvent[]>()
-    for (const e of events) {
-      if (e.task_id === '') continue
-      const k = TaskTags.key(e)
-      const list = byTask.get(k) ?? []
-      list.push(e)
-      byTask.set(k, list)
-    }
     const out: Partial<Record<RowId, { low: number; high: number }>> = {}
     const put = (id: RowId, v: number): void => {
       const cur = out[id]
       out[id] = cur === undefined ? { low: v, high: v } : { low: Math.min(cur.low, v), high: Math.max(cur.high, v) }
     }
-    for (const list of byTask.values()) {
+    for (const list of BeforeAfterModel.requestGroups(events)) {
       const f = BeforeAfterModel.figures(list, config)
       put('time', f.activeMsPerTask)
       put('output', f.outputPerTask)
@@ -134,6 +127,28 @@ export class BeforeAfterModel {
 
   static enough(a: SideFigures, b: SideFigures): boolean {
     return a.tasks >= BeforeAfterModel.MIN_TASKS && b.tasks >= BeforeAfterModel.MIN_TASKS
+  }
+
+  /**
+   * The events of each request, so that each value is the time, output and so on per task in one request.
+   * Every task and every event lands in exactly one group, which keeps the mean over all tasks inside the range:
+   * requests that share a task (a subagent still running) are joined, and one with no task joins the first.
+   */
+  private static requestGroups(events: ProcessEvent[]): ProcessEvent[][] {
+    let groups: { keys: Set<string>; events: ProcessEvent[] }[] = []
+    const loose: ProcessEvent[] = []
+    for (const list of ActiveTime.requests(events)) {
+      const keys = new Set(list.filter((e) => e.task_id !== '').map((e) => TaskTags.key(e)))
+      if (keys.size === 0) {
+        loose.push(...list)
+        continue
+      }
+      const shared = groups.filter((g) => [...keys].some((k) => g.keys.has(k)))
+      groups = groups.filter((g) => !shared.includes(g))
+      groups.push({ keys: new Set([...shared.flatMap((g) => [...g.keys]), ...keys]), events: [...shared.flatMap((g) => g.events), ...list] })
+    }
+    groups[0]?.events.push(...loose)
+    return groups.map((g) => g.events)
   }
 
   private static taskCount(events: ProcessEvent[]): number {

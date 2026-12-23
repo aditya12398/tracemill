@@ -4,6 +4,7 @@ import { RankedFixCatalogue } from '../../fixes/ranked-fix-catalogue'
 
 import { makeReportFixture } from '../fixtures/report-fixture'
 import { OverviewModel } from './overview-model'
+import { ReportSummary } from '../../viewer/client/report-summary'
 
 describe('OverviewModel', () => {
   test('builds headline, meta, 5 KPIs, trends, and radar for the 11-task/4-session fixture', () => {
@@ -201,15 +202,27 @@ describe('OverviewModel', () => {
     const baseTs = Date.UTC(2026, 11, 20, 10, 0, 0)
     const idleMs = data.config.thresholds.idleMs
     const events = [
-      { ...data.events[0], id: 'e1', session_id: 's1', task_id: 't1', stage: 'Explore', ts: baseTs },
-      { ...data.events[0], id: 'e2', session_id: 's1', task_id: 't1', stage: 'Build', ts: baseTs + 30_000 },
-      { ...data.events[0], id: 'e3', session_id: 's1', task_id: 't1', stage: 'Test', ts: baseTs + 30_000 + idleMs + 60_000 },
+      { ...data.events[0], event_type: 'tool_call' as const, id: 'e1', session_id: 's1', task_id: 't1', stage: 'Explore', ts: baseTs },
+      { ...data.events[0], event_type: 'tool_call' as const, id: 'e2', session_id: 's1', task_id: 't1', stage: 'Build', ts: baseTs + 30_000 },
+      { ...data.events[0], event_type: 'tool_call' as const, id: 'e3', session_id: 's1', task_id: 't1', stage: 'Test', ts: baseTs + 30_000 + idleMs + 60_000 },
     ]
     const view = OverviewModel.build(data, events)
     const build = view.timeByStage.find((s) => s.stage === 'Build')
     const testStage = view.timeByStage.find((s) => s.stage === 'Test')
     expect(build?.ms).toBe(30_000)
     expect(testStage?.ms ?? 0).toBe(0)
+  })
+
+  test('timeByStage adds up to the Overview active time for the same events', () => {
+    const data = makeReportFixture()
+    const demo = DemoData.build()
+    const at = (ts: number, session_id: string, stage: string, ask = false) =>
+      ({ ...data.events[0], id: `${session_id}:${ts}`, ts, session_id, stage, event_type: ask ? 'user_prompt' as const : 'tool_call' as const, prompt_tag: ask ? 'new_request' as const : undefined, intent: ask ? 'next thing' : '' })
+    const events = [at(0, 'a', 'Explore', true), at(1_000, 'b', 'Explore'), at(20_000, 'a', 'Build'), at(31_000, 'b', 'Test'), at(320_000, 'a', 'Explore', true), at(325_000, 'a', 'Build')]
+    const stages = OverviewModel.build(data, events).timeByStage
+    const total = stages.reduce((n, s) => n + s.ms, 0)
+    expect(total).toBe(ReportSummary.of({ ...demo, config: data.config, events, log: events }).activeMs)
+    expect(total).toBe(55_000)
   })
 })
 

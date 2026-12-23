@@ -46,13 +46,13 @@ describe('BeforeAfterModel', () => {
   })
 
   test('ranges: each measure gives the lowest and highest single-task value, so a mean over few tasks shows its spread', () => {
-    const events = [...[1, 2, 3].map((i) => call(`a-${i}`, 's1', 'a', 1000 + i)), call('b-1', 's1', 'b', 2000)]
+    const events = [...[1, 2, 3].map((i) => call(`a-${i}`, 's1', 'a', 1000 + i)), call('b-1', 's2', 'b', 2000)]
     const r = BeforeAfterModel.ranges(events)
     expect(r.steps).toEqual({ low: 1, high: 3 })
   })
 
   test('withRanges adds the range text of both sides to every row but the finish rate', () => {
-    const events = [...[1, 2, 3].map((i) => call(`a-${i}`, 's1', 'a', 1000 + i)), call('b-1', 's1', 'b', 2000)]
+    const events = [...[1, 2, 3].map((i) => call(`a-${i}`, 's1', 'a', 1000 + i)), call('b-1', 's2', 'b', 2000)]
     const f = BeforeAfterModel.figures(events)
     const rows = BeforeAfterModel.withRanges(BeforeAfterModel.rows(f, f), BeforeAfterModel.ranges(events), BeforeAfterModel.ranges(events))
     expect(rows.find((x) => x.id === 'steps')!.aRange).toBe('1.0 to 3.0')
@@ -97,6 +97,38 @@ describe('BeforeAfterModel', () => {
     // 10s of work in each session, interleaved
     const events = [call('a-1', 's1', 't', 1_000), call('b-1', 's2', 't', 4_000), call('a-2', 's1', 't', 11_000), call('b-2', 's2', 't', 14_000)]
     expect(BeforeAfterModel.figures(events).activeMsPerTask).toBe(10_000)
+  })
+
+  const inRange = (events: ProcessEvent[]): { mean: number; low: number; high: number } => {
+    const mean = BeforeAfterModel.figures(events).activeMsPerTask
+    const { low, high } = BeforeAfterModel.ranges(events).time!
+    expect(mean).toBeGreaterThanOrEqual(low)
+    expect(mean).toBeLessThanOrEqual(high)
+    return { mean, low, high }
+  }
+
+  test('ranges: a request the recorder split at stage changes keeps the mean inside the range', () => {
+    const at = (task: string, ts: number, stage: string): ProcessEvent => ({ ...call(`${ts}`, 's1', task, ts), stage })
+    const events = [at('T-1', 0, 'Explore'), at('T-1', 2_000, 'Explore'), at('T-2', 7_000, 'Build'), at('T-2', 9_000, 'Build'), at('T-3', 18_000, 'Test'), at('T-3', 23_000, 'Test')]
+    expect(Math.round(inRange(events).mean)).toBe(7_667)
+  })
+
+  test('ranges: one value per request, each the time per task in it', () => {
+    // the first request is split into two tasks over 10s, the second is one task of 2s
+    const events = [request('p', 's1', 'T-1', 0), call('a', 's1', 'T-2', 10_000), request('q', 's1', 'T-3', 60_000), call('b', 's1', 'T-3', 62_000)]
+    expect(inRange(events)).toEqual({ mean: 4_000, low: 2_000, high: 5_000 })
+  })
+
+  test('ranges: a subagent still carrying an earlier task id does not push the mean outside', () => {
+    const events = [request('p', 's1', 'T-1', 0), call('a', 's1', 'T-1', 10_000), request('q', 's1', 'T-2', 20_000), call('late', 's1', 'T-1', 29_000), call('b', 's1', 'T-2', 30_000)]
+    inRange(events)
+  })
+
+  test('a machine message tagged as a new request does not break the time', () => {
+    const notice = { ...request('n', 's1', 'T-2', 60_000), intent: '<task-notification> <task-id>x</task-id>' } as ProcessEvent
+    const events = [request('p', 's1', 'T-1', 0), call('a', 's1', 'T-1', 5_000), notice, call('b', 's1', 'T-2', 65_000)]
+    expect(BeforeAfterModel.figures(events).activeMsPerTask).toBe(32_500)
+    expect(inRange(events).low).toBe(32_500)
   })
 
   test('time 73s to 47s is better and reads 36% faster', () => {

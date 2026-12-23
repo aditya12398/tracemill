@@ -1,3 +1,4 @@
+import { ActiveTime } from '../../../hooks/process/analysis/active-time'
 import { TaskTags } from '../../../hooks/process/analysis/task-tags'
 import { Conformance } from '../../../hooks/process/conformance/conformance'
 import type { ProcessEvent } from '../../../hooks/process/event'
@@ -278,17 +279,13 @@ export class OverviewModel {
     sorted: ProcessEvent[],
     data: ReportData,
   ): Array<{ stage: string; ms: number; share: number }> {
-    const idleMs = data.config.thresholds.idleMs
-    const lastTs = new Map<string, number>()
+    const clock = new ActiveTime(data.config.thresholds.idleMs)
     const sums = new Map<string, number>()
     for (const e of sorted) {
-      const prev = lastTs.get(e.session_id)
-      lastTs.set(e.session_id, e.ts)
-      if (prev === undefined) continue
-      const gap = e.ts - prev
-      if (gap <= 0 || gap > idleMs) continue
+      const ms = clock.worked(e, clock.gap(e))
+      if (ms <= 0) continue
       const stage = e.stage || 'No stage'
-      sums.set(stage, (sums.get(stage) ?? 0) + gap)
+      sums.set(stage, (sums.get(stage) ?? 0) + ms)
     }
     const totalMs = [...sums.values()].reduce((acc, ms) => acc + ms, 0)
     if (totalMs <= 0) return []

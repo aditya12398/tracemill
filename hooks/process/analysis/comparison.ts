@@ -49,10 +49,10 @@ export class RunComparison {
       stages.set(stage, fresh)
       return fresh
     }
-    const steps = ActiveTime.steps(run, i.config.thresholds.idleMs)
+    const clock = new ActiveTime(i.config.thresholds.idleMs)
     sorted.forEach((e) => {
       const s = acc(e.stage)
-      s.ms += steps.get(e.id)!.worked
+      s.ms += clock.worked(e, clock.gap(e))
       s.tokens += e.tokens.input + e.tokens.output + e.tokens.cache_write
     })
 

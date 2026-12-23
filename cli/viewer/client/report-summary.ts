@@ -50,9 +50,11 @@ export class ReportSummary {
     const log = [...(data.log ?? data.events)].sort((a, b) => a.ts - b.ts)
     const kept = new Set(data.events.map((e) => e.id))
     const events = log.filter((e) => kept.has(e.id))
-    const time = ActiveTime.steps(log, data.config.thresholds.idleMs)
+    const clock = new ActiveTime(data.config.thresholds.idleMs)
+    const gaps = new Map<string, number>()
     const prompts = new Map<string, string>()
     for (const e of log) {
+      gaps.set(e.id, clock.gap(e))
       const key = TaskTags.key(e)
       if (e.event_type === 'user_prompt' && e.intent !== '' && !prompts.has(key)) prompts.set(key, e.intent)
     }
@@ -70,7 +72,8 @@ export class ReportSummary {
       const at = stages.get(stage) ?? { stage, ms: 0, events: 0, failed: 0 }
       stages.set(stage, at)
       at.events += 1
-      const { gap, worked } = time.get(e.id)!
+      const gap = gaps.get(e.id)!
+      const worked = clock.worked(e, gap)
       if (gap > data.config.thresholds.idleMs) s.awayMs += gap
       s.activeMs += worked
       at.ms += worked
