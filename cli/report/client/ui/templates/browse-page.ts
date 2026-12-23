@@ -12,16 +12,18 @@ export class BrowsePage {
     const key = ListMemory.key()
     const memory = ListMemory.of(key)
     let selectedRow: HTMLElement | null = null
+    const table = spec.table
     const groups = spec.groups.map((group) => {
       const open = selected ? group.items.includes(selected) : group === spec.groups[0]
-      const box = BrowsePage.group(group, open, memory.open)
+      const box = table ? Dom.el('div', { class: 'tm-t3-rows' }) : BrowsePage.group(group, open, memory.open)
+      const draw = table?.row ?? BrowsePage.row
       const row = CappedRows.fill({
         into: box,
         count: group.items.length,
         total: group.total,
         initial: spec.initial,
         selected: selected ? group.items.indexOf(selected) : -1,
-        row: (i) => BrowsePage.row(group.items[i], group.items[i] === selected, spec.linkFor(group.items[i].id)),
+        row: (i) => draw(group.items[i], group.items[i] === selected, spec.linkFor(group.items[i].id)),
         limits: memory.limits,
         key: group.tag,
       })
@@ -33,9 +35,13 @@ export class BrowsePage {
     if (selected) detail.appendChild(spec.renderDetail(selected.id))
     const next = AnswerHead.next(spec.answer)
     if (next) detail.appendChild(next)
-    host.appendChild(Dom.el('div', { class: 'tm-t3-page tm-locked' },
-      ...AnswerHead.render(spec.answer),
-      Dom.el('div', { class: 'tm-t3' }, list, detail)))
+    if (table?.foot) list.appendChild(table.foot)
+    const head = AnswerHead.render(spec.answer)
+    if (spec.tools) head[0]!.appendChild(spec.tools)
+    const columns = table
+      ? Dom.el('div', { class: 'tm-t3 tm-t3-table' }, Dom.el('div', { class: 'tm-t3-side' }, table.head, list), detail)
+      : Dom.el('div', { class: 'tm-t3' }, list, detail)
+    host.appendChild(Dom.el('div', { class: 'tm-t3-page tm-locked' }, ...head, columns))
     ListMemory.follow(key, list, selectedRow)
   }
 

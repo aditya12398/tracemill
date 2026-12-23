@@ -7,29 +7,36 @@ import {
 } from '../../hotspots/hotspot-types'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
-import { AnswerHeader } from './ui/answer-header'
 import { EmptyState } from './ui/empty-state'
-import { NextLink } from './ui/next-link'
+import { AnswerHead } from './ui/templates/answer-head'
+import { BrowsePage } from './ui/templates/browse-page'
+import { NumberRow } from './ui/templates/number-row'
+import type { AnswerSpec, StoryItem } from './ui/templates/template-types'
+import { TouchesStrip } from './ui/touches-strip'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { FILES_V093_WORDS as W } from './words/files-v093-words'
 
-const BARCODE_MAX = 80
-const AVG_LINE_MIN_FILES = 10
 const LOW_SHOWN = 5
+/** the strip width assumed where the page cannot measure one */
+const STRIP_WIDTH = 1000
+const RESIZE_WAIT_MS = 150
 const SIGNAL_KEYS = ['loops', 'rework', 'failedTests', 'toolErrors', 'corrections', 'reverts'] as const
 
 type SignalKey = (typeof SIGNAL_KEYS)[number]
 
 export class ProblemsFilesPage {
+  private static onResize: (() => void) | null = null
+
   static render(host: HTMLElement, ctx: PageContext, filePath?: string): void {
     Dom.clear(host)
 
-    let activeWindow: HotspotWindow = 'all'
-    let selectedPath: string | null = filePath ?? ctx.route.id ?? null
+    let activeWindow: HotspotWindow = ctx.route.query?.window === '30d' ? '30d' : 'all'
     let showAllLow = false
+    const selectedPath = filePath ?? ctx.route.id ?? null
 
-    const body = Dom.el('div', { class: 'tm-files-body' })
+    const body = Dom.el('div', { class: 'tm-files-body tm-files-table' })
+    host.appendChild(body)
 
     const draw = (): void => {
       Dom.clear(body)
@@ -38,52 +45,137 @@ export class ProblemsFilesPage {
       const ranked = files.filter((f) => !f.lowConfidence)
       const low = files.filter((f) => f.lowConfidence)
       const avg = ProblemsFilesPage.average(ranked)
-      const top = ranked[0] ?? null
-
-      const tied = top ? ranked.filter((f) => f.perTouch.toFixed(2) === top.perTouch.toFixed(2)) : []
-      const headline = top && tied.length > 1
-        ? W.tieHeadline(tied.map((f) => ({ path: f.path, trouble: f.troubleEvents, touches: f.touches })), top.perTouch.toFixed(2), ProblemsFilesPage.ratioWord(ProblemsFilesPage.ratio(top, avg)), avg.toFixed(2))
-        : top
-        ? W.headline(top.path, top.troubleEvents, top.touches, top.perTouch.toFixed(2), ProblemsFilesPage.ratioWord(ProblemsFilesPage.ratio(top, avg)), avg.toFixed(2))
-        : W.emptyHeadline(report.totalFiles)
-
-      body.appendChild(AnswerHeader.render({ question: W.question, headline, sub: W.sub(!report.signalsMissing.includes('corrections')) }))
-      body.appendChild(ProblemsFilesPage.windowRow(activeWindow, (w) => {
+      const answer = ProblemsFilesPage.answer(report, ranked, avg)
+      const tools = ProblemsFilesPage.windowRow(activeWindow, (w) => {
         activeWindow = w
         showAllLow = false
         draw()
-      }))
+      })
+      const lowList = low.length > 0
+        ? ProblemsFilesPage.lowSection(low, showAllLow, () => {
+          showAllLow = true
+          draw()
+        })
+        : null
 
       if (ranked.length === 0) {
-        body.appendChild(EmptyState.render({
-          title: W.emptyTitle,
-          body: W.emptyBody(report.totalFiles),
-        }))
-      } else {
-        const activeFile = ranked.find((f) => f.path === selectedPath) ?? ranked[0]!
-        selectedPath = activeFile.path
-        body.appendChild(ProblemsFilesPage.rankedList(ranked, activeFile.path, avg, (path) => {
-          selectedPath = path
-          draw()
-        }))
-        if (ranked.length < AVG_LINE_MIN_FILES) {
-          body.appendChild(Dom.el('p', { class: 'tm-files-avg-text' }, W.averageText(avg.toFixed(2))))
-        }
-        body.appendChild(ProblemsFilesPage.renderDetail(activeFile))
+        const head = AnswerHead.render(answer)
+        head[0]!.appendChild(tools)
+        const plain = Dom.el('div', { class: 'tm-files-plain' }, ...head,
+          EmptyState.render({ title: W.emptyTitle, body: W.emptyBody(report.totalFiles) }))
+        if (lowList) plain.appendChild(lowList)
+        body.appendChild(plain)
+        return
       }
 
-      if (low.length > 0) body.appendChild(ProblemsFilesPage.lowSection(low, showAllLow, () => {
-        showAllLow = true
-        draw()
-      }))
+      const picked = ranked.find((f) => f.path === selectedPath) ?? ranked[0]!
+      const byPath = new Map(ranked.map((f) => [f.path, f]))
+      const strip = new TouchesStrip(ranked, ProblemsFilesPage.touchesPerTick)
+      const legendBad = Dom.el('span', { class: 'tm-files-legend' })
+      const legendGood = Dom.el('span', { class: 'tm-files-legend' })
+      const head = Dom.el('div', { class: 'tm-files-head' },
+        Dom.el('span', {}, W.colFile),
+        Dom.el('span', { class: 'tm-files-strip' },
+          ProblemsFilesPage.legend('bad', legendBad, W.problemsHint(ProblemsFilesPage.counted(report))),
+          ProblemsFilesPage.legend('good', legendGood, W.touchHint)),
+        Dom.el('span', { title: W.averageHint }, W.colPerTouch))
 
-      body.appendChild(Dom.el('p', { class: 'tm-files-foot' }, W.footnote))
-      for (const key of report.signalsMissing) body.appendChild(Dom.el('p', { class: 'tm-files-foot' }, W.missing(key)))
-      body.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'evidence'))))
+      const items: StoryItem[] = ranked.map((f) => ({ id: f.path, title: f.path, meta: '', tone: 'muted' }))
+      BrowsePage.render(body, {
+        answer,
+        tools,
+        groups: [{ tag: W.colFile, tone: 'muted', items }],
+        selectedId: picked.path,
+        renderDetail: (path) => ProblemsFilesPage.renderDetail(byPath.get(path)!, avg, ProblemsFilesPage.counted(report)),
+        linkFor: (path) => ReportRouter.link('problems', 'files', path, activeWindow === 'all' ? undefined : { window: activeWindow }),
+        table: {
+          head,
+          foot: lowList ?? undefined,
+          row: (item, selected, href) => ProblemsFilesPage.row(byPath.get(item.id)!, selected, href, strip),
+        },
+      })
+
+      let painted = 0
+      const paint = (): void => {
+        const width = strip.width() || (painted ? 0 : STRIP_WIDTH)
+        // a page that has left the screen has no width to measure
+        if (!width) return
+        painted = width
+        const each = strip.paint(body, width)
+        legendBad.textContent = W.legendBad(each)
+        legendGood.textContent = W.legendTouches(each)
+      }
+      paint()
+      ProblemsFilesPage.followResize(paint)
     }
 
     draw()
-    host.appendChild(body)
+  }
+
+  /** How many touches one tick stands for, so that `touches` ticks fit in `slots`. */
+  static touchesPerTick(touches: number, slots: number): number {
+    return Math.max(1, Math.ceil(touches / slots))
+  }
+
+  private static answer(report: HotspotReport, ranked: FileHotspot[], avg: number): AnswerSpec {
+    const top = ranked[0]
+    const tied = top ? ranked.filter((f) => f.perTouch.toFixed(2) === top.perTouch.toFixed(2)) : []
+    const ratio = top ? ProblemsFilesPage.ratioWord(ProblemsFilesPage.ratio(top, avg)) : ''
+    const headline = !top
+      ? W.emptyHeadline(report.totalFiles)
+      : tied.length > 1
+      ? W.tieHeadline(tied.map((f) => ({ path: f.path, problems: f.troubleEvents, touches: f.touches })), top.perTouch.toFixed(2), ratio, avg.toFixed(2))
+      : W.headline(top.path, top.troubleEvents, top.touches, top.perTouch.toFixed(2), ratio, avg.toFixed(2))
+    return {
+      question: W.question,
+      answer: headline,
+      numbers: [],
+      more: { id: 'problem', title: W.panelTitle, body: () => ProblemsFilesPage.method(report, ranked.length > 0 ? avg : null) },
+    }
+  }
+
+  /** what counts, how files are ranked and what is left out: the side panel */
+  private static method(report: HotspotReport, avg: number | null): HTMLElement {
+    const lines = [
+      W.sub(ProblemsFilesPage.counted(report)),
+      W.notAKind,
+      ...(avg === null ? [] : [W.averageText(avg.toFixed(2))]),
+      W.footnote,
+      ...report.signalsMissing.map((key) => W.missing(key)),
+    ]
+    return Dom.el('div', {}, ...lines.map((line) => Dom.el('p', {}, line)))
+  }
+
+  private static counted(report: HotspotReport): boolean {
+    return !report.signalsMissing.includes('corrections')
+  }
+
+  private static legend(dot: 'bad' | 'good', text: HTMLElement, hint: string): HTMLElement {
+    return Dom.el('span', { title: hint, tabindex: '0' },
+      Dom.el('span', { class: `tm-files-dot ${dot}`, 'aria-hidden': 'true' }), text)
+  }
+
+  private static row(file: FileHotspot, selected: boolean, href: string, strip: TouchesStrip): HTMLElement {
+    return Dom.el('a', {
+      class: selected ? 'tm-file-row selected' : 'tm-file-row',
+      href,
+      'aria-current': String(selected),
+      'data-rank': String(file.rank),
+    },
+    Dom.el('span', { class: 'tm-files-path' }, file.path),
+    strip.cell(file),
+    Dom.el('span', { class: 'tm-files-pt-num' }, file.perTouch.toFixed(2)))
+  }
+
+  private static followResize(paint: () => void): void {
+    if (typeof window === 'undefined' || !window.addEventListener) return
+    if (ProblemsFilesPage.onResize) window.removeEventListener('resize', ProblemsFilesPage.onResize)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    ProblemsFilesPage.onResize = () => {
+      clearTimeout(timer)
+      timer = setTimeout(paint, RESIZE_WAIT_MS)
+    }
+    window.addEventListener('resize', ProblemsFilesPage.onResize)
   }
 
   /** Always enforces MIN_TASKS = 3 and MIN_TOUCHES = 5, regardless of incoming flags. */
@@ -135,67 +227,10 @@ export class ProblemsFilesPage {
       btn('all', W.allHistory), btn('30d', W.last30Days))
   }
 
-  private static rankedList(
-    ranked: FileHotspot[],
-    selected: string,
-    avg: number,
-    onSelect: (path: string) => void,
-  ): HTMLElement {
-    const maxPerTouch = Math.max(...ranked.map((f) => f.perTouch), 0.01)
-    const maxK = Math.max(1, ...ranked.map((f) => ProblemsFilesPage.touchesPerTick(f.touches)))
-    const showLine = ranked.length >= AVG_LINE_MIN_FILES
-
-    const list = Dom.el('div', { class: 'tm-files-list' },
-      Dom.el('div', { class: 'tm-files-head' },
-        Dom.el('span', {}, W.colFile),
-        Dom.el('span', {}, maxK > 1 ? W.colTouchesK(maxK) : W.colTouches),
-        Dom.el('span', {}, W.colPerTouch),
-        Dom.el('span', {}, '')))
-
-    for (const file of ranked) {
-      const cells: HTMLElement[] = [
-        Dom.el('div', { class: 'tm-files-path' }, file.path),
-        ProblemsFilesPage.barcode(file),
-      ]
-      const ptChildren: HTMLElement[] = [Dom.el('span', { class: 'tm-files-pt-num' }, file.perTouch.toFixed(2))]
-      if (showLine) {
-        const pct = Math.min(100, (avg / maxPerTouch) * 100)
-        ptChildren.push(Dom.el('div', { class: 'tm-files-track' },
-          Dom.el('div', { class: 'tm-files-avg-line', style: `left:${pct}%` })))
-      }
-      cells.push(Dom.el('div', { class: 'tm-files-pt' }, ...ptChildren))
-      cells.push(Dom.el('div', { class: 'tm-muted tm-mono' }, `${file.troubleEvents} of ${file.touches}`))
-
-      const row = Dom.el('div', {
-        class: file.path === selected ? 'tm-file-row selected' : 'tm-file-row',
-        'data-rank': String(file.rank),
-      }, ...cells)
-      row.addEventListener('click', () => onSelect(file.path))
-      list.appendChild(row)
-    }
-    return list
-  }
-
-  /** one 3px tick per touch: trouble touches first, tall and --bad; then clean touches, short */
-  private static barcode(file: FileHotspot): HTMLElement {
-    const k = ProblemsFilesPage.touchesPerTick(file.touches)
-    const ticks = Math.ceil(file.touches / k)
-    const bad = Math.min(ticks, Math.round(file.troubleEvents / k))
-    const nodes: HTMLElement[] = []
-    for (let i = 0; i < ticks; i++) {
-      nodes.push(Dom.el('span', { class: i < bad ? 'tm-files-tick bad' : 'tm-files-tick clean', 'aria-hidden': 'true' }))
-    }
-    return Dom.el('div', { class: 'tm-files-barcode' }, ...nodes)
-  }
-
-  private static touchesPerTick(touches: number): number {
-    return touches > BARCODE_MAX ? Math.ceil(touches / BARCODE_MAX) : 1
-  }
-
-  private static renderDetail(file: FileHotspot): HTMLElement {
+  private static renderDetail(file: FileHotspot, avg: number, correctionsCounted: boolean): HTMLElement {
     const b = file.breakdown
     const tags: HTMLElement[] = []
-    // each pattern opens the steps it was counted from
+    // each kind opens the steps it was counted from
     const evidence = Dom.el('div', { class: 'tm-files-evidence', hidden: '' })
     let openKey: SignalKey | null = null
     for (const key of SIGNAL_KEYS) {
@@ -224,24 +259,41 @@ export class ProblemsFilesPage {
       tags.push(tag)
     }
 
+    // tokens sit on model turns, not on tool calls, so a file with 0 has them not measured, not none spent
+    const noTokens = file.tokens <= 0
     return Dom.el('section', { class: 'tm-files-detail' },
       Dom.el('h3', { class: 'tm-files-detail-h' }, file.path),
-      Dom.el('h4', { class: 'tm-pop-title' }, W.patternsTitle),
-      tags.length > 0
-        ? Dom.el('div', { class: 'tm-files-tags' }, ...tags)
-        : Dom.el('p', { class: 'tm-muted' }, W.noPatterns),
-      evidence,
-      // tokens sit on model turns, not on tool calls, so a file with 0 has them not counted, not none spent
-      Dom.el('p', {}, W.onThisFile(Format.duration(file.agentTimeMs), file.tokens > 0 ? Format.count(file.tokens) : null)),
+      NumberRow.render([{ value: file.perTouch.toFixed(2), label: W.perTouchLabel(avg.toFixed(2)), hint: W.problemsHint(correctionsCounted), tone: 'bad' }]),
+      ProblemsFilesPage.meter(file.perTouch, avg),
+      NumberRow.render([
+        { value: Format.duration(file.agentTimeMs), label: W.timeLabel, hint: W.timeHint },
+        { value: Format.count(file.tokens), label: W.tokensLabel, hint: noTokens ? W.tokensMissingHint : W.tokensHint, missing: noTokens },
+      ]),
+      Dom.el('div', { class: 'tm-files-wrong' },
+        Dom.el('h4', { class: 'tm-pop-title' }, W.patternsTitle),
+        tags.length > 0
+          ? Dom.el('div', { class: 'tm-files-tags' }, ...tags)
+          : Dom.el('p', { class: 'tm-muted' }, W.noPatterns),
+        evidence),
       Dom.el('p', { class: 'tm-files-links' },
         Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('problems', 'causes') }, W.openCauses),
         Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'tasks', undefined, { file: file.path }) }, W.seeTasks)))
   }
 
+  /** problems per touch against the project average, on a scale of one problem per touch or more */
+  private static meter(perTouch: number, avg: number): HTMLElement {
+    const max = Math.max(1, perTouch, avg)
+    const at = (n: number): string => `${Math.round((n / max) * 1000) / 10}%`
+    return Dom.el('div', { class: 'tm-files-meter', role: 'img', tabindex: '0', title: W.averageHint, 'aria-label': W.averageText(avg.toFixed(2)) },
+      Dom.el('span', { class: 'tm-files-meter-fill', style: `width:${at(perTouch)}` }),
+      Dom.el('span', { class: 'tm-files-meter-avg', style: `left:${at(avg)}` }))
+  }
+
   private static tag(label: string, count: number, dot: 'bad' | 'warn'): HTMLElement {
     return Dom.el('button', { type: 'button', class: 'tm-files-tag', 'aria-expanded': 'false' },
       Dom.el('span', { class: `tm-files-dot ${dot}`, 'aria-hidden': 'true' }),
-      `${label} ${count}`)
+      Dom.el('span', { class: 'tm-files-tag-name' }, label),
+      Dom.el('span', {}, String(count)))
   }
 
   private static lowSection(low: FileHotspot[], showAll: boolean, onMore: () => void): HTMLElement {

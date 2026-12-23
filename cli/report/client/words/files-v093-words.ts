@@ -5,24 +5,38 @@ const MISSING_SIGNAL: Record<string, string> = {
 }
 
 export const FILES_V093_WORDS = {
-  question: 'Which files bring the agent the most trouble?',
-  /** trouble lists only what this page counts: corrections only when they are counted */
+  question: 'Which files give the agent trouble?',
+  /** a problem lists only what this page counts: corrections only when they are counted */
   sub: (correctionsCounted: boolean): string =>
-    `A touch is one tool call that names the file. Trouble is a failed test, a tool error, a repeated failing step, redone work${correctionsCounted ? ' or a correction on it' : ''}. Ranked by trouble per touch, once a file has 5 touches across 3 tasks.`,
+    `A touch is one tool call that names the file. A problem is a failed test, a tool error, a repeated failing step${correctionsCounted ? ', redone work or a correction on it' : ' or redone work'}. Ranked by problems per touch, once a file has 5 touches across 3 tasks.`,
+  notAKind:
+    'One failed test counts against every file edited since the last passing test, so a file can have more problems than touches. Reverts are listed for a file but not added to its problems.',
+  panelTitle: 'What counts as a problem',
   allHistory: 'All history',
   last30Days: 'Last 30 days',
   colFile: 'File',
-  colTouches: 'Touches, one tick each',
-  colTouchesK: (k: number) => `Touches, one tick per ${k} touches`,
-  colPerTouch: 'Trouble per touch',
-  /** shown when there are too few files to draw the average line */
-  averageText: (avg: string) => `Project average: ${avg} trouble per touch.`,
-  headline: (path: string, trouble: number, touches: number, perTouch: string, ratio: string, avg: string) =>
-    `${path} had trouble in ${trouble} of its ${touches} touches (${perTouch} per touch), ${ratio} the project average of ${avg}.`,
-  /** files whose trouble per touch is the same at two decimals: named together, ranked by touches */
-  tieHeadline: (files: Array<{ path: string; trouble: number; touches: number }>, perTouch: string, ratio: string, avg: string) => {
+  legendBad: (each: number) => (each > 1 ? `problems, one tick per ${each}` : 'problems, one tick each'),
+  legendTouches: (each: number) => (each > 1 ? `touches, one tick per ${each}` : 'touches, one tick each'),
+  colPerTouch: 'Problems per touch',
+  touchHint: 'One logged step that names this file.',
+  problemsHint: (correctionsCounted: boolean): string =>
+    correctionsCounted
+      ? 'Repeated failing steps, redone work, failed tests, tool errors and your corrections.'
+      : 'Repeated failing steps, redone work, failed tests and tool errors.',
+  averageHint: 'Problems per touch, over all ranked files.',
+  averageText: (avg: string) => `Project average: ${avg} problems per touch.`,
+  perTouchLabel: (avg: string) => `problems per touch, project average ${avg}`,
+  timeLabel: 'of agent time on this file',
+  timeHint: 'The time of all steps that touched this file.',
+  tokensLabel: 'tokens on this file',
+  tokensHint: 'Tokens on the steps that name this file.',
+  tokensMissingHint: 'Tokens are logged per reply, not per step.',
+  headline: (path: string, problems: number, touches: number, perTouch: string, ratio: string, avg: string) =>
+    `${path}: ${problems} ${problems === 1 ? 'problem' : 'problems'} in ${touches} ${touches === 1 ? 'touch' : 'touches'}, ${perTouch} problems per touch, ${ratio} the project average of ${avg}.`,
+  /** files whose problems per touch are the same at two decimals: named together, ranked by touches */
+  tieHeadline: (files: Array<{ path: string; problems: number; touches: number }>, perTouch: string, ratio: string, avg: string) => {
     const join = (xs: string[]): string => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
-    return `${join(files.map((f) => f.path))} tie at ${perTouch} trouble per touch (${join(files.map((f) => `${f.trouble} of ${f.touches}`))} touches), ${ratio} the project average of ${avg}.`
+    return `${join(files.map((f) => f.path))} tie at ${perTouch} problems per touch (${join(files.map((f) => `${f.problems} in ${f.touches}`))} touches), ${ratio} the project average of ${avg}.`
   },
   moreThanTwice: 'more than twice',
   close: 'close to',
@@ -30,21 +44,17 @@ export const FILES_V093_WORDS = {
   emptyTitle: 'No file is ranked yet.',
   emptyBody: (n: number) =>
     `A file is ranked from 5 touches across 3 tasks. The ${n} files you touched are listed below with their counts.`,
-  /** these are the file's own trouble kinds, not the patterns Causes ranks */
-  patternsTitle: 'Trouble on this file',
-  noPatterns: 'No patterns recorded for this file.',
+  /** these are the file's own problem kinds, not the patterns Causes ranks */
+  patternsTitle: 'What went wrong',
+  noPatterns: 'No problems recorded for this file.',
   noSteps: 'No step references recorded for this pattern.',
-  onThisFile: (time: string, tokens: string | null) =>
-    tokens === null ? `On this file: ${time} of agent time. Tokens are not counted per file.` : `On this file: ${time} of agent time, ${tokens} tokens.`,
-  openCauses: 'Causes ranks the patterns behind trouble across the project ›',
+  openCauses: 'What causes it ›',
   seeTasks: 'See these steps in Tasks ›',
   shownTitle: 'Shown, not ranked',
   lowCounts: (touches: number, tasks: number) => `${touches} ${touches === 1 ? 'touch' : 'touches'}, ${tasks} ${tasks === 1 ? 'task' : 'tasks'}`,
   moreFiles: (n: number) => `and ${n} more files ›`,
   footnote: 'This page counts the files named in tool calls. It does not read your code.',
   missing: (key: string) => MISSING_SIGNAL[key] ?? `${key} are not counted on this page yet.`,
-  nextQuestion: 'What exactly was flagged?',
-  nextLabel: 'Evidence',
   signals: {
     loops: 'Repeated failing steps',
     rework: 'Reworked edits',

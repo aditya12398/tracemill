@@ -6,6 +6,8 @@ import { makeReportFixture } from '../fixtures/report-fixture'
 import { DefaultPages } from './default-pages'
 import { ProblemsFilesPage } from './problems-files-page'
 import { ReportShell } from './report-shell'
+import { FILES_STYLE } from './styles/files-style'
+import { TouchesStrip } from './ui/touches-strip'
 
 const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
 let saved: [unknown, unknown, unknown, unknown]
@@ -41,6 +43,19 @@ afterEach(() => {
   ;[g.document, g.location, g.localStorage, g.window] = saved
 })
 
+const runs = (row: FakeNode): [FakeNode[], FakeNode[]] => {
+  const [bad, good] = cls(row, 'tm-files-run')
+  return [cls(bad!, 'tm-files-tick'), cls(good!, 'tm-files-tick')]
+}
+const styleVar = (root: FakeNode, name: string): number =>
+  Number(new RegExp(`${name}:([\\d.]+)px`).exec(cls(root, 'tm-files-table')[0]!.attributes.style ?? '')?.[1])
+/** a report whose one ranked file has these counts */
+const oneFile = (touches: number, troubleEvents: number) => {
+  const base = makeReportFixture()
+  const file = { ...base.hotspots.all.files[0]!, path: 'src/a.ts', touches, troubleEvents, perTouch: troubleEvents / touches, tasks: 5, sessions: 5, lowConfidence: false, rank: 1 }
+  return makeReportFixture({ hotspots: { all: { ...base.hotspots.all, totalFiles: 1, rankedFiles: 1, files: [file] }, d30: base.hotspots.d30 } })
+}
+
 function renderAt(hash: string, data = makeReportFixture()): FakeNode {
   g.location = { hash }
   const root = (g.document as FakeDocument).createElement('div')
@@ -50,42 +65,87 @@ function renderAt(hash: string, data = makeReportFixture()): FakeNode {
 }
 
 describe('ProblemsFilesPage', () => {
-  test('a ranked file shows its barcode: trouble touches as bad ticks, the rest clean', () => {
+  test('problem ticks are bad, touch ticks are good, in two runs', () => {
     const root = renderAt('#problems/files')
-    const barcode = cls(root, 'tm-files-barcode')[0]!
-    const ticks = cls(barcode, 'tm-files-tick')
-    // checkout.py: 66 touches, 38 trouble events, one tick per touch
-    expect(ticks.length).toBe(66)
-    expect(cls(barcode, 'bad').length).toBe(38)
-    expect(cls(barcode, 'clean').length).toBe(28)
+    const row = cls(root, 'tm-file-row')[0]!
+    const [bad, good] = runs(row)
+    // checkout.py: 38 problems, 66 touches, one tick each
+    expect(bad.length).toBe(38)
+    expect(good.length).toBe(66)
+    expect(bad.every((t) => (t.attributes.class ?? '').split(' ').includes('bad'))).toBe(true)
+    expect(good.every((t) => (t.attributes.class ?? '').split(' ').includes('good'))).toBe(true)
+    expect(FILES_STYLE).toContain('.tm-files-tick.bad { background: var(--bad); }')
+    expect(FILES_STYLE).toContain('.tm-files-tick.good { background: var(--good); }')
   })
 
-  test('fewer than 10 ranked files: no average line, the average is written out', () => {
+  test('3 problems in 1 touch draws 3 red and 1 green tick', () => {
+    const [bad, good] = runs(cls(renderAt('#problems/files', oneFile(5, 3)), 'tm-file-row')[0]!)
+    expect([bad.length, good.length]).toEqual([3, 5])
+    // a file ranks only from 5 touches, so the one-touch case is the strip itself
+    const strip = new TouchesStrip([{ path: 'src/pay.tsx', troubleEvents: 3, touches: 1 }], ProblemsFilesPage.touchesPerTick)
+    const one = strip.cell({ path: 'src/pay.tsx', troubleEvents: 3, touches: 1 }) as unknown as FakeNode
+    strip.paint(new FakeNode('div') as unknown as HTMLElement, 1000)
+    const [b, g2] = runs(one)
+    expect([b.length, g2.length]).toEqual([3, 1])
+  })
+
+  test('strip fills its width for a small file', () => {
+    // 1000px is 200 slots, the width assumed until the page can measure one
+    const root = renderAt('#problems/files', oneFile(12, 0))
+    const [bad, good] = runs(cls(root, 'tm-file-row')[0]!)
+    expect([bad.length, good.length]).toEqual([0, 12])
+    const tick = styleVar(root, '--tick-w')
+    expect(tick).toBeGreaterThan(3)
+    const used = styleVar(root, '--bad-col') + 30 + 12 * (tick + 2) - 2
+    expect(Math.abs(used - 1000)).toBeLessThan(3)
+  })
+
+  test('touches strip caps ticks', () => {
+    expect(ProblemsFilesPage.touchesPerTick(12, 200)).toBe(1)
+    expect(ProblemsFilesPage.touchesPerTick(20_000, 200)).toBe(100)
+    expect(ProblemsFilesPage.touchesPerTick(0, 200)).toBe(1)
+    for (const problems of [0, 1, 7_000, 20_000]) {
+      const root = renderAt('#problems/files', oneFile(20_000, problems))
+      const [bad, good] = runs(cls(root, 'tm-file-row')[0]!)
+      expect(bad.length + good.length).toBeLessThanOrEqual(200)
+      if (problems > 0) expect(bad.length).toBeGreaterThan(0)
+      expect(root.textContent).toContain('touches, one tick per ')
+    }
+  })
+
+  test('the strip is measured again 150 ms after a resize', async () => {
+    let width = 1000
+    let resize = (): void => {}
+    g.window = { onkeydown: null, onhashchange: null, addEventListener: (_: string, fn: () => void) => { resize = fn }, removeEventListener: () => {} }
+    Object.defineProperty(FakeNode.prototype, 'clientWidth', { configurable: true, get: () => width })
+    try {
+      const root = renderAt('#problems/files', oneFile(12, 0))
+      const wide = styleVar(root, '--tick-w')
+      width = 600
+      resize()
+      expect(styleVar(root, '--tick-w')).toBe(wide)
+      await Bun.sleep(220)
+      expect(styleVar(root, '--tick-w')).toBeLessThan(wide)
+    } finally {
+      delete (FakeNode.prototype as unknown as Record<string, unknown>).clientWidth
+    }
+  })
+
+  test('the detail marks the project average on the bar, and no row draws its own line', () => {
     const root = renderAt('#problems/files')
     expect(cls(root, 'tm-files-avg-line').length).toBe(0)
-    // 38 trouble events over 66 touches
-    expect(root.textContent).toContain('Project average: 0.58 trouble per touch.')
+    // 38 problems over 66 touches
+    expect(cls(root, 'tm-files-meter-avg')[0]!.attributes.style).toBe('left:57.6%')
+    expect(renderAt('#problems/files?more=problem').textContent).toContain('Project average: 0.58 problems per touch.')
   })
 
-  test('10 or more ranked files: the average is drawn as a line in each row', () => {
-    const base = makeReportFixture()
-    const many = Array.from({ length: 10 }, (_, i) => ({ ...base.hotspots.all.files[0], path: `src/f${i}.py`, rank: i + 1 }))
-    const data = makeReportFixture({
-      hotspots: {
-        all: { ...base.hotspots.all, rankedFiles: 10, files: many },
-        d30: base.hotspots.d30,
-      },
-    })
-    const root = renderAt('#problems/files', data)
-    expect(cls(root, 'tm-files-avg-line').length).toBe(10)
-    expect(root.textContent).not.toContain('Project average: 0.58 trouble per touch.')
-  })
-
-  test('the headline names the top file', () => {
+  test('headline says problems in touches, never of its touches', () => {
     const root = renderAt('#problems/files')
-    // plain counts first: trouble in N of its touches, then the rate
-    expect(root.textContent).toMatch(/src\/cart\/checkout\.py had trouble in \d+ of its \d+ touches \(0\.58 per touch\)/)
-    expect(root.textContent).toContain('the project average of 0.58.')
+    const headline = all(root, (n) => n.nodeName === 'h2')[0]!.textContent
+    expect(headline).toBe('src/cart/checkout.py: 38 problems in 66 touches, 0.58 problems per touch, close to the project average of 0.58.')
+    expect(root.textContent).not.toMatch(/of its|\d+ of \d+/)
+    expect(root.textContent).toContain('Problems per touch')
+    expect(root.textContent).not.toMatch(/trouble in/i)
   })
 
   test('no ranked file: the empty state says so and the plain list follows', () => {
@@ -167,16 +227,16 @@ describe('ProblemsFilesPage', () => {
         d30: base.hotspots.d30,
       },
     })
-    const root = renderAt('#problems/files', data)
+    const root = renderAt('#problems/files?more=problem', data)
     expect(root.textContent).toContain('Corrections that name a file are not counted on this page yet. The Tasks page lists every correction with its prompt.')
     expect(root.textContent).toContain('This page counts the files named in tool calls. It does not read your code.')
   })
 
   test('trouble is defined by what is counted: no correction in it when corrections are not counted', () => {
     const base = makeReportFixture()
-    const missing = renderAt('#problems/files', makeReportFixture({ hotspots: { all: { ...base.hotspots.all, signalsMissing: ['corrections'] }, d30: base.hotspots.d30 } }))
+    const missing = renderAt('#problems/files?more=problem', makeReportFixture({ hotspots: { all: { ...base.hotspots.all, signalsMissing: ['corrections'] }, d30: base.hotspots.d30 } }))
     expect(missing.textContent).not.toContain('or a correction on it')
-    const counted = renderAt('#problems/files', makeReportFixture({ hotspots: { all: { ...base.hotspots.all, signalsMissing: [] }, d30: base.hotspots.d30 } }))
+    const counted = renderAt('#problems/files?more=problem', makeReportFixture({ hotspots: { all: { ...base.hotspots.all, signalsMissing: [] }, d30: base.hotspots.d30 } }))
     expect(counted.textContent).toContain('or a correction on it')
   })
 
@@ -216,8 +276,8 @@ describe('ProblemsFilesPage', () => {
 })
 
 describe('ProblemsFilesPage plain words', () => {
-  test('a touch and trouble are defined under the headline', () => {
-    const root = renderAt('#problems/files')
+  test('a touch and a problem are defined in the side panel', () => {
+    const root = renderAt('#problems/files?more=problem')
     expect(root.textContent).toContain('A touch is one tool call that names the file.')
   })
 
@@ -230,7 +290,7 @@ describe('ProblemsFilesPage plain words', () => {
     expect(root.textContent).toContain('1 touch, 1 task')
     expect(root.textContent).not.toContain('1 touches')
     expect(root.textContent).not.toContain(', 0 tokens')
-    expect(root.textContent).toContain('Tokens are not counted per file.')
+    expect(root.textContent).toContain('not measuredtokens on this file')
   })
 })
 
@@ -241,13 +301,13 @@ describe('ProblemsFilesPage: ties and the link to Causes', () => {
     const tied = [{ ...a!, path: 'src/a.ts', troubleEvents: 4, touches: 20, perTouch: 0.2 }, { ...b!, path: 'src/b.ts', troubleEvents: 3, touches: 15, perTouch: 0.2 }, ...rest.map((f) => ({ ...f, perTouch: Math.min(f.perTouch, 0.1) }))]
     const data = makeReportFixture({ hotspots: { all: { ...base.hotspots.all, files: tied }, d30: base.hotspots.d30 } })
     const h2 = all(renderAt('#problems/files', data), (n) => n.nodeName === 'h2')[0]!.textContent
-    expect(h2).toContain('src/a.ts and src/b.ts tie at 0.20 trouble per touch (4 of 20 and 3 of 15 touches)')
+    expect(h2).toContain('src/a.ts and src/b.ts tie at 0.20 problems per touch (4 in 20 and 3 in 15 touches)')
   })
-  test('a file\'s trouble kinds are not called Causes patterns, and the link says what Causes holds', () => {
+  test('a file\'s problem kinds are not called Causes patterns', () => {
     const text = renderAt('#problems/files').textContent
     expect(text).not.toContain('Patterns in this file')
     expect(text).not.toContain('Open the patterns in Causes')
-    expect(text).toContain('Trouble on this file')
-    expect(text).toContain('Causes ranks the patterns behind trouble across the project ›')
+    expect(text).toContain('What went wrong')
+    expect(text).toContain('What causes it ›')
   })
 })

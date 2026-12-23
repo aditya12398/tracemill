@@ -57,6 +57,8 @@ export const TEMPLATES_STYLE = `
 .tm-more-rows:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tm-rows-left { flex: 0 0 auto; margin: 0; padding: 10px 12px; font-size: var(--fs-label); color: var(--muted); }
 .tm-t3-group > .tm-more-rows, .tm-t3-group > .tm-rows-left { display: block; margin-left: 42px; padding-left: 0; }
+.tm-t3-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tm-t3-rows { display: flex; flex-direction: column; flex: 0 0 auto; }
 .tm-t4-sides { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 40px; margin-bottom: 24px; }
 .tm-t4-side { flex: 0 1 auto; min-width: 210px; max-width: 100%; }
 .tm-t4-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: var(--fs-row); font-weight: 600; color: var(--accent); }
@@ -71,6 +73,12 @@ export const TEMPLATES_STYLE = `
   .tm-locked > .tm-t2, .tm-locked > .tm-t3 { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .tm-locked > .tm-t2 { grid-template-columns: clamp(280px, 20.6vw, 330px) minmax(0, 1fr); gap: clamp(32px, 2.9vw, 56px); }
   .tm-locked .tm-t2-detail, .tm-locked .tm-t3-detail { min-height: 0; overflow-y: auto; }
+  .tm-locked .tm-t3-side > .tm-t3-list { flex: 1 1 0; }
+}
+/* a table keeps the width; its detail is a narrow column */
+@media (min-width: 1201px) {
+  .tm-t3.tm-t3-table { grid-template-columns: minmax(0, 1fr) clamp(380px, 23vw, 442px); gap: clamp(40px, 2.5vw, 48px); }
+  .tm-t3-table > .tm-t3-detail { padding-left: clamp(20px, 1.45vw, 28px); }
 }
 /* the three columns need 966px: up to here a narrower rail and columns keep cost and time in sight */
 @media (min-width: 1201px) and (max-width: 1379px) {

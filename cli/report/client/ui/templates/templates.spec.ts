@@ -397,3 +397,19 @@ test('the hollow dot takes no margin from the global .muted rule', () => {
 test('the report style includes the template styles', () => {
   expect(REPORT_STYLE).toContain(TEMPLATES_STYLE)
 })
+
+test('BrowsePage as a table: fixed heads over flat rows the page draws, a foot after the last row, tools by the answer', () => {
+  const h = host()
+  BrowsePage.render(asHost(h), browse({
+    groups: [{ tag: 'File', tone: 'muted', items: many(60) }],
+    tools: el('div', 'tools'),
+    table: { head: el('div', 'heads'), row: (it, selected) => el('p', `${selected ? '*' : ''}${it.id}`), foot: el('p', 'foot') },
+  }))
+  expect(all(h, (n) => n.nodeName === 'summary' || n.nodeName === 'details').length).toBe(0)
+  const list = byClass(h, 'tm-t3-list')[0]!
+  expect(byClass(h, 'tm-t3-side')[0]!.children[0]!.textContent).toBe('heads')
+  expect(list.textContent.startsWith('*n0n1')).toBe(true)
+  expect(list.textContent).toContain(PAGE_WORDS.showOther(10))
+  expect(list.children[list.children.length - 1]!.textContent).toBe('foot')
+  expect(byClass(h, 'tm-page-top')[0]!.textContent).toContain('tools')
+})

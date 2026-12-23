@@ -58,6 +58,17 @@ export interface BrowseSpec {
   selectedId: string | null
   renderDetail: (id: string) => HTMLElement
   linkFor: (id: string) => string
+  /** draws the groups' items as one flat table: fixed column heads, the page's own rows, no tag headings */
+  table?: BrowseTable
+  /** controls beside the answer */
+  tools?: HTMLElement
+}
+
+export interface BrowseTable {
+  head: HTMLElement
+  row: (item: StoryItem, selected: boolean, href: string) => HTMLElement
+  /** what follows the last row, inside the scrolling list */
+  foot?: HTMLElement
 }
 
 export interface CompareSide {
