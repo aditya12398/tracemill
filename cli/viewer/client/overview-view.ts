@@ -37,7 +37,7 @@ export class OverviewView {
     into.appendChild(Dom.el('section', { class: 'overview' },
       Dom.el('div', { class: 'overview-head' }, Dom.el('p', { class: 'headline' }, headline), this.handOver()),
       Dom.el('div', { class: 'figures' },
-        figure(Format.duration(s.activeMs), 'active', `Gaps longer than ${Math.round(this.data.config.thresholds.idleMs / 60_000)} min are left out: ${Format.duration(s.awayMs)} away`),
+        figure(Format.duration(s.activeMs), 'active', `From your request to the next one, long pauses left out (gaps over ${Math.round(this.data.config.thresholds.idleMs / 60_000)} min: ${Format.duration(s.awayMs)} away)`),
         figure(Format.count(s.prompts), 'prompts', 'What you asked'),
         figure(Format.count(s.corrections.length), 'corrections', 'Prompts that put the agent right', 'correction'),
         figure(Format.count(s.commits), 'commits', 'Commits made', 'commit'),

@@ -255,7 +255,7 @@ npx tracemill@beta compare <case> --by model [--sides a,b] [--only branch=main] 
 
 ### Runs
 
-What this tells you: side-by-side active time, output tokens, loops and rework by stage for two runs.
+What this tells you: side-by-side active time (from your request to the next one, long pauses left out), output tokens, loops and rework by stage for two runs.
 
 Pick side A and side B from the same project or compare two projects. Each pair shows A over B, with a shorter bar for lower cost or loops. Open **Exact figures** for the full table.
 

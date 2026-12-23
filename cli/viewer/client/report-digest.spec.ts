@@ -4,6 +4,8 @@ import { FindingWords } from './finding-words'
 import { ReportDigest } from './report-digest'
 import { ReportSummary } from './report-summary'
 import { DemoData } from '../../demo/demo-data'
+import { ActivityMapper } from '../../../hooks/process/activity-map'
+import { RunComparison } from '../../../hooks/process/analysis/comparison'
 import type { ProcessEvent } from '../../../hooks/process/event'
 import { TaskProfiler } from '../../../hooks/process/analysis/task-profiler'
 
@@ -31,6 +33,19 @@ describe('report summary', () => {
   test('shares the active time between stages, in the configured order', () => {
     expect(s.stages.map((x) => x.stage).filter((x) => demo.config.stageOrder.includes(x))).toEqual(demo.config.stageOrder.filter((x) => s.stages.some((y) => y.stage === x)))
     expect(s.stages.reduce((n, x) => n + x.ms, 0)).toBe(s.activeMs)
+  })
+
+  test('gives the same active time as Compare, leaving out the wait before a new request', () => {
+    const at = (ts: number, session_id: string, over: Partial<ProcessEvent> = {}): ProcessEvent =>
+      ({ ...demo.events[0], id: `${session_id}:${ts}`, ts, session_id, run_id: 'r', event_type: 'tool_call', prompt_tag: undefined, ...over })
+    const ask = { event_type: 'user_prompt', prompt_tag: 'new_request' } as const
+    // two sessions at once: 6 min of work in one (after a 5 min wait for the next request), 2 min in the other
+    const events = [at(0, 'a', ask), at(1 * min, 'b'), at(2 * min, 'a'), at(3 * min, 'b'), at(7 * min, 'a', ask), at(8 * min, 'a', { prompt_tag: 'approval', event_type: 'user_prompt' }), at(11 * min, 'a')]
+    const compare = RunComparison.summarize(events, 'r', { mapper: ActivityMapper.shared(demo.config.mapping), config: demo.config })
+    const overview = ReportSummary.of({ ...demo, events, log: events })
+    expect(compare.total.ms).toBe(8 * min)
+    expect(overview.activeMs).toBe(compare.total.ms)
+    expect(overview.awayMs).toBe(0)
   })
 
   test('lists what needs attention, worst kind first, without the waits', () => {

@@ -1,6 +1,7 @@
 import { FlagsView } from './flags-view'
 import type { ViewerData } from './graph-view'
 import { ProposalsView } from './proposals-view'
+import { ActiveTime } from '../../../hooks/process/analysis/active-time'
 import { ActivityMapper } from '../../../hooks/process/activity-map'
 import type { Flag, FlagKind } from '../../../hooks/process/analysis/flags'
 import { TaskEndings, type Ending } from '../../../hooks/process/analysis/task-endings'
@@ -49,12 +50,9 @@ export class ReportSummary {
     const log = [...(data.log ?? data.events)].sort((a, b) => a.ts - b.ts)
     const kept = new Set(data.events.map((e) => e.id))
     const events = log.filter((e) => kept.has(e.id))
-    const gaps = new Map<string, number>()
-    const before = new Map<string, number>()
+    const time = ActiveTime.steps(log, data.config.thresholds.idleMs)
     const prompts = new Map<string, string>()
     for (const e of log) {
-      gaps.set(e.id, e.ts - (before.get(e.session_id) ?? e.ts))
-      before.set(e.session_id, e.ts)
       const key = TaskTags.key(e)
       if (e.event_type === 'user_prompt' && e.intent !== '' && !prompts.has(key)) prompts.set(key, e.intent)
     }
@@ -72,13 +70,10 @@ export class ReportSummary {
       const at = stages.get(stage) ?? { stage, ms: 0, events: 0, failed: 0 }
       stages.set(stage, at)
       at.events += 1
-      // the time since the session's last event is work, unless nothing happened for longer than the idle limit
-      const gap = gaps.get(e.id) ?? 0
+      const { gap, worked } = time.get(e.id)!
       if (gap > data.config.thresholds.idleMs) s.awayMs += gap
-      else {
-        s.activeMs += gap
-        at.ms += gap
-      }
+      s.activeMs += worked
+      at.ms += worked
       const failed = e.outcome.status === 'fail'
       if (e.event_type === 'tool_call') {
         s.toolCalls += 1

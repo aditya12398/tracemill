@@ -1,12 +1,12 @@
 import type { ActivityMapper } from '../activity-map'
 import { StageInferrer } from '../stages/stage-inferrer'
+import { ActiveTime } from './active-time'
 import type { ProcessConfig } from '../config'
 import type { ProcessEvent } from '../event'
 import type { Flag, FlagInput } from './flags'
 import { FlagFinder } from './flag-finder'
 import { LoopFlag } from './loop-flag'
 import { ReworkFlag } from './rework-flag'
-import { TaskTags } from './task-tags'
 import { TraceBuilder } from './trace-builder'
 
 export interface StageSummary { stage: string; ms: number; tokens: number; loops: number; rework: number; flags: number }
@@ -49,15 +49,10 @@ export class RunComparison {
       stages.set(stage, fresh)
       return fresh
     }
-    const idleMs = i.config.thresholds.idleMs
-    // time counts inside a task only: the gap from one task to the next belongs to neither
-    const lastTs = new Map<string, number>()
+    const steps = ActiveTime.steps(run, i.config.thresholds.idleMs)
     sorted.forEach((e) => {
       const s = acc(e.stage)
-      const task = TaskTags.key(e)
-      const gap = e.ts - (lastTs.get(task) ?? e.ts)
-      if (gap <= idleMs) s.ms += gap
-      lastTs.set(task, e.ts)
+      s.ms += steps.get(e.id)!.worked
       s.tokens += e.tokens.input + e.tokens.output + e.tokens.cache_write
     })
 

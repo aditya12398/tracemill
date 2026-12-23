@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
+import { ActivityMapper } from '../../../hooks/process/activity-map'
+import { RunComparison } from '../../../hooks/process/analysis/comparison'
+import { DEFAULT_CONFIG } from '../../../hooks/process/config'
 import type { ProcessEvent } from '../../../hooks/process/event'
 import { BeforeAfterModel, type SideFigures } from './before-after-model'
 
@@ -55,14 +58,43 @@ describe('BeforeAfterModel', () => {
     expect(rows.find((x) => x.id === 'steps')!.aRange).toBe('1.0 to 3.0')
   })
 
-  test('time per task counts only gaps inside a task, not the gap between two tasks', () => {
-    // 2s + 3s inside task a, 4s inside task b, and a 60s gap (shorter than idleMs) between them
-    const events = [call('a-1', 's1', 'a', 1_000), call('a-2', 's1', 'a', 3_000), call('a-3', 's1', 'a', 6_000), call('b-1', 's1', 'b', 66_000), call('b-2', 's1', 'b', 70_000)]
+  const request = (id: string, session: string, task: string, ts: number): ProcessEvent =>
+    ({ ...call(id, session, task, ts), event_type: 'user_prompt', raw_tool: '', prompt_tag: 'new_request' }) as ProcessEvent
+
+  test('time per task counts only gaps inside a task, not the gap before the next request', () => {
+    // 2s + 3s inside task a, 4s inside task b, and a 60s wait (shorter than idleMs) before the next request
+    const events = [call('a-1', 's1', 'a', 1_000), call('a-2', 's1', 'a', 3_000), call('a-3', 's1', 'a', 6_000), request('b-1', 's1', 'b', 66_000), call('b-2', 's1', 'b', 70_000)]
     expect(BeforeAfterModel.figures(events).activeMsPerTask).toBe(4_500)
   })
 
-  test('time per task keeps each task\'s own gaps when two sessions run at once', () => {
-    // the same task id in two sessions is two tasks: 10s each, interleaved
+  test('a stage change inside one request keeps its gap, though the recorder starts a new task there', () => {
+    const events = [request('p', 's1', 'T-1', 0), { ...call('e', 's1', 'T-2', 5_000), stage: 'Build' }, { ...call('t', 's1', 'T-3', 9_000), stage: 'Test' }]
+    const summary = RunComparison.summarize(events, 'r', { mapper: ActivityMapper.shared(DEFAULT_CONFIG.mapping), config: DEFAULT_CONFIG })
+    expect(summary.total.ms).toBe(9_000)
+  })
+
+  test('one request that crosses a stage move keeps its whole time', () => {
+    const move = { ...call('m', 's1', 'T-2', 7_000), event_type: 'stage_move', raw_tool: '', stage: 'Test' } as ProcessEvent
+    const events = [request('p', 's1', 'T-1', 0), call('e', 's1', 'T-1', 5_000), move, { ...call('t', 's1', 'T-2', 9_000), stage: 'Test' }]
+    const summary = RunComparison.summarize(events, 'r', { mapper: ActivityMapper.shared(DEFAULT_CONFIG.mapping), config: DEFAULT_CONFIG })
+    expect(summary.total.ms).toBe(9_000)
+  })
+
+  test('subagents working at the same time as the main thread: the time is counted once, none dropped', () => {
+    const agent = (id: string, child: string, ts: number): ProcessEvent => ({ ...call(id, 's1', 'T-1', ts), actor: { kind: 'agent', agent_id: child } })
+    // two subagents and the main thread interleaved over 10s of one request
+    const events = [request('p', 's1', 'T-1', 0), agent('x1', 'x', 2_000), agent('y1', 'y', 3_000), call('m1', 's1', 'T-1', 5_000), agent('x2', 'x', 7_000), agent('y2', 'y', 10_000)]
+    expect(BeforeAfterModel.figures(events).activeMsPerTask).toBe(10_000)
+  })
+
+  test('the wait before an approval or a correction counts; only a new request breaks the time', () => {
+    const said = (id: string, ts: number, prompt_tag: 'approval' | 'correction'): ProcessEvent => ({ ...request(id, 's1', 'T-1', ts), prompt_tag })
+    const events = [request('p', 's1', 'T-1', 0), call('a', 's1', 'T-1', 2_000), said('ok', 32_000, 'approval'), call('b', 's1', 'T-1', 35_000), said('no', 95_000, 'correction'), call('c', 's1', 'T-1', 100_000)]
+    expect(BeforeAfterModel.figures(events).activeMsPerTask).toBe(100_000)
+  })
+
+  test('time per task keeps each session\'s own gaps when two sessions run at once', () => {
+    // 10s of work in each session, interleaved
     const events = [call('a-1', 's1', 't', 1_000), call('b-1', 's2', 't', 4_000), call('a-2', 's1', 't', 11_000), call('b-2', 's2', 't', 14_000)]
     expect(BeforeAfterModel.figures(events).activeMsPerTask).toBe(10_000)
   })
