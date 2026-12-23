@@ -35,6 +35,7 @@ export const TEMPLATES_STYLE = `
 .tm-t2-filter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tm-t2-cols { display: grid; grid-template-columns: minmax(190px, 0.8fr) minmax(460px, 1.8fr) minmax(260px, 1fr); gap: 28px; align-items: start; min-width: 0; }
 .tm-t2-detail { min-width: 0; }
+.tm-t2-empty { margin: 8px 0 0; font-size: var(--fs-body); color: var(--muted); }
 .tm-t2 .tm-t2-cols .tm-term-line { white-space: pre-wrap; overflow-wrap: anywhere; }
 .tm-t2-item { position: relative; flex: 0 0 auto; display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-bottom: 1px solid var(--hairline); color: var(--ink); text-decoration: none; }
 .tm-t2-item .tm-tone-dot { margin-top: 6px; }

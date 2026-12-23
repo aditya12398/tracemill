@@ -238,6 +238,10 @@ describe('OverviewPage: the flow and the other pages', () => {
     expect(cls(root, 'tm-dotfield')).toHaveLength(0)
     expect(cls(root, 'tm-answers-row')).toHaveLength(0)
     // the top tabs still reach both: the curve is on Troubleshoot › Growth
-    expect(all(root, (n) => n.nodeName === 'a' && String(n.attributes.href ?? '').startsWith('#problems')).length).toBeGreaterThan(0)
+    const tab = cls(root, 'tm-tab').filter((t) => t.textContent === 'Troubleshoot')
+    expect(tab.map((t) => t.attributes.href)).toEqual(['#problems/mistakes'])
+    g.location = { hash: '#problems/mistakes' }
+    const troubleshoot = renderOverview(makeReportFixture({ judge }))
+    expect(cls(troubleshoot, 'tm-section-link').filter((a) => a.textContent === 'Growth').map((a) => a.attributes.href)).toEqual(['#problems/growth'])
   })
 })

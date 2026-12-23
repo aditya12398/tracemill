@@ -10,6 +10,7 @@ import { CliCommand } from '../cli-command'
 import type { HarnessData, HarnessFix, HarnessGap } from '../harness/harness-data'
 import { MISTAKE_WORDS as W } from '../words/mistake-words'
 import { CauseGapJoin, type Entry } from './cause-gap-join'
+import { PrimaryFix } from './primary-fix'
 
 export type StageName = 'seen' | 'why' | 'fix' | 'tested' | 'kept'
 export interface Stage { name: StageName; state: 'done' | 'not-yet' | 'not-measured'; when?: string; note: string }
@@ -28,6 +29,8 @@ export interface Mistake {
   /** 'command' makes a real change; 'record' only saves the choice */
   fixKind: 'command' | 'record' | null
   source: 'recorded' | 'sample'
+  /** the harness fix this story's tested and kept stages come from, where there is one */
+  harnessFix?: HarnessFix
 }
 
 /** One story per repeated mistake, from seen to kept, told only from what the report holds. */
@@ -51,7 +54,7 @@ export class MistakeStory {
       : cause.tasksHit ?? (complete ? Math.max(new Set(events.map(TaskTags.key)).size, gap?.tasksHit ?? 0) : null)
     // a recorded fix is this mistake's only when it was built from these steps: the harness part alone is too broad a match
     const fix = MistakeStory.best((harness?.fixes ?? []).filter((f) => f.evidence.some((id) => steps.includes(FailureEcho.callId(id)))))
-    const option = cause?.fixOptions[0]
+    const option = PrimaryFix.of(cause?.fixOptions ?? [])
     return {
       id: cause?.id ?? gap!.id,
       title: cause?.name ?? gap!.failure,
@@ -68,6 +71,7 @@ export class MistakeStory {
       ],
       ...(option === undefined ? { fixCommand: null, fixKind: null } : MistakeStory.command(option)),
       source: 'recorded',
+      ...(fix === undefined ? {} : { harnessFix: fix }),
     }
   }
 
@@ -94,6 +98,7 @@ export class MistakeStory {
       fixCommand: null,
       fixKind: null,
       source: 'sample',
+      ...(fix === undefined ? {} : { harnessFix: fix }),
     }
   }
 

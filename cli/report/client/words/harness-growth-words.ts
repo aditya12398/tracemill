@@ -5,7 +5,7 @@ export const HARNESS_GROWTH_WORDS = {
   tooEarlyTitle: 'Too early for a curve.',
   notInVersionTitle: 'Coming soon.',
   /** the whole page when nothing has been added and tested: what it will show, then where to go now */
-  notInVersion: 'Coming soon: this page will show how much your agent improves as fixes are added and tested. See Gaps for now.',
+  notInVersion: 'Coming soon: this page will show how much your agent improves as fixes are added and tested. See Mistakes for now.',
   forNow: (gapsCmd: string): string => `Run ${gapsCmd} to list the mistakes that keep coming back.`,
   tooEarlyHint: 'The curve needs a run of your agent with no fixes added, then three rounds in which a fix is added and tested.',
   /** gapsCmd: the full command that lists repeated mistakes */
@@ -14,7 +14,7 @@ export const HARNESS_GROWTH_WORDS = {
   noFinished: 'No fix has been added and tested yet, so there is no result to plot.',
   sameModel: 'Same model, same tasks, same limits.',
   nextQuestion: 'What is it still missing?',
-  nextLabel: 'Gaps',
+  nextLabel: 'Mistakes',
   chartLabel: 'Finished share of unseen tasks by round',
   roundWord: 'round',
   bareAgent: 'agent with no fixes',

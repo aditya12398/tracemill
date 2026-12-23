@@ -10,13 +10,13 @@ import { NextLink } from '../ui/next-link'
 import { TerminalPanel, type TerminalSegment, type TerminalTone } from '../ui/terminal-panel'
 import { HARNESS_FIXES_WORDS as W } from '../words/harness-fixes-words'
 import type { HarnessData, HarnessFix } from './harness-data'
+import { FixGain, type Gain } from './fix-gain'
 import { FixStory } from './fix-story'
 import { HarnessFrame } from './harness-frame'
 
 const EXT: Record<string, string> = { typescript: 'ts', javascript: 'js', python: 'py', bash: 'sh', shell: 'sh', sh: 'sh' }
 const pct = (share: number): number => Math.round(share * 100)
 
-interface Gain { before: number | null; after: number | null }
 
 /** Harness · Fixes: did this lesson earn its place? */
 export class HarnessFixesPage {
@@ -65,10 +65,7 @@ export class HarnessFixesPage {
 
   /** before: the finished share of the round before the fix was added; after: its unseen result */
   private static gain(data: HarnessData, fix: HarnessFix): Gain {
-    const prev = fix.addedRound === null ? undefined : data.rounds.find((r) => r.round === fix.addedRound! - 1)
-    const before = prev?.finished ? prev.finished.mean : null
-    const after = fix.observed.unseen ? fix.observed.unseen.mean : null
-    return { before, after }
+    return FixGain.of(data, fix)
   }
 
   /** the predicted text is free text; only "+a to +b points" can be checked, anything else makes no inside/outside claim */

@@ -436,3 +436,10 @@ test('ListStoryPage without filters keeps the rail as the first column', () => {
   expect(byClass(h, 'tm-t2-filters').length).toBe(0)
   expect(byClass(h, 'tm-t2')[0].children[0].attributes.class).toBe('tm-t2-rail tm-scroll-own')
 })
+
+test('ListStoryPage with no items says the empty sentence in place of the story, and names its filters', () => {
+  const h = host()
+  ListStoryPage.render(asHost(h), story({ items: [], empty: 'Nothing here yet.', filtersLabel: 'Show items', filters: [{ id: 'all', label: 'All', count: 0, href: '#x', active: true }] }))
+  expect(byClass(h, 'tm-t2-detail')[0].textContent).toBe('Nothing here yet.')
+  expect(byClass(h, 'tm-t2-filters')[0].attributes['aria-label']).toBe('Show items')
+})

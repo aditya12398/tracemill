@@ -11,7 +11,15 @@ import { ListStoryPage } from '../ui/templates/list-story-page'
 import type { ListStorySpec } from '../ui/templates/template-types'
 import { HARNESS_GROWTH_WORDS } from '../words/harness-growth-words'
 import { HARNESS_PROCESS_WORDS } from '../words/harness-process-words'
+import { RankedFixCatalogue } from '../../../fixes/ranked-fix-catalogue'
+import type { FixOption } from '../../../fixes/fix-option'
+import type { FailureModeSummary } from '../../report-data'
+import { HarnessSample } from '../harness/harness-sample'
+import type { HarnessData } from '../harness/harness-data'
+import { CopyButton } from './copy-button'
+import { MistakeDetail } from './mistake-detail'
 import { MistakeStory, type Mistake, type Stage } from './mistake-story'
+import { PrimaryFix } from './primary-fix'
 
 const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
 let saved: [unknown, unknown, unknown, unknown]
@@ -197,5 +205,155 @@ describe('Troubleshoot · Mistakes', () => {
     const root = renderAt('#problems/growth')
     const links = all(root, (n) => n.nodeName.toLowerCase() === 'a' && String(n.attributes.href ?? '').includes('sample=1'))
     expect(links.map((l) => l.attributes.href)).toEqual(['#problems/growth?sample=1'])
+  })
+})
+
+const catalogue = new RankedFixCatalogue()
+const optionsFor = (mode: string): FixOption[] => catalogue.options(mode, { evidence_step_ids: ['e1'], sessions: 2, proposals: [] })
+/** one of the fixture's causes, renamed and given the catalogue's real fix options for `mode` */
+function causeFor(mode: string, extra: Partial<FailureModeSummary> = {}): FailureModeSummary {
+  const base = makeReportFixture().failureModes[0]
+  return { ...base, id: mode, name: `name of ${mode}`, fixOptions: optionsFor(mode), ...extra }
+}
+const panelText = (root: FakeNode): string => byClass(root, 'tm-panel-host')[0].textContent
+
+describe('Troubleshoot · fix round 1', () => {
+  test('C1: a built fix leads before a planned one, so the CLAUDE.md line shows: [guard planned, claude_md]', () => {
+    const [guard, line] = optionsFor('rework')
+    expect(guard.kind).toBe('guard')
+    expect(guard.planned).toBe(true)
+    expect(PrimaryFix.of([guard, line])?.kind).toBe('claude_md')
+  })
+
+  for (const mode of ['rework', 'wrong_file', 'permission_denial', 'loop']) {
+    test(`C1: ${mode} shows its CLAUDE.md line as the fix, never the catalogue's first option`, () => {
+      const options = optionsFor(mode)
+      const line = options.find((o) => o.kind === 'claude_md')!
+      expect(options[0].kind).not.toBe('claude_md')
+      expect(PrimaryFix.of(options)).toBe(line)
+      const root = renderAt('#problems/mistakes', { failureModes: [causeFor(mode)] })
+      expect(byClass(root, 'tm-term-title')[0].textContent).toBe(line.target)
+      expect(byClass(root, 'tm-term')[0].textContent).toContain(line.copy_text)
+      const rows = byClass(byClass(root, 'tm-fixstory')[0], 'tm-fixstory-row')
+      expect(rows[2].textContent).toContain(`Offered: ${line.title}`)
+      expect(text(root, 'tm-mistake-level on')).toEqual(['Prompt line'])
+      expect(byClass(root, 'tm-answer-h')[0].textContent).toContain('One added line is the first fix.')
+      expect(byClass(root, 'tm-mistake-copy')[0].attributes['data-command']).toContain(`fix accept ${line.id}`)
+    })
+  }
+
+  test('I1: the sample view shows sample figures only, none of the real report', () => {
+    const real = makeReportFixture({ scopeTasks: 110 } as Partial<ReportData>)
+    const root = renderAt('#problems/mistakes?sample=1', { scopeTasks: 110 } as Partial<ReportData>)
+    const page = byClass(root, 'tm-page-host')[0].textContent
+    expect(page).not.toContain('110')
+    for (const c of real.failureModes) expect(page).not.toContain(c.name)
+    for (const c of real.failureModes) expect(page).not.toContain(`${c.count} times`)
+    expect(page).not.toContain('Records your choice')
+  })
+
+  test('I2: the kept view asks whether the fix earned its place and shows what it changed', () => {
+    const root = renderAt('#problems/mistakes?sample=1')
+    expect(byClass(root, 'tm-answer-q')[0].textContent).toBe('Did this fix earn its place?')
+    expect(byClass(root, 'tm-answer-h')[0].textContent).toMatch(/^Safe edit tool: unseen tasks finished went from \d+% to \d+%\.$/)
+    const nums = byClass(root, 'tm-mistake-nums')[0]
+    expect(byClass(nums, 'tm-mistake-h')[0].textContent).toBe('What it changed')
+    expect(byClass(nums, 'tm-num')[0].textContent).toMatch(/^\d+% → \d+%$/)
+    expect(text(nums, 'tm-num-label')[0]).toBe('unseen tasks finished')
+    expect(nums.textContent).toContain('Predicted: +10 to +18 points on unseen tasks')
+    expect(nums.textContent).toMatch(/\d+ runs/)
+  })
+
+  test('I2: with no before and after figures, what it changed reads not measured', () => {
+    const sample = HarnessSample.data()
+    const harness: HarnessData = { ...sample, rounds: [], fixes: sample.fixes.map((f) => ({ ...f, observed: { seen: null, unseen: null } })) }
+    const root = renderAt('#problems/mistakes', { harness } as Partial<ReportData>)
+    const nums = byClass(root, 'tm-mistake-nums')[0]
+    expect(byClass(nums, 'tm-mistake-h')[0].textContent).toBe('What it changed')
+    const values = byClass(nums, 'tm-num').map((n) => n.textContent)
+    expect(values.slice(0, 3)).toEqual(['not measured', 'not measured', 'not measured'])
+    expect(nums.textContent).not.toContain('%')
+    expect(byClass(root, 'tm-answer-h')[0].textContent).toContain('not measured on unseen tasks yet')
+  })
+
+  test('I3: the story shows the why in one sentence; the side panel holds it in full', () => {
+    const cause = causeFor('loop', { why: ['First sentence here. Second sentence follows.', 'A third line.'] })
+    const root = renderAt('#problems/mistakes?more=mistake', { failureModes: [cause] })
+    const why = byClass(byClass(root, 'tm-fixstory')[0], 'tm-fixstory-row')[1]
+    expect(byClass(why, 'tm-fixstory-note')[0].textContent).toBe('First sentence here.')
+    expect(panelText(root)).toContain('First sentence here. Second sentence follows.')
+    expect(panelText(root)).toContain('A third line.')
+    expect(MistakeDetail.firstSentence('No stop at all')).toBe('No stop at all')
+  })
+
+  test('I4: the item panel keeps every Causes feature: other fixes, the line, the hook, the guards command, the overlap note', () => {
+    const hook: FixOption = { ...optionsFor('syntax_edit').find((o) => o.kind === 'hook')! }
+    const line = optionsFor('loop').find((o) => o.kind === 'claude_md')!
+    const guards: FixOption = { ...optionsFor('loop').find((o) => o.kind === 'guard')!, summary: 'Run tracemill guards to switch it on.' }
+    const planned = optionsFor('rework').find((o) => o.kind === 'guard')!
+    const a = causeFor('loop', { fixOptions: [guards, line, hook, planned], count: 3, stepIds: ['x1', 'x2', 'x3'] })
+    const b = causeFor('rework', { count: 2, stepIds: ['x1', 'x4'], lostMs: 1000 })
+    const root = renderAt('#problems/mistakes?more=mistake', { failureModes: [a, b] })
+    const panel = byClass(root, 'tm-panel-host')[0]
+    const boxes = byClass(panel, 'tm-cmd-box').map((n) => n.textContent)
+    expect(boxes.some((t) => t.includes(line.copy_text) && t.includes('Copy the line'))).toBe(true)
+    expect(boxes.some((t) => t.includes(hook.config_text) && t.includes('Copy the hook'))).toBe(true)
+    expect(boxes.some((t) => t.includes('npx tracemill@beta guards demo-shop'))).toBe(true)
+    expect(panel.textContent).toContain('Other fixes')
+    expect(panel.textContent).toContain(`${planned.title} · not in this version yet`)
+    expect(panel.textContent).toContain('A step can count under more than one pattern; the total counts it once.')
+    expect(all(root, (n) => n.attributes['data-more'] === 'mistake')[0].textContent).toBe('More on this mistake ›')
+  })
+})
+
+describe('CopyButton', () => {
+  const nav = globalThis as { navigator?: unknown }
+  let savedNav: PropertyDescriptor | undefined
+  const setClipboard = (clipboard: unknown): void => {
+    savedNav = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+    Object.defineProperty(globalThis, 'navigator', { value: { clipboard }, configurable: true, writable: true })
+  }
+  afterEach(() => {
+    if (savedNav) Object.defineProperty(globalThis, 'navigator', savedNav)
+    else delete nav.navigator
+    savedNav = undefined
+    delete (FakeNode.prototype as unknown as { select?: unknown }).select
+  })
+  const flush = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve() }
+
+  test('says Copied only once the copy worked', async () => {
+    const written: string[] = []
+    setClipboard({ writeText: (t: string) => { written.push(t); return Promise.resolve() } })
+    const wrap = CopyButton.render('npx tracemill@beta fix accept a', 'Copy the command') as unknown as FakeNode
+    const button = byClass(wrap, 'tm-mistake-copy')[0]
+    button.dispatch('click')
+    expect(button.textContent).toBe('Copy the command')
+    await flush()
+    expect(written).toEqual(['npx tracemill@beta fix accept a'])
+    expect(button.textContent).toBe('Copied')
+    expect(byClass(wrap, 'tm-mistake-copy-field').length).toBe(0)
+  })
+
+  test('on a failed copy shows the command, selected, with Copy it from here', async () => {
+    const selected: string[] = []
+    ;(FakeNode.prototype as unknown as { select: () => void }).select = function (this: FakeNode) { selected.push(this.value) }
+    setClipboard({ writeText: () => Promise.reject(new Error('denied')) })
+    const wrap = CopyButton.render('npx tracemill@beta fix accept a', 'Copy the command') as unknown as FakeNode
+    const button = byClass(wrap, 'tm-mistake-copy')[0]
+    button.dispatch('click')
+    await flush()
+    expect(button.textContent).toBe('Copy the command')
+    expect(wrap.textContent).toContain('Copy it from here')
+    const field = byClass(wrap, 'tm-mistake-copy-field')[0]
+    expect(field.value).toBe('npx tracemill@beta fix accept a')
+    expect(selected).toEqual(['npx tracemill@beta fix accept a'])
+  })
+
+  test('with no clipboard at all it shows the command to copy by hand', () => {
+    setClipboard(undefined)
+    const wrap = CopyButton.render('npx tracemill@beta fix accept a', 'Copy the command') as unknown as FakeNode
+    byClass(wrap, 'tm-mistake-copy')[0].dispatch('click')
+    expect(wrap.textContent).toContain('Copy it from here')
+    expect(byClass(wrap, 'tm-mistake-copy')[0].textContent).toBe('Copy the command')
   })
 })

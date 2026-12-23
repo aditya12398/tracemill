@@ -6,6 +6,7 @@ import { Format } from '../../../viewer/client/format'
 import type { FailureModeSummary } from '../../report-data'
 import { CliCommand } from '../cli-command'
 import { CopyCommandBox } from '../copy-command-box'
+import { FixGain } from '../harness/fix-gain'
 import type { HarnessData, HarnessFix } from '../harness/harness-data'
 import { FixStory, type TimelineRow } from '../harness/fix-story'
 import { ReportRouter } from '../report-router'
@@ -14,9 +15,13 @@ import { SidePanel } from '../ui/side-panel'
 import { TerminalPanel, type TerminalSegment } from '../ui/terminal-panel'
 import { NumberRow } from '../ui/templates/number-row'
 import type { BigNumber, Scope } from '../ui/templates/template-types'
+import { HARNESS_FIXES_WORDS } from '../words/harness-fixes-words'
 import { StepWords } from '../words/step-words'
 import { TROUBLESHOOT_WORDS as W } from '../words/troubleshoot-words'
-import type { Mistake, Stage, StageName } from './mistake-story'
+import { CopyButton } from './copy-button'
+import { MistakePanel } from './mistake-panel'
+import type { Mistake, StageName } from './mistake-story'
+import { PrimaryFix } from './primary-fix'
 
 /** What the detail needs beyond the mistake itself. */
 export interface MistakeContext {
@@ -26,9 +31,12 @@ export interface MistakeContext {
   harness: HarnessData | null
   /** all lost time over every mistake; null when none was measured */
   totalLostMs: number | null
-  /** all tasks of the project, where the report counts them */
+  /** all tasks the shown mistakes come from: the project's for real data, none for the sample */
   scopeTasks: number | null
   eventsById: Map<string, ProcessEvent>
+  caseName: string
+  /** a step can count under more than one mistake */
+  overlaps: boolean
 }
 
 const DONE_TONE: Record<StageName, string> = { seen: 'bad', why: 'accent', fix: 'accent', tested: 'good', kept: 'good' }
@@ -37,17 +45,26 @@ const LEVEL_OF_PART: Record<string, number> = { context: 0, check: 1, guard: 1, 
 const EXT: Record<string, string> = { typescript: 'ts', javascript: 'js', python: 'py', bash: 'sh', shell: 'sh', sh: 'sh' }
 const LAST_SEEN = 3
 const PANEL_MAX = 200
+const pct = (share: number): number => Math.round(share * 100)
 
-/** The story of one mistake: its stages, the fix, and what it costs. Three columns under the mistake's name. */
+/** The story of one mistake: its stages, the fix, and what it costs or changed. Three columns under the mistake's name. */
 export class MistakeDetail {
   /** Registers side panel triggers, so it must run during the page's synchronous render. */
   static render(m: Mistake, ctx: MistakeContext, _scope: Scope): HTMLElement {
-    const built = m.source === 'sample' ? MistakeDetail.sampleFix(m, ctx.harness) : undefined
+    // the story told the stages from this option and this harness fix: the page shows the same ones
+    const option = PrimaryFix.of(ctx.cause?.fixOptions ?? [])
+    const built = m.harnessFix
     return Dom.el('div', { class: 'tm-t2-cols tm-mistake', 'data-source': m.source },
       Dom.el('h2', { class: 'tm-mistake-title tm-wrap' }, m.title),
       MistakeDetail.story(m),
-      MistakeDetail.fix(m, ctx, built),
-      MistakeDetail.numbers(m, ctx, built))
+      MistakeDetail.fix(m, ctx, option, built),
+      MistakeDetail.numbers(m, ctx, option, built))
+  }
+
+  /** the first sentence of a note; the whole text is in the side panel */
+  static firstSentence(text: string): string {
+    const m = /^(.+?[.!?])(\s|$)/.exec(text.trim())
+    return m ? m[1] : text.trim()
   }
 
   private static story(m: Mistake): HTMLElement {
@@ -55,20 +72,24 @@ export class MistakeDetail {
       name: W.stages[s.name] ?? s.name,
       tone: s.state === 'done' ? DONE_TONE[s.name] : null,
       when: s.when ?? (s.state === 'done' ? undefined : s.state === 'not-yet' ? W.notYet : W.notMeasured),
-      note: s.note,
+      note: s.name === 'why' ? MistakeDetail.firstSentence(s.note) : s.note,
     }))
     return Dom.el('section', { class: 'tm-mistake-col' },
       Dom.el('h3', { class: 'tm-mistake-h' }, W.storyTitle),
       FixStory.timeline(rows, W.storyTitle))
   }
 
-  private static fix(m: Mistake, ctx: MistakeContext, built: HarnessFix | undefined): HTMLElement {
+  private static fix(m: Mistake, ctx: MistakeContext, option: FixOption | undefined, built: HarnessFix | undefined): HTMLElement {
     const col = Dom.el('section', { class: 'tm-mistake-col tm-mistake-fix' }, Dom.el('h3', { class: 'tm-mistake-h' }, W.fixTitle))
-    const option = ctx.cause?.fixOptions[0]
-    if (option !== undefined) col.appendChild(MistakeDetail.optionPanel(option))
+    const working = option !== undefined && !option.planned ? option : undefined
+    if (working !== undefined) col.appendChild(MistakeDetail.optionPanel(working))
     else if (built !== undefined) col.appendChild(MistakeDetail.codePanel(built))
-    else col.appendChild(Dom.el('p', { class: 'tm-mistake-muted' }, MistakeDetail.stage(m, 'fix')?.note ?? W.noFix))
-    const level = option !== undefined ? LEVEL_OF_KIND[option.kind] : built !== undefined ? LEVEL_OF_PART[built.gap] : undefined
+    else col.appendChild(Dom.el('p', { class: 'tm-mistake-muted' }, m.stages.find((s) => s.name === 'fix')?.note ?? W.noFix))
+    col.appendChild(SidePanel.trigger('mistake', W.more, () => ({
+      title: m.title,
+      body: MistakePanel.body({ mistake: m, cause: ctx.cause, caseName: ctx.caseName, overlaps: ctx.overlaps }),
+    })))
+    const level = working !== undefined ? LEVEL_OF_KIND[working.kind] : built !== undefined ? LEVEL_OF_PART[built.gap] : undefined
     if (level !== undefined) col.appendChild(MistakeDetail.levels(level))
     if (ctx.cause !== null) col.appendChild(MistakeDetail.lastSeen(ctx.cause, ctx.eventsById))
     return col
@@ -91,13 +112,6 @@ export class MistakeDetail {
     const term = TerminalPanel.render({ title: `.tracemill/fixes/${fix.id}.${EXT[fix.language] ?? fix.language}`, lines })
     Motion.onVisible(term.el, term.play)
     return term.el
-  }
-
-  /** the sample fix that fills this gap's harness part: a kept one first, as the story does */
-  private static sampleFix(m: Mistake, harness: HarnessData | null): HarnessFix | undefined {
-    const gap = harness?.gaps.find((g) => g.id === m.id)
-    const fixes = (harness?.fixes ?? []).filter((f) => f.gap === gap?.part)
-    return fixes.find((f) => f.status === 'proven' || f.status === 'enforced') ?? fixes[0]
   }
 
   private static levels(on: number): HTMLElement {
@@ -142,13 +156,47 @@ export class MistakeDetail {
     return wrap
   }
 
-  private static numbers(m: Mistake, ctx: MistakeContext, built: HarnessFix | undefined): HTMLElement {
-    const total = ctx.totalLostMs
-    const lost: BigNumber = m.lostMs === null
+  private static numbers(m: Mistake, ctx: MistakeContext, option: FixOption | undefined, built: HarnessFix | undefined): HTMLElement {
+    const changed = built !== undefined && ctx.harness !== null
+    const col = Dom.el('section', { class: 'tm-mistake-col tm-mistake-nums' }, Dom.el('h3', { class: 'tm-mistake-h' }, changed ? W.changedTitle : W.costsTitle))
+    const lost = MistakeDetail.lost(m, ctx.totalLostMs)
+    if (changed) {
+      const [gain, ...rest] = MistakeDetail.changed(built, ctx.harness!)
+      col.appendChild(NumberRow.render([gain]))
+      // the prediction is not a measured number, so it is a line, not a figure
+      col.appendChild(Dom.el('p', { class: 'tm-mistake-pred' }, HARNESS_FIXES_WORDS.predicted(built.predicted)))
+      // time lost is a main metric: it stays in the column wherever it was measured
+      const tail = m.lostMs === null ? rest : [...rest, lost]
+      col.appendChild(MistakeDetail.withBar(NumberRow.render(tail), m, ctx.totalLostMs, tail.indexOf(lost)))
+    } else {
+      col.appendChild(MistakeDetail.withBar(NumberRow.render([lost, ...MistakeDetail.costs(m, ctx)]), m, ctx.totalLostMs, 0))
+    }
+    if (m.fixCommand === null && built?.undoCommand) {
+      col.appendChild(CopyButton.render(built.undoCommand, W.copyUndo))
+      col.appendChild(Dom.el('p', { class: 'tm-mistake-note' }, W.undoNote))
+    } else {
+      MistakeDetail.actions(col, m, option)
+    }
+    return col
+  }
+
+  /** the share of all lost time, as a bar under the `at`th figure */
+  private static withBar(stats: HTMLElement, m: Mistake, total: number | null, at: number): HTMLElement {
+    if (m.lostMs === null || !total || at < 0) return stats
+    const share = Math.min(100, Math.round((m.lostMs / total) * 100))
+    ;(stats.children[at] as HTMLElement).appendChild(Dom.el('span', { class: 'tm-mistake-bar', 'aria-hidden': 'true' },
+      Dom.el('span', { class: 'tm-mistake-bar-fill', style: `width: ${share}%` })))
+    return stats
+  }
+
+  private static lost(m: Mistake, total: number | null): BigNumber {
+    return m.lostMs === null
       ? { value: '', label: W.lostLabel, hint: W.lostHint, missing: true }
       : { value: Format.duration(m.lostMs), label: total ? W.lostLabelOf(Format.duration(total)) : W.lostLabel, hint: W.lostHint, tone: 'bad' }
+  }
+
+  private static costs(m: Mistake, ctx: MistakeContext): BigNumber[] {
     const nums: BigNumber[] = [
-      lost,
       m.tasksHit === null
         ? { value: '', label: W.tasksLabel, hint: W.tasksHint, missing: true }
         : { value: ctx.scopeTasks ? W.tasksOf(m.tasksHit, ctx.scopeTasks) : Format.count(m.tasksHit), label: W.tasksLabel, hint: W.tasksHint },
@@ -161,20 +209,22 @@ export class MistakeDetail {
     nums.push(m.tokens === null
       ? { value: '', label: W.tokensLabel, hint: W.tokensHint, missing: true }
       : { value: Format.tokens(m.tokens), label: W.tokensLabel, hint: W.tokensHint })
-    const stats = NumberRow.render(nums)
-    if (m.lostMs !== null && total) {
-      const share = Math.min(100, Math.round((m.lostMs / total) * 100))
-      ;(stats.firstChild as HTMLElement).appendChild(Dom.el('span', { class: 'tm-mistake-bar', 'aria-hidden': 'true' },
-        Dom.el('span', { class: 'tm-mistake-bar-fill', style: `width: ${share}%` })))
-    }
-    const col = Dom.el('section', { class: 'tm-mistake-col tm-mistake-nums' }, Dom.el('h3', { class: 'tm-mistake-h' }, W.costsTitle), stats)
-    if (m.fixCommand === null && built?.undoCommand) {
-      col.appendChild(MistakeDetail.copyButton(built.undoCommand, W.copyUndo))
-      col.appendChild(Dom.el('p', { class: 'tm-mistake-note' }, W.undoNote))
-    } else {
-      MistakeDetail.actions(col, m, ctx.cause?.fixOptions[0])
-    }
-    return col
+    return nums
+  }
+
+  /** the board's "What it changed": the measured gain, the runs it rests on, and tokens, which are not counted per fix */
+  private static changed(fix: HarnessFix, harness: HarnessData): BigNumber[] {
+    const gain = FixGain.of(harness, fix)
+    const u = fix.observed.unseen
+    return [
+      gain.before === null || gain.after === null
+        ? { value: '', label: W.gainLabel, hint: W.gainHint, missing: true }
+        : { value: W.gainValue(pct(gain.before), pct(gain.after)), label: W.gainLabel, hint: W.gainHint, tone: gain.after >= gain.before ? 'good' : 'bad' },
+      u === null
+        ? { value: '', label: W.runsLabelPlain, hint: W.runsHint, missing: true }
+        : { value: W.runsValue(u.tasks * u.runs), label: W.runsLabel(u.tasks, u.runs), hint: W.runsHint },
+      { value: '', label: W.tokensSavedLabel, hint: W.tokensSavedHint, missing: true },
+    ]
   }
 
   private static actions(col: HTMLElement, m: Mistake, option: FixOption | undefined): void {
@@ -183,7 +233,7 @@ export class MistakeDetail {
       col.appendChild(Dom.el('p', { class: 'tm-mistake-note' }, W.noCommand))
       return
     }
-    col.appendChild(MistakeDetail.copyButton(command, W.copy))
+    col.appendChild(CopyButton.render(command, W.copy))
     col.appendChild(Dom.el('p', { class: 'tm-mistake-note' }, W.kindNote[m.fixKind]))
     if (option === undefined || option.planned) return
     const slot = Dom.el('div', { class: 'tm-mistake-cmd' })
@@ -197,23 +247,5 @@ export class MistakeDetail {
     reject.addEventListener('click', () => show(CliCommand.of(`fix reject ${option.id}`)))
     col.appendChild(Dom.el('div', { class: 'tm-mistake-more' }, edit, reject))
     col.appendChild(slot)
-  }
-
-  /** the filled button the board shows; the command itself is on its hover and in `data-command` */
-  private static copyButton(command: string, label: string): HTMLElement {
-    const copy = Dom.el('button', { type: 'button', class: 'tm-btn-primary tm-mistake-copy', 'data-command': command, title: command }, label)
-    copy.addEventListener('click', () => {
-      try {
-        void navigator?.clipboard?.writeText(command)
-      } catch {
-        /* ignore unavailable clipboard */
-      }
-      copy.textContent = W.copied
-    })
-    return copy
-  }
-
-  private static stage(m: Mistake, name: StageName): Stage | undefined {
-    return m.stages.find((s) => s.name === name)
   }
 }

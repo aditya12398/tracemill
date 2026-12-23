@@ -1,4 +1,5 @@
 import { Dom } from '../../../../viewer/client/dom'
+import { PAGE_WORDS } from '../../words/page-words'
 import { AnswerHead } from './answer-head'
 import { CappedRows } from './capped-rows'
 import { ListMemory } from './list-memory'
@@ -21,18 +22,19 @@ export class ListStoryPage {
     })
     const detail = Dom.el('div', { class: 'tm-t2-detail' })
     if (selected) detail.appendChild(spec.renderDetail(selected.id, spec.scope))
+    else if (spec.empty) detail.appendChild(Dom.el('p', { class: 'tm-t2-empty' }, spec.empty))
     const next = AnswerHead.next(spec.answer)
     if (next) detail.appendChild(next)
     host.appendChild(Dom.el('div', { class: 'tm-t2-page tm-locked' },
       ...AnswerHead.render(spec.answer),
-      Dom.el('div', { class: 'tm-t2' }, ListStoryPage.left(rail, spec.filters), detail)))
+      Dom.el('div', { class: 'tm-t2' }, ListStoryPage.left(rail, spec.filters, spec.filtersLabel), detail)))
     ListMemory.follow(key, rail, selectedRow)
   }
 
   /** with filters, the rail sits under them in one column; without, the rail is the column */
-  private static left(rail: HTMLElement, filters: ListFilter[] | undefined): HTMLElement {
+  private static left(rail: HTMLElement, filters: ListFilter[] | undefined, label: string = PAGE_WORDS.filters): HTMLElement {
     if (!filters?.length) return rail
-    const tabs = Dom.el('nav', { class: 'tm-t2-filters', 'aria-label': 'Filters' }, ...filters.map((f) =>
+    const tabs = Dom.el('nav', { class: 'tm-t2-filters', 'aria-label': label }, ...filters.map((f) =>
       Dom.el('a', { class: f.active ? 'tm-t2-filter active' : 'tm-t2-filter', href: f.href, 'aria-current': String(f.active) }, `${f.label} ${f.count}`)))
     return Dom.el('div', { class: 'tm-t2-left' }, tabs, rail)
   }

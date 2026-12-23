@@ -51,6 +51,10 @@ export interface ListStorySpec {
   linkFor: (id: string) => string
   /** tabs above the list; none draws the rail alone */
   filters?: ListFilter[]
+  /** what the filter tabs are called, for screen readers */
+  filtersLabel?: string
+  /** the sentence in place of the story when the list is empty */
+  empty?: string
 }
 
 export interface BrowseGroup {

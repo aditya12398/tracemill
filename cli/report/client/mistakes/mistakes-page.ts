@@ -10,6 +10,11 @@ import { OverviewWords } from '../words/overview-words'
 import { TROUBLESHOOT_WORDS as W } from '../words/troubleshoot-words'
 import { MistakeDetail, type MistakeContext } from './mistake-detail'
 import { MistakeStory, type Mistake } from './mistake-story'
+import { PrimaryFix } from './primary-fix'
+import { ProblemSteps } from '../../facts/problem-steps'
+import { FixGain } from '../harness/fix-gain'
+import type { HarnessData, HarnessFix } from '../harness/harness-data'
+import { HARNESS_FIXES_WORDS } from '../words/harness-fixes-words'
 
 type State = 'all' | 'untested' | 'tested'
 const STATES: State[] = ['all', 'untested', 'tested']
@@ -26,21 +31,30 @@ export class MistakesPage {
     const mistakes = MistakeStory.build(ctx.data, harness)
     const state = MistakesPage.state(ctx.route.query?.state)
     const shown = mistakes.filter((m) => MistakesPage.keeps(state, m))
-    const lost = mistakes.map((m) => m.lostMs).filter((ms) => ms !== null)
+    // one rounding rule, as the Causes page had: each row is shown in whole seconds, and the total is the sum of the rows as shown
+    const lost = mistakes.map((m) => m.lostMs).filter((ms) => ms !== null).map((ms) => Math.round(ms / 1000) * 1000)
     const totalLostMs = lost.length ? lost.reduce((a, b) => a + b, 0) : null
+    const sample = mistakes.some((m) => m.source === 'sample')
     const causes = new Map(ctx.data.failureModes.map((c) => [c.id, c]))
     const detail: Omit<MistakeContext, 'cause'> = {
       harness,
       totalLostMs,
-      scopeTasks: ctx.data.scopeTasks ?? null,
+      // the sample's figures are its own: the project's task count never sits beside them
+      scopeTasks: sample ? null : ctx.data.scopeTasks ?? null,
       eventsById: new Map(ctx.data.events.map((e) => [e.id, e])),
+      caseName: ctx.data.caseName,
+      overlaps: !sample && ProblemSteps.overlaps(ctx.data.failureModes),
     }
     const query = MistakesPage.query(ctx.route.query)
+    const selected = shown.find((m) => m.id === ctx.route.id) ?? shown[0]
+    const kept = selected?.harnessFix !== undefined && harness !== null
     ListStoryPage.render(host, {
       scope: 'project',
+      empty: W.emptyFilter[state],
+      filtersLabel: W.filterLabel,
       answer: {
-        question: W.question,
-        answer: MistakesPage.headline(mistakes, totalLostMs, ctx),
+        question: kept ? W.keptQuestion : W.question,
+        answer: kept ? MistakesPage.keptHeadline(selected.harnessFix!, harness) : MistakesPage.headline(mistakes, totalLostMs, ctx),
         numbers: [],
         more: { id: 'method', title: W.howFound, body: () => Dom.el('div', {}, ...W.howFoundBody.map((p) => Dom.el('p', {}, p))) },
       },
@@ -83,13 +97,21 @@ export class MistakesPage {
     if (mistakes.length === 0) return ctx.data.health?.dbUnreadable ? OverviewWords.PROBLEMS_NOT_READ : W.headlineEmpty
     const top = mistakes[0]
     if (top.lostMs !== null && total !== null) {
-      const option = ctx.data.failureModes.find((c) => c.id === top.id)?.fixOptions[0]
+      const option = PrimaryFix.of(ctx.data.failureModes.find((c) => c.id === top.id)?.fixOptions ?? [])
       const first = option !== undefined && !option.planned ? W.firstFix[option.kind] ?? '' : ''
-      const head = mistakes.length === 1 ? W.headlineOnly(top.title, Format.duration(top.lostMs)) : W.headlineLost(top.title, Format.duration(top.lostMs), Format.duration(total))
+      const topMs = Math.round(top.lostMs / 1000) * 1000
+      const head = mistakes.length === 1 ? W.headlineOnly(top.title, Format.duration(topMs)) : W.headlineLost(top.title, Format.duration(topMs), Format.duration(total))
       return first ? `${head} ${first}` : head
     }
     const tested = mistakes.filter((m) => MistakesPage.keeps('tested', m)).length
     return W.headlineCount(mistakes.length, tested)
+  }
+
+  /** "Safe edit tool: unseen tasks finished went from 31% to 47%.", or that it is not measured yet */
+  private static keptHeadline(fix: HarnessFix, harness: HarnessData): string {
+    const { before, after } = FixGain.of(harness, fix)
+    if (before === null || after === null) return HARNESS_FIXES_WORDS.notMeasuredHeadline(fix.title)
+    return HARNESS_FIXES_WORDS.gained(fix.title, Math.round(before * 100), Math.round(after * 100), null)
   }
 
   private static item(m: Mistake, total: number | null): StoryItem {
