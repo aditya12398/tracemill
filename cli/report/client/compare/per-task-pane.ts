@@ -36,7 +36,7 @@ export class PerTaskPane {
     steps: (f) => f.stepsPerTask,
   }
 
-  /** each task of a side, measured on its own events by the same model as the side's average */
+  /** each task of a side, measured by the same model as the side's average; its time includes its share of the time between tasks */
   static tasks(events: ProcessEvent[], config: ProcessConfig): TaskPoint[] {
     const byTask = new Map<string, ProcessEvent[]>()
     for (const e of events) {
@@ -47,10 +47,15 @@ export class PerTaskPane {
       else byTask.set(key, [e])
     }
     const names = new Map(TaskProfiler.of(events, config).map((p) => [p.key, p.request]))
-    return [...byTask].map(([key, list]) => ({
-      name: (names.get(key) || key).slice(0, PerTaskPane.NAME_MAX),
-      figures: BeforeAfterModel.figures(list, config),
-    }))
+    const times = BeforeAfterModel.taskTimes(events, config)
+    return [...byTask].map(([key, list]) => {
+      const figures = BeforeAfterModel.figures(list, config)
+      const time = times.get(key) ?? 0
+      return {
+        name: (names.get(key) || key).slice(0, PerTaskPane.NAME_MAX),
+        figures: { ...figures, activeMsPerTask: time, measured: { ...figures.measured, time: time > 0 ? 1 : 0 } },
+      }
+    })
   }
 
   /** bars: whether the left side draws rows at all (not when it is too early to call) */

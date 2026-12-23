@@ -103,24 +103,36 @@ export class BeforeAfterModel {
   }
 
   /**
-   * Per unit (a task, or a session where no task ids were logged): whether it logged any active time, output tokens or tool calls.
-   * The recorder can split one request into several tasks, so active time between two events counts for the task on each side of it.
+   * Active time per task (per session where no task ids were logged), adding up to the side's total.
+   * The recorder can split one request into several tasks, so the time between two tasks is shared equally by both.
    */
-  private static measured(events: ProcessEvent[], config: ProcessConfig): Measured {
+  static taskTimes(events: ProcessEvent[], config: ProcessConfig): Map<string, number> {
     const byTask = events.some((e) => e.task_id !== '')
     const clock = new ActiveTime(config.thresholds.idleMs)
     const before = new Map<string, string | null>()
-    const found = { time: new Set<string>(), output: new Set<string>(), steps: new Set<string>() }
+    const out = new Map<string, number>()
     for (const e of [...events].sort((a, b) => a.ts - b.ts)) {
       const key = !byTask ? e.session_id : e.task_id === '' ? null : TaskTags.key(e)
-      const worked = clock.worked(e, clock.gap(e)) > 0
-      if (worked) for (const k of [before.get(e.session_id), key]) if (k) found.time.add(k)
+      const worked = clock.worked(e, clock.gap(e))
+      const sides = [before.get(e.session_id), key].filter((k): k is string => !!k)
+      if (worked > 0) for (const k of sides) out.set(k, (out.get(k) ?? 0) + worked / sides.length)
       before.set(e.session_id, key)
-      if (key === null) continue
-      if (e.tokens.output > 0) found.output.add(key)
-      if (e.event_type === 'tool_call') found.steps.add(key)
     }
-    return { time: found.time.size, output: found.output.size, steps: found.steps.size }
+    return out
+  }
+
+  /** how many tasks (or sessions) logged any active time, output tokens or tool calls */
+  private static measured(events: ProcessEvent[], config: ProcessConfig): Measured {
+    const byTask = events.some((e) => e.task_id !== '')
+    const output = new Set<string>()
+    const steps = new Set<string>()
+    for (const e of events) {
+      if (byTask && e.task_id === '') continue
+      const key = byTask ? TaskTags.key(e) : e.session_id
+      if (e.tokens.output > 0) output.add(key)
+      if (e.event_type === 'tool_call') steps.add(key)
+    }
+    return { time: BeforeAfterModel.taskTimes(events, config).size, output: output.size, steps: steps.size }
   }
 
   static rows(a: SideFigures, b: SideFigures): MeasureRow[] {

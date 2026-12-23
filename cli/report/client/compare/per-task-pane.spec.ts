@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { DEFAULT_CONFIG } from '../../../../hooks/process/config'
 import { FakeDocument, FakeNode } from '../../../viewer/fixtures/fake-dom'
-import type { SideFigures } from '../before-after-model'
+import type { ProcessEvent } from '../../../../hooks/process/event'
+import { BeforeAfterModel, type SideFigures } from '../before-after-model'
 import type { CompareRow } from './compare-rows'
 import { PerTaskPane, type PaneSide } from './per-task-pane'
 
@@ -68,6 +69,21 @@ describe('PerTaskPane', () => {
     const pane = PerTaskPane.render(row('output', 'T'), side('A', [299_000_000, 299_000_000, 300_000_000]), side('B', [1]), (n) => n.toLocaleString('en-US')) as unknown as FakeNode
     const [mid, max] = all(pane, (n) => n.nodeName === 'text').slice(0, 2).map((t) => Number(t.attributes.x))
     expect(max! - mid!).toBeGreaterThanOrEqual(96)
+  })
+
+  test('the pane measures the same tasks as the average, and its times add up to the side total', () => {
+    const at = (task: string, ts: number): ProcessEvent => ({
+      v: 1, id: `${ts}`, ts, run_id: 'r', session_id: 's', task_id: task, case: 'c', stage: 'Build', event_type: 'tool_call', raw_tool: 'Edit', command_head: '',
+      command_sub: '', file_paths: [], actor: { kind: 'main' }, intent: '', outcome: { status: 'ok' },
+      tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 }, duration_ms: 0, commit_sha: '', source: 'live', approximate: false,
+    }) as ProcessEvent
+    // t2 is one event between two others: the time on each side of it is part of the request
+    const events = [at('t1', 0), at('t1', 2_000), at('t2', 6_000), at('t3', 16_000), at('t3', 17_000)]
+    const times = PerTaskPane.tasks(events, DEFAULT_CONFIG).map((t) => t.figures.activeMsPerTask)
+    const side = BeforeAfterModel.figures(events, DEFAULT_CONFIG)
+    expect(times).toEqual([4_000, 7_000, 6_000])
+    expect(side.measured.time).toBe(times.filter((t) => t > 0).length)
+    expect(times.reduce((n, t) => n + t, 0)).toBe(side.activeMsPerTask * side.measured.time)
   })
 
   test('tasks are read from the events by task id', () => {

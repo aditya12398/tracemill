@@ -7,7 +7,7 @@ import { CompareView } from '../../viewer/client/compare-view'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
 import { SavedGroups } from '../../viewer/client/saved-groups'
-import { BeforeAfterModel, type MeasureRow, type SideFigures } from './before-after-model'
+import { BeforeAfterModel, type Measured, type MeasureRow, type SideFigures } from './before-after-model'
 import { AnswerHeader } from './ui/answer-header'
 import { EmptyState } from './ui/empty-state'
 import { NextLink } from './ui/next-link'
@@ -100,7 +100,7 @@ export class CompareRunsPage {
       return
     }
 
-    const [firstA, firstB] = CompareRunsPage.defaultPair(choices)
+    const [firstA, firstB] = CompareRunsPage.defaultPair(choices, combined)
     const idA = choices.some((c) => c.id === st.a) ? st.a! : firstA
     const idB = choices.some((c) => c.id === st.b) ? st.b! : firstB
     const choiceA = choices.find((c) => c.id === idA)!
@@ -149,7 +149,7 @@ export class CompareRunsPage {
       main.push(CompareRunsPage.chart(rows, choiceA.label, st, (id) => pane?.(id)))
     } else {
       main.push(EmptyState.render({ title: W.tooEarly.title, body: W.tooEarly.body(figA.tasks, figB.tasks), hint: W.tooEarly.hint }))
-      main.push(CompareRunsPage.plainTable(ranged))
+      main.push(CompareRunsPage.plainTable(ranged, figA.measured, figB.measured))
     }
 
     ComparePage.render(root, {
@@ -318,14 +318,19 @@ export class CompareRunsPage {
   }
 
   /**
-   * The previous session against the latest one (session choices are in start order). With a --compare run loaded,
-   * that run is B; other groupings start at their first two.
+   * The two latest sessions with enough tasks to call, else the two latest (session choices are in start order).
+   * With a --compare run loaded, that run is B; other groupings start at their first two.
    */
-  private static defaultPair(choices: Choice[]): [string, string] {
+  private static defaultPair(choices: Choice[], events: ProcessEvent[]): [string, string] {
     const other = choices.find((c, i) => i > 0 && c.fromOther)
     if (other) return [choices[0]!.id, other.id]
     const sessions = choices.filter((c) => c.id.startsWith('session:'))
-    const [a, b] = sessions.length >= 2 ? sessions.slice(-2) : choices
+    const tasks = new Map<string, Set<string>>()
+    for (const e of events) {
+      if (e.task_id !== '') tasks.set(e.session_id, (tasks.get(e.session_id) ?? new Set()).add(e.task_id))
+    }
+    const big = sessions.filter((c) => [...(c.sessions ?? [])].reduce((n, s) => n + (tasks.get(s)?.size ?? 0), 0) >= BeforeAfterModel.MIN_TASKS)
+    const [a, b] = big.length >= 2 ? big.slice(-2) : sessions.length >= 2 ? sessions.slice(-2) : choices
     return [a!.id, b!.id]
   }
 
@@ -496,12 +501,13 @@ export class CompareRunsPage {
             td(r.label), td(r.aText, 'tm-mono'), td(r.aRange ?? '', 'tm-mono'), td(r.bText, 'tm-mono'), td(r.bRange ?? '', 'tm-mono'), td(r.verdictText, 'tm-mono')))))))
   }
 
-  private static plainTable(rows: MeasureRow[]): HTMLElement {
-    const td = (text: string): HTMLElement => Dom.el('td', { class: 'tm-mono' }, text)
+  private static plainTable(rows: MeasureRow[], a: Measured, b: Measured): HTMLElement {
+    const td = (text: string, id: string, side: Measured): HTMLElement =>
+      Dom.el('td', { class: 'tm-mono', ...(id in side ? { title: B.over(side[id as keyof Measured]) } : {}) }, text)
     return Dom.el('div', { style: 'overflow-x:auto;margin-top:10px;' },
       Dom.el('table', { class: 'tm-table' },
         Dom.el('thead', {}, Dom.el('tr', {}, ...[W.table.measure, W.table.a, W.table.b].map((h) => Dom.el('th', {}, h)))),
-        Dom.el('tbody', {}, ...rows.map((r) => Dom.el('tr', {}, Dom.el('td', {}, r.label), td(r.aText), td(r.bText))))))
+        Dom.el('tbody', {}, ...rows.map((r) => Dom.el('tr', {}, Dom.el('td', {}, r.label), td(r.aText, r.id, a), td(r.bText, r.id, b))))))
   }
 
   private static select(control: string, choices: Choice[], value: string, optionLabel: (c: Choice) => string): HTMLSelectElement {

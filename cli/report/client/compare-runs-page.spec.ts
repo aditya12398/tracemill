@@ -247,6 +247,28 @@ describe('CompareRunsPage', () => {
     expect([picked('run-a'), picked('run-b')]).toEqual(['session:s-prev', 'session:s-last'])
   })
 
+  test('the default pair skips sessions too small to call, and falls back to the latest two', () => {
+    const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
+    const day = 86_400_000
+    const picked = (sizes: number[]): string[] => {
+      const events = sizes.flatMap((n, i) => makeTasks(`r${i}`, `s${i}`, n, t0 + i * day))
+      const root = renderAt('#compare/runs', { events, sessionBranches: {}, other: undefined })
+      return ['run-a', 'run-b'].map((c) => all(root, (n) => n.attributes['data-control'] === c)[0]!.value)
+    }
+    expect(picked([5, 6, 2, 5, 4])).toEqual(['session:s1', 'session:s3'])
+    expect(picked([6, 3, 4])).toEqual(['session:s1', 'session:s2'])
+  })
+
+  test('the too-early table says how many tasks each average is over', () => {
+    const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
+    const events = [...makeTasks('r1', 's1', 3, t0), ...makeTasks('r2', 's2', 2, t0 + 86_400_000).map((e) => (e.task_id === 'r2-task-0' ? { ...e, tokens: { ...e.tokens, output: 0 } } : e))]
+    const root = renderAt('#compare/runs', { events, sessionBranches: {}, other: undefined })
+    const titles = all(root, (n) => n.nodeName.toLowerCase() === 'td' && n.attributes.title !== undefined).map((n) => n.attributes.title)
+    expect(titles).toContain('over 3 measured tasks')
+    expect(titles).toContain('over 1 measured task')
+    expect(titles.length).toBe(6)
+  })
+
   test('a side’s average is over its measured tasks only, and the value says how many', () => {
     const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
     // one of B's six tasks logged no output tokens

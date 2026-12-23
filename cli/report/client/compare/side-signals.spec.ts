@@ -6,7 +6,7 @@ import { SideSignals } from './side-signals'
 let n = 0
 const ev = (over: Partial<ProcessEvent>): ProcessEvent => ({
   id: `e${++n}`, ts: n, session_id: 's', task_id: 't1', event_type: 'tool_call', raw_tool: 'Bash', command_head: '', command_sub: '',
-  outcome: { status: 'ok' }, ...over,
+  actor: { kind: 'main' }, outcome: { status: 'ok' }, ...over,
 }) as ProcessEvent
 const test_ = (status: 'ok' | 'fail', task = 't1'): ProcessEvent => ev({ task_id: task, command_head: 'bun', command_sub: 'test', outcome: { status } })
 
@@ -20,6 +20,11 @@ describe('SideSignals', () => {
       ev({}),
     ]
     expect(SideSignals.of(events).stepIns).toBe(3)
+  })
+
+  test('a correction inside a subagent is not one of yours, as in the score', () => {
+    const inner = ev({ event_type: 'user_prompt', prompt_tag: 'correction', actor: { kind: 'agent', agent_id: 'x' } })
+    expect(SideSignals.of([inner])).toEqual({ stepIns: 0, qualitySignals: 0 })
   })
 
   test('quality signals are corrections, reverts and tasks whose final tests fail', () => {

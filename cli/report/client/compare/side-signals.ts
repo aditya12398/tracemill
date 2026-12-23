@@ -19,7 +19,7 @@ export class SideSignals {
     /** per task, whether its last test result failed */
     const failing = new Map<string, boolean>()
     for (const e of [...events].sort((a, b) => a.ts - b.ts)) {
-      if (e.prompt_tag === 'correction') corrections++
+      if (e.prompt_tag === 'correction' && e.actor.kind === 'main') corrections++
       if (e.permission) prompts++
       if (e.event_type === 'decision') questions++
       if (e.raw_tool === 'Bash' && e.command_head === 'git' && (e.command_sub === 'revert' || e.command_sub === 'restore')) reverts++
