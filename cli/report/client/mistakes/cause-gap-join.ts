@@ -1,9 +1,10 @@
 import type { ProcessEvent } from '../../../../hooks/process/event'
+import { FailureEcho } from '../../../../hooks/process/failure-echo'
 import { StepSignature } from '../../../mining/step-signature'
 import type { FailureModeSummary } from '../../report-data'
 import type { HarnessGap } from '../harness/harness-data'
 
-interface Entry { cause: FailureModeSummary | null; gap: HarnessGap | null }
+export interface Entry { cause: FailureModeSummary | null; gap: HarnessGap | null }
 interface Pair { cause: FailureModeSummary; gap: HarnessGap; steps: number }
 
 /** one entry per mistake: a cause and a gap are the same mistake when a step of the cause has the gap's step signature */
@@ -42,9 +43,7 @@ export class CauseGapJoin {
     const out: Pair[] = []
     for (const cause of causes) {
       const steps = new Map<HarnessGap, number>()
-      for (const id of cause.stepIds ?? []) {
-        const e = byId.get(id)
-        if (e === undefined) continue
+      for (const e of CauseGapJoin.calls(cause, byId)) {
         for (const gap of bySignature.get(StepSignature.of(e)) ?? []) steps.set(gap, (steps.get(gap) ?? 0) + 1)
       }
       for (const [gap, n] of steps) out.push({ cause, gap, steps: n })
@@ -59,6 +58,12 @@ export class CauseGapJoin {
 
   private static tasks({ cause, gap }: Entry, byId: Map<string, ProcessEvent>): number {
     if (gap !== null) return gap.tasksHit
-    return new Set((cause?.stepIds ?? []).flatMap((id) => byId.get(id)?.task_id ?? [])).size
+    return new Set(cause === null ? [] : CauseGapJoin.calls(cause, byId).map((e) => e.task_id)).size
+  }
+
+  /** the cause's steps, each call once: a friction echo (`<callId>:err`) stands for its call */
+  private static calls(cause: FailureModeSummary, byId: Map<string, ProcessEvent>): ProcessEvent[] {
+    const events = (cause.stepIds ?? []).map((id) => byId.get(FailureEcho.callId(id)) ?? byId.get(id))
+    return [...new Set(events.filter((e) => e !== undefined))]
   }
 }

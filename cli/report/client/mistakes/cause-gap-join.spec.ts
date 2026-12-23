@@ -75,3 +75,18 @@ test('order: most lost time first, then most tasks hit, unmeasured time last', (
   const gaps = [gap('few', step('x', 'make'), 2), gap('many', step('y', 'cargo'), 7)]
   expect(ids(causes, gaps, events)).toEqual([['most-time', null], ['two-tasks', null], ['one-task', null], ['free', null], [null, 'many'], [null, 'few']])
 })
+
+function echo(callId: string, task = callId): ProcessEvent {
+  return { id: `${callId}:err`, task_id: task, event_type: 'friction', raw_tool: '', command_head: '', command_sub: '', file_paths: [] } as unknown as ProcessEvent
+}
+
+test('a cause listing the friction echo joins the gap of the call', () => {
+  const denied = { id: 'g1', tasksHit: 1, signature: `denied|${StepSignature.of(push)}|permission` } as unknown as HarnessGap
+  expect(ids([cause('c1', ['e2:err'])], [denied], [push, echo('e2')])).toEqual([['c1', 'g1']])
+})
+
+test('a call and its echo count as one matching step', () => {
+  const events = [test1, echo('e1'), step('e3', 'bun', 'test'), step('e4', 'bun', 'test')]
+  const causes = [cause('a', ['e1', 'e1:err']), cause('b', ['e3', 'e4'])]
+  expect(ids(causes, [gap('g1', test1, 2)], events)).toEqual([['b', 'g1'], ['a', null]])
+})
