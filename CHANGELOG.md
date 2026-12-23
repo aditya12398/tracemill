@@ -4,6 +4,7 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 
 ## 1.0.0-beta.1
 
+- **Active time no longer counts the wait before your next request.** It runs from one request to the next, long pauses left out, and is the same on Compare, on Overview, in the session picker and in `compare`. Compare could show "71% faster" for two sides whose tasks took equally long.
 - **The demo shows a month of work:** 20 sessions on two made-up models, so Setups reaches a verdict, and an AI check that is on, with sample answers. `npx tracemill@beta demo` works before anything is installed, refuses options it does not know, and names every file it writes.
 - **Settings no longer claims an import that did not happen.** "Imported from 0.8.0: Yes, with a backup taken first" showed for everyone. It now says yes only when the backup is on disk.
 - On Overview, the fix for "Stop after two failures" opens the page with the line to copy. In a narrow window the fixes sit under the score instead of squeezing their text, and Cost shows its labels whole.
