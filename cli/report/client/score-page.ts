@@ -11,8 +11,9 @@ import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { ScoreMethodPage } from './score-method-page'
 import { ScoreBehind } from './score/score-behind'
+import { ScorePartPanel } from './score/score-part-panel'
 import { ScoreRule } from './score/score-rule'
-import { ScoreWaterfall, type Waterfall } from './score/score-waterfall'
+import { ScoreWaterfall, type Waterfall, type WaterfallPart } from './score/score-waterfall'
 import { ScoreWaterfallView } from './score/score-waterfall-view'
 import { ScoreWeeks } from './score/score-weeks'
 import { SuccessEvidence } from './success-evidence'
@@ -40,7 +41,8 @@ export class ScorePage {
   static render(host: HTMLElement, ctx: PageContext): void {
     const view = ScorePage.stateFor(ctx)
     const score = ScorePage.activeScore(ctx, view)
-    const waterfall = score === null ? null : ScoreWaterfall.of(score)
+    const events = ScorePage.scopeEvents(ctx, view)
+    const waterfall = score === null ? null : ScoreWaterfall.of(score, (axis) => SuccessEvidence.reason(axis, events, W.successNoEvidence))
     // registered during the render, so that a `?more=method` link opens it
     const method = SidePanel.trigger('method', PAGE_WORDS.howMade(SCORE_PAGE_WORDS.methodTitle), () => ({
       title: SCORE_PAGE_WORDS.methodTitle,
@@ -50,7 +52,7 @@ export class ScorePage {
     host.appendChild(Dom.el('div', { class: 'tm-page-top tm-score-top' },
       waterfall === null
         ? Dom.el('p', { class: 'tm-answer-q' }, SCORE_PAGE_WORDS.question)
-        : AnswerHeader.render({ question: SCORE_PAGE_WORDS.question, headline: [Dom.el('span', { class: 'tm-wrap' }, ScorePage.headline(waterfall))] }),
+        : AnswerHeader.render({ question: SCORE_PAGE_WORDS.question, headline: [Dom.el('span', { class: 'tm-wrap', title: SCORE_PAGE_WORDS.hints.headline }, ScorePage.headline(waterfall))] }),
       method))
 
     if (score === null || waterfall === null) {
@@ -60,13 +62,19 @@ export class ScorePage {
 
     const notes = ScorePage.notes(ctx, view, score)
     if (notes) host.appendChild(notes)
-    const events = ScorePage.scopeEvents(ctx, view)
     // one kind of work cannot be split out of the logs here
     const behind = ScorePage.shownMode(ctx, view) === null ? new ScoreBehind(ctx.data, events) : null
-    const success = score.axes.find((a) => a.axis === 'success')
-    const successNote = SuccessEvidence.reason(success, events, W.successNoEvidence)
-    const usual = ctx.data.usualScore
-    host.appendChild(ScoreWaterfallView.render(waterfall, behind, usual, successNote, ScorePage.basis(ctx, score)))
+    // each part's way into its detail; registered during the render, so that a `?more=part-…` link opens it
+    const name = (part: WaterfallPart, label: string = part.label): HTMLElement => {
+      const button = SidePanel.trigger(`part-${part.axis}`, label, () => ({
+        title: ScorePartPanel.title(part),
+        body: ScorePartPanel.body(ctx, score, part, events),
+      }))
+      button.setAttribute('title', SCORE_PAGE_WORDS.measuredFrom(part.axis, part.weight > 0))
+      return button
+    }
+    const head = ctx.data.truncated ? SCORE_PAGE_WORDS.behindHeadRecent(ctx.data.truncated.shown, ctx.data.truncated.total) : SCORE_PAGE_WORDS.behindHead
+    host.appendChild(ScoreWaterfallView.render(waterfall, behind, ctx.data.usualScore, ScorePage.basis(ctx, score), name, head))
 
     const rule = ScoreRule.newest(ctx.data)
     host.appendChild(Dom.el('div', { class: 'tm-score-lower' },
@@ -86,7 +94,7 @@ export class ScorePage {
     const biggest = waterfall.drops[0]
     return biggest
       ? SCORE_PAGE_WORDS.headline(biggest.label, biggest.points.toFixed(1), waterfall.lost.toFixed(1))
-      : SCORE_PAGE_WORDS.nothingLost
+      : waterfall.held > 0 ? SCORE_PAGE_WORDS.nothingMeasuredLost : SCORE_PAGE_WORDS.nothingLost
   }
 
   /** the kind of work picked by hand, when the project score is scored as one kind */

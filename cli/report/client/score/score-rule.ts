@@ -19,7 +19,9 @@ export class ScoreRule {
       Dom.el('h3', { class: 'tm-rule-text' }, W.quoted(rule.text)),
       Dom.el('p', { class: 'tm-muted' }, W.ruleAim(ScoreWeeks.date(rule.ts), modes.map(W.modeName))))
 
-    const flags = modes.flatMap((m) => (m.stepIds ?? []).map((id) => ({ kind: m.id, evidence: [FailureEcho.callId(id)] }) as unknown as Flag))
+    // one finding per flagged step, so that the rule's effect is counted on the same steps as the page
+    const flags = rule.kinds.flatMap((kind) => (modes.find((m) => m.id === kind)?.stepIds ?? []).map((id): Flag => (
+      { id: `${kind}:${id}`, kind, trace_id: '', label: '', evidence: [FailureEcho.callId(id)], at: 0, measure: 1, unit: 'count' })))
     const { before, after, verdict } = RuleEffect.of(rule, flags, data.events)
     if (verdict === 'unmeasured' || modes.length === 0) {
       wrap.appendChild(Dom.el('p', { class: 'tm-muted' }, MISTAKE_WORDS.uncountable))
@@ -33,6 +35,7 @@ export class ScoreRule {
         Dom.el('span', {},
           Dom.el('span', {}, W.rateUnit(redone)),
           Dom.el('span', { class: 'tm-muted' }, W.rateBase(before.tasks, after.tasks)))))
+      if (data.truncated) wrap.appendChild(Dom.el('p', { class: 'tm-muted' }, W.recentOnly))
     }
 
     const scored = data.scoreExtras?.rules.find((r) => r.id === rule.id)

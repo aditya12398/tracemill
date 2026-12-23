@@ -10,7 +10,7 @@ import { CopyCommandBox } from './copy-command-box'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { ScoreMethodText } from './score-method-text'
-import { METHOD_IDEAS, METHOD_STEPS, SCORE_WORDS } from './words/score-words'
+import { METHOD_IDEAS, METHOD_STEPS, SCORE_PAGE_WORDS, SCORE_WORDS } from './words/score-words'
 
 /** Method explanation page matching Penpot board 06 (`#score/method`). */
 export class ScoreMethodPage {
@@ -29,7 +29,7 @@ export class ScoreMethodPage {
 
   /** the method as one column, for Score's side panel */
   static body(ctx: PageContext): HTMLElement {
-    return Dom.el('div', { class: 'tm-score-method' }, ScoreMethodPage.buildMainColumn(ctx), ScoreMethodPage.buildSideRail(ctx))
+    return Dom.el('div', { class: 'tm-score-method' }, Dom.el('p', {}, SCORE_PAGE_WORDS.noGradeHere), ScoreMethodPage.buildMainColumn(ctx), ScoreMethodPage.buildSideRail(ctx))
   }
 
   private static buildMainColumn(ctx: PageContext): HTMLElement {

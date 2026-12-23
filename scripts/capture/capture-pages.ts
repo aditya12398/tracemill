@@ -191,7 +191,7 @@ export const PAGES: CapturePage[] = [
     state: 'axis_open',
     fixture: 'demo',
     route: '#score',
-    steps: [{ click: '[data-axis-select="focus"]' }],
+    steps: [{ click: '[data-more="part-focus"]' }],
     themes: BOTH,
     pin: false,
     rows: ['S-02'],

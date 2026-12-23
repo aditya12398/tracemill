@@ -165,11 +165,17 @@ describe('report accessibility audit', () => {
     expect(truncated[0].attributes.role).toBe('status')
   })
 
-  test('every Score bar and weekly value carries its own words for a reader without sight', () => {
+  test('every Score bar and weekly point carries its own words for a reader without sight', () => {
     const root = renderAt('#score/score')
     const bars = all(root, (n) => hasClass(n, 'tm-wf-bar'))
     expect(bars.length).toBeGreaterThanOrEqual(1)
     for (const bar of bars) expect(bar.attributes['aria-label'] ?? '').toMatch(/ scored \d+ of 100 .* takes off [\d.]+ points/)
+    const base = makeReportFixture()
+    const week = Object.fromEntries(['2026-12-07', '2026-12-14'].map((k) => [k, base.score!]))
+    const weeks = renderAt('#score/score', { scoresByScope: { session: {}, week } })
+    const dots = all(weeks, (n) => hasClass(n, 'tm-wk-dot'))
+    expect(dots.length).toBe(2)
+    for (const dot of dots) expect(dot.attributes['aria-label'] ?? '').toMatch(/^Week of .+: \d+, from \d+ tasks?\.$/)
   })
 
   test('Score colours reach 3:1 on light and dark', () => {

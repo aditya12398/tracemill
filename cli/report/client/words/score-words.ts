@@ -202,6 +202,20 @@ export const SCORE_PAGE_WORDS = {
   question: 'What stands between me and 100?',
   headline: (part: string, points: string, lost: string): string => `${part} takes ${points} of the ${lost} points you lose.`,
   nothingLost: 'Nothing takes points off.',
+  /** `measuredFrom`, except that efficiency on your own curve does count, so it must not say it does not */
+  measuredFrom: (axis: AxisId, counted: boolean): string => axis === 'efficiency' && counted
+    ? 'Efficiency: tokens and time per task against your usual.'
+    : SCORE_WORDS.measuredFrom[axis],
+  nothingMeasuredLost: 'No measured part takes points off.',
+  held: (parts: string[], points: string): string => `The score still counts a fixed value for ${parts.join(' and ')}, which takes ${points} points off.`,
+  behindHeadRecent: (shown: number, total: number): string => `behind it, from the most recent ${shown} of ${total} events`,
+  recentOnly: 'Counted from the recent events only.',
+  noGradeHere: 'Score shows no letter. The grade is on Overview.',
+  partTitle: (label: string, score: number | null): string => `${label}: ${score === null ? 'not measured' : `${score} of 100`}`,
+  usualArea: (usual: number): string => `Your usual is ${usual}`,
+  beforeAfterLink: 'Did a change help?',
+  showTable: 'Show as a table',
+  trendColumns: { week: 'Week', tasks: 'Tasks' },
   methodTitle: 'How this is worked out',
   scopeHeading: 'Which score is shown',
   shownSession: (name: string): string => `Showing one session: ${name}.`,
@@ -211,13 +225,12 @@ export const SCORE_PAGE_WORDS = {
   pointsHead: 'points off',
   behindHead: 'behind it, from the logs',
   notMeasured: 'not measured',
-  missingReason(axis: AxisId, reason: string | undefined): string {
-    if (reason) return reason
-    return axis === 'success' ? 'It needs commits or test results, and none were recorded.' : 'No data was recorded for it.'
+  missingReason(axis: AxisId): string {
+    return axis === 'success' ? 'It needs commits, recorded from 0.9.0-beta.2.' : 'No data was recorded for it yet.'
   },
   takeNothing: 'take nothing off.',
   notCounted: (label: string): string => `${label} is not counted.`,
-  notInMode: (labels: string[]): string => `Not used for this kind of work: ${labels.join(', ')}.`,
+  notInMode: 'Not used for this kind of work:',
   score: 'Score',
   you: 'you',
   usual: (n: number): string => `your usual is ${n}`,
@@ -256,6 +269,8 @@ export const SCORE_PAGE_WORDS = {
   scoreAround: (before: string, after: string): string => `Score ${before} before the rule, ${after} after.`,
   notCause: 'It came after the rule. That does not show the rule caused it.',
   hints: {
+    headline: 'Points are on the score out of 100: each part\'s weight times its gap to 100.',
+    behind: 'Counted from the logs of the score on screen.',
     points: 'What this part takes off the score: its weight times its gap to 100.',
     bar: (part: string, score: number, weight: number, points: string): string =>
       `${part} scored ${score} of 100 and is ${weight}% of the score, so it takes off ${points} points.`,
