@@ -15,12 +15,17 @@ import { JsonlIngestor } from '../trajectory/jsonl-ingestor'
 import { SessionTaskIndexer } from '../trajectory/session-task-indexer'
 import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
 import { ReportFile } from '../viewer/report-file'
-import { DemoData } from './demo-data'
+import { DemoHistory } from './demo-history'
+import { DemoJudge } from './demo-judge'
 
 /** Builds the v0.9 report and Markdown export from made-up data, offline and with zero stray files. */
 export class DemoCommand {
   static async run(args: string[], env: CliEnv): Promise<number> {
-    const demo = DemoData.build()
+    if (args.includes('--help') || args.includes('-h')) {
+      env.out('usage: demo [--out <file>]')
+      return 0
+    }
+    const demo = DemoHistory.build()
     const path = new CliArgs(args).flag('--out') ?? `${env.pipelineDir}/viewer/${demo.caseName}.html`
     const tmpDir = mkdtempSync(join(tmpdir(), 'tm-demo-'))
     const eventsRoot = join(tmpDir, 'events')
@@ -67,6 +72,7 @@ export class DemoCommand {
         eventsRoot: '/demo/events',
         pipelineDir: '~/.claude/pipeline',
         demo: true,
+        judgeRun: DemoJudge.run,
       }
 
       await ReportExporter.writeHtml(env, path, input, (html) => html.replaceAll(tmpDir, '/demo'))

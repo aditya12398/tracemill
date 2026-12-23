@@ -43,6 +43,9 @@ export class ScorePage {
   /** room under the dates for each week's task count */
   private static readonly TREND_COUNTS = 14
   private static readonly TREND_PAD = 16
+  /** the least space between two named weeks, and between two values */
+  private static readonly TREND_LABEL_ROOM = 70
+  private static readonly TREND_VALUE_ROOM = 36
   /** room on the right for the 70 and 50 labels */
   private static readonly TREND_RIGHT = 26
 
@@ -224,7 +227,7 @@ export class ScorePage {
         Dom.el('a', { href: ReportRouter.link('settings', 'judge'), class: 'tm-btn-link' }, `${SCORE_WORDS.judgeOffLink} ›`)))
     } else {
       col.appendChild(Dom.el('p', { class: 'tm-score-tier' },
-        Dom.el('span', { class: 'tm-score-note' }, `AI-judged · ${SCORE_WORDS.judgeTestLine(ctx.data.judge)}`)))
+        Dom.el('span', { class: 'tm-score-note' }, `AI-judged${ctx.data.demo ? ' with sample answers' : ''} · ${SCORE_WORDS.judgeTestLine(ctx.data.judge)}`)))
     }
 
     const scopeBar = Dom.el('div', { class: 'tm-score-scope-tabs', role: 'tablist', 'aria-label': 'Score scope' })
@@ -500,6 +503,9 @@ export class ScorePage {
     const yAt = (v: number): number => pad + ((100 - v) / 100) * (height - 2 * pad)
     const svgAttrs = { viewBox: `0 0 ${width} ${height + ScorePage.TREND_DATES + ScorePage.TREND_COUNTS}`, class: 'tm-score-trend-svg', role: 'img', 'aria-label': `${label} by week` }
     const refYs = [yAt(70), yAt(50)]
+    // when weeks sit closer than their labels are wide, only every second (third, …) one is named, counted back from the newest; the table has them all
+    const gap = xAt(1) - xAt(0)
+    const named = (i: number, room: number): boolean => (weeks.length - 1 - i) % Math.ceil(room / gap) === 0
     const svg = Dom.svg('svg', svgAttrs,
       Dom.svg('line', { x1: String(pad), x2: String(width - pad - right), y1: String(yAt(70)), y2: String(yAt(70)), class: 'tm-score-ref' }),
       Dom.svg('line', { x1: String(pad), x2: String(width - pad - right), y1: String(yAt(50)), y2: String(yAt(50)), class: 'tm-score-ref' }),
@@ -518,9 +524,9 @@ export class ScorePage {
         const anchor = i === 0 ? 'start' : i === weeks.length - 1 ? 'end' : 'middle'
         return [
           Dom.svg('circle', { cx: String(xAt(i)), cy: String(y), r: '3', class: 'tm-score-trend-dot' }),
-          Dom.svg('text', { x: String(xAt(i)), y: String(ty), 'text-anchor': anchor, class: 'tm-score-trend-val' }, document.createTextNode(String(Math.round(w.value)))),
-          Dom.svg('text', { x: String(xAt(i)), y: String(height + ScorePage.TREND_DATES - 4), 'text-anchor': anchor, class: 'tm-score-trend-date' }, document.createTextNode(ScorePage.weekLabel(w.key))),
-          Dom.svg('text', { x: String(xAt(i)), y: String(height + ScorePage.TREND_DATES + ScorePage.TREND_COUNTS - 4), 'text-anchor': anchor, class: 'tm-score-trend-n' }, document.createTextNode(ScorePage.taskCount(w.n))),
+          ...(named(i, ScorePage.TREND_VALUE_ROOM) ? [Dom.svg('text', { x: String(xAt(i)), y: String(ty), 'text-anchor': anchor, class: 'tm-score-trend-val' }, document.createTextNode(String(Math.round(w.value))))] : []),
+          ...(named(i, ScorePage.TREND_LABEL_ROOM) ? [Dom.svg('text', { x: String(xAt(i)), y: String(height + ScorePage.TREND_DATES - 4), 'text-anchor': anchor, class: 'tm-score-trend-date' }, document.createTextNode(ScorePage.weekLabel(w.key))),
+          Dom.svg('text', { x: String(xAt(i)), y: String(height + ScorePage.TREND_DATES + ScorePage.TREND_COUNTS - 4), 'text-anchor': anchor, class: 'tm-score-trend-n' }, document.createTextNode(ScorePage.taskCount(w.n)))] : []),
         ]
       }))
     wrap.appendChild(svg)

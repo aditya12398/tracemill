@@ -110,3 +110,13 @@ test('privacy gate: steps of another harness are held, never started, and the no
   const yes = await rj.run(path, 'p', JudgeSettingsReader.from({ kind: 'claude', sendConsent: 'claude' }))
   expect([yes.held, started]).toEqual([0, ['p']])
 })
+
+test('reports the tokens the judge used and its test result, only on the current rubric', async () => {
+  const row = (version: number) => ({ id: 'fake', kind: 'claude', name: 'Fake', licence: '', runs_where: 'your Claude', rubric_version: version, tested_right: 29, tested_of: 30 })
+  const current = { saveJudge() {}, getJudgment: () => null, judgeRow: () => row(JudgeRubric.VERSION), tokensUsed: () => 1234, putJudgment() {}, recordTest() {}, open() {}, close() {} } as never
+  const now = await new ReportJudge({ env: {}, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: () => current }).run(db(), 'p', settings)
+  expect([now.tokensUsed, now.testedRight, now.testedOf, now.tested]).toEqual([1234, 29, 30, 'passed'])
+  const older = { saveJudge() {}, getJudgment: () => null, judgeRow: () => row(JudgeRubric.VERSION - 1), tokensUsed: () => 1234, putJudgment() {}, recordTest() {}, open() {}, close() {} } as never
+  const old = await new ReportJudge({ env: {}, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: () => older }).run(db(), 'p', settings)
+  expect([old.testedRight, old.testedOf, old.tested]).toEqual([null, null, 'untested'])
+})

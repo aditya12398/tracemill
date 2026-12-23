@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { DemoCommand } from '../../cli/demo/demo-command'
 import { DemoData } from '../../cli/demo/demo-data'
+import { DemoHistory } from '../../cli/demo/demo-history'
 import { NodeFileStore } from '../../cli/node-file-store'
 import { ReportBuilder } from '../../cli/report/report-builder'
 import type { ReportBuildInput } from '../../cli/report/report-data'
@@ -48,7 +49,7 @@ export class FixtureBuilder {
       } finally {
         rmSync(tmp, { recursive: true, force: true })
       }
-      const demo = DemoData.build()
+      const demo = DemoHistory.build()
       const built: BuiltFixture = {
         file,
         events: demo.events.length,

@@ -4,13 +4,18 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 
 ## 1.0.0-beta.1
 
+- **The demo shows a month of work:** 20 sessions on two made-up models, so Setups reaches a verdict, and an AI check that is on, with sample answers. `demo --help` no longer rebuilds the demo.
+- Settings, AI check shows the tokens it used and how many of your marks it got right. It used to say 0 and "not tested" whatever happened.
+- Reports with the AI check on are built faster: its answers are read once, not once per task. The demo with 110 tasks took 13 seconds and now takes 4.
+- "Why it happens" counts every failed run. It used to stop at 20.
+- The weekly trend on Score names fewer weeks when they sit too close to read. The table under it has them all.
 - The report is called **Tracemill Report**. The Harness tabs that are not built yet (Growth, Fixes, How it works now) say "Coming soon", point to Gaps and link to an example. The demo report opens them with the example, labelled as made up.
 - A shorter README with pictures recorded from the report as it is now, in light and dark. Install details moved to `docs/install.md`. The old pictures showed numbers the report no longer gives.
 - The Harness tab's sample (`?sample=1`, and the stage view) opens again when your logs show gaps but no measured rounds.
 - **Steps go only to the company whose agent recorded them.** A Claude Code session is checked only by Claude, an agy session only by agy. Anything else waits for your yes (`config judge.allow claude --confirm-send-data`), is counted as not checked, and is checked when you run `judge run` after allowing it.
 - **Every figure comes from one place.** The report works out each number once, with its base and sample size, and writes them to `facts.json` beside the page; `npx tracemill@beta facts <project>` prints them and `facts --diff` says what changed between two reports. The same thing now has the same number on every page.
 - **One meaning per word.** Task time, logged time and the agent's step time are named and defined where they appear. "Finished" means a commit or a passing test after the last failure, and a corrected task is never finished. "Loop" means only the test, fix, test loop; the other pattern is "Repeated failing step".
-- **Redone work counts only returns** to a stage within a task, not every new task entering Build or Test (rules version 2). The demo's count fell from 70 to 14.
+- **Redone work counts only returns** to a stage within a task, not every new task entering Build or Test (rules version 2). On the first, small demo the count fell from 70 to 14.
 - **Autonomy divides all steps by all step-ins.** It used to average each task's own ratio, which pulled the score down for short tasks you never stepped into.
 - **An area says Checked only when its rule passed a hand-check on file.** Before, every area claimed it.
 - **`npx tracemill@beta <command>` runs the installed program**, so every command the report shows can be pasted as it is.

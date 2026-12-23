@@ -11,7 +11,7 @@
 <a href="https://ytann.github.io/tracemill/demo/"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/overview-dark.gif">
 <img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/overview-light.gif"
-alt="The Tracemill overview of a made-up project: a score of 88, the three things to fix first, and the steps the agent takes with a red loop between running tests and fixing" width="100%">
+alt="The Tracemill overview of a made-up project: a score of 90, the three things to fix first, and the steps the agent takes with a red loop between running tests and fixing" width="100%">
 </picture></a>
 </p>
 
@@ -30,7 +30,7 @@ Every prompt, edit and test run becomes a map of how your agent works. Red shows
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/flow-dark.png">
-<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/flow-light.png" alt="A map of the steps from start to end. The test loop is marked in red: tests failed 8 times, and the agent went from Fixes back to Runs tests 8 times" width="620">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/flow-light.png" alt="A map of the steps from start to end. The test loop is marked in red: tests failed 79 times, and the agent went from Fixes back to Runs tests 77 times" width="620">
 </picture>
 </p>
 
@@ -41,7 +41,7 @@ Tracemill groups repeated failures, shows the steps behind them and drafts a fix
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/causes-dark.png">
-<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/causes-light.png" alt="The pattern Repeated failing step: pytest failed three times, why that happens, and a line for CLAUDE.md to copy" width="620">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/causes-light.png" alt="The pattern Repeated failing step: pytest runs that failed again and again, why that happens, and a line for CLAUDE.md to copy" width="620">
 </picture>
 </p>
 
@@ -54,7 +54,7 @@ Time and tokens by day, by step and by model, with what each finished task cost.
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-dark.png">
-<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-light.png" alt="Time by day, split into thinking, waiting for you and other work, with the headline: waiting for you took 56% of logged time, and each finished task cost 8,727 output tokens" width="760">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-light.png" alt="Time by day, split into thinking, waiting for you and other work, with the headline: waiting for you took 37% of logged time, and each finished task cost 3,464 output tokens" width="760">
 </picture>
 </p>
 
@@ -111,8 +111,8 @@ You need Claude Code and Node 18 or newer. The page also needs [bun](https://bun
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/cost.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/cost.png" alt="Cost" width="100%"></a><br><b>Cost</b><br>Time and tokens by day and by activity.</td>
 </tr>
 <tr>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/setups.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/setups.png" alt="Setups" width="100%"></a><br><b>Setups</b><br>Models, harnesses and branches side by side.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/judge.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/judge.png" alt="AI check" width="100%"></a><br><b>AI check</b><br>Off until you turn it on.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/setups.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/setups.png" alt="Setups" width="100%"></a><br><b>Setups</b><br>Which model or branch takes fewer detours, on which kind of work.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/judge.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/judge.png" alt="AI check" width="100%"></a><br><b>AI check</b><br>Off until you turn it on. Shown with sample answers.</td>
 </tr>
 <tr>
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/agent-access.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/agent-access.png" alt="Agent access" width="100%"></a><br><b>Agent access</b><br>A local database your agent can query, read-only.</td>

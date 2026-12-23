@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { AppliedFile } from '../applied-file'
-import { DemoData } from '../demo/demo-data'
+import { DemoHistory } from '../demo/demo-history'
 import { GuardStatus } from '../guards/guard-status'
 import { ReportDatabase } from '../report/report-database'
 import { ReportDate } from '../report/facts/report-date'
@@ -20,7 +20,7 @@ export class ReportCommand {
     const cliPath = join(import.meta.dir, '..', 'main.ts')
 
     if (isDemo) {
-      const demo = DemoData.build()
+      const demo = DemoHistory.build()
       const path = a.flag('--out') ?? `${env.pipelineDir}/viewer/${demo.caseName}-report.html`
       await ReportExporter.writeHtml(env, path, {
         caseName: demo.caseName,

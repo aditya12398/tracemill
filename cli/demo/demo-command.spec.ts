@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import { DemoCommand } from './demo-command'
+import { DemoJudge } from './demo-judge'
 import type { CliEnv } from '../commands/cli-env'
 
 function env(files: Record<string, string>, out: string[]): CliEnv {
@@ -23,6 +24,26 @@ describe('demo command', () => {
     const files: Record<string, string> = {}
     await DemoCommand.run(['--out', '/x/d.html'], env(files, []))
     expect(files['/x/d.md']).toStartWith('# Process report: demo-shop')
+  })
+
+  test('--help says how to use it and writes nothing', async () => {
+    const files: Record<string, string> = {}
+    const out: string[] = []
+    expect(await DemoCommand.run(['--help'], env(files, out))).toBe(0)
+    expect(out).toEqual(['usage: demo [--out <file>]'])
+    expect(files).toEqual({})
+  })
+
+  test('shows a verdict between two setups and an AI check that is on, both marked as made up', async () => {
+    const files: Record<string, string> = {}
+    await DemoCommand.run(['--out', '/x/d.html'], env(files, []))
+    const data = JSON.parse(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(files['/x/d.html']!)![1]!)
+    expect(data.demo).toBe(true)
+    expect(data.score.counts.inScope).toBeGreaterThanOrEqual(100)
+    expect([data.judge.activeLabel, data.judge.tested, data.judge.notice]).toEqual([DemoJudge.NAME, 'passed', DemoJudge.NOTICE])
+    expect(data.judge.answers.yes).toBeGreaterThan(data.judge.answers.no)
+    expect(data.judge.tokensUsed).toBeGreaterThan(0)
+    expect(data.judge.rows.find((r: { id: string }) => r.id === 'claude')).toMatchObject({ testedRight: 29, testedOf: 30 })
   })
 
   test('takes --out', async () => {

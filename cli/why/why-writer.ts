@@ -5,6 +5,7 @@ export interface WhyInput {
   mode: FailureMode
   hit_reason: string     // ModeHit.reason
   steps: StepRow[]       // the evidence steps, at most 20 used, in order
+  count?: number         // all hits, when `steps` holds only the first of them
 }
 
 export interface WhyResult {

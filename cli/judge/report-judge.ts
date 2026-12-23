@@ -23,6 +23,9 @@ export interface ReportJudgeOutcome {
   consent?: JudgeConsentAnswer
   /** the judge's test on the current rubric */
   tested: JudgeTested
+  /** right answers in the judge's test on the current rubric; null when not tested on it */
+  testedRight?: number | null
+  testedOf?: number | null
 }
 
 export type JudgeConsentAnswer = 'not-asked' | 'yes' | 'no'
@@ -57,8 +60,17 @@ export class ReportJudge implements ReportJudging {
       let pending = 0
       let held = 0
       let tested: JudgeTested = 'untested'
+      let testedRight: number | null = null
+      let testedOf: number | null = null
+      let tokensUsed = 0
       try {
-        tested = JudgeStanding.of(store.judgeRow(judge.id))
+        const row = store.judgeRow(judge.id)
+        tested = JudgeStanding.of(row)
+        if (row !== null && row.rubric_version === JudgeRubric.VERSION) {
+          testedRight = row.tested_right
+          testedOf = row.tested_of
+        }
+        tokensUsed = store.tokensUsed?.(judge.id, JudgeRubric.VERSION) ?? 0
         const gate = JudgeGate.split(new ProjectJudgeJobs(dbPath).jobs(caseName), settings)
         const heldIds = new Set(gate.held.map((j) => j.step.id))
         for (const job of [...gate.send, ...gate.held]) {
@@ -76,7 +88,7 @@ export class ReportJudge implements ReportJudging {
       if (pending > 0) parts.push(`AI check is working in the background on ${pending} more steps. The next report includes them.`)
       if (held > 0) parts.push(ReportJudge.heldNotice(held, settings, caseName))
       const notice = parts.length > 0 ? parts.join(' ') : null
-      return { judgeId: judge.id, kind: judge.kind, name: judge.name, tokensUsed: 0, answers, notice, held, consent, tested }
+      return { judgeId: judge.id, kind: judge.kind, name: judge.name, tokensUsed, answers, notice, held, consent, tested, testedRight, testedOf }
     } catch (e) {
       return off(`AI check is off: ${e instanceof Error ? e.message : String(e)}. The rest of the report is unchanged.`)
     }

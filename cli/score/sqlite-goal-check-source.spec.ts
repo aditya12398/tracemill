@@ -67,3 +67,18 @@ test('null when the table is missing (version below 7)', () => {
   expect(s.verdictsFor('sa/T-1')).toBeNull()
   s.close()
 })
+
+test('many tasks are answered fast: the answers are read once, not once per task', () => {
+  tested()
+  m.db.transaction(() => {
+    for (let t = 0; t < 400; t++) for (let i = 0; i < 10; i++) {
+      m.step({ id: `m${t}-${i}`, session: `s${t % 20}`, task: `M-${t}`, ts: t * 10 + i })
+      judge(`m${t}-${i}`, i === 0 ? 'no' : 'yes')
+    }
+  })()
+  const s = new SqliteGoalCheckSource(m.path, 'claude-1', V)
+  const t0 = performance.now()
+  for (let t = 0; t < 400; t++) expect(s.verdictsFor(`s${t % 20}/M-${t}`)).toEqual({ yes: 9, no: 1, unsure: 0 })
+  expect(performance.now() - t0).toBeLessThan(300)
+  s.close()
+})

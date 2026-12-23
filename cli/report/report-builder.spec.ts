@@ -29,6 +29,27 @@ describe('ReportBuilder', () => {
     }
   })
 
+  test('the AI check row carries its test result and the tokens it used, the other rows do not', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tm-rb-'))
+    try {
+      const demo = DemoData.build()
+      const dbPath = join(dir, 'empty.db')
+      writeFileSync(dbPath, '')
+      const html = await new ReportBuilder().build({
+        caseName: 'demo', periodLabel: 'last 30 days', dbPath, events: demo.events, config: demo.config, dismissed: [],
+        sessionNames: demo.sessionNames, sessionBranches: demo.sessionBranches, generatedAt: Date.UTC(2026, 11, 20),
+        maxEvents: demo.config.scale.maxEvents, cliPath: '/tmp/cli/main.ts', eventsRoot: dir, pipelineDir: dir, demo: true,
+        judgeRun: async () => ({ judgeId: 'fake', kind: 'claude', name: 'Fake', tokensUsed: 1234, answers: { yes: 0, no: 0, unsure: 0 }, notice: null, tested: 'passed', testedRight: 29, testedOf: 30 }),
+      })
+      const json = /<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(html)![1]
+      const judge = (JSON.parse(json) as { judge: { tokensUsed: number; rows: { id: string; testedRight: number | null; testedOf: number }[] } }).judge
+      const row = (id: string) => judge.rows.find((r) => r.id === id)
+      expect([judge.tokensUsed, row('claude')?.testedRight, row('claude')?.testedOf, row('local')?.testedRight, row('local')?.testedOf]).toEqual([1234, 29, 30, null, 30])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test('builds one self-contained HTML file with strict CSP and escaped JSON', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'tm-rb-'))
     try {

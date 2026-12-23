@@ -1,29 +1,30 @@
 # Process report: demo-shop
 
-Period: all history · Generated: 2026-12-15 · 320 events · 6 sessions · 26 tasks · Demo data
-Database: 320 steps, 26 tasks, 6 sessions
+Period: all history · Generated: 2026-12-15 · 1513 events · 20 sessions · 110 tasks · Demo data
+Database: 1513 steps, 110 tasks, 20 sessions
 
 ## Project summary
 
-- Score: **88**
+- Score: **90**
 - Grade: A
 - Mode: build
-- Judge: Off, has not checked any steps yet
+- Judge: The sample AI check
+- AI check: 550 steps judged (498 yes, 33 no, 19 unsure). Sample answers for a made-up project. No model was called.
 - Confidence: normal (20 or more finished tasks)
-- Tasks scored: 26 of 26 in this project. A task counts when it ended in a commit or passing tests, or took at least 3 steps
-- Usual score (the middle one of your sessions here): 86 (+2)
+- Tasks scored: 110 of 110 in this project. A task counts when it ended in a commit or passing tests, or took at least 3 steps
+- Usual score (the middle one of your sessions here): 87 (+3)
 - Curve: default-1
 
 ## Six axes
 
 | Axis | Raw | Score | Weight | Trust | Evidence |
 | --- | ---: | ---: | ---: | --- | --- |
-| Success | 0.80 | 86 | 23.5% | counted | 5 refs |
-| Reliability | 0.94 | 86 | 11.8% | counted | 16 refs |
-| Focus | 0.92 | 83 | 17.6% | counted | 17 refs |
-| Efficiency | 1.16 | 75 | 0% | counted | 20 refs |
-| Autonomy | 32.25 | 78 | 11.8% | counted | 20 refs |
-| Quality | 0.95 | 97 | 35.3% | counted | 20 refs |
+| Success | 0.94 | 97 | 23.5% | counted | 7 refs |
+| Reliability | 0.90 | 76 | 11.8% | counted | 20 refs |
+| Focus | 0.81 | 62 | 17.6% | counted | 20 refs |
+| Efficiency | 1.09 | 73 | 0% | counted | 20 refs |
+| Autonomy | 100.00 | 100 | 11.8% | counted | 20 refs |
+| Quality | 0.98 | 100 | 35.3% | ai-judged | 20 refs |
 
 ## Top failure modes
 
@@ -31,10 +32,10 @@ Database: 320 steps, 26 tasks, 6 sessions
 
 The same step ran 3 times or more in one task and failed at least twice. Each failed run counts once, here or under a pattern higher in this list. The test loop on Work counts every test run after a failure instead.
 
-- Count: 3 in 2 sessions (in 2 of 26 tasks)
-- Lost time: 33s · Tokens: not measured
+- Count: 47 in 12 sessions (in 16 of 110 tasks)
+- Lost time: 8m 37s · Tokens: not measured
 - Why chain (rule template):
-  1. 3 failed runs came from a step that kept failing in its task.
+  1. 47 failed runs came from a step that kept failing in its task.
   2. A step that keeps failing usually fails the same way until the approach changes.
   3. Each failed run cost its time again, and the agent's replies around it cost tokens.
   4. The repeats end only when the model changes its approach or someone stops it.
@@ -44,15 +45,36 @@ The same step ran 3 times or more in one task and failed at least twice. Each fa
   - **Add a line to ~/.claude/CLAUDE.md** (~/.claude/CLAUDE.md): A rule that helps with this pattern in any project.
     Wording: "After two failed runs of the same step, stop and report the failure before a third attempt."
 - Sample events:
-  - `demo-4:16` 11 Dec 09:01 Bash pytest (fail)
-  - `demo-4:11` 11 Dec 09:00 Bash pytest (fail)
-  - `demo-2:33` 6 Dec 09:04 Bash pytest (fail)
+  - `demo-n:70` 14 Dec 09:45 Bash pytest (fail)
+  - `demo-n:65` 14 Dec 09:44 Bash pytest (fail)
+  - `demo-n:60` 14 Dec 09:44 Bash pytest (fail)
+
+### Redone work (rework)
+
+The work went back to a stage it had already been in before the next commit. A new piece of work after a commit starting the stages again is not rework.
+
+- Count: 125 in 19 sessions (in 48 of 110 tasks)
+- Lost time: 2m 5s · Tokens: not measured
+- Why chain (rule template):
+  1. The run went back to an earlier stage 125 times.
+  2. A stage is finished when its output is accepted; going back means the output was not accepted or was wrong.
+  3. Each return repeats steps that were already paid for.
+  4. The cause is usually a gap in the earlier stage's output that only showed up later.
+  5. Checking the output before leaving a stage moves the discovery earlier, when it is cheaper.
+- Fix options:
+  - **Guard** [planned]: Ask before going back to an earlier stage.
+  - **Add a line to ~/.claude/CLAUDE.md** (~/.claude/CLAUDE.md): A rule that helps with this pattern in any project.
+    Wording: "Do not go back to an earlier stage without saying why and what changed."
+- Sample events:
+  - `demo-n:74` 14 Dec 09:45 stage_move Test (unknown)
+  - `demo-n:71` 14 Dec 09:45 stage_move Fix (unknown)
+  - `demo-n:69` 14 Dec 09:45 stage_move Test (unknown)
 
 ### Trouble after a reset
 
 After the conversation was compacted or a helper agent reported back, a failed call, a correction or files read again came within 5 calls.
 
-- Count: 4 in 1 session (in 3 of 26 tasks)
+- Count: 4 in 1 session (in 3 of 110 tasks)
 - Lost time: 25s · Tokens: not measured
 - Why chain (rule template):
   1. Within a few steps after a reset, the work hit trouble, 4 times.
@@ -69,32 +91,11 @@ After the conversation was compacted or a helper agent reported back, a failed c
   - `demo-2:46` 6 Dec 09:21 Read src/server/api.ts (ok)
   - `demo-2:28` 6 Dec 09:04 Bash pytest (fail)
 
-### Redone work (rework)
-
-The work went back to a stage it had already been in before the next commit. A new piece of work after a commit starting the stages again is not rework.
-
-- Count: 14 in 5 sessions (in 7 of 26 tasks)
-- Lost time: 14s · Tokens: not measured
-- Why chain (rule template):
-  1. The run went back to an earlier stage 14 times.
-  2. A stage is finished when its output is accepted; going back means the output was not accepted or was wrong.
-  3. Each return repeats steps that were already paid for.
-  4. The cause is usually a gap in the earlier stage's output that only showed up later.
-  5. Checking the output before leaving a stage moves the discovery earlier, when it is cheaper.
-- Fix options:
-  - **Guard** [planned]: Ask before going back to an earlier stage.
-  - **Add a line to ~/.claude/CLAUDE.md** (~/.claude/CLAUDE.md): A rule that helps with this pattern in any project.
-    Wording: "Do not go back to an earlier stage without saying why and what changed."
-- Sample events:
-  - `demo-5:16` 13 Dec 09:01 stage_move Test (unknown)
-  - `demo-4:20` 11 Dec 09:01 stage_move Test (unknown)
-  - `demo-4:17` 11 Dec 09:01 stage_move Fix (unknown)
-
 ### Syntax errors in edits
 
 An edit to a file is followed within 3 steps by a failed check, and then by another edit of the same file within 3 steps.
 
-- Count: 3 in 3 sessions (in 3 of 26 tasks)
+- Count: 3 in 3 sessions (in 3 of 110 tasks)
 - Lost time: 9s · Tokens: not measured
 - Why chain (rule template):
   1. An edit to page.tsx left the file in a state the language could not read.
@@ -117,7 +118,7 @@ An edit to a file is followed within 3 steps by a failed check, and then by anot
 
 A tool call failed and returned an error, so its friction record has the kind tool_error.
 
-- Count: 2 in 2 sessions (in 2 of 26 tasks)
+- Count: 2 in 2 sessions (in 2 of 110 tasks)
 - Lost time: 6s · Tokens: not measured
 - Why chain (rule template):
   1. The call to Bash (psql) failed.
@@ -137,7 +138,7 @@ A tool call failed and returned an error, so its friction record has the kind to
 
 A tool call was denied, so its friction record has the kind permission_denial.
 
-- Count: 1 in 1 session (in 1 of 26 tasks)
+- Count: 1 in 1 session (in 1 of 110 tasks)
 - Lost time: 4s · Tokens: not measured
 - Why chain (rule template):
   1. The call to Bash (curl) was denied.
@@ -156,7 +157,7 @@ A tool call was denied, so its friction record has the kind permission_denial.
 
 A hook blocked the call, so its friction record has the kind hook_block.
 
-- Count: 1 in 1 session (in 1 of 26 tasks)
+- Count: 1 in 1 session (in 1 of 110 tasks)
 - Lost time: 3s · Tokens: not measured
 - Why chain (rule template):
   1. A hook blocked the call to Bash (git).
@@ -174,52 +175,68 @@ A hook blocked the call, so its friction record has the kind hook_block.
 
 | Rank | File | Confidence | Touches | Sessions | Trouble | Trouble/Touch | Tokens |
 | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 1 | `src/server/pay.ts` | Reliable | 20 | 5 | 4 | 0.20 | 0 |
-| 2 | `src/cart/page.tsx` | Reliable | 15 | 4 | 3 | 0.20 | 0 |
-| 3 | `src/cart/total.ts` | Reliable | 11 | 2 | 2 | 0.18 | 0 |
-| 4 | `src/server/api.ts` | Reliable | 13 | 4 | 2 | 0.15 | 0 |
-| 5 | `src/cart/store.ts` | Reliable | 8 | 4 | 1 | 0.13 | 0 |
-| 6 | `src/routes.ts` | Reliable | 11 | 4 | 1 | 0.09 | 0 |
-| — | `src/cart/pay.tsx` | Low confidence | 1 | 1 | 3 | 3.00 | 0 |
-| — | `src/cart/line.tsx` | Low confidence | 2 | 1 | 1 | 0.50 | 0 |
-| — | `CHANGELOG.md` | Low confidence | 1 | 1 | 0 | 0.00 | 0 |
-| — | `README.md` | Low confidence | 1 | 1 | 0 | 0.00 | 0 |
-| — | `config/worker.yml` | Low confidence | 1 | 1 | 0 | 0.00 | 0 |
-| — | `docs/money.md` | Low confidence | 1 | 1 | 0 | 0.00 | 0 |
-| — | `src/app.ts` | Low confidence | 2 | 1 | 0 | 0.00 | 0 |
-| — | `src/ui/button.tsx` | Low confidence | 1 | 1 | 0 | 0.00 | 0 |
-| — | `test/pay.test.ts` | Low confidence | 2 | 1 | 0 | 0.00 | 0 |
+| 1 | `src/cart/total.ts` | Reliable | 23 | 6 | 15 | 0.65 | 0 |
+| 2 | `src/search/query.ts` | Reliable | 12 | 1 | 6 | 0.50 | 0 |
+| 3 | `src/orders/detail.tsx` | Reliable | 10 | 2 | 5 | 0.50 | 0 |
+| 4 | `src/server/session.ts` | Reliable | 10 | 2 | 5 | 0.50 | 0 |
+| 5 | `src/server/cache.ts` | Reliable | 10 | 1 | 4 | 0.40 | 0 |
+| 6 | `src/shipping/rates.ts` | Reliable | 13 | 1 | 5 | 0.38 | 0 |
+| 7 | `src/search/list.tsx` | Reliable | 17 | 4 | 6 | 0.35 | 0 |
+| 8 | `src/email/queue.ts` | Reliable | 7 | 2 | 2 | 0.29 | 0 |
+| 9 | `src/notify/send.ts` | Reliable | 8 | 1 | 2 | 0.25 | 0 |
+| 10 | `src/orders/list.tsx` | Reliable | 8 | 1 | 2 | 0.25 | 0 |
+| 11 | `src/routes.ts` | Reliable | 19 | 8 | 4 | 0.21 | 0 |
+| 12 | `src/server/api.ts` | Reliable | 25 | 9 | 5 | 0.20 | 0 |
+| 13 | `src/cart/page.tsx` | Reliable | 15 | 4 | 3 | 0.20 | 0 |
+| 14 | `src/server/pay.ts` | Reliable | 26 | 8 | 5 | 0.19 | 0 |
+| 15 | `src/gifts/card.ts` | Reliable | 7 | 1 | 1 | 0.14 | 0 |
 
 ## Sessions
 
 | Session | Title | Branch | Events | Tasks | Corrections | Failed calls | Score |
 | --- | --- | --- | ---: | ---: | ---: | ---: | --- |
-| `demo-1` | Cart and checkout screens | feature/checkout | 62 | 5 | 1 | 2 | 80 (B) |
+| `demo-1` | Cart and checkout screens | feature/checkout | 62 | 5 | 1 | 2 | 81 (B) |
 | `demo-2` | Card payments | feature/checkout | 78 | 5 | 1 | 3 | 81 (B) |
 | `demo-3` | Fix rounding in totals | fix/rounding | 45 | 4 | 0 | 2 | 91 (A) |
 | `demo-4` | Webhook retries and API | fix/webhooks | 49 | 4 | 1 | 2 | 81 (B) |
 | `demo-5` | Discount coupons and tax | feature/coupons | 52 | 4 | 0 | 2 | 93 (A) |
 | `demo-6` | Release 1.0 and deploy | main | 34 | 4 | 0 | 0 | 98 (B) |
+| `demo-a` | Product list and search | feature/search | 106 | 6 | 0 | 8 | 81 (C) |
+| `demo-b` | Sign-in and accounts | feature/accounts | 76 | 6 | 0 | 3 | 91 (A) |
+| `demo-c` | Order history | feature/orders | 102 | 6 | 0 | 9 | 73 (C) |
+| `demo-d` | Email receipts | feature/email | 65 | 6 | 0 | 2 | 92 (A) |
+| `demo-e` | Stock levels | feature/stock | 83 | 6 | 0 | 4 | 89 (A) |
+| `demo-f` | Reviews and ratings | feature/reviews | 85 | 6 | 0 | 5 | 86 (B) |
+| `demo-g` | Shipping costs | feature/shipping | 88 | 6 | 0 | 5 | 88 (A) |
+| `demo-h` | Wish list | feature/wishlist | 86 | 6 | 0 | 5 | 86 (B) |
+| `demo-i` | Returns and refunds | feature/refunds | 112 | 6 | 0 | 11 | 71 (C) |
+| `demo-j` | Admin tools | feature/admin | 75 | 6 | 0 | 3 | 90 (A) |
+| `demo-k` | Languages | feature/languages | 70 | 6 | 0 | 3 | 91 (A) |
+| `demo-l` | Faster pages | feature/speed | 85 | 6 | 0 | 5 | 85 (B) |
+| `demo-m` | Gift cards | feature/gift-cards | 75 | 6 | 0 | 3 | 90 (A) |
+| `demo-n` | Notifications | feature/notify | 85 | 6 | 0 | 5 | 86 (B) |
 
 ## Weekly summary
 
 | Week | Events | Tasks | Corrections | Score |
 | --- | ---: | ---: | ---: | --- |
-| 2026-11-30 | 140 | 10 | 2 | 81 (B) |
-| 2026-12-07 | 146 | 12 | 1 | 91 (A) |
-| 2026-12-14 | 34 | 4 | 0 | 98 (B) |
+| 2026-11-16 | 349 | 24 | 0 | 83 (B) |
+| 2026-11-23 | 342 | 24 | 0 | 90 (B) |
+| 2026-11-30 | 397 | 28 | 2 | 86 (A) |
+| 2026-12-07 | 306 | 24 | 1 | 90 (A) |
+| 2026-12-14 | 119 | 10 | 0 | 90 (A) |
 
 ## Evidence references
 
-Audit: 14 of 14 blocks backed by evidence.
+Audit: 27 of 27 blocks backed by evidence.
 
-- `/demo/events/demo-shop/demo-4.jsonl@7382`
-- `/demo/events/demo-shop/demo-4.jsonl@4949`
-- `/demo/events/demo-shop/demo-2.jsonl@16480`
-- `/demo/events/demo-shop/demo-2.jsonl@27900`
-- `/demo/events/demo-shop/demo-2.jsonl@22944`
-- `/demo/events/demo-shop/demo-2.jsonl@14038`
-- `/demo/events/demo-shop/demo-2.jsonl@11596`
-- `/demo/events/demo-shop/demo-5.jsonl@7425`
-- `/demo/events/demo-shop/demo-4.jsonl@9351`
-- `/demo/events/demo-shop/demo-4.jsonl@7897`
+- `/demo/events/demo-shop/demo-n.jsonl@33729`
+- `/demo/events/demo-shop/demo-n.jsonl@31298`
+- `/demo/events/demo-shop/demo-n.jsonl@28867`
+- `/demo/events/demo-shop/demo-4.jsonl@7322`
+- `/demo/events/demo-shop/demo-4.jsonl@4909`
+- `/demo/events/demo-shop/demo-l.jsonl@20026`
+- `/demo/events/demo-shop/demo-l.jsonl@17607`
+- `/demo/events/demo-shop/demo-l.jsonl@15188`
+- `/demo/events/demo-shop/demo-2.jsonl@16291`
+- `/demo/events/demo-shop/demo-k.jsonl@9688`

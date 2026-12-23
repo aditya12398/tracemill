@@ -13,7 +13,7 @@ export class TemplateWhy implements WhyWriter {
     const used = input.steps.slice(0, USED)
     const tool = this.commonTool(used)
     const values: Record<string, string> = {
-      count: String(input.steps.length),
+      count: String(input.count ?? input.steps.length),
       tool: WhyText.cut(tool === '' ? (used.length > 0 ? 'a tool' : 'the step') : tool, 200),
       target: tool === '' && used.length > 0 ? '' : WhyText.cut(this.target(used, tool), 200),
       label: WhyText.clean(input.hit_reason, 200).replace(/\.$/, ''),

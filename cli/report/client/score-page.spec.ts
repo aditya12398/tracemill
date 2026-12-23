@@ -486,6 +486,26 @@ describe('ScorePage: the trend names each week under its point', () => {
     dates.forEach((d, i) => expect(d.attributes.x).toBe(dots[i]!.attributes.cx))
   })
 
+  test('with many weeks no two labels in a row overlap, and the newest week is always named', () => {
+    const base = makeReportFixture()
+    const wk = { ...base.score!, axes: base.score!.axes.map((x) => ({ ...x, score: 60, n: 24 })) }
+    for (const count of [4, 5, 9, 26]) {
+      const week = Object.fromEntries(Array.from({ length: count }, (_, i) => [new Date(Date.UTC(2026, 5, 1 + i * 7)).toISOString().slice(0, 10), wk]))
+      const svg = all(renderAt('#score', makeReportFixture({ scoresByScope: { ...base.scoresByScope, week } })), (n) => (n.attributes?.class ?? '') === 'tm-score-trend-svg')[0]!
+      const dots = all(svg, (n) => n.attributes?.class === 'tm-score-trend-dot')
+      expect(dots.length).toBe(count)
+      for (const row of ['date', 'n', 'val']) {
+        const spans = all(svg, (n) => n.attributes?.class === `tm-score-trend-${row}`).map((n) => {
+          const x = Number(n.attributes.x)
+          const w = n.textContent.length * (row === 'val' ? 7 : 5.4)
+          return n.attributes['text-anchor'] === 'start' ? [x, x + w] : n.attributes['text-anchor'] === 'end' ? [x - w, x] : [x - w / 2, x + w / 2]
+        })
+        for (let i = 1; i < spans.length; i++) expect([count, row, spans[i]![0]! > spans[i - 1]![1]!]).toEqual([count, row, true])
+        expect(all(svg, (n) => n.attributes?.class === `tm-score-trend-${row}`).at(-1)!.attributes.x).toBe(dots.at(-1)!.attributes.cx)
+      }
+    }
+  })
+
   test('a value label never sits on a reference line', () => {
     const svg = trend()
     const refs = all(svg, (n) => n.attributes?.class === 'tm-score-ref').map((n) => Number(n.attributes.y1))
@@ -521,4 +541,11 @@ describe('ScorePage autonomy: prompts and denials are told apart', () => {
     expect(SCORE_V093_WORDS.autonomyPulls(3, 0, 1, 0)).not.toContain('denial')
     expect(SCORE_V093_WORDS.autonomyPulls(3, 0, 1)).not.toContain('denial')
   })
+})
+
+test('on the demo page the AI check line says its answers are samples; on a real report it does not', () => {
+  const base = makeReportFixture()
+  const line = (demo: boolean) => renderAt('#score', makeReportFixture({ demo, score: { ...base.score!, judgeId: 'j' } })).textContent
+  expect(line(true)).toContain('AI-judged with sample answers · ')
+  expect(line(false)).toContain('AI-judged · ')
 })

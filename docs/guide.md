@@ -1,6 +1,6 @@
 # Guide
 
-Each tab answers one question. To follow along, build the demo (four to six sessions of a made-up shop) with `npx tracemill@beta demo`.
+Each tab answers one question. To follow along, build the demo (a month of work on a made-up shop: 20 sessions, 110 tasks) with `npx tracemill@beta demo`.
 
 The header shows the report title, your project, the time period, the **Search**, **Export** and **Settings** menus, and the **Dark** switch. The page only shows things: it never edits your config or calls a model. Whenever a setting or check needs a command, the page shows it with a copy button.
 

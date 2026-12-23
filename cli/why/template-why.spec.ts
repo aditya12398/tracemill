@@ -21,6 +21,11 @@ describe('TemplateWhy', () => {
     expect(r.steps_cited).toEqual(steps.map(s => s.id))
     expect(r.evidence_lines.length).toBe(4)
   })
+  test('the count is every hit, also when only the first steps are handed over', async () => {
+    const steps = [StepFixture.row({ tool: 'Bash' }), StepFixture.row({ tool: 'Bash' })]
+    const r = await new TemplateWhy().write({ mode: WhyFixture.mode(), hit_reason: 'x', steps, count: 47 })
+    expect(r.chain[1]).toBe('It happened 47 times: x.')
+  })
   test('4 no re-expansion, redaction, bad template', async () => {
     const secret = 'sk-ant-api03-' + 'abcdefghijklmnopqrst'
     const r = await new TemplateWhy().write({ mode: WhyFixture.mode(), hit_reason: `{count} ${secret}`, steps: [StepFixture.row({ tool: 'Bash' })] })

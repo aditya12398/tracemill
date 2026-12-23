@@ -286,12 +286,12 @@ export class ReportBuilder {
       rubricVersion: judged === null ? undefined : JudgeRubric.VERSION,
       localFound: null,
       tokensUsed: judged?.tokensUsed ?? 0,
-      rows: [
+      rows: ([
         { id: 'local', name: 'Local open model', subtitle: 'Selene Mini 8B or Flow Judge 3.8B, through Ollama or LM Studio', licence: 'Apache-2.0', runsWhere: 'Your machine. Nothing leaves it.', cost: 'Free. Slower.', testedRight: null, testedOf: 30 },
         { id: 'claude', name: 'Your Claude', subtitle: 'Haiku by default', licence: 'Your Claude plan', runsWhere: 'Your steps go to Anthropic, as in normal use.', cost: 'About 1,200 tokens a step, at most 100,000 per report.', testedRight: null, testedOf: 30 },
         { id: 'hosted', name: 'Hosted AI check', subtitle: 'A model from a vendor, with your own key', licence: 'Vendor terms', runsWhere: 'Step text goes to the vendor. Opt in.', cost: 'Vendor price. Fast.', testedRight: null, testedOf: 30 },
         { id: 'endpoint', name: 'Your own endpoint', subtitle: 'Any OpenAI-compatible server', licence: 'Your choice', runsWhere: 'Where you point it.', cost: 'Yours.', testedRight: null, testedOf: 30 },
-      ],
+      ] satisfies JudgeStatusSnapshot['rows']).map((r) => judged !== null && r.id === judged.kind && judged.testedRight != null ? { ...r, testedRight: judged.testedRight, testedOf: judged.testedOf ?? 30 } : r),
     }
 
     const data: ReportData = {
@@ -500,7 +500,7 @@ export class ReportBuilder {
         files: (fileStmt.all(h.id) as { path: string }[]).map((f) => f.path),
       }))
       const reason = `${mode.name}: ${hits.length} ${hits.length === 1 ? 'step' : 'steps'} across ${sessions} ${sessions === 1 ? 'session' : 'sessions'}`
-      const why = await whyWriter.write({ mode, steps: stepRows, hit_reason: reason })
+      const why = await whyWriter.write({ mode, steps: stepRows, hit_reason: reason, count: hits.length })
       const reasons = ReportBuilder.reasons(hits, byId)
       const chain = mode.id === 'tool_error' && reasons !== null ? why.chain.map((line, i) => (i === 2 ? `The errors here: ${reasons}.` : line)) : why.chain
       const sampleEvents = stepRows.slice(0, 5).map((s) => ({ s, call: byId.get(FailureEcho.callId(s.id)) })).map(({ s, call }) => ({
