@@ -61,6 +61,8 @@ export const OVERVIEW_FLOW_STYLE = `
 .tm-otp-title { margin-bottom: 10px; }
 .tm-otp-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; min-height: 66px; border-bottom: 1px solid var(--hairline); animation: tm-ofs-pop 0.4s ease-out both; animation-delay: calc(var(--i, 0) * 80ms + 150ms); }
 .tm-otp-row:last-child { border-bottom: 0; }
+/* the entrance animation gives each row its own layer: lift the one in use, so its hover line is not covered by the next */
+.tm-otp-row:hover, .tm-otp-row:focus-within { position: relative; z-index: 1; }
 .tm-otp-rank { font-size: var(--fs-h1); color: var(--bad); }
 .tm-otp-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .tm-otp-name { font-size: var(--fs-row); font-weight: 700; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
