@@ -10,6 +10,7 @@ import type { HarnessData } from '../harness/harness-data'
 import type { HotspotReport } from '../hotspots/hotspot-types'
 import type { QueryAnswer } from '../query/query-types'
 import type { ScoreResult } from '../score/score-result'
+import type { ScoreExtrasData } from './score-extras'
 import type { SpendItem } from '../spend/spend-item'
 import type { TaskMode } from '../score/task-mode'
 import type { FactSet } from './facts/fact'
@@ -145,6 +146,8 @@ export interface ReportData {
     task?: Record<string, ScoreResult | null>
   }
   usualScore: number | null
+  /** what the Score page needs from the scorer beyond the results; absent when nothing was scored */
+  scoreExtras?: ScoreExtrasData
   hotspots: { all: HotspotReport; d30: HotspotReport }
   failures: QueryAnswer
   failureModes: FailureModeSummary[]

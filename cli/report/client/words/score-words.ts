@@ -191,3 +191,82 @@ export const SCORE_WORDS = {
     return url.startsWith('https://') ? url : null
   },
 }
+
+/** the few failure modes with a shorter name on the Score page */
+const SHORT_MODE_NAMES: Record<string, string> = { rework: 'redone work', loop: 'a step that kept failing' }
+
+const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
+
+/** Score page: from 100 down. */
+export const SCORE_PAGE_WORDS = {
+  question: 'What stands between me and 100?',
+  headline: (part: string, points: string, lost: string): string => `${part} takes ${points} of the ${lost} points you lose.`,
+  nothingLost: 'Nothing takes points off.',
+  methodTitle: 'How this is worked out',
+  scopeHeading: 'Which score is shown',
+  shownSession: (name: string): string => `Showing one session: ${name}.`,
+  shownWeek: (date: string): string => `Showing the week of ${date}.`,
+  shownMode: (mode: string): string => `Showing every task scored as ${mode}. The logs behind each part are listed for the usual score only.`,
+  partHead: 'part',
+  pointsHead: 'points off',
+  behindHead: 'behind it, from the logs',
+  notMeasured: 'not measured',
+  missingReason(axis: AxisId, reason: string | undefined): string {
+    if (reason) return reason
+    return axis === 'success' ? 'It needs commits or test results, and none were recorded.' : 'No data was recorded for it.'
+  },
+  takeNothing: 'take nothing off.',
+  notCounted: (label: string): string => `${label} is not counted.`,
+  notInMode: (labels: string[]): string => `Not used for this kind of work: ${labels.join(', ')}.`,
+  score: 'Score',
+  you: 'you',
+  usual: (n: number): string => `your usual is ${n}`,
+  rounded: (sum: string): string => `Parts are rounded, so they add up to ${sum} here.`,
+  repeatsNote: 'Repeats: seen in 3 or more sessions, with a fix you can try now.',
+  modeName: (mode: { id: string; name: string }): string => SHORT_MODE_NAMES[mode.id] ?? mode.name.toLowerCase(),
+  modeCount(mode: { id: string; name: string }, n: number): string {
+    return `${this.modeName(mode)} ${n}`
+  },
+  unflagged: (tool: string, failed: boolean, n: number): string => `${tool} ${failed ? 'failed' : 'repeated'}, no mistake flagged ${n}`,
+  unflaggedHint: 'The step failed, but it fits none of the mistakes Tracemill looks for.',
+  other: (n: number): string => `other ${n}`,
+  focusTitle: (steps: number, sessions: number, all: number): string => `${count(steps, 'step')} redone or failing again, in ${sessions} of ${count(all, 'session')}`,
+  reliabilityTitle: (steps: number, sessions: number): string => `${count(steps, 'step')} failed or repeated the step before, in ${count(sessions, 'session')}`,
+  successTitle: (tasks: number, sessions: number): string => `${count(tasks, 'task')} did not end in a clean commit, in ${count(sessions, 'session')}`,
+  successCountOnly: (tasks: number, of: number): string => `${tasks} of ${count(of, 'scored task')} did not end in a clean commit`,
+  autonomyTitle: (times: number, sessions: number): string => `You stepped in ${count(times, 'time')}, in ${count(sessions, 'session')}`,
+  stepIns: (corrections: number, permissions: number, questions: number): string =>
+    `${count(corrections, 'correction')}, ${count(permissions, 'permission prompt')} and ${count(questions, 'question')}`,
+  qualityTitle: (corrected: number, reverted: number): string => [
+    ...(corrected > 0 ? [`${count(corrected, 'task')} you corrected`] : []),
+    ...(reverted > 0 ? [`${count(reverted, 'task')} with a git revert or restore`] : []),
+  ].join(', '),
+  hadRepeating: (n: number): string => `${n} had a mistake that repeats`,
+  hadOther: (n: number): string => `${n} had another mistake`,
+  hadNone: (n: number): string => `${n} had no mistake flagged`,
+  repeatShare: (n: number, of: number, unit: 'steps' | 'tasks'): string => `${n} of ${of} ${of === 1 ? unit.slice(0, -1) : unit} in a mistake that repeats`,
+  weeksHeading: 'Score, week by week',
+  weeksTooFew: (n: number): string => `The line appears after 2 weeks with scores (${n} so far).`,
+  ruleAdded: (date: string): string => `${date}, rule added`,
+  mixedWeek: (date: string): string => `The week of ${date} has tasks from both before and after the rule.`,
+  quoted: (text: string): string => `“${text}”`,
+  ruleAim: (date: string, aims: string[]): string => `The rule you added on ${date}${aims.length ? `, aimed at ${aims.join(' and ')}` : ''}`,
+  rateUnit: (redone: boolean): string => `${redone ? 'redone' : 'flagged'} steps per 100 tasks`,
+  rateBase: (before: number, after: number): string => `${count(before, 'task')} before, ${after} after`,
+  scoreAround: (before: string, after: string): string => `Score ${before} before the rule, ${after} after.`,
+  notCause: 'It came after the rule. That does not show the rule caused it.',
+  hints: {
+    points: 'What this part takes off the score: its weight times its gap to 100.',
+    bar: (part: string, score: number, weight: number, points: string): string =>
+      `${part} scored ${score} of 100 and is ${weight}% of the score, so it takes off ${points} points.`,
+    score: 'The score out of 100: each part times its weight, added up.',
+    usual: 'The middle of your scores per session in this project.',
+    repeats: 'Seen in 3 or more sessions, with a fix you can try now.',
+    efficiency: 'It compares you only with yourself, so it is left out of the score.',
+    uncounted: 'It has no weight in this score.',
+    ruleAdded: 'The day you added this rule. What follows came after it, not because of it.',
+    rate: (redone: boolean): string => `${redone ? 'Redone' : 'Flagged'} steps divided by tasks started, before and after the rule.`,
+    stretch: (before: number, after: number): string => `The tasks started on each side, scored together: ${before} before, ${after} after.`,
+    week: (date: string, score: number, tasks: number): string => `Week of ${date}: ${score}, from ${count(tasks, 'task')}.`,
+  },
+}

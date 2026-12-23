@@ -3,6 +3,7 @@ import { Database } from 'bun:sqlite'
 import { TestStep } from '../trajectory/test-step'
 import type { MeasureContext } from './measure-context'
 import type { MeasureSource } from './measure-source'
+import { RepeatedSteps } from './repeated-steps'
 import type { Scope } from './scope'
 import type { TaskFacts } from './task-facts'
 import type { TaskMode } from './task-mode'
@@ -150,8 +151,7 @@ export class SqliteMeasureSource implements MeasureSource {
     }
 
     // repeated: a tool_call identical to the previous tool_call of the task, and not failed
-    let prevKey = ''
-    let prevSig = ''
+    const repeats = new RepeatedSteps()
     const seq = this.db.query(
       `SELECT id, session_id, task_id, tool, cmd_head, cmd_sub, outcome,
         (SELECT group_concat(path, char(31)) FROM (SELECT path FROM step_file WHERE step_id = step.id ORDER BY path)) AS files
@@ -159,8 +159,7 @@ export class SqliteMeasureSource implements MeasureSource {
     )
     for (const r of seq.iterate(...params) as Iterable<SeqRow>) {
       const k = key(r.session_id, r.task_id)
-      const sig = `${r.tool}${SEP}${r.cmd_head}${SEP}${r.cmd_sub}${SEP}${r.files ?? ''}`
-      if (k === prevKey && sig === prevSig && r.outcome !== 'fail') {
+      if (repeats.next(k, RepeatedSteps.signature(r.tool, r.cmd_head, r.cmd_sub, r.files ?? ''), r.outcome === 'fail')) {
         repeated.set(k, (repeated.get(k) ?? 0) + 1)
         if (withEvidence) {
           let e = evidence.get(k)
@@ -168,8 +167,6 @@ export class SqliteMeasureSource implements MeasureSource {
           push(e.repeated, r.id)
         }
       }
-      prevKey = k
-      prevSig = sig
     }
 
     return rows.map((r): TaskFacts => {

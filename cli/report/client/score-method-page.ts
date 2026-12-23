@@ -27,6 +27,11 @@ export class ScoreMethodPage {
     host.appendChild(layout)
   }
 
+  /** the method as one column, for Score's side panel */
+  static body(ctx: PageContext): HTMLElement {
+    return Dom.el('div', { class: 'tm-score-method' }, ScoreMethodPage.buildMainColumn(ctx), ScoreMethodPage.buildSideRail(ctx))
+  }
+
   private static buildMainColumn(ctx: PageContext): HTMLElement {
     const col = Dom.el('section')
 

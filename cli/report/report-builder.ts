@@ -1,3 +1,4 @@
+import type { AppliedRule } from '../../hooks/process/analysis/rule-effect'
 import { ScoreUsual } from './client/score-usual'
 import type { ProcessEvent } from '../../hooks/process/event'
 import { TaskTags } from '../../hooks/process/analysis/task-tags'
@@ -15,6 +16,7 @@ import { FailureModeTaxonomy } from '../failure-modes/failure-mode-taxonomy'
 import { FailureReporter } from '../monitoring/failure-reporter'
 import { NodeFileStore } from '../node-file-store'
 import { RetrySavings } from './retry-savings'
+import { ScoreExtras, type ScoreExtrasData } from './score-extras'
 import { JsonlHandCheckLog } from '../handcheck/jsonl-hand-check-log'
 import { HandcheckSnapshot } from '../score/handcheck-snapshot'
 import type { HandcheckLookup } from '../score/handcheck-lookup'
@@ -176,6 +178,7 @@ export class ReportBuilder {
     const scoresByMode: Record<TaskMode, ScoreResult | null> = { build: null, fix: null, research: null, ops: null }
     const scoresByScope: ReportData['scoresByScope'] = { session: {}, week: {}, project: {}, path: {}, task: {} }
     let usualScore: number | null = null
+    let scoreExtras: ScoreExtrasData | undefined
     let failureModes: FailureModeSummary[] = []
     let spend: ReportData['spend']
     const evidenceRefs = new Set<string>()
@@ -236,7 +239,7 @@ export class ReportBuilder {
 
           // an area is 'checked' only when its detector passed a hand-check on file; none on file means counted
           const handcheck = await HandcheckSnapshot.from(new JsonlHandCheckLog(new NodeFileStore(), `${input.pipelineDir}/handchecks.jsonl`))
-          const scored = ReportBuilder.collectScores(input.dbPath, input.caseName, events, input.config, input.generatedAt, resolveRef, judged?.judgeId ?? null, handcheck)
+          const scored = ReportBuilder.collectScores(input.dbPath, input.caseName, events, input.config, input.generatedAt, resolveRef, judged?.judgeId ?? null, handcheck, input.applied ?? [])
           score = scored.score
           projectTaskCount = scored.taskCount
           for (const m of TASK_MODES) scoresByMode[m] = scored.scoresByMode[m]
@@ -246,6 +249,7 @@ export class ReportBuilder {
           scoresByScope.path = scored.scoresByScope.path
           scoresByScope.task = scored.scoresByScope.task
           usualScore = scored.usualScore
+          scoreExtras = scored.extras
           for (const r of scored.evidenceRefs) evidenceRefs.add(r)
 
           const missing: string[] = []
@@ -314,6 +318,7 @@ export class ReportBuilder {
       scoresByMode,
       scoresByScope,
       usualScore,
+      scoreExtras,
       hotspots,
       failures,
       failureModes,
@@ -343,6 +348,7 @@ export class ReportBuilder {
     resolveRef: (stepId: string) => string | null,
     judgeId: string | null,
     handcheck: HandcheckLookup,
+    applied: AppliedRule[],
   ): {
     score: ScoreResult | null
     scoresByMode: Record<TaskMode, ScoreResult | null>
@@ -350,6 +356,7 @@ export class ReportBuilder {
     usualScore: number | null
     evidenceRefs: string[]
     taskCount: number
+    extras?: ScoreExtrasData
   } {
     const scoresByMode: Record<TaskMode, ScoreResult | null> = { build: null, fix: null, research: null, ops: null }
     const scoresByScope: ReportData['scoresByScope'] = { session: {}, week: {}, project: {}, path: {}, task: {} }
@@ -420,6 +427,19 @@ export class ReportBuilder {
         if (scoresByScope.task) scoresByScope.task[t.taskId] = runner.run({ kind: 'task', id: t.taskId })
       }
 
+      /** the report's own scorer over a subset of the project's tasks */
+      const scoreSubset = (subset: typeof projectTasks, id: string): ScoreResult => {
+        const subsetSource: MeasureSource = {
+          tasksInScope: () => subset,
+          finishedTasks: (mode) => source.finishedTasks(mode),
+          context: () => source.context(),
+        }
+        return new ScoreRunner(subsetSource, ScopeMeasurer.standard(subsetSource, handcheck, goals!).measures, new InMemoryScoreStore(), {
+          smallSampleBelow: 5,
+          now: () => now,
+        }).run({ kind: 'project', id })
+      }
+
       const mapper = ActivityMapper.shared(config.mapping)
       const traces = TraceBuilder.build(events, 'task')
       const variants = Variants.key(traces, mapper)
@@ -431,21 +451,14 @@ export class ReportBuilder {
         })
         if (subset.length === 0) continue
         const label = v.path.length > 0 ? v.path.map((s) => Format.step(s)).join(' → ') : 'No change, test or commit'
-        const subsetSource: MeasureSource = {
-          tasksInScope: () => subset,
-          finishedTasks: (mode) => source.finishedTasks(mode),
-          context: () => source.context(),
-        }
-        const subsetRunner = new ScoreRunner(subsetSource, ScopeMeasurer.standard(subsetSource, handcheck, goals).measures, new InMemoryScoreStore(), {
-          smallSampleBelow: 5,
-          now: () => now,
-        })
-        if (scoresByScope.path) scoresByScope.path[label] = subsetRunner.run({ kind: 'project', id: label })
+        if (scoresByScope.path) scoresByScope.path[label] = scoreSubset(subset, label)
       }
 
       const usualScore = ScoreUsual.total(scoresByScope.session)
 
-      return { score, scoresByMode, scoresByScope, usualScore, evidenceRefs, taskCount: projectTasks.length }
+      const extras = ScoreExtras.of(projectTasks, applied, (subset) => scoreSubset(subset, 'stretch').composite)
+
+      return { score, scoresByMode, scoresByScope, usualScore, evidenceRefs, taskCount: projectTasks.length, extras }
     } finally {
       source.close()
       goals?.close()

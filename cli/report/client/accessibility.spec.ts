@@ -165,14 +165,28 @@ describe('report accessibility audit', () => {
     expect(truncated[0].attributes.role).toBe('status')
   })
 
-  // v0.9.3: the Score page replaced its radar with meters (approved board S1); the radar stays on Overview.
-  test('Score meters carry a descriptive aria-label for every scored area', () => {
+  test('every Score bar and weekly value carries its own words for a reader without sight', () => {
     const root = renderAt('#score/score')
-    const meters = all(root, (n) => hasClass(n, 'tm-meter-row'))
-    expect(meters.length).toBe(6)
-    const scored = meters.filter((m) => !all(m, (n) => hasClass(n, 'tm-meter-missing')).length)
-    expect(scored.length).toBeGreaterThanOrEqual(1)
-    for (const m of scored) expect(m.attributes['aria-label'] ?? '').toMatch(/ \d+ of 100/)
+    const bars = all(root, (n) => hasClass(n, 'tm-wf-bar'))
+    expect(bars.length).toBeGreaterThanOrEqual(1)
+    for (const bar of bars) expect(bar.attributes['aria-label'] ?? '').toMatch(/ scored \d+ of 100 .* takes off [\d.]+ points/)
+  })
+
+  test('Score colours reach 3:1 on light and dark', () => {
+    const light = { page: cssVar(STYLE, '--page'), bad: cssVar(STYLE, '--fail'), ink: cssVar(STYLE, '--ink'), muted: cssVar(STYLE, '--muted'), accent: cssVar(STYLE, '--accent'), warn: cssVar(STYLE, '--warning') }
+    const dark = { page: Theme.DARK.page, bad: Theme.DARK.bad, ink: Theme.DARK.ink, muted: Theme.DARK.muted, accent: Theme.DARK.accent, warn: Theme.DARK.warn }
+    // the two colours the page itself makes: the faded drop bars, and the rule marker leaning to ink
+    const fade = Number(REPORT_STYLE.match(/\.tm-wf-bar \{[^}]*opacity: ([\d.]+)/)![1])
+    const warnShare = Number(REPORT_STYLE.match(/\.tm-wk-rule-label \{[^}]*var\(--warn\) (\d+)%/)![1]) / 100
+    const mix = (a: string, b: string, share: number): string => `#${[1, 3, 5].map((i) =>
+      Math.round(parseInt(a.slice(i, i + 2), 16) * share + parseInt(b.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`
+    for (const theme of [light, dark]) {
+      const used = {
+        bar: theme.bad, fadedBar: mix(theme.bad, theme.page, fade), ruleMarker: mix(theme.warn, theme.ink, warnShare),
+        ink: theme.ink, muted: theme.muted, accent: theme.accent,
+      }
+      for (const [name, colour] of Object.entries(used)) expect([name, ContrastCheck.ratio(colour, theme.page) >= 3]).toEqual([name, true])
+    }
   })
 
   test('WorkFlowPage diagram SVG exposes role="img" and aria-label', () => {
