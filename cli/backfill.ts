@@ -69,7 +69,14 @@ export class Backfill {
     }
 
     const earlier = await this.earlier(files, dir)
-    const kept = new Map([...bySession].filter(([, now]) => now.length > 0).map(([id, now]) => [id, Backfill.onlyBefore(earlier.get(id) ?? [], now)]))
+    const kept = new Map<string, ProcessEvent[]>()
+    for (const [id, now] of bySession) {
+      if (now.length === 0) continue
+      const old = Backfill.onlyBefore(earlier.get(id) ?? [], now)
+      kept.set(id, old)
+      const ids = new Set(old.map((e) => e.id))
+      bySession.set(id, now.filter((e) => !ids.has(e.id)))
+    }
     const ranges = this.ranges(new Map([...bySession].map(([id, now]) => [id, [...now, ...(kept.get(id) ?? [])]])))
     // moves and quiet commits that an import kept from before holds already
     const held = new Set([...earlier].filter(([id]) => !ranges.some((r) => r.id === id)).flatMap(([, events]) => events.map(Backfill.fact)))
@@ -77,7 +84,8 @@ export class Backfill {
     const gitIds = new Set<string>()
     const recorded = [...bySession.values(), ...kept.values()].flat().filter((e) => e.event_type === 'commit')
     const known = new Set(recorded.map((e) => e.commit_sha.slice(0, 7)))
-    for (const c of GitLog.commits(o.projectFolder)) {
+    const commits = GitLog.commits(o.projectFolder)
+    for (const c of commits) {
       if (c.ts > until || known.has(c.sha.slice(0, 7))) continue
       const quiet = CommitMatch.find(c.ts, recorded)
       if (quiet >= 0) {
@@ -98,6 +106,14 @@ export class Backfill {
       if (sid === null) continue
       const e = StageTimeline.moveEvent(m, sid)
       if (!held.has(Backfill.fact(e))) this.add(bySession, sid, e)
+    }
+    // moves and quiet commits of before that could not be worked out again: past the end asked for, or their source is gone
+    const facts = new Set([...held, ...[...bySession.values(), ...kept.values()].flat().map(Backfill.fact)])
+    for (const [id, old] of kept) {
+      for (const e of earlier.get(id) ?? []) {
+        if (!e.approximate || facts.has(Backfill.fact(e))) continue
+        if (e.event_type === 'stage_move' || e.ts > until || commits.length === 0) old.push(e)
+      }
     }
 
     const manifest = await files.read(`${o.projectFolder}/PROJECT_MANIFEST.md`)
@@ -138,13 +154,15 @@ export class Backfill {
 
   /**
    * steps of an earlier import that the files no longer give: a transcript was cut, or a subagent's was removed.
-   * Not kept: what is worked out anew each time (moves, quiet commits), and the same step under an id of an older version.
+   * A call whose result was cut off keeps the result it had. When nothing is missing, a mark that no longer
+   * follows from a call (its error, commit or retry) is left out, as the reading of today is the better one.
    */
   private static onlyBefore(earlier: ProcessEvent[], now: ReadEvent[]): ProcessEvent[] {
-    const ids = new Set(now.map((e) => e.id))
-    const same = (e: Pick<ProcessEvent, 'event_type' | 'ts' | 'raw_tool'>): string => `${e.event_type} ${e.ts} ${e.raw_tool}`
-    const seen = new Set(now.map(same))
-    return earlier.filter((e) => !e.approximate && !ids.has(e.id) && !ids.has(e.id.slice(0, e.id.lastIndexOf(':'))) && !seen.has(same(e)))
+    const read = new Map(now.map((e) => [e.id, e.outcome.status !== 'unknown']))
+    const lost = (e: ProcessEvent): boolean => !e.approximate && (read.has(e.id) ? !read.get(e.id)! && e.outcome.status !== 'unknown' : true)
+    const missing = earlier.filter(lost)
+    const mark = (e: ProcessEvent): boolean => !read.has(e.id) && read.get(e.id.slice(0, e.id.lastIndexOf(':'))) === true
+    return missing.every(mark) ? [] : missing
   }
 
   private async readSession(s: SessionEntry, config: ProcessConfig): Promise<{ events: ReadEvent[]; gaps: Gap[]; runs: number }> {

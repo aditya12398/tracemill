@@ -300,3 +300,79 @@ test('backfill: a stage move held by an import kept from before is not put on an
   expect(moves(await readCase(s))).toEqual(before)
   rmSync(s.root, { recursive: true, force: true })
 })
+
+/** two reads in one message, a commit, a failed call and a question, each with its result on a later line */
+function busy(project: string): string[] {
+  return new TranscriptFixture()
+    .raw({ type: 'user', uuid: 'p1', timestamp: at('10:00:00'), cwd: project, message: { role: 'user', content: 'go' } })
+    .assistant({ msgId: 'm1', ts: at('10:00:01'), tools: [{ id: 'r1', name: 'Read', input: { file_path: '/a' } }], usage: usage(1, 1, 0) })
+    .assistant({ msgId: 'm1', ts: at('10:00:01'), tools: [{ id: 'r2', name: 'Read', input: { file_path: '/b' } }], usage: usage(1, 1, 0) })
+    .assistant({ msgId: 'm2', ts: at('10:00:03'), tools: [{ id: 'c1', name: 'Bash', input: { command: 'git commit -m x' } }], usage: usage(1, 1, 0) })
+    .toolResult({ id: 'c1', ts: at('10:00:04'), content: '[main abc1234] x' })
+    .toString().trimEnd().split('\n')
+}
+
+test('backfill: of two calls in the same millisecond, the one whose line was cut is kept', async () => {
+  const s = setup(false, 'same-ms')
+  const main = join(s.projects, '-work-expense-app', `${SESSION_ID}.jsonl`)
+  const lines = busy(s.project)
+  writeFileSync(main, `${lines.join('\n')}\n`)
+  await run(s)
+  const before = (await readCase(s)).map((e) => e.id)
+  writeFileSync(main, `${lines.filter((l) => !l.includes('"r2"')).join('\n')}\n`)
+  await run(s)
+  expect(before.some((id) => id.endsWith(':r2'))).toBe(true)
+  expect((await readCase(s)).map((e) => e.id)).toEqual(before)
+  rmSync(s.root, { recursive: true, force: true })
+})
+
+test('backfill: a call whose result was cut off keeps the result and the commit it had', async () => {
+  const s = setup(false, 'cut-result')
+  const main = join(s.projects, '-work-expense-app', `${SESSION_ID}.jsonl`)
+  const lines = busy(s.project)
+  writeFileSync(main, `${lines.join('\n')}\n`)
+  await run(s)
+  const facts = async (): Promise<string[]> => (await readCase(s)).map((e) => `${e.id} ${e.outcome.status} ${e.commit_sha}`)
+  const before = await facts()
+  writeFileSync(main, `${lines.slice(0, -1).join('\n')}\n`)
+  await run(s)
+  expect(before.some((f) => f.includes(':commit ok abc1234'))).toBe(true)
+  expect(await facts()).toEqual(before)
+  rmSync(s.root, { recursive: true, force: true })
+})
+
+test('backfill: moves and quiet commits stay when a rerun ends earlier or their source is gone', async () => {
+  for (const way of ['until', 'gone']) {
+    const s = setup(false, `sources-${way}`)
+    await run(s)
+    const before = (await readCase(s)).map((e) => e.id)
+    if (way === 'gone') {
+      rmSync(join(s.pipeline, `${CASE}.json`))
+      rmSync(join(s.project, '.git'), { recursive: true })
+    }
+    await run(s, way === 'until' ? ms('10:00:11') : undefined)
+    expect([way, (await readCase(s)).map((e) => e.id)]).toEqual([way, before])
+    rmSync(s.root, { recursive: true, force: true })
+  }
+})
+
+test('backfill: a retry mark stays when the failed call before it was cut; a mark that no longer follows goes', async () => {
+  const s = setup(false, 'marks')
+  const main = join(s.projects, '-work-expense-app', `${SESSION_ID}.jsonl`)
+  const make = (n: number, bad: boolean): string[] => new TranscriptFixture()
+    .assistant({ msgId: `m${n}`, ts: at(`10:00:0${n}`), tools: [{ id: `k${n}`, name: 'Bash', input: { command: 'make' } }], usage: usage(1, 1, 0) })
+    .toolResult({ id: `k${n}`, ts: at(`10:00:0${n}`), content: bad ? 'boom' : 'ok', isError: bad })
+    .toString().trimEnd().split('\n')
+  const first = busy(s.project)[0]!
+  const save = (...lines: string[]): void => writeFileSync(main, `${lines.join('\n')}\n`)
+  save(first, ...make(1, true), ...make(2, false))
+  await run(s)
+  save(first, ...make(2, false))
+  await run(s)
+  const ids = async (): Promise<string[]> => (await readCase(s)).map((e) => e.id)
+  expect(await ids()).toContain(`${SESSION_ID}:k2:retry`)
+  save(first, ...make(1, false), ...make(2, false))
+  await run(s)
+  expect(await ids()).not.toContain(`${SESSION_ID}:k2:retry`)
+  rmSync(s.root, { recursive: true, force: true })
+})

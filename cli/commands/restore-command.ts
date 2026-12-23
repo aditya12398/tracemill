@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readlinkSync, realpathSync } from 'node:fs'
 import { cp, readdir, realpath, rename, rm } from 'node:fs/promises'
-import { sep } from 'node:path'
+import { dirname, resolve, sep } from 'node:path'
 
 import { BackupCopier } from '../trajectory/backup-copier'
 import { TrajectoryRebuild } from '../trajectory/trajectory-rebuild'
@@ -27,24 +27,48 @@ export class RestoreCommand {
 
   /** whether a restore was stopped in the middle of its swap, so the logs stand beside their place */
   static stopped(eventsRoot: string): boolean {
-    return existsSync(`${eventsRoot}${OLD}`) && (existsSync(`${eventsRoot}${FRESH}`) || !existsSync(eventsRoot))
+    const root = RestoreCommand.place(eventsRoot)
+    return existsSync(`${root}${OLD}`) && (existsSync(`${root}${FRESH}`) || !existsSync(root))
+  }
+
+  /** where the logs really are, also when the folder is a link and what it leads to is not there now */
+  private static place(eventsRoot: string): string {
+    try {
+      return realpathSync(eventsRoot)
+    } catch {
+      try {
+        return resolve(dirname(eventsRoot), readlinkSync(eventsRoot))
+      } catch {
+        return eventsRoot
+      }
+    }
   }
 
   private static async putBack(env: CliEnv): Promise<void> {
-    const root = await realpath(env.eventsRoot).catch(() => env.eventsRoot)
+    const root = RestoreCommand.place(env.eventsRoot)
     const old = `${root}${OLD}`
-    // the swap was done, only the tidying was not
-    if (!RestoreCommand.stopped(root)) return void (await rm(old, { recursive: true, force: true }))
-    for (const folder of await RestoreCommand.entries(root)) {
-      // what a session wrote since the stop
-      for (const name of await RestoreCommand.entries(`${root}/${folder}`)) {
-        const text = name.endsWith('.jsonl') ? await env.files.read(`${root}/${folder}/${name}`) : null
-        if (text !== null) await env.files.append(`${old}/${folder}/${name}`, text)
-      }
+    if (!existsSync(old)) return
+    if (!RestoreCommand.stopped(root)) {
+      // the swap was done, the tidying was not: these are the logs it replaced
+      const kept = await new BackupCopier(env.now).copy(old, `${env.pipelineDir}/backups`)
+      env.out(`the logs an earlier restore replaced: ${kept.path}`)
+      await rm(old, { recursive: true, force: true })
+      return
     }
+    await RestoreCommand.addTo(old, root, env)
     await rm(root, { recursive: true, force: true })
     await rename(old, root)
     env.out('an earlier restore was stopped half way: the logs it had moved are back')
+  }
+
+  /** puts what a session wrote in one folder at the end of the same logs in another */
+  private static async addTo(to: string, from: string, env: CliEnv): Promise<void> {
+    for (const folder of await RestoreCommand.entries(from)) {
+      for (const name of await RestoreCommand.entries(`${from}/${folder}`)) {
+        const text = name.endsWith('.jsonl') ? await env.files.read(`${from}/${folder}/${name}`) : null
+        if (text !== null) await env.files.append(`${to}/${folder}/${name}`, text)
+      }
+    }
   }
 
   private static async replaceLogs(from: string, force: boolean, env: CliEnv): Promise<number> {
@@ -57,6 +81,7 @@ export class RestoreCommand {
       env.err(wrong)
       return 2
     }
+    let saved = 0
     const current = await RestoreCommand.entries(env.eventsRoot)
     if (current.length > 0) {
       if (!force) {
@@ -65,6 +90,7 @@ export class RestoreCommand {
       }
       try {
         const kept = await new BackupCopier(env.now).copy(env.eventsRoot, `${env.pipelineDir}/backups`)
+        saved = kept.bytes
         env.out(`backup: ${kept.path} (${kept.files} files, ${kept.bytes} bytes)`)
       } catch (e) {
         env.err(e instanceof Error ? e.message : String(e))
@@ -72,13 +98,28 @@ export class RestoreCommand {
       }
     }
     // copied beside the logs first, so the logs are gone only for the moment of the swap
-    const root = await realpath(env.eventsRoot).catch(() => env.eventsRoot)
+    const root = RestoreCommand.place(env.eventsRoot)
     const [fresh, old] = [`${root}${FRESH}`, `${root}${OLD}`]
     await rm(fresh, { recursive: true, force: true })
     await cp(from, fresh, { recursive: true })
     await BackupCopier.lock(fresh)
     if (existsSync(root)) await rename(root, old)
-    await rename(fresh, root)
+    for (let i = 0; ; i++) {
+      try {
+        await rename(fresh, root)
+        break
+      } catch (e) {
+        // a session wrote between the two steps and made the folder again: its lines go along
+        if (i === 5 || !existsSync(root)) throw e
+        await RestoreCommand.addTo(fresh, root, env)
+        await rm(root, { recursive: true, force: true })
+      }
+    }
+    if ((await BackupCopier.measure(old)).bytes !== saved) {
+      // a session wrote after the backup was made
+      const all = await new BackupCopier(env.now).copy(old, `${env.pipelineDir}/backups`)
+      env.out(`a session was writing: the backup with its last lines is ${all.path}`)
+    }
     await rm(old, { recursive: true, force: true })
     return 0
   }

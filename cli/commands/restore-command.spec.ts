@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { existsSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { cp, lstat, mkdir, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
@@ -119,4 +119,45 @@ test('a restore stopped in the middle of its swap is put right by the next one; 
   expect(await RestoreCommand.run(['--logs', join(fx.backups, name!), '--force'], fx.env())).toBe(0)
   expect((await lstat(fx.eventsRoot)).isSymbolicLink()).toBe(true)
   expect(ids(fx.dbPath).length).toBe(201)
+})
+
+const line = (id: string): string => `${JSON.stringify({ v: 1, id, ts: 1_700_000_000_000, session_id: 'live', event_type: 'tool_call', raw_tool: 'Read', case: 'case-0' })}\n`
+
+test('what a session writes between the backup and the swap is in a backup, not lost', async () => {
+  const fx = await MigrateFixture.create()
+  await MigrateCommand.run([], fx.env())
+  const [name] = await readdir(fx.backups)
+  fx.clock += 60_000
+  const env = fx.env()
+  const out = env.out
+  env.out = (text) => {
+    out(text)
+    if (text.startsWith('backup:')) appendFileSync(join(fx.eventsRoot, 'case-0', 'live.jsonl'), line('live:late'))
+  }
+  expect(await RestoreCommand.run(['--logs', join(fx.backups, name!), '--force'], env)).toBe(0)
+  const held = (await readdir(fx.backups, { recursive: true })).filter((f) => f.endsWith('live.jsonl'))
+  expect(held.map((f) => readFileSync(join(fx.backups, f), 'utf8'))).toEqual([line('live:late')])
+  expect(existsSync(`${fx.eventsRoot}.before-restore`)).toBe(false)
+})
+
+test('a swap stopped with a linked event folder is seen by doctor and put right', async () => {
+  const fx = await MigrateFixture.create()
+  const real = join(fx.pipelineDir, 'elsewhere')
+  await cp(fx.eventsRoot, `${real}.restore`, { recursive: true })
+  await rename(fx.eventsRoot, `${real}.before-restore`)
+  await symlink(real, fx.eventsRoot)
+  await DoctorCommand.run([], fx.env())
+  expect(fx.out.join('\n')).toContain('a restore was stopped half way')
+  expect(await RestoreCommand.run([], fx.env())).toBe(0)
+  expect(ids(fx.dbPath).length).toBe(200)
+  expect((await lstat(fx.eventsRoot)).isSymbolicLink()).toBe(true)
+})
+
+test('logs left behind by a restore that was stopped while tidying go to the backups', async () => {
+  const fx = await MigrateFixture.create()
+  await cp(fx.eventsRoot, `${fx.eventsRoot}.before-restore`, { recursive: true })
+  await writeFile(join(`${fx.eventsRoot}.before-restore`, 'case-0', 'live.jsonl'), line('live:only-here'))
+  expect(await RestoreCommand.run([], fx.env())).toBe(0)
+  const held = (await readdir(fx.backups, { recursive: true })).filter((f) => f.endsWith('live.jsonl'))
+  expect(held).toHaveLength(1)
 })

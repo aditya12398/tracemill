@@ -18,36 +18,35 @@ const SHAPES = [
 ]
 const BEARER = /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/g
 const BASIC = /\b(Authorization:\s*Basic\s+)[A-Za-z0-9+/=]{6,}/gi
-/** `--password x`, `--api-key "x y"` */
-const OPTION = /((?<![\w-])--?(?:[a-z]{1,30}-){0,6}(?:api-?key|secret|token|password|passwd|pass)(?:=|\s+))("[^"]*"|'[^']*'|[^\s"'-][^\s"']*)/gi
-/** `DB_PASS=x`, `STRIPE_KEY="x y"`: capitals, as in the environment */
-const ENV = /\b((?:[A-Z][A-Z0-9]{0,40}_){1,8}(?:KEY|PASS|PASSWORD|SECRET|TOKEN|PWD|CREDENTIALS)=)("[^"]*"|'[^']*'|[^\s"';&|]{4,})/g
+/** `--password x`, `--api-key "x y"`; each word is looked at once, so long text takes no longer than its length */
+const OPTION = /((?<![\w-])(?=[\w-]*-(?:\w*_)?(?:api[-_]?key|secret|token|password|passwd|pass)(?:=|\s))[\w-]+(?:=|\s+))(?![=:]\s)("[^"]*"|'[^']*'|[^\s"'-][^\s"']*)/gi
+/** `DB_PASS=x`, `STRIPE_KEY="x y"`, `"STRIPE_KEY": "x"`: capitals, as in the environment */
+const ENV = /((?<![A-Z0-9_])[A-Z0-9_]*_(?:KEY|PASS|PASSWORD|SECRET|TOKEN|PWD|CREDENTIALS)(?:=|["']?\s*:\s*))("[^"]*"|'[^']*'|[^\s"';&|]{4,})/g
 /** a word that every pattern for a named value needs */
 const NAMES = /key|secret|token|pass|pwd|credentials|basic/i
 /** a named value in quotes, with its spaces */
 const QUOTED = /((?:api[_-]?key|access[_-]?key|secret|token|password|passwd|pwd)["']?\s*[:=]\s*)("[^"]{4,}"|'[^']{4,}')/gi
-const IN_ADDRESS = /\b([a-z][a-z0-9+.-]{0,30}:\/\/[^\s/:@]{1,200}:)[^\s/@]+(?=@)/gi
+const IN_ADDRESS = /((?<![a-z0-9+.-])[a-z0-9+.-]+:\/\/[^\s/:@]*:)[^\s/@]+(?=@)/gi
 /** `API_KEY=x`, `password: "x"`; the name must end in the secret word, so `max_tokens` is not one */
 const NAMED = /((?:api[_-]?key|access[_-]?key|secret|token|password|passwd|pwd)["']?\s*)([:=])(\s*["']?)([^\s"',;&]{4,})/gi
 
-/** names that are often no secret: a cache key, a token limit, a pass over the data, a folder */
-const LOOSE = /(?:key|token|pass)["']?[=\s]*$/i
-const FOLDER = /(?:^|_|-)pwd=$/i
-/** plain words with hyphens, or a small number */
-const ORDINARY = /^(?:[a-z]+(?:-[a-z]+)*|\d{1,6})$/
+/** the few names that hold no secret, though they end in the word for one; any other name is taken for a secret */
+const HARMLESS = /(?:^|[^a-z0-9])(?:cache|sort|primary|foreign|partition|max|min)[_-](?:key|token)["']?[=:\s]*$/i
+const ORDINARY = /^["']?(?:[a-z]+(?:[_-][a-z]+)*|\d{1,6})["']?$/i
+const PARSER_WORDS = /^.(?:unexpected|missing|invalid|expired) token.?$/i
 
 /** Takes key and token shapes out of text before it is kept. It knows common shapes only: not every secret. */
 export class Redactor {
   /** the value goes, its quotes stay */
   private static value(all: string, name: string, value: string): string {
-    if (Redactor.ordinary(name, value) || /^--?no-/i.test(name)) return all
+    if (Redactor.ordinary(name, value) || /^--no-[\w-]*\s+$/i.test(name)) return all
     const quote = /^["']/.test(value) ? value[0]! : ''
     return `${name}${quote}${MARK}${quote}`
   }
 
-  /** `CACHE_KEY=user-list`, `MAX_TOKEN=4096`, `OLD_PWD=/srv/a`; a name that says password or secret is never ordinary */
+  /** `CACHE_KEY=user-list`, `MAX_TOKEN=4096` */
   private static ordinary(name: string, value: string): boolean {
-    return (LOOSE.test(name) && !/api|access|secret|private/i.test(name) && ORDINARY.test(value)) || (FOLDER.test(name) && /^[/~.]/.test(value))
+    return HARMLESS.test(name) && ORDINARY.test(value)
   }
 
   static text(text: string): string {
@@ -60,7 +59,7 @@ export class Redactor {
       .replace(BASIC, `$1${MARK}`)
       .replace(OPTION, Redactor.value)
       .replace(ENV, Redactor.value)
-      .replace(QUOTED, (all, name: string, value: string) => (name.includes(':') && (/^.[A-Za-z.]+.$/.test(value) || (/token/i.test(name) && /^.[A-Za-z. ]+.$/.test(value))) ? all : Redactor.value(all, name, value)))
+      .replace(QUOTED, (all, name: string, value: string) => (name.includes(':') && (/^.[A-Za-z.]+.$/.test(value) || PARSER_WORDS.test(value)) ? all : Redactor.value(all, name, value)))
       .replace(NAMED, (all, name: string, sign: string, gap: string, value: string, at: number, whole: string) =>
         // after a colon an ordinary word is prose ("token: count"); a value holds a digit or a symbol
         sign === ':' && /^[A-Za-z.]+$/.test(value) || value.startsWith('[') || (sign === '=' && Redactor.ordinary(`${/[\w-]*$/.exec(whole.slice(Math.max(0, at - 60), at))![0]}${name.trim()}=`, value)) ? all : `${name}${sign}${gap}${MARK}`)

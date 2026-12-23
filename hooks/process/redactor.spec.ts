@@ -90,7 +90,16 @@ describe('event fields', () => {
 
 describe('ordinary text stays', () => {
   test('names that only look like a secret', () => {
-    for (const text of ['CACHE_KEY=user-list', 'MAX_TOKEN=4096', 'OLD_PWD=/home/a/b', 'bun test --pass with-no-tests', 'ssh --no-password host', 'token: "Unexpected token"']) expect(Redactor.text(text)).toBe(text)
+    for (const text of ['CACHE_KEY=user-list', 'MAX_TOKEN=4096', 'ssh --no-password host', 'PRIMARY_KEY=user_id', 'SORT_KEY=createdAt', 'token: "Unexpected token"']) expect(Redactor.text(text)).toBe(text)
+  })
+
+  test('a secret that is a plain word, a number or starts like a folder goes too', () => {
+    const texts = [
+      'DB_PASS=letmein', 'SMTP_PASS=correct-horse-battery-staple', 'SSH_PASS=123456', 'JWT_KEY=hunter', 'SIGNING_KEY=hunter', 'GITHUB_TOKEN=trustno', 'auth_token=letmein',
+      '--pass=letmein', '--token=hunter', '--db-pass=hunter', 'MYSQL_PWD=/s3cretPass', 'DB_PWD=~Passw0rd!', 'pwd=.Sup3rS3cret', 'OLD_PWD=/hunter', 'token: "correct horse battery"',
+      'DB_PASS: Zq8xK2', '"STRIPE_KEY": "abcd1234"', '--a-b-c-d-e-f-g-h-password hunter', `--${'x'.repeat(40)}-password hunter`, `${'s'.repeat(40)}://me:hunter@host`, `https://${'u'.repeat(300)}:hunter@host`, 'redis://:hunter@host', 'reset my-password hunter', 'x-api_key = $hunter', '--no-pass=hunter', 'no-password hunter',
+    ]
+    for (const text of texts) expect([text, Redactor.text(text).includes('[redacted]')]).toEqual([text, true])
   })
 
   test('a password is never taken for an ordinary word', () => {

@@ -34,7 +34,7 @@ if (cmd === 'uninstall') {
     const done = run(args);
     const said = `${done.stderr ?? ''}${done.stdout ?? ''}${done.error?.message ?? ''}`.trim();
     // already gone is what was asked for
-    if (done.status !== 0 && !/(?:plugin|marketplace)\b[^\n]*\bnot (?:found|installed)/i.test(said)) die(`not removed, claude ${args.join(' ')} failed:\n${said}`);
+    if (done.status !== 0 && !/\b(?:plugin|marketplace) (?:["'][^"'\n]+["'] )?(?:is )?not (?:found|installed)\b/i.test(said)) die(`not removed, claude ${args.join(' ')} failed:\n${said}`);
   }
   removeHome();
   say('removed. Your event logs in ~/.claude/pipeline are untouched.');
