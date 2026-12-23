@@ -478,7 +478,8 @@ test('where "your usual" appears, one line says what it is, on a part of Score a
   const base = makeReportFixture()
   const sessions = { s1: base.score!, s2: base.score!, s3: base.score! }
   expect(partPanel('focus', makeReportFixture({ scoresByScope: { session: sessions, week: {} } })).textContent).toContain(means)
-  expect(renderAt('#overview').textContent).toContain(means)
+  // Overview keeps method text in its side panel
+  expect(renderAt('#overview?more=method').textContent).toContain(means)
 })
 
 test('the scoring mode dropdown changes the number at once, to the score for that kind of work', () => {
