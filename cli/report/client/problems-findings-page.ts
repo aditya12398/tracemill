@@ -1,3 +1,4 @@
+import { FactsView } from './facts-view'
 import type { ProcessEvent } from '../../../hooks/process/event'
 import type { Flag } from '../../../hooks/process/analysis/flags'
 import { FailureEcho } from '../../../hooks/process/failure-echo'
@@ -6,6 +7,7 @@ import { FindingWords } from '../../viewer/client/finding-words'
 import { FlagsView } from '../../viewer/client/flags-view'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
+import { SessionLabels } from './session-labels'
 import {
   ALLOWED_FRICTION_SET,
   PROBLEMS_WORDS,
@@ -14,6 +16,13 @@ import {
 } from './words/problems-words'
 
 const W = PROBLEMS_WORDS.findings
+const MONTHS = PROBLEMS_WORDS.rules.months
+
+/** "4 Dec 09:00": every time on this page carries its date, as on Rules */
+function when(ts: number): string {
+  const d = new Date(ts)
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.toISOString().slice(11, 16)}`
+}
 
 interface FindingRow {
   id: string
@@ -76,15 +85,17 @@ export class ProblemsFindingsPage {
 
     const eventById = new Map<string, ProcessEvent>(ctx.events.map((e) => [e.id, e]))
 
+    const kindNote = Dom.el('p', { class: 'tm-muted tm-findings-kinds' })
     const draw = (): void => {
       Dom.clear(pillRow)
+      kindNote.textContent = activeCategory === 'off_track' ? W.offTrackMeaning : (W.kindMeanings[activeCategory] ?? W.kindMeanings.all!)
       const pills: Array<{ key: FindingCategory; label: string }> = [
         { key: 'all', label: `All ${counts.all}` },
-        { key: 'friction', label: `Friction ${counts.friction}` },
-        { key: 'rework', label: `Rework ${counts.rework}` },
-        { key: 'loop', label: `Loop ${counts.loop}` },
-        { key: 'off_track', label: `Off track ${counts.off_track}` },
-        { key: 'high_cost', label: `High cost ${counts.high_cost}` },
+        { key: 'friction', label: `${W.kindNames.friction} ${counts.friction}` },
+        { key: 'rework', label: `${W.kindNames.rework} ${counts.rework}` },
+        { key: 'loop', label: `${W.kindNames.loop} ${counts.loop}` },
+        { key: 'off_track', label: `${W.kindNames.off_track} ${counts.off_track}` },
+        { key: 'high_cost', label: `${W.kindNames.high_cost} ${counts.high_cost}` },
       ]
       for (const pill of pills) {
         const btn = Dom.el('button', {
@@ -128,7 +139,7 @@ export class ProblemsFindingsPage {
         },
           Dom.el('td', {}, Dom.el('span', { class: row.dotClass }), row.kindLabel),
           Dom.el('td', {}, row.tool),
-          Dom.el('td', { class: 'tm-mono' }, row.commandHead),
+          Dom.el('td', { class: row.commandHead === W.notRecorded ? 'tm-muted' : 'tm-mono' }, row.commandHead),
           Dom.el('td', { class: 'tm-muted' }, row.reason),
           Dom.el('td', {}, row.sessionLabel),
           Dom.el('td', { class: 'tm-mono tm-muted' }, row.time))
@@ -140,13 +151,7 @@ export class ProblemsFindingsPage {
       }
 
       const table = Dom.el('table', { class: 'tm-table' },
-        Dom.el('thead', {}, Dom.el('tr', {},
-          Dom.el('th', {}, 'Kind'),
-          Dom.el('th', {}, 'Tool'),
-          Dom.el('th', {}, 'Command head'),
-          Dom.el('th', {}, 'Reason'),
-          Dom.el('th', {}, 'Session'),
-          Dom.el('th', {}, 'Time'))),
+        Dom.el('thead', {}, Dom.el('tr', {}, ...W.colHeads.map((h) => Dom.el('th', {}, h)))),
         tbody)
       tableHost.appendChild(table)
 
@@ -164,6 +169,7 @@ export class ProblemsFindingsPage {
     }
 
     host.appendChild(pillRow)
+    host.appendChild(kindNote)
 
     if (axisParam && allowedByAxis) {
       host.appendChild(Dom.el('div', { class: 'tm-banner info', role: 'status' },
@@ -172,8 +178,21 @@ export class ProblemsFindingsPage {
     }
 
     host.appendChild(Dom.el('h2', { class: 'tm-page-h' },
-      `${frictionRows.length} blocked steps: ${pCount} permission denials, ${hCount} hook blocks, ${tCount} tool errors.`))
+      `${W.plural(frictionRows.length, 'stopped or failed call', 'stopped or failed calls')}: ${W.plural(pCount, 'permission denial', 'permission denials')}, ${W.plural(hCount, 'hook block', 'hook blocks')}, ${W.plural(tCount, 'tool error', 'tool errors')}.`))
+    // placed among every failed call (the calls.failed fact, the same total as Overview), so the other failures do not seem to vanish
+    const failedAll = FactsView.of(ctx).get('calls.failed')?.value ?? null
+    if (failedAll !== null && failedAll >= frictionRows.length) host.appendChild(Dom.el('p', { class: 'tm-page-sub' }, W.amongFailed(frictionRows.length, failedAll)))
     host.appendChild(Dom.el('p', { class: 'tm-page-sub' }, W.sub))
+    // what the All pill counts, so it is not read as the count on another page
+    host.appendChild(Dom.el('p', { class: 'tm-muted' }, W.countLine(allRows.length, frictionRows.length, flagRows.length)))
+    // a finding can hold several steps; Causes counts the steps, so say both, from the same failure-mode data
+    const stepsLine = (['rework', 'loop'] as const)
+      .map((id) => {
+        const mode = ctx.data.failureModes.find((m) => m.id === id)
+        return mode === undefined || mode.count === 0 ? null : W.stepsOnCauses(W.kindNames[id], counts[id], mode.count)
+      })
+      .filter((x): x is string => x !== null)
+    if (stepsLine.length > 0) host.appendChild(Dom.el('p', { class: 'tm-muted' }, stepsLine.join(' ')))
 
     draw()
 
@@ -199,10 +218,10 @@ export class ProblemsFindingsPage {
         kindLabel: W.kindLabels[fk],
         dotClass,
         tool: e.raw_tool || call?.raw_tool || 'Tool',
-        commandHead: e.command_head || e.file_paths[0] || call?.command_head || call?.file_paths[0] || '—',
+        commandHead: e.command_head || e.file_paths[0] || call?.command_head || call?.file_paths[0] || W.notRecorded,
         reason: e.intent || e.hook_decision?.reason || e.permission?.rule || FailureEcho.reason(call?.error_kind) || W.kindDescriptions[fk],
-        sessionLabel: sessionLabels.get(e.session_id) ?? 'S1',
-        time: new Date(e.ts).toISOString().slice(11, 19),
+        sessionLabel: sessionLabels.get(e.session_id) ?? W.session(1),
+        time: when(e.ts),
         ts: e.ts,
         whatItIs: W.kindDescriptions[fk],
         howComputed: W.kindRules[fk],
@@ -230,8 +249,8 @@ export class ProblemsFindingsPage {
         tool: firstEv?.raw_tool || f.kind,
         commandHead: firstEv?.command_head || firstEv?.file_paths[0] || f.label,
         reason: FindingWords.of(f),
-        sessionLabel: firstEv ? (sessionLabels.get(firstEv.session_id) ?? 'S1') : '—',
-        time: new Date(f.at).toISOString().slice(11, 19),
+        sessionLabel: firstEv ? (sessionLabels.get(firstEv.session_id) ?? W.session(1)) : W.notRecorded,
+        time: when(f.at),
         ts: f.at,
         whatItIs: FindingWords.of(f),
         howComputed: `Rule: detected ${FlagsView.kindLabel(f.kind).toLowerCase()} from recorded process events (${FlagsView.measure(f)}). No model.`,
@@ -260,7 +279,7 @@ export class ProblemsFindingsPage {
         class: 'tm-pop-link',
         href: ReportRouter.link('work', 'event', id),
       },
-        Dom.el('span', { class: 'tm-mono tm-muted' }, ev ? new Date(ev.ts).toISOString().slice(11, 19) : row.time),
+        Dom.el('span', { class: 'tm-mono tm-muted' }, ev ? when(ev.ts) : row.time),
         Dom.el('strong', {}, ev?.raw_tool || row.tool),
         Dom.el('span', { class: 'tm-mono' }, ev?.command_head || ev?.file_paths[0] || row.commandHead),
         Dom.el('span', { class: outcomeCls }, outcome)))
@@ -278,21 +297,17 @@ export class ProblemsFindingsPage {
   private static renderAudit(audit: { shown: number; total: number; missing: string[] }): HTMLElement {
     const kids: (Node | string)[] = [
       Dom.el('h3', { class: 'tm-pop-title' }, W.auditTitle),
-      Dom.el('p', { class: 'tm-muted' }, `${audit.shown} of ${audit.total} viewer blocks show their evidence.`),
+      Dom.el('p', { class: 'tm-muted' }, W.auditLine(audit.shown, audit.total)),
     ]
     for (const name of audit.missing) {
       kids.push(Dom.el('p', { class: 'tm-audit-missing' },
         Dom.el('span', { class: 'tm-dot warn' }),
-        `${name}: no evidence yet. Logged as work item.`))
+        W.auditMissing(name)))
     }
     return Dom.el('section', { class: 'tm-evidence-audit' }, ...kids)
   }
 
   private static sessionShortLabels(events: ProcessEvent[]): Map<string, string> {
-    const order = new Map<string, number>()
-    for (const e of [...events].sort((a, b) => a.ts - b.ts)) {
-      if (!order.has(e.session_id)) order.set(e.session_id, order.size + 1)
-    }
-    return new Map([...order].map(([id, n]) => [id, `S${n}`]))
+    return SessionLabels.of(events, W.session)
   }
 }

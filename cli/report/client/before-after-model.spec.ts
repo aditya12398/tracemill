@@ -35,10 +35,24 @@ function call(id: string, session: string, task: string, ts: number): ProcessEve
 
 describe('BeforeAfterModel', () => {
   test('finished never exceeds tasks when a task id repeats across sessions', () => {
-    const events = ['s1', 's2'].flatMap((s) => [1, 2, 3].map((i) => call(`${s}-${i}`, s, 't', 1000 + i)))
+    // each task ends in a commit, so each is finished; the same task id in two sessions is two tasks
+    const events = ['s1', 's2'].flatMap((s) => [...[1, 2, 3].map((i) => call(`${s}-${i}`, s, 't', 1000 + i)), { ...call(`${s}-c`, s, 't', 1010), event_type: 'commit', raw_tool: '', commit_sha: `${s}c` } as ProcessEvent])
     const f = BeforeAfterModel.figures(events)
     expect(f.tasks).toBe(2)
     expect(f.finished).toBe(2)
+  })
+
+  test('ranges: each measure gives the lowest and highest single-task value, so a mean over few tasks shows its spread', () => {
+    const events = [...[1, 2, 3].map((i) => call(`a-${i}`, 's1', 'a', 1000 + i)), call('b-1', 's1', 'b', 2000)]
+    const r = BeforeAfterModel.ranges(events)
+    expect(r.steps).toEqual({ low: 1, high: 3 })
+  })
+
+  test('withRanges adds the range text of both sides to every row but the finish rate', () => {
+    const events = [...[1, 2, 3].map((i) => call(`a-${i}`, 's1', 'a', 1000 + i)), call('b-1', 's1', 'b', 2000)]
+    const f = BeforeAfterModel.figures(events)
+    const rows = BeforeAfterModel.withRanges(BeforeAfterModel.rows(f, f), BeforeAfterModel.ranges(events), BeforeAfterModel.ranges(events))
+    expect(rows.find((x) => x.id === 'steps')!.aRange).toBe('1.0 to 3.0')
   })
 
   test('time 73s to 47s is better and reads 36% faster', () => {
@@ -51,6 +65,22 @@ describe('BeforeAfterModel', () => {
     const r = row(side({ outputPerTask: 8_700 }), side({ outputPerTask: 10_300 }), 'output')
     expect(r.verdict).toBe('worse')
     expect(r.verdictText).toBe('18% more')
+  })
+
+  test('biggest difference: the largest relative change the chart shows, not a rise from zero on a tiny base', () => {
+    const rows = BeforeAfterModel.rows(side({ outputPerTask: 2_160, loopsPerTask: 0, reworkPerTask: 0.4 }), side({ outputPerTask: 16_000, loopsPerTask: 0.2, reworkPerTask: 1.2 }))
+    expect(BeforeAfterModel.biggest(rows)!.id).toBe('output')
+  })
+
+  test('biggest difference: a rise from zero leads only when nothing else changed', () => {
+    const rows = BeforeAfterModel.rows(side({ loopsPerTask: 0 }), side({ loopsPerTask: 0.2 }))
+    expect(BeforeAfterModel.biggest(rows)!.id).toBe('loops')
+    expect(BeforeAfterModel.biggest(BeforeAfterModel.rows(side(), side()))).toBeNull()
+  })
+
+  test('the repeat row is named for repeated failing steps, not loops', () => {
+    const r = row(side(), side(), 'loops')
+    expect(r.label).toBe('Repeated failing steps per task')
   })
 
   test('a 5% change is same', () => {

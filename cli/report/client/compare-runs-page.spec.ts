@@ -107,11 +107,14 @@ describe('CompareRunsPage', () => {
       sessionBranches: { s1: 'feature/checkout', s2: 'fix/rounding' },
     })
     const text = root.textContent
-    expect(text).toContain('Did this change make things better?')
+    // two sessions with no recorded change between them: not asked as a before and after
+    expect(text).toContain('How do these two stretches of work compare?')
+    expect(text).not.toContain('Did this change make things better?')
+    expect(text).toContain('No change is recorded between these sides')
     expect(text).toContain('Per task, so sides of different size compare fairly.')
     expect(text).toContain('Compare by')
     expect(text).toContain('Where the difference is')
-    expect(text).toContain('Exact figures: time, output and loops for A and B by stage')
+    expect(text).toContain('Exact figures: time, output and repeated failing steps for A and B by stage')
 
     // stage table headers inside <details>
     const tableHeaders = all(root, (n) => n.nodeName === 'th').map((h) => h.textContent)
@@ -132,6 +135,15 @@ describe('CompareRunsPage', () => {
     expect(text).toContain('—')
     expect(text).not.toContain('NaN%')
     expect(text).not.toContain('NaN')
+  })
+
+  test('a stage with no output tokens logged in it says not measured, not 0 (tokens are logged on replies, not on steps)', () => {
+    const events = makeTwoRunEvents().map((e) => (e.stage === 'Test' ? { ...e, tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 } } : e))
+    const root = renderAt('#compare/runs', { events, config: { ...DEFAULT_CONFIG, stageOrder: ['Explore', 'Plan', 'Build', 'Test', 'Ship'] }, sessionBranches: { s1: 'a', s2: 'b' } })
+    const row = all(root, (n) => n.nodeName === 'tr').find((r) => r.children[0]?.textContent === 'Test')!
+    const cells = row.children.map((c) => c.textContent)
+    expect(cells[4]).toBe('not measured')
+    expect(cells[5]).toBe('not measured')
   })
 
   test('includes data.other runs from --compare as selectable options', () => {
@@ -160,7 +172,7 @@ describe('CompareRunsPage', () => {
       ev({ id: 'only1', ts: t0, run_id: 'r1', session_id: 's1', stage: 'Build' }),
     ]
     const root = renderAt('#compare/runs', { caseName: 'demo-shop', events, other: undefined, sessionBranches: { s1: 'main' } })
-    expect(root.textContent).toContain('Pick a second session or run tracemill view demo-shop --compare <other> to compare two runs.')
+    expect(root.textContent).toContain('Pick a second session or run npx tracemill@beta view demo-shop --compare <other> to compare two runs.')
   })
 
   test('shows clean empty state when zero events match filters', () => {
@@ -197,6 +209,20 @@ describe('CompareRunsPage', () => {
     const rows = all(root, (n) => hasClass(n, 'tm-db-row'))
     expect(rows.length).toBeGreaterThan(0)
     expect(root.textContent).not.toContain('Too early to call.')
+    // the rows measure different things, so they cannot share a scale: the page says each has its own
+    expect(root.textContent).toContain('Each row has its own scale, from 0 to a little past its larger value, so compare the two dots in a row, not lengths across rows.')
+  })
+
+  test('two stretches of work with no recorded change get no verdict: no better or worse, no green or red', () => {
+    const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
+    const events = [...makeTasks('run-a', 's1', 6, t0), ...makeTasks('run-b', 's2', 6, t0 + 86_400_000)]
+    const root = renderAt('#compare/runs', { events, sessionBranches: {}, other: undefined })
+    // the headline and every row's verdict cell stay neutral; "lower is better" under a measure only says which way is good
+    const headline = all(root, (n) => hasClass(n, 'tm-answer-h'))[0]!.textContent
+    expect(headline).not.toMatch(/\b(better|worse)\b/i)
+    expect(all(root, (n) => hasClass(n, 'tm-db-vword')).length).toBe(0)
+    expect(all(root, (n) => hasClass(n, 'better') || hasClass(n, 'worse')).length).toBe(0)
+    expect(root.textContent).not.toContain('Green: B is better')
   })
 
   test('with 3 and 2 tasks, too early to call renders and no dumbbell row', () => {
@@ -219,18 +245,43 @@ describe('CompareRunsPage', () => {
     expect(root.textContent).toContain('Week')
   })
 
+  test('Compare by Session lists sessions by name, or id when unnamed; branches only under Branch', () => {
+    const root = renderAt('#compare/runs', {
+      events: makeTwoRunEvents(),
+      sessionBranches: { s1: 'feature/checkout', s2: 'fix/rounding' },
+      sessionNames: { s1: 'Add checkout' },
+    })
+    const selA = all(root, (n) => n.attributes['data-control'] === 'run-a')[0]
+    const options = all(selA, (n) => n.nodeName.toLowerCase() === 'option').map((o) => o.textContent)
+    expect(options).toEqual(['Add checkout (1 task)', 's2 (1 task)'])
+    expect(selA.textContent).not.toContain('feature/checkout')
+  })
+
   test('picking the same side for A and B shows Pick two different sides.', () => {
     const root = renderAt('#compare/runs', { events: makeTwoRunEvents(), sessionBranches: {} })
     const selB = all(root, (n) => n.attributes['data-control'] === 'run-b')[0]
-    selB.value = 'run-a'
+    // requirement change (twin): sides are sessions, so B is set to A's session
+    selB.value = all(root, (n) => n.attributes['data-control'] === 'run-a')[0].value
     selB.dispatch('change')
     expect(root.textContent).toContain('Pick two different sides.')
   })
 
   test('too early to call: the colour key is not shown, since nothing is coloured', () => {
+    // requirement change (twin): sides default to the first two sessions, which have enough tasks,
+    // so this picks two sessions of 4 tasks each to reach the too-early state
     const root = renderAt('#compare/runs')
+    const pickSide = (control: string, label: string): void => {
+      const sel = all(root, (n) => n.attributes['data-control'] === control)[0]
+      const opt = all(sel, (n) => n.nodeName.toLowerCase() === 'option' && n.textContent.startsWith(label))[0]
+      sel.value = opt.attributes.value
+      sel.dispatch('change')
+    }
+    pickSide('run-a', 'Fix rounding in totals')
+    pickSide('run-b', 'Webhook retries and API')
     expect(root.textContent).toContain('Too early to call')
     expect(root.textContent).not.toContain('Green: B is better')
-    expect(root.textContent).toContain('Better and worse are marked once each side has enough tasks.')
+    // with no recorded change there is never a verdict, so the page does not promise one later
+    expect(root.textContent).not.toContain('Better and worse are marked')
+    expect(root.textContent).toContain('No change is recorded between these sides')
   })
 })

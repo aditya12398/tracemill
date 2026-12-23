@@ -60,7 +60,7 @@ describe('SettingsAccessPage', () => {
     expect(text).toContain('‹ Settings')
     expect(text).toContain('Agent access and trajectories')
     expect(text).toContain('Let your coding agent read the facts in this report, and see where your trajectories are kept. Everything here is read-only. It cannot change your settings.')
-    expect(text).toContain('Trajectory database')
+    expect(text).toContain('Where your trajectories are kept')
     expect(text).toContain('~/.claude/pipeline/ (local, your user only)')
     expect(text).toContain('38 MB')
     expect(text).toContain('11 tasks · 4 sessions')
@@ -70,17 +70,18 @@ describe('SettingsAccessPage', () => {
 
     const cmds = cls(content, 'tm-cmd-code').map((c) => c.textContent)
     expect(cmds).toEqual([
-      'tracemill query score',
-      'tracemill query failures --top 3',
-      'tracemill query hotspots --top 3',
-      'tracemill query steps --file src/cart/checkout.py',
-      'claude mcp add tracemill -- tracemill mcp',
+      // real flags of the query command, with the project; MCP is not in this version, so no command is offered for it
+      'npx tracemill@beta query score --project demo-shop',
+      'npx tracemill@beta query failures --project demo-shop --limit 3',
+      'npx tracemill@beta query hotspots --project demo-shop --limit 3',
+      'npx tracemill@beta query steps --project demo-shop --file src/cart/checkout.py',
     ])
+    expect(text).toContain('Not in this version yet.')
     expect(text).toContain('72, grade B, Build features.')
     expect(text).toContain('Weakest area: Focus 54')
     expect(text).toContain('src/cart/checkout.py · src/ui/CartSummary.tsx')
     expect(text).toContain('Connect your agent (MCP)')
-    expect(text).toContain('Not built yet. Will give the agent the same four queries: it will read score, failures, hotspots and steps, and never change config.')
+    expect(text).toContain('Not in this version yet. Until then your agent can run the queries above in a terminal: they read score, failures, hotspots and steps, and never change config.')
     expect(text).toContain('Prompts and thinking are included only if you turned on content capture. A failed query never stops your session.')
   })
 
@@ -89,7 +90,7 @@ describe('SettingsAccessPage', () => {
     const content = cls(root, 'tm-content')[0]
     expect(content.textContent).toContain('not built yet')
     const cmds = cls(content, 'tm-cmd-code').map((c) => c.textContent)
-    expect(cmds).toContain('bun /tmp/cli/main.ts migrate')
+    expect(cmds).toContain('npx tracemill@beta migrate')
   })
 
   test('has zero writable controls and passes OldTabScan', () => {
@@ -115,7 +116,7 @@ describe('SettingsAccessPage', () => {
     expect(all(content, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
     expect(all(content, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
     const cmds = cls(content, 'tm-cmd-code').map((c) => c.textContent)
-    expect(cmds).toContain(`bun ${hostile} migrate`)
-    expect(cmds).toContain(`tracemill query steps --file ${hostile}`)
+    expect(cmds).toContain('npx tracemill@beta migrate')
+    expect(cmds.some((c) => c?.endsWith(`--file ${hostile}`))).toBe(true)
   })
 })

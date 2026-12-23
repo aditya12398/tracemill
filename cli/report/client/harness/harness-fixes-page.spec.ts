@@ -49,7 +49,7 @@ describe('Harness · Fixes', () => {
     const term = byClass(root, 'tm-term')
     expect(term.length).toBe(1)
     expect(byClass(term[0], 'tm-term-title')[0].textContent).toBe('.tracemill/fixes/safe-edit.ts')
-    expect(byClass(root, 'tm-cmd-code')[0].textContent).toBe('tracemill harness remove safe-edit')
+    expect(byClass(root, 'tm-cmd-code')[0].textContent).toBe('npx tracemill@beta harness remove safe-edit')
   })
 
   test('a removed fix says when and why, and has nothing to undo', () => {
@@ -89,6 +89,15 @@ describe('Harness · Fixes', () => {
     expect(byClass(root, 'tm-empty-state').length).toBe(1)
     const data = { ...HarnessSample.data(), fixes: [] }
     const none = renderAt('#harness/fixes', { harness: data } as Partial<ReportData>)
-    expect(none.textContent).toContain('No fixes yet.')
+    expect(none.textContent).toContain('This page will list each fix made from a repeated mistake, and how it tested. Not in this version yet. See Gaps for now.')
+    expect(none.textContent).toMatch(/npx tracemill@beta gaps \S+/)
+    expect(none.textContent).not.toContain('This version does not do that yet')
+    expect(none.textContent.split('Not in this version yet').length).toBe(2)
+    // each command sits in the copy box the other pages use, not inline in the sentence
+    const codes = byClass(none, 'tm-cmd-code').map((c) => c.textContent)
+    expect(codes.some((c) => /^npx tracemill@beta gaps \S+$/.test(c))).toBe(true)
+    expect(codes.some((c) => /^npx tracemill@beta guards \S+$/.test(c))).toBe(true)
+    expect(byClass(none, 'tm-cmd-copy').length).toBe(2)
+    for (const p of byClass(none, 'tm-empty-body')) expect(p.textContent).not.toContain('npx tracemill')
   })
 })

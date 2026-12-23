@@ -8,6 +8,12 @@ The AI check is off until you say yes. Tracemill asks once in your first session
 
 Turn it off with `config judge off`. Nothing goes to Google through agy unless you run `config judge agy --confirm-send-data`.
 
+Steps go only to the company whose agent recorded them. Your Claude reads only steps recorded by Claude Code, and agy only steps recorded by agy: that company already holds them. Steps from your other coding agents, or from a session whose agent is not known yet, are held back and shown as not checked, never as 0.
+
+To let the judge read them too, run `config judge.allow claude --confirm-send-data` (or `agy`) in a terminal, then `judge run <project>` to check the held steps now; `config judge.allow none` takes the yes back.
+
+A hosted judge or an endpoint off this machine reads steps only with the yes you gave for its exact address: change the address and the yes no longer covers it. A local judge reads everything, since nothing leaves your machine.
+
 ## The one setup call
 
 On first use Tracemill asks whether Claude Haiku may read your instruction files to learn how you name the stages of your work. If you say yes, these files are sent once to the Anthropic API through your Claude Code session:
@@ -22,11 +28,11 @@ Limits: at most 8 KB per file and 60 KB in all. No logs, prompts or code are sen
 
 One event per step, appended to `~/.claude/pipeline/events/<project>/<session>.jsonl`:
 
-- tool name and the first word of a shell command (`pytest`, `git`)
+- tool name and the first two words of a shell command (`pytest`, `git commit`); the second only when it is a plain subcommand
 - file paths, at most 10 per event
 - outcome, token counts, cache hits, response delay, duration and timestamp
 - for a failed step, one word for the reason from a fixed list (for example `file_not_read`), never the error text
-- agent type, model and task name
+- agent type, model, task name and the git branch
 - for a guard you switched on, which rule fired, on which tool and whether the step then worked, in `~/.claude/pipeline/guards/`
 - stage moves, commits, decisions, interruptions and context losses
 - permission prompts and answers, hook decisions and MCP call names
@@ -35,7 +41,8 @@ One event per step, appended to `~/.claude/pipeline/events/<project>/<session>.j
 - the model's reply, cut to 200 characters, when the reply used no tool
 - shell/agent description, refusal reason, and questions put to you with your choice, cut to 200 characters
 - commit subjects
-- thinking text only when you explicitly turn on content capture (`signals.content` / `signals.thinking`)
+- thinking text only when you set `"thinking": true` under `signals` in `~/.claude/pipeline/process-config.json`; otherwise only its length
+- why a hook or a permission stopped a call only when content capture is on (`signals.content`); content capture also lets `query` answers include prompt text
 
 ## The trajectory database
 
@@ -43,7 +50,7 @@ Tracemill keeps a derived index of your event logs at `~/.claude/pipeline/trajec
 
 - Permissions: mode 0600 (readable by your user only), matching the logs.
 - Size: roughly 66 MB per million steps.
-- Rebuildable: delete it and run `bun cli/main.ts restore` to rebuild it from the event logs.
+- Rebuildable: delete it and run `npx tracemill@beta restore` to rebuild it from the event logs.
 
 ## The AI check
 
@@ -67,7 +74,7 @@ When an import or AI check fails, Tracemill appends one redacted line to `~/.cla
 
 ## Marked steps
 
-`bun cli/main.ts judge mark` stores up to 30 marked steps once, globally, in `~/.claude/pipeline/judge-samples.json`. Each entry holds the project title and the start of the task prompt and goal (cut to 200 characters and redacted). Marked steps are not deleted by `forget`.
+`npx tracemill@beta judge mark` stores up to 30 marked steps once, globally, in `~/.claude/pipeline/judge-samples.json`. Each entry holds the project title and the start of the task prompt and goal (cut to 200 characters and redacted). Marked steps are not deleted by `forget`.
 
 ## Secrets
 
@@ -105,7 +112,7 @@ Groups of sessions and the theme choice you save in the report are kept in your 
 
 ## Backups and restore
 
-`bun cli/main.ts migrate` copies your event logs to `~/.claude/pipeline/backups/` before building `trajectories.db`. `bun cli/main.ts restore` rebuilds `trajectories.db` from the current logs; `restore --logs <backupDir> --force` replaces the event logs from a backup after taking another backup first.
+`npx tracemill@beta migrate` copies your event logs to `~/.claude/pipeline/backups/` before building `trajectories.db`. `npx tracemill@beta restore` rebuilds `trajectories.db` from the current logs; `restore --logs <backupDir> --force` replaces the event logs from a backup after taking another backup first.
 
 ## Where it lives
 
@@ -117,7 +124,7 @@ The event log is append-only for the agent: Tracemill refuses agent edits, write
 
 ## Delete it
 
-Run `bun cli/main.ts forget <case>` to preview what will be deleted (event folder, database rows and reports). Add `--yes` to delete them.
+Run `npx tracemill@beta forget <case>` to preview what will be deleted (event folder, database rows and reports). Add `--yes` to delete them.
 
 - Backups in `~/.claude/pipeline/backups/` are separate copies and stay until you delete them by hand.
 - Marked steps in `judge-samples.json` are kept for testing judges across projects.

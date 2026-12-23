@@ -66,10 +66,10 @@ describe('SettingsJudgePage', () => {
     expect(text).toContain('On. No steps checked yet; they are checked in the background after the next report.')
     expect(text).toContain('No local model found. Set one up ›')
 
-    for (const col of ['Judge', 'Licence', 'Where it runs', 'Cost', 'Tested on 30 samples']) {
+    for (const col of ['AI check', 'Licence', 'Where it runs', 'Cost', 'Tested on 30 samples']) {
       expect(text).toContain(col)
     }
-    for (const name of ['Local open model', 'Your Claude', 'Hosted decision judge', 'Your own endpoint']) {
+    for (const name of ['Local open model', 'Your Claude', 'Hosted AI check', 'Your own endpoint']) {
       expect(text).toContain(name)
     }
     expect(text).toContain('28 right of 30')
@@ -83,14 +83,26 @@ describe('SettingsJudgePage', () => {
     expect(rows.filter((r) => (r.attributes.class ?? '').includes('selected')).map((r) => r.attributes['data-judge-id'])).toEqual(['claude'])
 
     const cmds = cls(content, 'tm-cmd-code').map((c) => c.textContent)
-    expect(cmds).toContain('/tracemill judge local | claude | hosted | endpoint')
-    expect(cmds).toContain('bun /tmp/cli/main.ts config judge <name>')
+    // every command pastes and runs as it stands: the installed tracemill, a real choice, no placeholder
+    // the installed binary only installs and updates, so settings run through the CLI path, as on the Rules page
+    // the same change two ways, each labelled with where it runs
+    expect(cmds).toEqual(['/tracemill judge claude', 'npx tracemill@beta config judge claude'])
+    expect(root.textContent).toContain('Inside a Claude Code session:')
+    expect(root.textContent).toContain('In a terminal:')
+    expect(cmds.join(' ')).not.toMatch(/<name>| \| /)
     expect(text).toContain('The report is read-only. Paste a command in Claude Code or your terminal.')
-    expect(text).toContain('--confirm-send-data is required for hosted and endpoint.')
+    // every choice the config accepts is named, agy included
+    expect(text).toContain("The choices are off, claude, agy (Google's Antigravity command), local, hosted and endpoint; gemini and deepseek are ready-made hosted choices.")
+    expect(text).toContain('Hosted and endpoint send steps off this machine, so they are set only in the terminal, with --confirm-send-data.')
     expect(text).toContain('What did it flag?')
     expect(text).toContain('Evidence ›')
     const next = all(content, (n) => n.nodeName === 'a' && n.attributes.class === 'tm-next-a')
     expect(next.map((a) => a.attributes.href)).toEqual(['#problems/evidence'])
+  })
+
+  test('user text says AI check, never judge, outside commands', () => {
+    const text = (render().textContent ?? '').replace(/\/tracemill judge \S+|npx tracemill@beta (config )?judge[.\w]* ?\S*/g, '').replace('Flow Judge', '') // a product name
+    expect(text).not.toMatch(/\b[Jj]udges?\b/)
   })
 
   test('tested result cell wraps HoverNote with exact board 22 popover text (hover + focus)', () => {
@@ -106,7 +118,7 @@ describe('SettingsJudgePage', () => {
     expect(tip.attributes.role).toBe('tooltip')
     expect(tip.attributes.hidden).toBe('')
     expect(tip.textContent).toContain('Tested on 30 steps you marked')
-    expect(tip.textContent).toContain('You mark 30 steps once, from your own sessions. They are kept with the project name and task, and used to test every judge. Mark yours: tracemill judge mark')
+    expect(tip.textContent).toContain('You mark 30 steps once, from your own sessions. They are kept with the project name and task, and used to test every AI check. Mark yours: npx tracemill@beta judge mark')
 
     trigger.dispatch('mouseenter')
     expect(tip.attributes.hidden).toBeUndefined()
@@ -175,9 +187,11 @@ describe('SettingsJudgePage', () => {
     }))
     const content = cls(root, 'tm-content')[0]
     expect(content.textContent).toContain('The AI check is off.')
-    expect(content.textContent).toContain('Turn it on to have each step checked by your own Claude.')
+    // said once, as the headline, not again under it
+    expect(content.textContent.split('The AI check is off.').length - 1).toBe(1)
+    expect(content.textContent).toContain('Turn it on to have up to 8 recent steps of each task checked by your own Claude.')
     const cmds = cls(content, 'tm-cmd-code').map((c) => c.textContent)
-    expect(cmds).toContain('/tracemill judge local | claude | hosted | endpoint')
+    expect(cmds).toContain('/tracemill judge claude')
   })
 
   test('900 answers give a label with one dot per 3 steps and 300 dots', () => {

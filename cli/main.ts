@@ -9,6 +9,7 @@ import type { CliEnv } from './commands/cli-env'
 import { DemoCommand } from './demo/demo-command'
 import { CompareCommand } from './commands/compare-command'
 import { ExportCommand } from './commands/export-command'
+import { FactsCommand } from './commands/facts-command'
 import { FlagsCommand } from './commands/flags-command'
 import { GapsCommand } from './commands/gaps-command'
 import { GuardsCommand } from './commands/guards-command'
@@ -53,6 +54,7 @@ const USAGE = [
   '  bun cli/main.ts view <case> [--root <eventsRoot>] [--out <file>] [--compare <case2>]',
   '  bun cli/main.ts report [<case>] [--root <eventsRoot>] [--db <path>] [--out <file>] [--demo]',
   '  bun cli/main.ts demo [--out <file>]',
+  '  bun cli/main.ts facts <case> [--root <eventsRoot>] [--db <path>] [--out <file>] | facts --demo | facts --diff <a.json> <b.json>',
   '  bun cli/main.ts flags <case> [--root <eventsRoot>]',
   '  bun cli/main.ts gaps <case> [--root <eventsRoot>] [--json]',
   '  bun cli/main.ts guards <case> [--watch <id> | --on <id> | --off <id>] [--root <eventsRoot>] [--json]',
@@ -216,6 +218,7 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'view') return ViewCommand.run(rest, viewerEnv(rest))
   if (command === 'report') return ReportCommand.run(rest, viewerEnv(rest))
   if (command === 'demo') return DemoCommand.run(rest, viewerEnv(rest))
+  if (command === 'facts') return FactsCommand.run(rest, viewerEnv(rest))
   if (command === 'flags') return FlagsCommand.run(rest, viewerEnv(rest))
   if (command === 'gaps') return GapsCommand.run(rest, viewerEnv(rest))
   if (command === 'guards') return GuardsCommand.run(rest, viewerEnv(rest))

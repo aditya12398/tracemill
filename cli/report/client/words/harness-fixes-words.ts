@@ -1,8 +1,11 @@
 /** Wording for Harness · Fixes. */
 export const HARNESS_FIXES_WORDS = {
   question: 'Did this lesson earn its place?',
-  emptyTitle: 'No fixes yet.',
-  emptyBody: 'A fix appears here once a repeated mistake has been turned into a hint, check, guard, tool or workflow.',
+  emptyTitle: 'Fixes made from repeated mistakes',
+  /** gapsCmd, guardsCmd: full commands */
+  emptyBody: 'This page will list each fix made from a repeated mistake, and how it tested. Not in this version yet. See Gaps for now.',
+  gapsLead: 'To list the mistakes that keep coming back, run:',
+  guardsLead: 'For the guards that fit them, run:',
   railLabel: 'Fixes, in the order they were added',
   railMeta: (level: number, round: number | null): string => (round === null ? `level ${level}` : `level ${level} · round ${round}`),
   kinds: { 0: 'starting setting', 1: 'hint', 2: 'check', 3: 'guard or tool', 4: 'workflow' } as Record<number, string>,

@@ -79,7 +79,7 @@ describe('EvidenceModel', () => {
   test('groups use the filter labels for friction kinds and the flag kinds the old page maps', () => {
     const labels = EvidenceModel.groups(EvidenceModel.items(ctxFor())).map((g) => g.label)
     for (const label of labels) {
-      expect(['All', 'Blocked', 'Rework', 'Loops', 'Off track', 'High cost', 'Deviation', 'Context break', 'User wait', 'Idle wait', 'Rough handoff']).toContain(label)
+      expect(['All', 'Blocked', 'Rework', 'Repeated failing steps', 'Off track', 'High cost', 'Deviation', 'Context break', 'User wait', 'Idle wait', 'Rough handoff']).toContain(label)
     }
   })
 

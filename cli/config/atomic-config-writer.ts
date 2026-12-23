@@ -64,6 +64,11 @@ export class AtomicConfigWriter implements ConfigWriter {
       const kind = JudgeSettingsReader.from(data.judge).kind
       return kind === null ? 'judge (not set)' : `judge ${kind} (set)`
     }
+    if (name === 'judge.allow') {
+      // stored as judge.sendConsent; only claude and agy are set through this key
+      const yes = JudgeSettingsReader.from(data.judge).sendConsent
+      return yes === 'claude' || yes === 'agy' ? `judge.allow ${yes} (set)` : 'judge.allow none (default)'
+    }
     const block = data[head]
     const v = isObj(block) && Object.hasOwn(block, rest[0]) ? block[rest[0]] : undefined
     const fixed = v !== undefined && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') ? v : undefined

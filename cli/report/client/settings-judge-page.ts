@@ -9,7 +9,6 @@ import { ReportRouter } from './report-router'
 import { AnswerHeader } from './ui/answer-header'
 import { DotField } from './ui/dot-field'
 import { Motion } from './ui/motion'
-import { EmptyState } from './ui/empty-state'
 import { NextLink } from './ui/next-link'
 import { JUDGE_V093_WORDS } from './words/judge-v093-words'
 import { SETTINGS_WORDS } from './words/settings-words'
@@ -50,7 +49,8 @@ export class SettingsJudgePage {
     const answerBody = notAsked
       ? [SettingsJudgePage.notAskedBlock(judge, rows)]
       : off
-        ? [EmptyState.render({ title: V.off.title, body: V.off.body })]
+        // the headline already says it is off; under it only what turning it on does
+        ? [Dom.el('p', { class: 'tm-empty-body', role: 'status' }, V.off.body)]
         : [SettingsJudgePage.columns(judge, rows, answers, total, unsurePct), ...olderNote]
 
     host.appendChild(Dom.el('section', {},
@@ -169,8 +169,9 @@ export class SettingsJudgePage {
       Dom.el('h3', {}, V.changeHeading),
       Dom.el('p', { class: 'tm-muted' }, localStatus),
       Dom.el('p', { class: 'tm-muted' }, V.readOnly),
-      CopyCommandBox.render(W.slashCommand),
-      CopyCommandBox.render(`bun ${ctx.data.cliPath} config judge <name>`),
+      Dom.el('p', { class: 'tm-muted' }, W.inSession), CopyCommandBox.render(W.slashCommand),
+      Dom.el('p', { class: 'tm-muted' }, W.inTerminal), CopyCommandBox.render(W.terminalCommand),
+      Dom.el('p', { class: 'tm-muted' }, W.choicesNote),
       Dom.el('p', { class: 'tm-muted' }, W.confirmSendNote))
   }
 

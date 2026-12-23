@@ -10,10 +10,10 @@ import { FixtureBuilder } from './capture/fixture-builder'
 import { GifRecorder, type Clip } from './capture/gif-recorder'
 
 const FPS = 15
-const HERO: Clip = { x: 16, y: 176, width: 1408, height: 672 }
+const HERO: Clip = { x: 16, y: 176, width: 1408, height: 760 }
 const STILLS: { name: string; route: string; clip: Clip; window?: number }[] = [
   { name: 'flow', route: '#work/flow', clip: { x: 20, y: 276, width: 720, height: 528 } },
-  { name: 'causes', route: '#problems/causes/loop', clip: { x: 328, y: 268, width: 790, height: 750 }, window: 1130 },
+  { name: 'causes', route: '#problems/causes/loop', clip: { x: 328, y: 312, width: 790, height: 744 }, window: 1130 },
   { name: 'cost', route: '#compare/cost', clip: { x: 16, y: 176, width: 1000, height: 392 }, window: 1032 },
 ]
 

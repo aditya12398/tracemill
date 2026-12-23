@@ -1,3 +1,6 @@
+import { FactText } from './fact-text'
+import { FactsView } from './facts-view'
+import { FactWords } from './words/fact-words'
 import { ActivityMapper } from '../../../hooks/process/activity-map'
 import { ENDINGS, TaskEndings, type Ending } from '../../../hooks/process/analysis/task-endings'
 import { TaskRounds } from '../../../hooks/process/analysis/task-rounds'
@@ -18,6 +21,7 @@ const ENDING_DOT: Record<Ending, string> = {
   corrected: 'tm-dot bad',
   failing: 'tm-dot warn',
   committed: 'tm-dot good',
+  passed: 'tm-dot good',
   none: 'tm-dot',
 }
 
@@ -34,15 +38,17 @@ export class WorkPathsPage {
     const tooFew = ctx.data.config.thresholds.tooFew ?? 5
     const endings = TaskEndings.of(ctx.data.events, mapper)
     const summary = TaskEndings.count(endings, tasks.map((t) => t.id))
-    const total = summary.corrected + summary.failing + summary.committed + summary.none
     const byId = new Map(tasks.map((t) => [t.id, t]))
     const prompts = WorkPathsPage.collectPrompts(ctx.data.events)
 
     let mode: 'key' | 'detailed' = 'key'
 
-    const headline = Dom.el('h2', { class: 'tm-page-h' },
-      WORK_WORDS.paths.headline(summary.committed, total, summary.corrected, summary.failing))
-    const subtitle = Dom.el('p', { class: 'tm-page-sub' }, WORK_WORDS.paths.subtitle)
+    // the committed and total counts are report facts, the same on every page
+    const facts = FactsView.of(ctx)
+    // one short headline; the groups and the finished rule sit under it
+    const headline = FactText.el('h2', { class: 'tm-page-h' }, FactWords.pathsHeadline(facts), facts)
+    const groups = FactText.el('p', { class: 'tm-page-sub' }, FactWords.pathsGroups(summary.passed, summary.corrected, summary.failing, summary.none, facts.get('tasks.finished')?.value === (facts.get('tasks.committed')?.value ?? -1) + summary.passed, facts), facts)
+    const subtitle = Dom.el('div', {}, groups, Dom.el('p', { class: 'tm-page-sub' }, WORK_WORDS.paths.subtitle))
 
     const keyBtn = Dom.el('button', {
       type: 'button',
@@ -152,7 +158,8 @@ export class WorkPathsPage {
       Dom.el('td', {}, WorkPathsPage.renderHowEnded(v, endings, tooFew)))
   }
 
-  private static renderExamples(v: Variant, prompts: Map<string, string>): HTMLElement {
+  /** the row's first EXAMPLE_LIMIT tasks by prompt; past that, an "and N more" line opens all of the row's tasks */
+  static renderExamples(v: Variant, prompts: Map<string, string>): HTMLElement {
     const firstText = v.traceIds.map((id) => prompts.get(id)).find((t) => t !== undefined)
     const summaryText = firstText
       ? `e.g. “${WorkPathsPage.shorten(firstText)}”  ▸`
@@ -165,6 +172,12 @@ export class WorkPathsPage {
           href: ReportRouter.link('work', 'tasks', undefined, { task: id }),
         }, text))
     })
+    const rest = v.traceIds.length - links.length
+    if (rest > 0) {
+      const label = v.path.length > 0 ? v.path.map((s) => Format.step(s)).join(' → ') : WORK_WORDS.paths.emptyPath
+      links.push(Dom.el('li', {},
+        Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'tasks', undefined, { path: label }) }, WORK_WORDS.paths.moreTasks(rest))))
+    }
     return Dom.el('details', { class: 'tm-path-examples' },
       Dom.el('summary', { class: 'tm-muted' }, summaryText),
       Dom.el('ul', { class: 'tm-path-task-list' }, ...links))
@@ -180,8 +193,11 @@ export class WorkPathsPage {
         class: `tm-ending-part ${id}`,
         style: `flex-grow: ${n[id]}`,
       }))
+    // the same five groups as the headline, so the parts add up to the row's task count
     const textParts = [`${n.committed} committed`, `${n.corrected} corrected`]
+    if (n.passed > 0) textParts.push(`${n.passed} tests passed, no commit`)
     if (n.failing > 0) textParts.push(`${n.failing} failing`)
+    if (n.none > 0) textParts.push(`${n.none} no commit or test`)
     return Dom.el('div', { class: 'tm-ending-wrap' },
       Dom.el('span', { class: 'tm-ending-bar' }, ...segments),
       Dom.el('span', { class: 'tm-muted' }, textParts.join(' · ')))

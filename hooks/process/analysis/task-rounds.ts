@@ -15,6 +15,7 @@ export class TaskRounds {
       if (change >= 0 && steps.indexOf('Test', change) >= 0) fixed += 1
       else if (steps.indexOf('Test', first + 1) >= 0) rerun += 1
     }
-    return [fixed && `fix, test again in ${fixed}`, rerun && `tests rerun in ${rerun}`].filter(Boolean).join(' · ') || 'none'
+    const tasks = (n: number): string => `${n} ${n === 1 ? 'task' : 'tasks'}`
+    return [fixed && `fix, test again in ${tasks(fixed)}`, rerun && `tests rerun in ${tasks(rerun)}`].filter(Boolean).join(' · ') || 'none'
   }
 }

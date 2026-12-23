@@ -13,7 +13,7 @@ This document lists the tested runtimes, required Claude Code plugin host capabi
 ## Additional supported editors & CLIs
 
 - **Claude Code for VS Code** (and Insiders, VSCodium, Cursor, Windsurf) — shares `~/.claude/` config, hooks, plugins, and `projects/*.jsonl` transcripts with the CLI. When `claude` is not on `PATH`, `npx tracemill` auto-detects the bundled extension binary (or accepts `CLAUDE_BIN=/path/to/claude`).
-- **Antigravity (`agy` CLI)** — import local sessions read-only and build reports in one command with `bun cli/main.ts import-agy --recent 30 --build`. Switch the AI check judge to your signed-in `agy` CLI (Gemini Hydrogen default) with `bun cli/main.ts config judge agy`.
+- **Antigravity (`agy` CLI)** — import local sessions read-only and build reports in one command with `npx tracemill@beta import-agy --recent 30 --build`. Switch the AI check judge to your signed-in `agy` CLI (Gemini Hydrogen default) with `npx tracemill@beta config judge agy`.
 
 ## Required Claude Code plugin host capabilities
 

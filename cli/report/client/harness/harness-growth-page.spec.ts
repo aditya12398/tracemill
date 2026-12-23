@@ -43,7 +43,7 @@ describe('Harness · Growth', () => {
   test('asks its question and answers from the last measured round', () => {
     const root = renderAt('#harness/growth?sample=1')
     expect(byClass(root, 'tm-answer-q')[0].textContent).toBe('Is my harness getting better?')
-    expect(byClass(root, 'tm-answer-h')[0].textContent).toBe('Round 9: 61% of unseen tasks finished, up from 18% with the bare agent.')
+    expect(byClass(root, 'tm-answer-h')[0].textContent).toBe('Round 9: 61% of unseen tasks finished, up from 18% with no fixes added.')
     const sub = byClass(root, 'tm-answer-sub')[0].textContent
     expect(sub).toContain('6 fixes kept, 2 removed.')
     expect(sub).toContain('Same model, same tasks, same limits.')
@@ -53,7 +53,7 @@ describe('Harness · Growth', () => {
   test('says "down from" when the harness got worse', () => {
     const d = HarnessSample.data()
     d.rounds[9] = { ...d.rounds[9], finished: { ...d.rounds[9].finished!, mean: 0.1, lo: 0.08, hi: 0.12 } }
-    expect(byClass(renderAt('#harness/growth', d), 'tm-answer-h')[0].textContent).toContain('10% of unseen tasks finished, down from 18% with the bare agent.')
+    expect(byClass(renderAt('#harness/growth', d), 'tm-answer-h')[0].textContent).toContain('10% of unseen tasks finished, down from 18% with no fixes added.')
   })
 
   test('draws one pin per fix with an added round, and removed fixes are hollow', () => {
@@ -72,7 +72,7 @@ describe('Harness · Growth', () => {
     const body = all(table, (n) => n.nodeName === 'tbody')[0]
     expect(body.children.length).toBe(10)
     const link = byClass(root, 'tm-hgrow-stage')[0]
-    expect(link.textContent).toBe('Show on stage ›')
+    expect(link.textContent).toBe('Show full screen ›')
     expect(link.attributes.href).toBe('#harness/stage?sample=1')
     expect(all(root, (n) => n.attributes.href === '#harness/gaps?sample=1').length).toBe(1)
   })
@@ -105,7 +105,8 @@ describe('Harness · Growth', () => {
     expect(all(root, (n) => n.nodeName === 'path').length).toBe(0)
     const early = byClass(root, 'tm-hgrow-early')[0].textContent
     expect(early).toContain('Too early for a curve.')
-    expect(early).toContain('The curve starts at round 3.')
+    expect(early).toContain('The curve needs a run of your agent with no fixes added, then three rounds in which a fix is added and tested.')
+    expect(early).not.toMatch(/\bround 3\b/)
     expect(early).toContain('Round 1: 20%')
   })
 
@@ -114,14 +115,14 @@ describe('Harness · Growth', () => {
     d.baseline = null
     d.rounds = d.rounds.slice(0, 2)
     const early = renderAt('#harness/growth', d)
-    expect(byClass(early, 'tm-hgrow-early')[0].textContent).toContain('No baseline run yet, so there is nothing to compare against.')
+    expect(byClass(early, 'tm-hgrow-early')[0].textContent).toContain('No run of the agent without fixes yet, so there is nothing to compare against.')
     expect(early.textContent).not.toMatch(/(^|\D)0%/)
     const full = HarnessSample.data()
     full.baseline = null
     const root = renderAt('#harness/growth', full)
     expect(byClass(root, 'tm-answer-h')[0].textContent).toBe('Round 9: 61% of unseen tasks finished.')
-    expect(byClass(root, 'tm-answer-sub')[0].textContent).toContain('No baseline run yet')
-    expect(byClass(root, 'tm-hgchart-reflabel').map((t) => t.textContent).join()).not.toContain('bare agent')
+    expect(byClass(root, 'tm-answer-sub')[0].textContent).toContain('No run of the agent without fixes yet')
+    expect(byClass(root, 'tm-hgchart-reflabel').map((t) => t.textContent).join()).not.toContain('agent with no fixes')
   })
 
   test('a round with no token figure leaves a gap in the strip, never a 0', () => {
@@ -147,5 +148,23 @@ describe('Harness · Growth', () => {
     const root = renderAt('#harness/growth')
     expect(byClass(root, 'tm-empty-state').length).toBe(1)
     expect(byClass(root, 'tm-hgchart').length).toBe(0)
+  })
+  test('logs only, no rounds: says what this version can do now, with a command', () => {
+    const d = { ...HarnessSample.data(), source: 'recorded' as const, rounds: [], baseline: null, fixes: [] }
+    const root = renderAt('#harness/growth', d)
+    // one plain line on what it will show, then where to go now; nothing said twice
+    expect(root.textContent).toContain('This page will show how much your agent improves as fixes are added and tested. Not in this version yet. See Gaps for now.')
+    expect(root.textContent).toMatch(/npx tracemill@beta gaps \S+/)
+    expect(root.textContent).not.toContain('Not measured yet')
+    expect(root.textContent).not.toContain('No run of the agent without fixes')
+    expect(root.textContent).not.toContain('The curve needs')
+    expect(root.textContent.split('Not in this version yet').length).toBe(2)
+  })
+
+  test('with nothing to plot, it offers no full-screen view and points to Gaps', () => {
+    const d = { ...HarnessSample.data(), source: 'recorded' as const, rounds: [], baseline: null, fixes: [] }
+    const root = renderAt('#harness/growth', d)
+    expect(root.textContent).not.toContain('Show full screen')
+    expect(root.textContent).toContain('Gaps')
   })
 })

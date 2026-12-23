@@ -18,7 +18,7 @@ const TOP_TABS: Array<{ id: ReportTab; label: string; section?: string }> = [
   { id: 'work', label: 'Work', section: 'flow' },
   { id: 'problems', label: 'Diagnostics', section: 'causes' },
   { id: 'compare', label: 'Compare', section: 'runs' },
-  { id: 'harness', label: 'Harness', section: 'growth' },
+  { id: 'harness', label: 'Harness', section: 'gaps' },
 ]
 
 const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>> = {
@@ -41,8 +41,8 @@ const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>>
     { id: 'cost', label: 'Cost' },
   ],
   harness: [
-    { id: 'growth', label: 'Growth' },
     { id: 'gaps', label: 'Gaps' },
+    { id: 'growth', label: 'Growth' },
     { id: 'fixes', label: 'Fixes' },
     { id: 'process', label: 'How it works now' },
   ],

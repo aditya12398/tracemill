@@ -66,3 +66,7 @@ describe('names', () => {
 test('a step named like a built-in of the language is only a name', () => {
   expect(Format.step('constructor')).toBe('Constructor')
 })
+
+test('dayTime: date and time in UTC, as every report time is written', () => {
+  expect(Format.dayTime(Date.UTC(2026, 11, 11, 9, 5))).toBe('11 Dec 09:05')
+})

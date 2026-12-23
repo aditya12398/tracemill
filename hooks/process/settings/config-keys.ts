@@ -5,6 +5,7 @@ import { JudgeKey } from './judge-key'
 import { JudgeKeyEnvKey } from './judge-key-env-key'
 import { JudgeModelKey } from './judge-model-key'
 import { JudgeUrlKey } from './judge-url-key'
+import { JudgeAllowKey } from './judge-allow-key'
 import { WholeNumberKey } from './whole-number-key'
 
 const t = (name: string, min: number, max: number, help: string) => new WholeNumberKey(`thresholds.${name}`, ['thresholds', name], min, max, help)
@@ -12,6 +13,7 @@ const t = (name: string, min: number, max: number, help: string) => new WholeNum
 const KEYS: ConfigKey[] = [
   new JudgeKey(),
   new JudgeUrlKey(),
+  new JudgeAllowKey(),
   new JudgeKeyEnvKey(),
   new JudgeModelKey(),
   new WholeNumberKey('judge.budgetTokens', ['judge', 'budgetTokens'], 0, 10000000, 'most tokens the judge may use per build (0 to 10000000)'),

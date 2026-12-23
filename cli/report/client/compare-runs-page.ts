@@ -78,11 +78,13 @@ export class CompareRunsPage {
     if (!options.includes(st.by)) st.by = 'session'
     const choices = CompareRunsPage.choicesFor(st.by, combined, otherRunIds, ctx)
 
+    // a before and after only when another harness's run is loaded beside this one; else two stretches of work
+    const question = hasOther ? W.question : W.questionPlain
     const root = Dom.el('section', { class: 'tm-compare-runs' })
     host.appendChild(root)
 
     if (choices.length < 2) {
-      root.appendChild(AnswerHeader.render({ question: W.question, headline: W.headline.notEnough, sub: W.subEarly }))
+      root.appendChild(AnswerHeader.render({ question, headline: W.headline.notEnough, sub: W.subEarly }))
       root.appendChild(CompareRunsPage.byRow(host, ctx, st, options))
       root.appendChild(Dom.el('p', { class: 'tm-empty-note' },
         st.by === 'session' ? COMPARE_WORDS.runs.singleSession(ctx.data.caseName) : W.singleOption(W.by[st.by])))
@@ -96,7 +98,7 @@ export class CompareRunsPage {
     const order = StageInferrer.order(ctx.data.config)
 
     if (idA === idB) {
-      root.appendChild(AnswerHeader.render({ question: W.question, headline: W.pickDifferent, sub: W.sub }))
+      root.appendChild(AnswerHeader.render({ question, headline: W.pickDifferent, sub: W.sub }))
       root.appendChild(CompareRunsPage.picker(host, ctx, st, options, choices, combined, idA, idB))
       return
     }
@@ -106,21 +108,22 @@ export class CompareRunsPage {
     const eventsB = CompareRunsPage.eventsFor(combined, choiceB)
     const figA = BeforeAfterModel.figures(eventsA, ctx.data.config)
     const figB = BeforeAfterModel.figures(eventsB, ctx.data.config)
-    const rows = BeforeAfterModel.rows(figA, figB)
+    const rows = BeforeAfterModel.withRanges(BeforeAfterModel.rows(figA, figB), BeforeAfterModel.ranges(eventsA, ctx.data.config), BeforeAfterModel.ranges(eventsB, ctx.data.config))
     const enough = BeforeAfterModel.enough(figA, figB)
     const sideA: Side = { summary: RunComparison.summarize(eventsA, choiceA.id, input), extras: RunComparison.extras(eventsA, choiceA.id, input) }
     const sideB: Side = { summary: RunComparison.summarize(eventsB, choiceB.id, input), extras: RunComparison.extras(eventsB, choiceB.id, input) }
 
     root.appendChild(AnswerHeader.render({
-      question: W.question,
-      headline: enough ? CompareRunsPage.headline(rows) : W.headline.notEnough,
-      // the colour key only when colours are shown
-      sub: enough ? W.sub : W.subEarly,
+      question,
+      // with no recorded change between the sides there is no before and after, so no verdict either: only the differences
+      headline: !enough ? W.headline.notEnough : hasOther ? CompareRunsPage.headline(rows) : CompareRunsPage.plainHeadline(rows),
+      sub: hasOther ? (enough ? W.sub : W.subEarly) : `${W.subPlain} ${W.plainNote}`,
     }))
     root.appendChild(CompareRunsPage.picker(host, ctx, st, options, choices, combined, idA, idB))
 
     if (enough) {
-      root.appendChild(Dom.el('div', { class: 'tm-runs-rows' }, ...rows.map((r) => DumbbellRow.render(r))))
+      root.appendChild(Dom.el('p', { class: 'tm-muted', style: 'font-size:12px;margin:8px 0 0;' }, COMPARE_WORDS.runs.ownScale))
+      root.appendChild(Dom.el('div', { class: 'tm-runs-rows' }, ...rows.map((r) => DumbbellRow.render(hasOther ? r : { ...r, verdict: 'same', neutral: true }))))
       root.appendChild(CompareRunsPage.rowsTable(rows))
     } else {
       root.appendChild(EmptyState.render({ title: W.tooEarly.title, body: W.tooEarly.body(figA.tasks, figB.tasks), hint: W.tooEarly.hint }))
@@ -138,7 +141,7 @@ export class CompareRunsPage {
       Dom.el('a', { class: 'tm-runs-link', href: ReportRouter.link('compare', 'setups') }, `${W.setupsLink} ›`)))
     root.appendChild(NextLink.row(
       NextLink.render(W.nextCost.question, W.nextCost.label, ReportRouter.link('compare', 'cost')),
-      NextLink.render(W.nextCauses.question, W.nextCauses.label, ReportRouter.link('problems', 'causes'))))
+      NextLink.render((hasOther ? W.nextCauses : W.nextCausesPlain).question, W.nextCauses.label, ReportRouter.link('problems', 'causes'))))
   }
 
   private static getState(key: object): RunsState {
@@ -235,50 +238,26 @@ export class CompareRunsPage {
     return `${thursday.getUTCFullYear()}-W${String(week).padStart(2, '0')}`
   }
 
+  /** Compare by Session: saved groups, then each session by its name (or id), then the runs of a --compare case. Branches live under Branch. */
   private static choices(combined: ProcessEvent[], otherRunIds: Set<string>, ctx: PageContext): Choice[] {
-    const present = new Set(combined.map((e) => e.session_id))
-    const makeGroup = (kind: string, name: string, ids: string[]): Choice[] => {
+    const otherEvents = combined.filter((e) => otherRunIds.has(e.run_id))
+    const own = combined.filter((e) => !otherRunIds.has(e.run_id))
+    const present = new Set(own.map((e) => e.session_id))
+
+    const savedGroups: Choice[] = Object.entries(new SavedGroups(ctx.data.caseName ?? '').all()).flatMap(([name, ids]) => {
       const sessions = new Set(ids.filter((id) => present.has(id)))
-      if (sessions.size === 0) return []
-      const heading = kind === 'group' ? 'Saved groups' : 'Branches'
-      return [{ id: `${kind}:${name}`, label: name, sessions, heading }]
-    }
+      return sessions.size === 0 ? [] : [{ id: `group:${name}`, label: name, sessions, heading: 'Saved groups' }]
+    })
+    const names = ctx.data.sessionNames ?? {}
+    const otherRuns: Choice[] = CompareView.runs(otherEvents).map((r) => ({ id: r.id, label: r.label, fromOther: true }))
+    const grouped = savedGroups.length > 0 || otherRuns.length > 0
+    const sessionChoices: Choice[] = [...CompareRunsPage.firstEvent(own)]
+      .sort(([a, x], [b, y]) => x - y || (a < b ? -1 : a > b ? 1 : 0))
+      .map(([sid]) => ({ id: `session:${sid}`, label: names[sid] || sid, sessions: new Set([sid]), heading: grouped ? 'Sessions' : undefined }))
+    const runs = otherRuns.map((r) => ({ ...r, heading: grouped ? 'Runs' : undefined }))
 
-    const branches = new Map<string, string[]>()
-    for (const [id, branch] of Object.entries(ctx.data.sessionBranches ?? {})) {
-      if (!branch) continue
-      branches.set(branch, [...(branches.get(branch) ?? []), id])
-    }
-
-    const savedGroups = Object.entries(new SavedGroups(ctx.data.caseName ?? '').all())
-      .flatMap(([name, ids]) => makeGroup('group', name, ids))
-    const branchChoices = [...branches]
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .flatMap(([name, ids]) => makeGroup('branch', name, ids))
-
-    const runChoices: Choice[] = CompareView.runs(combined).map((r) => ({
-      id: r.id,
-      label: r.label,
-      heading: savedGroups.length > 0 || branchChoices.length > 0 ? 'Runs' : undefined,
-      fromOther: otherRunIds.has(r.id),
-    }))
-
-    // Avoid duplicating a single session as both a branch and a run when no second session exists
-    const allDistinctSessions = new Set(combined.map((e) => e.session_id))
-    if (allDistinctSessions.size < 2 && otherRunIds.size === 0) return runChoices.slice(0, 1)
-
-    const out = [...savedGroups, ...branchChoices, ...runChoices]
-    if (out.length < 2 && allDistinctSessions.size >= 2) {
-      const names = ctx.data.sessionNames ?? {}
-      const sessionChoices: Choice[] = [...allDistinctSessions].sort().map((sid) => ({
-        id: `session:${sid}`,
-        label: names[sid] ?? sid,
-        sessions: new Set([sid]),
-        heading: 'Sessions',
-      }))
-      return [...out, ...sessionChoices]
-    }
-    return out
+    if (present.size < 2 && runs.length === 0) return sessionChoices.slice(0, 1)
+    return [...savedGroups, ...sessionChoices, ...runs]
   }
 
   /** the events of one side, with run_id set to the choice id */
@@ -301,7 +280,7 @@ export class CompareRunsPage {
   ): HTMLElement {
     const optionLabel = (c: Choice): string => {
       const { count, unit } = CompareRunsPage.units(CompareRunsPage.eventsFor(combined, c))
-      return `${c.label} (${count} ${unit})`
+      return `${c.label} (${count} ${count === 1 ? unit.replace(/s$/, '') : unit})`
     }
     const selA = CompareRunsPage.select('run-a', choices, idA, optionLabel)
     selA.addEventListener('change', () => {
@@ -342,10 +321,19 @@ export class CompareRunsPage {
       }))
   }
 
+  /** no recorded change: name the biggest difference, with both values, and no verdict */
+  private static plainHeadline(rows: MeasureRow[]): string {
+    const top = BeforeAfterModel.biggest(rows)
+    if (top === null) return W.headline.plainSame
+    return W.headline.plainBiggest(`${top.label.charAt(0).toLowerCase()}${top.label.slice(1)}`, top.aText, top.bText)
+  }
+
   private static headline(rows: MeasureRow[]): string {
-    const magnitude = (r: MeasureRow): number => (r.a === 0 ? (r.b === 0 ? 0 : Infinity) : Math.abs((r.b - r.a) / r.a))
+    // same order as the chart's figures: a rise from zero has no relative size, so it sorts after any change with a base
+    const magnitude = (r: MeasureRow): number => (r.a === 0 ? (r.b === 0 ? 0 : -1) : Math.abs((r.b - r.a) / r.a))
     const biggest = (x: MeasureRow, y: MeasureRow): number => magnitude(y) - magnitude(x)
-    const phrase = (r: MeasureRow): string => `${r.label.charAt(0).toLowerCase()}${r.label.slice(1)} ${r.verdictText}`
+    const lower = (r: MeasureRow): string => `${r.label.charAt(0).toLowerCase()}${r.label.slice(1)}`
+    const phrase = (r: MeasureRow): string => (r.a === 0 && r.b !== 0 ? W.headline.fromNone(lower(r), r.bText) : `${lower(r)} ${r.verdictText}`)
     const better = rows.filter((r) => r.verdict === 'better').sort(biggest).slice(0, 2)
     const worse = rows.filter((r) => r.verdict === 'worse').sort(biggest)[0]
     if (better.length === 0 && !worse) return W.headline.noChange
@@ -359,9 +347,9 @@ export class CompareRunsPage {
       Dom.el('summary', { class: 'tm-btn-link' }, W.table.summary),
       Dom.el('div', { style: 'overflow-x:auto;margin-top:10px;' },
         Dom.el('table', { class: 'tm-table' },
-          Dom.el('thead', {}, Dom.el('tr', {}, ...[W.table.measure, W.table.a, W.table.b, W.table.change].map((h) => Dom.el('th', {}, h)))),
+          Dom.el('thead', {}, Dom.el('tr', {}, ...[W.table.measure, W.table.a, W.table.rangeA, W.table.b, W.table.rangeB, W.table.change].map((h) => Dom.el('th', {}, h)))),
           Dom.el('tbody', {}, ...rows.map((r) => Dom.el('tr', {},
-            td(r.label), td(r.aText, 'tm-mono'), td(r.bText, 'tm-mono'), td(r.verdictText, 'tm-mono')))))))
+            td(r.label), td(r.aText, 'tm-mono'), td(r.aRange ?? '', 'tm-mono'), td(r.bText, 'tm-mono'), td(r.bRange ?? '', 'tm-mono'), td(r.verdictText, 'tm-mono')))))))
   }
 
   private static plainTable(rows: MeasureRow[]): HTMLElement {
@@ -425,7 +413,8 @@ export class CompareRunsPage {
     const body = rows.map(({ stage, ca, cb }) => {
       const both = ca !== null && cb !== null
       const timeCh = both ? CompareRunsPage.percentChange(ca.ms, cb.ms) : { text: COMPARE_WORDS.dash, tone: 'same' as const }
-      const outCh = both ? CompareRunsPage.percentChange(ca.output, cb.output) : { text: COMPARE_WORDS.dash, tone: 'same' as const }
+      const out = (c: { output: number } | null): string => (c === null ? COMPARE_WORDS.dash : c.output === 0 ? COMPARE_WORDS.notMeasured : Format.count(c.output))
+      const outCh = both && ca.output > 0 && cb.output > 0 ? CompareRunsPage.percentChange(ca.output, cb.output) : { text: COMPARE_WORDS.dash, tone: 'same' as const }
       const loopCls = both ? (cb.loops < ca.loops ? 'tm-mono tm-good' : cb.loops > ca.loops ? 'tm-mono tm-bad' : 'tm-mono') : 'tm-mono'
 
       const bars = Dom.el('div', { style: 'display:flex;flex-direction:column;gap:4px;min-width:120px;' })
@@ -443,8 +432,8 @@ export class CompareRunsPage {
         td(ca ? Format.duration(ca.ms) : COMPARE_WORDS.dash, 'tm-mono'),
         td(cb ? Format.duration(cb.ms) : COMPARE_WORDS.dash, 'tm-mono'),
         td(timeCh.text, toneCls(timeCh.tone)),
-        td(ca ? Format.count(ca.output) : COMPARE_WORDS.dash, 'tm-mono'),
-        td(cb ? Format.count(cb.output) : COMPARE_WORDS.dash, 'tm-mono'),
+        td(out(ca), 'tm-mono'),
+        td(out(cb), 'tm-mono'),
         td(outCh.text, toneCls(outCh.tone)),
         td(ca ? String(ca.loops) : COMPARE_WORDS.dash, 'tm-mono'),
         td(cb ? String(cb.loops) : COMPARE_WORDS.dash, loopCls),

@@ -38,7 +38,7 @@ export class ReportDigest {
         `- ${s.sessions} sessions, ${s.tasks} tasks, ${s.prompts} prompts, ${s.corrections.length} corrections`,
         `- Active time ${Format.duration(s.activeMs)}; time away ${Format.duration(s.awayMs)} (gaps over ${Math.round(data.config.thresholds.idleMs / 60_000)} min)`,
         `- ${s.toolCalls} tool calls, ${s.failed} failed; ${s.commits} commits; ${s.agentRuns} agent runs; ${s.outputTokens.toLocaleString('en-US')} output tokens`,
-        `- How tasks ended: ${s.ended.committed} committed, ${s.ended.corrected} corrected, ${s.ended.failing} left failing, ${s.ended.none} no signal`,
+        `- How tasks ended: ${s.ended.committed} committed, ${s.ended.corrected} corrected, ${s.ended.failing} left failing, ${s.ended.passed} tests passed with no commit, ${s.ended.none} no commit or test`,
       ]],
       ['Time by stage', s.stages.map((x) => `- ${x.stage}: ${Format.duration(x.ms)}, ${x.events} events, ${x.failed} failed`)],
       ['Needs attention', ReportDigest.capped(s.findings.map(({ flag, times, evidence }) => {

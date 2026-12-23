@@ -12,6 +12,7 @@ import type { QueryAnswer } from '../query/query-types'
 import type { ScoreResult } from '../score/score-result'
 import type { SpendItem } from '../spend/spend-item'
 import type { TaskMode } from '../score/task-mode'
+import type { FactSet } from './facts/fact'
 
 export type ReportTab = 'overview' | 'score' | 'work' | 'problems' | 'compare' | 'harness' | 'settings'
 
@@ -39,6 +40,10 @@ export interface FailureModeSummary {
   sampleEvents: Array<{ id: string; time: string; tool: string; target: string; outcome: string }>
   fixOptions: FixOption[]
   evidenceRefs?: string[]
+  /** what its first fix could save, where that is less than all its lost time (repeated failing steps: the runs after the second failure) */
+  savableMs?: number
+  /** every step this pattern flagged; a step can be flagged by more than one pattern */
+  stepIds?: string[]
 }
 
 export interface JudgeDisplayRow {
@@ -62,6 +67,8 @@ export interface JudgeStatusSnapshot {
   /** why the AI check is off or incomplete; null when it ran fully */
   notice?: string | null
   answers?: { yes: number; no: number; unsure: number }
+  /** steps the privacy gate kept back (not checked, never 0); absent when the check did not run */
+  held?: number
   /** what the user answered when asked to turn the check on; absent when unknown */
   consent?: JudgeConsentAnswer
   /** the active judge's test on the current rubric */
@@ -155,4 +162,6 @@ export interface ReportData {
   guards?: GuardState[]
   /** how the harness itself is doing; absent until something was measured */
   harness?: HarnessData
+  /** every figure of the report, computed once at build (cli/report/facts); absent in old fixtures, where pages compute them by the same rules */
+  facts?: FactSet
 }

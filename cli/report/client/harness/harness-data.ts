@@ -61,6 +61,8 @@ export interface HarnessGap {
   tasksLost: number | null
   tokensSpent: number | null
   runs: string[]
+  /** what could help, in the words of the gaps command; absent on older data */
+  advice?: string
 }
 
 export interface HarnessData {

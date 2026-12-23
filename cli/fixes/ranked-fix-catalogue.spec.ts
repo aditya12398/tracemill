@@ -100,15 +100,17 @@ describe('RankedFixCatalogue', () => {
     expect(catalogue.options('loop', ctx()).map((o) => o.rank)).toEqual([1, 2])
   })
 
-  test('D-04: guards are planned with no copy text; every other option is not planned', () => {
+  // the requirement changed: loop and tool_error ship a warning guard (tracemill guards), so only the other guards are planned
+  test('D-04: guards are planned with no copy text, except where a warning guard ships; every other option is not planned', () => {
     const all = ['syntax_edit', 'loop', 'rework', 'permission_denial', 'tool_error', 'wrong_file', 'hook_block']
       .flatMap((m) => catalogue.options(m, ctx()))
     const guards = all.filter((o) => o.kind === 'guard')
     expect(guards.length).toBe(6)
     for (const g of guards) {
-      expect(g.planned).toBe(true)
+      const ships = g.mode_id === 'loop' || g.mode_id === 'tool_error'
+      expect(g.planned).toBe(!ships)
       expect(g.copy_text).toBe('')
-      expect(g.cost).toBe('Not available yet.')
+      expect(g.cost).toBe(ships ? 'No tokens: a local check that prints a warning.' : 'Not available yet.')
       expect(g.target).toBe('')
     }
     expect(all.filter((o) => o.kind !== 'guard').every((o) => o.planned === false)).toBe(true)
@@ -138,7 +140,8 @@ describe('RankedFixCatalogue', () => {
     const fallback = catalogue.options('loop', ctx({ proposals: [] })).find((o) => o.kind === 'claude_md')!
     expect(fallback.copy_text).toBe('After two failed runs of the same step, stop and report the failure before a third attempt.')
     expect(fallback.target).toBe(CLAUDE)
-    expect(fallback.summary).toBe('A general rule for this pattern. None of your own sessions has suggested a closer wording yet.')
+    // a general line says what it is for, without apologising for being general
+    expect(fallback.summary).toBe('A rule that helps with this pattern in any project.')
     expect(fallback.title).toBe(`Add a line to ${CLAUDE}`)
     expect(fallback.cost).toBe(`About ${Math.ceil(fallback.copy_text.length / 4)} tokens in every session that reads the file.`)
   })
@@ -182,4 +185,25 @@ test('a tool error whose kind is known gets a line about that error, for the pro
   expect(line(['module_not_found', 'file_not_read', 'timeout']).copy_text).toMatch(/PYTHONPATH.*Read a file before the first edit/)
   expect(line(['module_not_found']).target).toBe('./CLAUDE.md')
   expect(line(['network']).copy_text).toBe(line().copy_text)
+})
+
+describe('guard wording', () => {
+  // the requirement changed: where a warning guard ships, the option is not tagged "not in this version yet", and one sentence says what exists and what does not
+  test('where a warning guard ships, the guard option is available and says in one sentence what exists now and what does not', () => {
+    const ctx: FixContext = { evidence_step_ids: [], sessions: 1, proposals: [], errors: [] }
+    for (const mode of ['loop', 'tool_error']) {
+      const guard = new RankedFixCatalogue().options(mode, ctx).find((o) => o.kind === 'guard')!
+      expect(guard.planned).toBe(false)
+      expect(guard.summary).toMatch(/^A guard that warns .+ is in this version \(tracemill guards\); one that .+ is not yet\.$/)
+    }
+  })
+
+  test('where no guard ships, the option stays tagged as not in this version', () => {
+    const ctx: FixContext = { evidence_step_ids: [], sessions: 1, proposals: [], errors: [] }
+    for (const mode of ['syntax_edit', 'rework', 'permission_denial', 'wrong_file']) {
+      const guard = new RankedFixCatalogue().options(mode, ctx).find((o) => o.kind === 'guard')!
+      expect(guard.planned).toBe(true)
+      expect(guard.summary).not.toContain('handoff')
+    }
+  })
 })

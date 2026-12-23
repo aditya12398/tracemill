@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import { AppliedFile } from '../applied-file'
 import { DemoData } from '../demo/demo-data'
 import { GuardStatus } from '../guards/guard-status'
-import { ReportBuilder } from '../report/report-builder'
 import { ReportDatabase } from '../report/report-database'
+import { ReportDate } from '../report/facts/report-date'
+import { ReportExporter } from '../report/report-exporter'
 import { CaseData } from './case-data'
 import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
@@ -21,7 +22,7 @@ export class ReportCommand {
     if (isDemo) {
       const demo = DemoData.build()
       const path = a.flag('--out') ?? `${env.pipelineDir}/viewer/${demo.caseName}-report.html`
-      const html = await new ReportBuilder().build({
+      await ReportExporter.writeHtml(env, path, {
         caseName: demo.caseName,
         periodLabel: 'all history',
         dbPath: '',
@@ -30,14 +31,13 @@ export class ReportCommand {
         dismissed: [],
         sessionNames: demo.sessionNames,
         sessionBranches: demo.sessionBranches,
-        generatedAt: env.now(),
+        generatedAt: ReportDate.of(demo.events, () => env.now()),
         maxEvents: demo.config.scale.maxEvents,
         cliPath,
         eventsRoot: env.eventsRoot,
         pipelineDir: env.pipelineDir,
         demo: true,
       })
-      await env.files.write(path, html)
       env.out(`wrote ${path}`)
       return 0
     }
@@ -68,7 +68,7 @@ export class ReportCommand {
     const sessionNames = await env.sessionNames?.(ids)
     const sessionBranches = await env.sessionBranches?.(ids)
     const path = a.flag('--out') ?? `${env.pipelineDir}/viewer/${name.replace(/[^A-Za-z0-9._-]/g, '_')}-report.html`
-    const html = await new ReportBuilder().build({
+    await ReportExporter.writeHtml(env, path, {
       caseName: name,
       periodLabel: 'all history',
       dbPath,
@@ -78,7 +78,7 @@ export class ReportCommand {
       applied,
       sessionNames,
       sessionBranches,
-      generatedAt: env.now(),
+      generatedAt: ReportDate.of(events, () => env.now()),
       maxEvents: config.scale.maxEvents,
       cliPath,
       eventsRoot: env.eventsRoot,
@@ -86,7 +86,6 @@ export class ReportCommand {
       judgeRun: env.judgeRun,
       guards: await GuardStatus.of(env.files, env.pipelineDir, name, env.now),
     })
-    await env.files.write(path, html)
     env.out(`wrote ${path}`)
     return 0
   }

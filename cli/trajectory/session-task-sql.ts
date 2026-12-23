@@ -10,9 +10,9 @@ const TASK_COLUMNS = [
   'finished', 'steps_to_finish', 'step_count', 'failed_steps', 'commit_count', 'edit_count', 'corrections', 'loops', 'rework',
   'tokens_in', 'tokens_out', 'cache_read', 'cache_write', 'wall_ms', 'active_ms',
 ]
-const SESSION_COLUMNS = ['id', 'case_name', 'project', 'started', 'ended', 'branch', 'title']
+const SESSION_COLUMNS = ['id', 'case_name', 'project', 'started', 'ended', 'branch', 'title', 'harness']
 /** raise it when a task's type, mode or outcome is decided differently: the next import then writes every stored task again */
-export const TASK_RULES = 1
+export const TASK_RULES = 3 // 2: sessions also record their harness; 3: a task ending on a passing test with no commit is 'passed', not 'none'
 const FINISHED_FROM = 'FROM task t JOIN session s ON s.id = t.session_id WHERE t.finished = 1'
 
 /** the SQL of every TaskStore method */

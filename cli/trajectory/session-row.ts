@@ -6,4 +6,5 @@ export interface SessionRow {
   ended: number            // epoch ms, last event
   branch: string           // '' when unknown
   title: string            // '' when unknown
+  harness: string          // which tool recorded it, e.g. claude-code; '' when unknown
 }

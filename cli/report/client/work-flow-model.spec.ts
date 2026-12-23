@@ -104,8 +104,17 @@ describe('WorkFlowModel', () => {
     const edit = (id: number, ms: number): ProcessEvent => makeEvent(id, { raw_tool: 'Edit', stage: 'Build', duration_ms: ms })
     const data = WorkFlowModel.build([edit(0, 80_000), run(1, 'fail', 5_000), edit(2, 5_000), run(3, 'ok', 5_000), edit(4, 5_000)], demo.config)
     expect(data.loopBand).toMatchObject({ sharePct: 15, rounds: 1 })
-    expect(data.headline).toBe('A test, fix, test loop takes 15% of the time.')
+    // every share names its base (report facts)
+    expect(data.headline).toBe("A test, fix, test loop takes 15% of the agent's step time.")
     expect(data.callouts[0].title).not.toContain('Most')
+  })
+
+  test('waiting for your answer to a question is your time: it is not in the agent\'s step time or in Plans', () => {
+    const edit = (id: number, ms: number): ProcessEvent => makeEvent(id, { raw_tool: 'Edit', stage: 'Build', duration_ms: ms })
+    const ask = makeEvent(1, { event_type: 'decision', raw_tool: 'AskUserQuestion', stage: 'Plan', duration_ms: 25 * 60_000, decision: { question: 'q', options: ['a'], choice: 'a' } })
+    const data = WorkFlowModel.build([edit(0, 10_000), ask, edit(2, 10_000)], demo.config)
+    expect(data.agentMs).toBe(20_000)
+    expect(data.steps.find((s) => s.id === 'Plans')?.totalMs ?? 0).toBe(0)
   })
 
   test('editing and testing with no failed run is not a loop, however often it goes back', () => {
@@ -117,7 +126,8 @@ describe('WorkFlowModel', () => {
     const data = WorkFlowModel.build(events, demo.config)
     expect(data.loopBand).toBeNull()
     expect(`${data.headline} ${data.subtitle}`).not.toMatch(/failure sends|most of its time/)
-    expect(data.subtitle).toBe('Edits code takes 90% of the time.')
+    // every share names its base (report facts)
+    expect(data.subtitle).toBe("Edits code takes 90% of the agent's step time.")
   })
 
   test('a failed run that was never run again is a failure, not a loop', () => {
@@ -182,4 +192,46 @@ test('git add, a build and a retry mark are no edits and no fixes; they are coun
   ], {} as never)
   expect(data.steps.map((s) => [s.id, s.count])).toEqual([['Runs tests', 1], ['Fixes', 1]])
   expect(data.other).toBe(2)
+})
+
+describe('WorkFlowModel: every share has a stated base and the shares account for all of it', () => {
+  test('the drawn steps, thinking and replies, calls not drawn and other logged time add up to the agent step time', () => {
+    const data = WorkFlowModel.build(demo.events, demo.config)
+    const drawn = data.steps.filter((s) => s.timeShare !== null).reduce((sum, s) => sum + s.totalMs, 0)
+    expect(drawn + data.restMs.thinking + data.restMs.otherCalls + data.restMs.other).toBe(data.agentMs)
+    expect(data.restMs.thinking).toBeGreaterThan(0)
+  })
+})
+
+describe('the agent step time and its shares', () => {
+  test('the agent step time is all logged time without waiting for your prompt or your answer, the same base Cost uses', () => {
+    const data = WorkFlowModel.build(demo.events, demo.config)
+    const waiting = demo.events.filter((e) => e.event_type === 'user_prompt' || e.event_type === 'decision').reduce((s, e) => s + Math.max(0, e.duration_ms), 0)
+    const logged = demo.events.reduce((s, e) => s + Math.max(0, e.duration_ms), 0)
+    expect(data.agentMs).toBe(logged - waiting)
+  })
+
+  test('the shown step shares and the rest add up to exactly 100', () => {
+    const data = WorkFlowModel.build(demo.events, demo.config)
+    const steps = data.steps.reduce((s, x) => s + (x.sharePct ?? 0), 0)
+    const rest = data.restMs.pct!
+    expect(rest.thinking + rest.otherCalls + rest.other).toBe(rest.total)
+    expect(steps + rest.total).toBe(100)
+  })
+})
+
+describe('what a step usually follows, one source for Overview and Work', () => {
+  test('a step with no line from the step before it names its most common forward source', () => {
+    const data = WorkFlowModel.build(demo.events, demo.config)
+    const after = WorkFlowModel.usuallyAfter(data)
+    data.steps.forEach((st, i) => {
+      if (i === 0) return
+      const fromPrev = data.edges.some((e) => !e.back && e.from === data.steps[i - 1]!.id && e.to === st.id)
+      if (fromPrev) expect(after.has(st.id)).toBe(false)
+      else {
+        const best = data.edges.filter((e) => !e.back && e.to === st.id).sort((a, b) => b.count - a.count)[0]
+        expect(after.get(st.id)).toBe(best?.from)
+      }
+    })
+  })
 })

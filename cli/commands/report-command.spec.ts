@@ -33,6 +33,18 @@ describe('ReportCommand', () => {
     expect(html!).toContain('Tracemill Report and Eval')
   })
 
+  test('--demo writes facts.json beside the page, the same bytes on a second run at another clock time', async () => {
+    const first = new MemoryFileStore()
+    await ReportCommand.run(['--demo', '--out', '/tmp/r.html'], env(first).env)
+    const second = new MemoryFileStore()
+    const later = env(second).env
+    await ReportCommand.run(['--demo', '--out', '/tmp/r.html'], { ...later, now: () => Date.UTC(2027, 0, 5) })
+    const facts = await first.read('/tmp/r.facts.json')
+    expect(JSON.parse(facts!).schema).toBe('tracemill.facts')
+    expect(await second.read('/tmp/r.facts.json')).toBe(facts)
+    expect(await second.read('/tmp/r.html')).toBe(await first.read('/tmp/r.html'))
+  })
+
   test('missing database without --demo exits 1 with plain message', async () => {
     const files = new MemoryFileStore()
     const { env: e, err } = env(files)

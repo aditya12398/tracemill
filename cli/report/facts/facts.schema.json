@@ -1,0 +1,49 @@
+{
+  "$id": "urn:tracemill:facts:v1",
+  "title": "Tracemill report facts, version 1",
+  "type": "object",
+  "required": ["schema", "version", "stamp", "facts"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "tracemill.facts" },
+    "version": { "const": 1 },
+    "stamp": {
+      "type": ["object", "null"],
+      "required": ["eventsHash", "eventCount", "versions", "reportDate"],
+      "additionalProperties": false,
+      "properties": {
+        "eventsHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "eventCount": { "type": "integer", "minimum": 0 },
+        "reportDate": { "type": "number" },
+        "versions": {
+          "type": "object",
+          "required": ["rules", "rubric", "schema", "tool"],
+          "additionalProperties": false,
+          "properties": {
+            "rules": { "type": "integer", "minimum": 1 },
+            "rubric": { "type": "integer", "minimum": 1 },
+            "schema": { "type": "integer", "minimum": 1 },
+            "tool": { "type": "string" }
+          }
+        }
+      }
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "value", "unit", "base", "n", "rule", "template"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z]+\\.[a-zA-Z]+$" },
+          "value": { "type": ["number", "null"] },
+          "unit": { "enum": ["count", "percent", "tokens"] },
+          "base": { "enum": ["allTasks", "finishedTasks", "scoredTasks", "sessions", "toolCalls", "testRuns", "agentStepTime", "allTime", "outputTokens", "findings", "checkedSteps"] },
+          "n": { "type": "integer", "minimum": 0 },
+          "rule": { "type": "string" },
+          "template": { "enum": ["count", "percent", "tokens"] }
+        }
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { MODE_LABELS } from '../../score/task-mode'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
 import type { ReportData } from '../report-data'
+import { CliCommand } from './cli-command'
 import { CopyCommandBox } from './copy-command-box'
 import type { PageContext } from './page-registry'
 import { SETTINGS_WORDS } from './words/settings-words'
@@ -41,7 +42,7 @@ export class SettingsAccessPage {
     ]
     if (!db) {
       dbKids.push(Dom.el('p', { class: 'tm-banner', role: 'status' }, W.dbMissingNote))
-      dbKids.push(CopyCommandBox.render(`bun ${ctx.data.cliPath} migrate`))
+      dbKids.push(CopyCommandBox.render(CliCommand.of('migrate')))
     }
     dbKids.push(Dom.el('p', { class: 'tm-muted' },
       Dom.el('strong', {}, `${W.stepThroughLink} `),
@@ -49,11 +50,12 @@ export class SettingsAccessPage {
 
     const topFiles = SettingsAccessPage.topFiles(ctx.data)
     const topFile = topFiles[0]?.path || 'src/index.ts'
+    const project = ctx.data.caseName ? ` --project ${ctx.data.caseName}` : ''
     const queryRows: Array<[string, string]> = [
-      ['tracemill query score', SettingsAccessPage.scoreSample(ctx.data)],
-      ['tracemill query failures --top 3', SettingsAccessPage.failuresSample(ctx.data)],
-      ['tracemill query hotspots --top 3', topFiles.length ? topFiles.slice(0, 3).map((f) => f.path).join(' · ') : 'No file hotspots yet.'],
-      [`tracemill query steps --file ${topFile}`, SettingsAccessPage.stepsSample(topFiles[0])],
+      [CliCommand.of(`query score${project}`), SettingsAccessPage.scoreSample(ctx.data)],
+      [CliCommand.of(`query failures${project} --limit 3`), SettingsAccessPage.failuresSample(ctx.data)],
+      [CliCommand.of(`query hotspots${project} --limit 3`), topFiles.length ? topFiles.slice(0, 3).map((f) => f.path).join(' · ') : 'No file hotspots yet.'],
+      [CliCommand.of(`query steps${project} --file ${topFile}`), SettingsAccessPage.stepsSample(topFiles[0])],
     ]
 
     const cliTable = Dom.el('table', { class: 'tm-table' },
@@ -74,7 +76,6 @@ export class SettingsAccessPage {
       Dom.el('hr', { class: 'tm-divider' }),
       Dom.el('section', {},
         Dom.el('h3', {}, W.mcpHeading),
-        CopyCommandBox.render(W.mcpCommand),
         Dom.el('p', { class: 'tm-muted' }, W.mcpNote)),
       Dom.el('p', { class: 'tm-muted' }, W.footer)))
   }

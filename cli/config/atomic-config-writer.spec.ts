@@ -134,7 +134,8 @@ test('C-03: off-machine settings need the terminal and the flag', async () => {
   expect(yes).toMatchObject({ ok: true, changed: true })
   expect(yes.message).toContain('What is sent:')
   expect(yes.message).toContain('Where: https://x.example/v1')
-  expect(JSON.parse(readFileSync(path, 'utf8')).judge).toEqual({ kind: 'hosted', url: 'https://x.example/v1', keyEnv: 'K' })
+  // the yes is saved with the address it was given for (privacy gate)
+  expect(JSON.parse(readFileSync(path, 'utf8')).judge).toEqual({ kind: 'hosted', url: 'https://x.example/v1', sendConsent: 'hosted', sendConsentUrl: 'https://x.example/v1', keyEnv: 'K' })
 })
 
 test('slash refusal shows no command for unsafe characters', async () => {
@@ -168,7 +169,8 @@ test('show lists defaults, set values and unset judge keys', async () => {
   expect(before).toContain('judge (not set)')
   expect(before).toContain('judge.url (not set)')
   expect(before).toContain('judge.budgetTokens 100000 (default)')
-  expect(before.length).toBe(15)
+  expect(before).toContain('judge.allow none (default)')
+  expect(before.length).toBe(16)
   await writer.apply(req('thresholds.loopCount', ['4']))
   await writer.apply(req('judge', ['claude']))
   expect(await writer.show('thresholds.loopCount')).toEqual(['thresholds.loopCount 4 (set)'])

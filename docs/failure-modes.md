@@ -58,39 +58,39 @@ The rules read stored steps, not full events. A step has no test counts, so the 
   - Reading the error first, or checking that the file or command exists, turns a retry into a fix.
 - Hand-check: not yet checked
 
-## 5. Wrong file or lost context
+## 5. Trouble after a reset
 
 - Id: `wrong_file`
-- Rule: After a handoff (a compaction or an agent return), a failed call, a correction or files read again follow within 5 calls.
+- Rule: After the conversation was compacted or a helper agent reported back, a failed call, a correction or files read again came within 5 calls.
 - Example: A failed call came within 5 calls after a compaction.
 - Why:
-  - After a handoff or compaction, the work hit trouble within a few steps ({label}).
-  - A handoff or compaction drops detail the model had: which files were changed, which branch it was on, what the last test said.
+  - Within a few steps after a reset, the work hit trouble, {count} times.
+  - A reset drops detail the model had: which files were changed, which branch it was on, what the last test said.
   - The model then acts on a memory that is partly gone, so it edits or reads the wrong file, or repeats work.
   - The trouble shows as a failed step, a correction from you, or files read again.
-  - Checking the changed files, the branch and the last test result right after the handoff rebuilds what was lost.
+  - Checking the changed files, the branch and the last test result right after a reset rebuilds what was lost.
 - Hand-check: not yet checked
 
-## 6. Going in circles (loops)
+## 6. Repeated failing step (retries)
 
 - Id: `loop`
-- Rule: The same step ran repeatedly within one task and kept failing.
+- Rule: The same step ran 3 times or more in one task and failed at least twice. Each failed run counts once, here or under a pattern higher in this list. The test loop on Work counts every test run after a failure instead.
 - Example: `bun test` ran 4 times in a row and failed 3 times.
 - Why:
-  - {label}.
-  - A step that fails and is repeated unchanged fails the same way unless something differs between attempts.
-  - Nothing in the repeats changed the cause, so each run cost time and tokens again.
-  - The loop ends only when the model changes its approach or someone stops it.
+  - {count} failed runs came from a step that kept failing in its task.
+  - A step that keeps failing usually fails the same way until the approach changes.
+  - Each failed run cost its time again, and the agent's replies around it cost tokens.
+  - The repeats end only when the model changes its approach or someone stops it.
   - A rule that stops after two failures forces that change earlier.
 - Hand-check: not yet checked
 
 ## 7. Redone work (rework)
 
 - Id: `rework`
-- Rule: The run returned to an earlier stage, so that stage was entered more than once.
+- Rule: The work went back to a stage it had already been in before the next commit. A new piece of work after a commit starting the stages again is not rework.
 - Example: The Specs stage was entered again after the Plan stage.
 - Why:
-  - The work {label}.
+  - The run went back to an earlier stage {count} times.
   - A stage is finished when its output is accepted; going back means the output was not accepted or was wrong.
   - Each return repeats steps that were already paid for.
   - The cause is usually a gap in the earlier stage's output that only showed up later.

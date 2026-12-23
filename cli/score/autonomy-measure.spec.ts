@@ -34,3 +34,16 @@ test('evidence: prompts then permission', () => {
   const t = task({ steps: 5, evidence: { failed: [], repeated: [], unfocused: [], prompts: ['p1'], permission: ['q1'], reverts: [] } })
   expect(m.measure([t], ctx).evidenceRefs).toEqual(['step:p1', 'step:q1'])
 })
+
+test('a scope pools its counts: all steps over all step-ins, so a short task with no step-in does not pull the figure down', () => {
+  // 4 short tasks with no step-in and 1 task with 2 step-ins: 5+5+5+5+20 = 40 steps over 2 step-ins = 20
+  const tasks = [task({ steps: 5 }), task({ steps: 5 }), task({ steps: 5 }), task({ steps: 5 }), task({ steps: 20, corrections: 1, questions: 1 })]
+  const r = m.measure(tasks, ctx)
+  expect(r.raw).toBe(20)
+  expect(r.n).toBe(5)
+})
+
+test('a scope with no step-in at all is capped at 100 steps per step-in', () => {
+  expect(m.measure([task({ steps: 5 }), task({ steps: 7 })], ctx).raw).toBe(12)
+  expect(m.measure([task({ steps: 80 }), task({ steps: 70 })], ctx).raw).toBe(100)
+})

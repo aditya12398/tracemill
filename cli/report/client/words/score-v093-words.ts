@@ -1,9 +1,16 @@
+import { ScoreHold } from '../score-hold'
 import { MIN_FINISHED_TASKS } from '../../../score/score-limits'
 
 export const SCORE_V093_WORDS = {
-  question: 'How am I doing?',
+  question: 'How is my agent doing?',
   methodLink: 'How is this worked out?',
   causesLink: 'What causes it?',
+  correctionsLink: 'See your corrections',
+  /** the newest correction's own words, cut short; `count` all corrections */
+  correctionQuote(text: string, count: number): string {
+    const cut = text.length > 120 ? `${text.slice(0, 117)}…` : text
+    return count > 1 ? `You corrected it with: “${cut}”, and ${count - 1} more.` : `You corrected it with: “${cut}”.`
+  },
   trendHeading: 'Trend over weeks',
   trendMinWeeks: 3,
   trendNote(n: number): string {
@@ -19,7 +26,15 @@ export const SCORE_V093_WORDS = {
   legendMid: 'needs work, 50 to 69',
   legendGood: 'good, 70 and up',
   legendUsual: '| your usual',
+  /** said wherever your usual is shown (ScoreUsual: the median over past sessions) */
+  usualMeans: 'Your usual is the middle of your per-session scores in this project.',
   levelWithUsual: 'level with usual',
+  fallingWeeks(from: number, to: number, weeks: number): string {
+    return `falling, ${from} to ${to} over ${weeks} weeks`
+  },
+  gradeHeldBack(by: string): string {
+    return `Grade held back by ${by}: one weak area keeps the grade below what the number alone gives.`
+  },
   pullsDownHeading: 'What pulls it down',
   nothingPullsDown(label: string): string {
     return `No single pattern pulls ${label} down.`
@@ -28,12 +43,39 @@ export const SCORE_V093_WORDS = {
     const parts = [failed > 0 ? `${failed} failed ${failed === 1 ? 'step' : 'steps'}` : '', repeated > 0 ? `${repeated} repeated after a failure` : ''].filter(Boolean)
     return parts.length === 0 ? null : `${parts.join(', ')}. See Diagnostics for the causes.`
   },
+  focusPulls(loops: number, redone: number): string | null {
+    if (loops === 0 && redone === 0) return null
+    return `${loops} repeated failing ${loops === 1 ? 'step' : 'steps'}, ${redone} redone. See Diagnostics for the causes.`
+  },
+  /** what made you step in, and one thing to do about the largest */
+  /** raw: all steps over all step-ins in the scored tasks (at least one), capped at 100; n: those tasks */
+  autonomyRaw(raw: number, n: number): string {
+    const fig = raw < 10 ? raw.toFixed(1) : String(Math.round(raw))
+    return `Raw figure: ${fig} steps for each time you stepped in, across ${n} scored ${n === 1 ? 'task' : 'tasks'} (capped at 100). On the 0 to 100 scale, 8 steps scores 40, 20 scores 70 and 50 or more scores 90 and up.`
+  },
+  /** denials: calls a permission rule or hook check refused without asking you; they are no step-in, so they are named apart */
+  autonomyPulls(corrections: number, permissions: number, questions: number, denials = 0): string | null {
+    if (corrections + permissions + questions === 0) return null
+    const n = (k: number, one: string, many: string): string => `${k} ${k === 1 ? one : many}`
+    const counts = `${n(corrections, 'correction', 'corrections')}, ${n(permissions, 'permission prompt', 'permission prompts')} and ${n(questions, 'question', 'questions')}.`
+    const top = Math.max(corrections, permissions, questions)
+    const act = top === corrections ? 'Corrections cost the most: write what you corrected into CLAUDE.md, so the agent stops repeating it.'
+      : top === permissions ? 'Permission prompts cost the most: allow the safe commands it keeps asking for in your Claude Code settings.'
+        : 'Questions cost the most: put the answers it keeps asking for in CLAUDE.md or in your first prompt.'
+    const denied = denials === 0 ? '' : ` The ${denials} permission ${denials === 1 ? 'denial on Evidence was a rule refusing a call' : 'denials on Evidence were rules refusing calls'}, not a prompt you answered, so ${denials === 1 ? 'it is' : 'they are'} not counted here.`
+    return `${counts}${denied} ${act}`
+  },
   sourceHeading(label: string, score: number): string {
     return `Where ${label} ${score} comes from:`
   },
   /** "26 tasks, counted from your logs" or "… and judged by the AI check" */
   sourceLine(n: number, trustWord: string): string {
-    const how = trustWord === 'counted' ? 'counted from your logs' : trustWord
+    // plain words, never a bare trust word: the AI parts say the AI check read them, a rough judge says rough
+    const ai = trustWord.includes('AI')
+    const rough = trustWord.includes('rough')
+    const how = !ai ? 'counted from your logs'
+      : trustWord.startsWith('AI-judged') ? `read by the AI check${rough ? ', which is still rough' : ''}`
+        : `counted from your logs and read by the AI check${rough ? ', which is still rough' : ''}`
     return `${n} ${n === 1 ? 'task' : 'tasks'}, ${how}.`
   },
   notEnoughData: 'Not enough recorded data yet.',
@@ -43,9 +85,10 @@ export const SCORE_V093_WORDS = {
     const start = `Scores start after ${needed} tasks with an end.`
     return finishedTotal === null ? start : `${start} You have ${finishedTotal}.`
   },
+  notCounted: 'not counted in the score yet',
   headline(composite: number, grade: string | null, usual: number | null, weakest: string | null): string {
     const rounded = Math.round(composite)
-    let text = grade !== null ? `${rounded}, a ${grade}` : `${rounded}`
+    let text = grade !== null ? `${rounded}, ${ScoreHold.withArticle(grade)}` : `${rounded}`
     if (usual !== null) {
       const diff = rounded - Math.round(usual)
       if (diff > 0) text += `, and ${diff} ${diff === 1 ? 'point' : 'points'} above your usual ${Math.round(usual)}`
@@ -53,7 +96,7 @@ export const SCORE_V093_WORDS = {
       else text += `, level with your usual ${Math.round(usual)}`
     }
     text += '.'
-    if (weakest !== null) text += ` ${weakest} is holding you back.`
+    text += weakest !== null ? ` ${weakest} is holding you back.` : ' Every area that counts in the score is 70 or above.'
     return text
   },
   subLine(inScope: number, earlyEstimate: boolean): string {

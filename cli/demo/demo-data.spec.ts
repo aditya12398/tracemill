@@ -42,4 +42,26 @@ describe('DemoData', () => {
     expect(new Set(demo.events.map((e) => e.actor.model).filter(Boolean)).size).toBeGreaterThanOrEqual(2)
     expect(new Set(demo.events.map((e) => e.id)).size).toBe(demo.events.length)
   })
+
+  test('keeps why a hook or permission stopped a call only because its own settings record content, as a real recording would', () => {
+    const demo = DemoData.build()
+    const reasons = demo.events.filter((e) => e.event_type === 'friction' && (e.friction_kind === 'hook_block' || e.friction_kind === 'permission_denial') && (e.intent ?? '') !== '')
+    expect(reasons.length).toBeGreaterThan(0)
+    expect(demo.config.signals.content).toBe(true)
+  })
+})
+
+test('a file the agent creates is written, not edited, as in a real session: the cart page task breaks no read-before-edit', async () => {
+  const { Conformance } = await import('../../hooks/process/conformance/conformance')
+  const d = DemoData.build()
+  const r = Conformance.of(d.events, d.config as any).find((x) => x.id === 'read-before-edit')!
+  const keys = r.broken.map((b) => b.key)
+  expect(keys).not.toContain('demo-1/t1')
+  expect(r.broken.find((b) => b.key === 'demo-2/t1')?.why ?? '').not.toMatch(/pay\.tsx|pay\.ts without/)
+})
+
+test('like the recorder, each demo tool error keeps the kind of error, so Evidence can say it', () => {
+  const errors = DemoData.build().events.filter((e) => e.friction_kind === 'tool_error')
+  expect(errors.length).toBeGreaterThan(0)
+  for (const e of errors) expect(e.error_kind).toBeDefined()
 })

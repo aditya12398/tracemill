@@ -4,6 +4,18 @@ import type { ProcessEvent } from '../../../hooks/process/event'
 import { DEFAULT_CONFIG, type ProcessConfig } from '../../../hooks/process/config'
 import { CostModel } from './cost-model'
 
+describe('CostModel.pausesMs', () => {
+  const base = (id: string, ts: number, duration_ms: number, session_id = 's1'): ProcessEvent => ({ ...ev({ id, ts }), duration_ms, session_id })
+  test('adds the time between one step ending and the next starting, per session', () => {
+    const events = [base('a', 0, 1000), base('b', 5000, 1000), base('c', 6000, 500), base('x', 100, 50, 's2'), base('y', 1150, 0, 's2')]
+    // s1: 5000 - 1000 = 4000, then 6000 - 6000 = 0; s2: 1150 - 150 = 1000
+    expect(CostModel.pausesMs(events)).toBe(5000)
+  })
+  test('overlapping steps give no negative pause', () => {
+    expect(CostModel.pausesMs([base('a', 0, 5000), base('b', 1000, 1000)])).toBe(0)
+  })
+})
+
 function ev(overrides: Partial<ProcessEvent> & { id: string; ts: number }): ProcessEvent {
   return {
     v: 1,
@@ -119,10 +131,11 @@ describe('CostModel.perFinishedTask', () => {
     expect(CostModel.perFinishedTask(events)).toEqual({ output: 6000, finished: 6, perTask: 1000, tasks: 6, perAnyTask: 1000 })
   })
 
-  test('a task with 3 or more tool calls counts as finished, as in the score', () => {
+  // finished is one rule on every page: a commit, or a passing test after the last failure; many calls alone is not finished
+  test('a task with 3 or more tool calls but no commit and no passing test is not finished', () => {
     const events = [1, 2, 3, 4].flatMap((i) => finishedTask(`s${i}`, 1000)).concat(unfinishedTask('u', 500))
     const r = CostModel.perFinishedTask(events)
-    expect(r?.finished).toBe(5)
+    expect(r?.finished).toBe(4)
   })
 
   test('a task with fewer than 3 tool calls and no end is not finished', () => {

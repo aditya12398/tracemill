@@ -51,6 +51,35 @@ function render(data: ReportData = makeReportFixture()): FakeNode {
 }
 
 describe('SettingsPrivacyPage', () => {
+  test('the export row promises only what its command writes', () => {
+    const text = render().textContent
+    expect(text).not.toContain('Export everything (CSV, XES, Markdown)')
+    expect(text).toContain('Export your steps as CSV (set --format to xes or md for those)')
+    expect(text).toContain('npx tracemill@beta export demo-shop --format csv')
+  })
+
+  test('says only what is true: two things can leave, what is recorded word for word, and the company rule', () => {
+    const text = cls(render(), 'tm-content')[0].textContent
+    // the setup question sends instruction files, so the AI check is not the only thing that leaves
+    expect(text).not.toContain('The only thing that leaves it')
+    expect(text).toContain('instruction files')
+    // a command is recorded with its first two words (git commit), as the recorder does
+    expect(text).toContain('first two words of a command')
+    expect(text).not.toContain('first word of a command')
+    // replies, questions and the reasons a call was stopped are recorded, cut to 200 characters
+    expect(text).toContain("the agent's replies")
+    expect(text).toContain('questions it asked you')
+    expect(text).toContain('Why a hook or a permission stopped a call')
+    // error text is not kept, only its kind; thinking text only when switched on
+    expect(text).toContain('Command output and error text')
+    expect(text).toContain('"thinking": true under "signals" in ~/.claude/pipeline/process-config.json')
+    // part A: steps go only to the company whose agent recorded them
+    expect(text).toContain('only to the company whose agent recorded them')
+    expect(text).toContain('npx tracemill@beta config judge.allow claude --confirm-send-data')
+    // agy is named for what it is
+    expect(text).toContain("Google's agy")
+  })
+
   test('says what is sent, to where, when, and how to turn it off', () => {
     const text = cls(render(), 'tm-content')[0].textContent
     expect(text).toContain('Up to 8 recent steps per task')
@@ -59,7 +88,7 @@ describe('SettingsPrivacyPage', () => {
     expect(text).toContain('session start and end')
     expect(text).toContain('Google')
     expect(text).toContain('the vendor')
-    expect(text).toContain('where you point it')
+    expect(text).toContain('go to the address you set')
     expect(text).not.toContain('flagged')
   })
 
@@ -73,12 +102,13 @@ describe('SettingsPrivacyPage', () => {
     expect(text).toContain('Privacy and data')
     expect(text).toContain('Your logs stay on your machine.')
     expect(text).not.toContain('Nothing is sent anywhere unless you turn on a judge that needs it')
-    expect(text).toContain('Content capture: off')
+    expect(text).toContain('Content capture is off')
+    expect(text).toContain("Your prompts and the agent's replies are always recorded, cut to 200 characters")
 
     for (const heading of ['What is recorded', 'What is not recorded', 'Where it lives', 'Sent anywhere?', 'Your data']) {
       expect(text).toContain(heading)
     }
-    expect(text).toContain('Tool name and the first word of a command')
+    expect(text).toContain('Tool name and the first two words of a command')
     expect(text).toContain('Secrets in common shapes are replaced with [redacted]. It does not catch every secret, so read a report before you share it.')
     expect(text).toContain('~/.claude/pipeline/events/<project>/')
 
@@ -87,27 +117,49 @@ describe('SettingsPrivacyPage', () => {
       'Setup question (once, if you say yes)',
       'AI check, Your Claude',
       'AI check, local model or own endpoint',
-      'AI check, hosted judge',
+      'AI check, hosted',
     ]) {
       expect(text).toContain(row)
     }
 
     const cmds = cls(content, 'tm-cmd-code').map((c) => c.textContent)
+    // each AI check row turns off with the one plain command; rows that send nothing say so in words
     expect(cmds).toEqual([
-      'tracemill config judge.budgetTokens 0',
-      'tracemill config viewer.autoBuild false',
-      'tracemill config judge.budgetTokens 0',
-      'tracemill config judge.budgetTokens 0',
-      'tracemill forget demo-shop',
-      'tracemill export demo-shop --format csv',
-      'tracemill export demo-shop --with-text',
+      'npx tracemill@beta config judge off',
+      'npx tracemill@beta config judge off',
+      'npx tracemill@beta config judge off',
+      'npx tracemill@beta forget demo-shop',
+      'npx tracemill@beta export demo-shop --format csv',
+      'npx tracemill@beta export demo-shop --with-text',
     ])
+  })
+
+  test('content capture is called a setting that adds two things, and the setup question is explained', () => {
+    const text = cls(render(makeReportFixture({ contentOn: true })), 'tm-content')[0].textContent ?? ''
+    expect(text).toContain('Content capture is a setting that keeps two more things')
+    expect(text).toContain('Content capture is on now.')
+    expect(text).toContain('the one setup question (asked once: may Claude Haiku read your CLAUDE.md and similar instruction files to learn the stages of your work?)')
   })
 
   test('reflects contentOn: true accurately', () => {
     const root = render(makeReportFixture({ contentOn: true }))
     const content = cls(root, 'tm-content')[0]
-    expect(content.textContent).toContain('Content capture: on')
+    expect(content.textContent).toContain('Content capture is on')
+    // how to turn it off, and what "prompt text in queries" means, said plainly
+    expect(content.textContent).toContain('"content": false under "signals" in ~/.claude/pipeline/process-config.json')
+    expect(content.textContent).toContain('when you or an agent asks Tracemill about past steps')
+    expect(content.textContent).not.toContain('agent queries')
+  })
+
+  test('says first that prompts are always stored, then exactly what the switch changes, on and off', () => {
+    for (const contentOn of [true, false]) {
+      const text = cls(render(makeReportFixture({ contentOn })), 'tm-content')[0].textContent ?? ''
+      const first = text.indexOf('Your prompts and the agent\'s replies are always recorded, cut to 200 characters. Content capture does not change that.')
+      expect(first).toBeGreaterThan(-1)
+      expect(first).toBeLessThan(text.indexOf('Content capture is o'))
+      expect(text).toContain('why a hook or a permission prompt stopped a call')
+      expect(text).toContain('prompt text in answers when you or an agent asks Tracemill about past steps')
+    }
   })
 
   test('has zero writable controls and passes OldTabScan', () => {
@@ -123,6 +175,13 @@ describe('SettingsPrivacyPage', () => {
     const content = cls(root, 'tm-content')[0]
     expect(all(content, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
     expect(all(content, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
-    expect(cls(content, 'tm-cmd-code').map((c) => c.textContent)).toContain(`tracemill forget ${hostile}`)
+    expect(cls(content, 'tm-cmd-code').map((c) => c.textContent)).toContain(`npx tracemill@beta forget ${hostile}`)
+  })
+
+  test('every row that can send has something in its turn-off cell, and the page says whether the AI check is on now', () => {
+    const root = render(makeReportFixture())
+    const rows = all(root, (n) => n.nodeName === 'tr' && n.parent?.nodeName === 'tbody' && cls(n, 'tm-privacy-off').length === 1)
+    for (const row of rows) expect(cls(row, 'tm-privacy-off')[0]!.textContent.trim()).not.toBe('')
+    expect(root.textContent).toMatch(/The AI check is (on|off) now/)
   })
 })

@@ -13,17 +13,22 @@ const CLAUDE = '~/.claude/CLAUDE.md'
 const EVIDENCE_MAX = 20
 const TEXT_MAX = 300
 const UNPLANNED_COST = 'Not available yet.'
+/** a warning guard runs as a local hook: no model, no tokens */
+const WARN_GUARD_COST = 'No tokens: a local check that prints a warning.'
 
 /** the flag kind whose ProposalMaker wording a mode reuses */
 const FLAG_KIND: Record<string, FlagKind> = { loop: 'loop', wrong_file: 'handoff_gap' }
 
+/** patterns where a guard that warns ships in this version (tracemill guards) */
+const WARN_GUARD = new Set(['loop', 'tool_error'])
+
 const GUARD: Record<string, string> = {
   syntax_edit: 'Hold the next step until the edited file parses.',
-  loop: 'Stop a step after two failed runs and ask. One that only warns is there now: run the guards command.',
+  loop: 'A guard that warns at the second failed run is in this version (tracemill guards); one that stops the step and asks is not yet.',
   rework: 'Ask before going back to an earlier stage.',
   permission_denial: 'Ask once and remember the answer instead of retrying a denied call.',
-  tool_error: 'Block an identical repeat of a call that just failed. One that only warns is there now: run the guards command.',
-  wrong_file: 'After a handoff, list the changed files and the branch before the first edit.',
+  tool_error: 'A guard that warns when a call that just failed is repeated unchanged is in this version (tracemill guards); one that blocks the repeat is not yet.',
+  wrong_file: 'After work is passed to a helper agent or a new conversation, list the changed files and the branch before the first edit.',
 }
 
 const LINE: Record<string, string> = {
@@ -104,8 +109,8 @@ export class RankedFixCatalogue implements FixCatalogue {
       kind: 'guard',
       title: 'Guard',
       summary: GUARD[modeId],
-      planned: true,
-      cost: UNPLANNED_COST,
+      planned: !WARN_GUARD.has(modeId),
+      cost: WARN_GUARD.has(modeId) ? WARN_GUARD_COST : UNPLANNED_COST,
       copy_text: '',
       config_text: '',
       target: '',
@@ -122,7 +127,7 @@ export class RankedFixCatalogue implements FixCatalogue {
     const known = modeId === 'tool_error' ? errors.flatMap((e) => (ERROR_LINE[e] === undefined ? [] : [ERROR_LINE[e]])).slice(0, ERROR_LINES_MAX) : []
     if (known.length > 0) return this.claudeDraft(PROJECT, 'For this project only: the errors its sessions hit most often. Put in the command that works here.', [...new Set(known)].join(' '))
     const text = LINE[modeId]
-    return this.claudeDraft(CLAUDE, 'A general rule for this pattern. None of your own sessions has suggested a closer wording yet.', text)
+    return this.claudeDraft(CLAUDE, 'A rule that helps with this pattern in any project.', text)
   }
 
   private claudeDraft(target: string, summary: string, text: string, steps?: string[]): Draft {

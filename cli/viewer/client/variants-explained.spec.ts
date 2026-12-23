@@ -57,6 +57,6 @@ describe('Variants explains itself', () => {
   })
 
   test('a task that only ran the tests again is told apart from one that changed code in between', () => {
-    expect(cls(render(), 'variant-again').map((x) => x.textContent)).toEqual(['fix, test again in 2 · tests rerun in 1'])
+    expect(cls(render(), 'variant-again').map((x) => x.textContent)).toEqual(['fix, test again in 2 tasks · tests rerun in 1 task'] /* a count of tasks, said as tasks, so it is not read as runs */)
   })
 })

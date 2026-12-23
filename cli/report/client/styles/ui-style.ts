@@ -36,6 +36,7 @@ button.tm-meter-row:focus-visible { outline: 2px solid var(--accent); outline-of
 .tm-db-line.better { background: var(--good); } .tm-db-line.worse { background: var(--bad); }
 .tm-db-dot { position: absolute; top: 0; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; }
 .tm-db-dot.a { background: var(--muted); } .tm-db-dot.b { background: var(--accent); }
+.tm-db-dot.a.ring { width: 18px; height: 18px; margin-left: -9px; top: -3px; background: transparent; border: 2px solid var(--muted); box-sizing: border-box; }
 .tm-db-val { position: absolute; top: 15px; transform: translateX(-50%); font-size: 11.5px; white-space: nowrap; }
 .tm-db-val.a { color: var(--muted); } .tm-db-val.b { color: var(--accent); font-weight: 700; }
 .tm-db-verdict { display: grid; grid-template-columns: 10px 1fr; column-gap: 8px; align-items: center; }

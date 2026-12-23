@@ -31,12 +31,13 @@ describe('LoopRule', () => {
 })
 
 describe('ReworkRule', () => {
-  test('stage moves Specs, Plan, Specs hit the two Specs moves', () => {
+  // the first entry into a stage is not redone work: only the return is a hit, so "N times" counts returns
+  test('stage moves Specs, Plan, Specs hit the return to Specs only', () => {
     const specs1 = StepFixture.row({ event_type: 'stage_move', stage: 'Specs' })
     const plan = StepFixture.row({ event_type: 'stage_move', stage: 'Plan' })
     const specs2 = StepFixture.row({ event_type: 'stage_move', stage: 'Specs' })
     const hits = hitsOf('rework', [specs1, plan, specs2])
-    expect(hits.map((h) => h.step_id)).toEqual([specs1.id, specs2.id])
+    expect(hits.map((h) => h.step_id)).toEqual([specs2.id])
     expect(hits.every((h) => h.mode_id === 'rework')).toBe(true)
   })
 

@@ -15,6 +15,9 @@ function db(): string {
   d.run('CREATE TABLE task (session_id, task_id, prompt_head, type_tag, step_count, failed_steps)')
   d.run('CREATE TABLE step (id, case_name, session_id, task_id, ts, stage, tool, cmd_head, cmd_sub, outcome, failure_mode_id, friction_kind)')
   d.run('CREATE TABLE step_file (step_id, path)')
+  // the privacy gate reads which harness recorded each session
+  d.run('CREATE TABLE session (id, harness)')
+  d.run("INSERT INTO session VALUES ('a', 'claude-code')")
   for (let i = 0; i < 4; i++) d.run(`INSERT INTO step VALUES ('s${i}','p','a','1',${i},'Edit','Edit','','','ok','','')`)
   d.close()
   return path
@@ -27,7 +30,7 @@ const lockFile = () => join(mkdtempSync(join(tmpdir(), 'tm-bjl-')), 'x.lock')
 test('judges every step with no time limit and frees the lock', async () => {
   seen.length = 0
   const lock = new JudgeLock(lockFile())
-  const r = await new BackgroundJudge({ lock, chooser: { choose: async () => ({ judge, reason: '', offer: null }) }, openStore: store }).run(db(), 'p', JudgeSettingsReader.from(undefined))
+  const r = await new BackgroundJudge({ lock, chooser: { choose: async () => ({ judge, reason: '', offer: null }) }, openStore: store }).run(db(), 'p', JudgeSettingsReader.from({ kind: 'claude' }))
   expect([r.ran, seen.length, lock.held()]).toEqual([true, 4, false])
 })
 

@@ -6,6 +6,15 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 
 - A shorter README with pictures recorded from the report as it is now, in light and dark. Install details moved to `docs/install.md`. The old pictures showed numbers the report no longer gives.
 - The Harness tab's sample (`?sample=1`, and the stage view) opens again when your logs show gaps but no measured rounds.
+- **Steps go only to the company whose agent recorded them.** A Claude Code session is checked only by Claude, an agy session only by agy. Anything else waits for your yes (`config judge.allow claude --confirm-send-data`), is counted as not checked, and is checked when you run `judge run` after allowing it.
+- **Every figure comes from one place.** The report works out each number once, with its base and sample size, and writes them to `facts.json` beside the page; `npx tracemill@beta facts <project>` prints them and `facts --diff` says what changed between two reports. The same thing now has the same number on every page.
+- **One meaning per word.** Task time, logged time and the agent's step time are named and defined where they appear. "Finished" means a commit or a passing test after the last failure, and a corrected task is never finished. "Loop" means only the test, fix, test loop; the other pattern is "Repeated failing step".
+- **Redone work counts only returns** to a stage within a task, not every new task entering Build or Test (rules version 2). The demo's count fell from 70 to 14.
+- **Autonomy divides all steps by all step-ins.** It used to average each task's own ratio, which pulled the score down for short tasks you never stepped into.
+- **An area says Checked only when its rule passed a hand-check on file.** Before, every area claimed it.
+- **`npx tracemill@beta <command>` runs the installed program**, so every command the report shows can be pasted as it is.
+- The privacy page lists what is really recorded and sent: prompts and replies always (cut to 200 characters), what content capture adds, and how to turn each thing off.
+- Fixes say what they could save, and only what the fix could save. A headline names the biggest difference by the same rule as its chart. Small samples give no verdict.
 - `report` and `view` bring the database up to date before they read it. After an upgrade the report used to say "not scored yet" and "no failure modes" until `migrate` was run by hand.
 - When the database cannot be read, the terminal and the report say "not read" and what to run, in place of an empty list.
 - The Harness tab's Gaps page shows the repeated mistakes found in your logs, the same ones `gaps` prints, marked as seen and not proven.

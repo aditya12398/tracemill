@@ -1,3 +1,4 @@
+import { FactWords } from './fact-words'
 /** Wording for Compare · Cost (v0.9.3). Shared words stay in compare-words.ts. */
 export const COST_V093_WORDS = {
   question: 'Where are my tokens and time going?',
@@ -16,30 +17,33 @@ export const COST_V093_WORDS = {
   ] as Array<[string, string]>,
   measureNoun: { time: 'Time', output: 'Output tokens', calls: 'Calls' } as Record<string, string>,
   byNoun: { activity: 'activity', stage: 'stage', agent: 'agent type', model: 'model' } as Record<string, string>,
-  headline(thinkingPct: number, waitingPct: number): string {
-    if (thinkingPct === 0 && waitingPct === 0) return 'Almost all the measured time went into the steps themselves.'
-    return `Thinking took ${thinkingPct}% of the time and waiting for you ${waitingPct}%.`
-  },
   perTaskClause(output: string, change: string): string {
-    return ` Each finished task cost ${output} output tokens${change}.`
+    return ` All output tokens divided by finished tasks: ${output} for each finished task${change}.`
   },
   changeClause(direction: 'down' | 'up', prev: string): string {
     return `, ${direction} from ${prev} last period`
   },
-  sub(duration: string, days: number): string {
-    return `${duration} of agent time over ${days} ${days === 1 ? 'day' : 'days'}: the steps themselves, without the pauses between them.`
+  /** logged time: every step, waiting for you included; pauses: time between steps with nothing logged */
+  sub(duration: string, days: number, pauses: string | null = null): string {
+    const head = `${duration} of logged time over ${days} ${days === 1 ? 'day' : 'days'}, waiting for you included.`
+    return pauses === null ? head : `${head} Another ${pauses} passed between steps with nothing logged; no share counts it.`
   },
+  timeSharesNote: 'Shares are of all logged time, waiting for you included.',
   dayTitle: 'Time by day',
-  legend: { thinking: 'Thinking', waiting: 'Waiting for you', other: 'Other' },
+  legend: { thinking: 'Agent thinking', waiting: 'Waiting for you', other: 'Other' },
   busiest(day: string, duration: string, emptyDays: number): string {
     const empty = emptyDays === 0 ? '' : ` ${emptyDays} ${emptyDays === 1 ? 'day had' : 'days had'} no sessions.`
-    return `Busiest day: ${day}, ${duration} of agent time.${empty}`
+    return `Busiest day: ${day}, ${duration} of logged time.${empty}`
   },
+  noSessions: 'no sessions',
   dayTip(label: string, thinking: string, waiting: string, other: string): string {
     return `${label}: ${thinking} thinking, ${waiting} waiting, ${other} other.`
   },
+  emptyDayTip(label: string): string {
+    return `${label}: no sessions.`
+  },
   tableToggle: 'Show as a table',
-  dayHeaders: ['Day', 'Thinking', 'Waiting', 'Other', 'Total'] as const,
+  dayHeaders: ['Day', 'Agent thinking', 'Waiting', 'Other', 'Total'] as const,
   listHeading(measure: string, by: string): string {
     return `${measure} by ${by}, most first`
   },
@@ -59,10 +63,10 @@ export const COST_V093_WORDS = {
   },
   notMeasured: 'Not measured: the logs hold no token counts for this period.',
   basedOn(finished: number): string {
-    return `Based on ${finished} finished tasks. Shown from 5. Finished here means a commit, a passing test, or 3 steps or more.`
+    return `All output tokens, unfinished tasks included, divided by the ${finished} finished tasks. Based on ${finished} finished tasks. Finished: ${FactWords.FINISHED_RULE} With fewer than 5 finished tasks this figure is not shown.`
   },
-  fewTasks(k: string): string {
-    return `Cost per task: ${k} output tokens (fewer than 5 finished tasks)`
+  fewTasks(k: string, tasks: number): string {
+    return `Cost per task: ${k} output tokens, all output tokens divided by all ${tasks} ${tasks === 1 ? 'task' : 'tasks'} (fewer than 5 finished tasks). Finished: ${FactWords.FINISHED_RULE}`
   },
   noModelsNote: 'Model names were not recorded for these events.',
   omittedUnrecordedModels(count: number): string {
@@ -71,9 +75,6 @@ export const COST_V093_WORDS = {
       : `${count} events without a recorded model name are not shown as a separate row.`
   },
   waitingTitle: 'Waiting for you',
-  waitingBody(duration: string, pct: number): string {
-    return `${duration}, ${pct}% of the time, the agent was waiting for your prompt or your answer.`
-  },
   costlyTitle: 'Costly steps',
   costlyNote: 'a spend pattern in Causes and fixes',
   openCauses: 'Open in Causes and fixes ›',

@@ -1,6 +1,7 @@
 import { Conformance, type Breach, type RuleResult } from '../../../hooks/process/conformance/conformance'
 import { ChecksView } from '../../viewer/client/checks-view'
 import { Dom } from '../../viewer/client/dom'
+import { CliCommand } from './cli-command'
 import { CopyCommandBox } from './copy-command-box'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
@@ -49,7 +50,7 @@ export class ProblemsRulesPage {
       for (const b of list) breachesHost.appendChild(ProblemsRulesPage.renderBreach(b))
       const rest = r.broken.length - list.length
       if (rest > 0) {
-        const more = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, `▸ ${rest} more`)
+        const more = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.moreBroke(rest))
         more.addEventListener('click', () => {
           showAllBreaches = true
           drawBreaches()
@@ -81,7 +82,8 @@ export class ProblemsRulesPage {
     const head = Dom.el('div', { class: 'tm-pop-row tm-rule-row' },
       Dom.el('div', {},
         Dom.el('strong', {}, r.name),
-        Dom.el('div', { class: 'tm-muted' }, r.builtIn ? W.builtIn : W.custom)),
+        Dom.el('div', { class: 'tm-muted' }, r.builtIn ? W.builtIn : W.custom),
+        ...(W.appliesTo[r.id] !== undefined ? [Dom.el('div', { class: 'tm-muted' }, W.appliesTo[r.id]!)] : [])),
       Dom.el('div', { class: 'tm-bar-track tm-rule-track' },
         Dom.el('div', { class: 'tm-bar-fill good', style: `width:${share}%` })),
       Dom.el('span', { class: 'tm-mono' }, r.applies === 0 ? 'Nothing to check yet' : `${r.held} of ${r.applies} tasks`),
@@ -106,15 +108,16 @@ export class ProblemsRulesPage {
   private static renderGuards(host: HTMLElement, ctx: PageContext): void {
     const guards = ctx.data.guards
     if (guards === undefined || guards.length === 0) {
-      host.appendChild(Dom.el('p', {}, guards === undefined ? W.guardsUnknown : W.guardsNone))
+      // one paragraph brings in the command below, so it is introduced once
+      host.appendChild(Dom.el('p', {}, `${guards === undefined ? W.guardsUnknown : W.guardsNone} ${W.guardsSee}`))
     } else {
       host.appendChild(Dom.el('table', { class: 'tm-table tm-guards-table' },
         Dom.el('thead', {}, Dom.el('tr', {}, ...W.guardsHead.map((h) => Dom.el('th', {}, h)))),
         Dom.el('tbody', {}, ...guards.map((g) => ProblemsRulesPage.renderGuardRow(g)))))
       host.appendChild(Dom.el('p', { class: 'tm-pop-note' }, W.guardsFooter))
+      host.appendChild(Dom.el('p', { class: 'tm-muted' }, W.guardsSee))
     }
-    host.appendChild(Dom.el('p', { class: 'tm-muted' }, W.guardsSee))
-    host.appendChild(CopyCommandBox.render(`bun ${ctx.data.cliPath} guards ${ctx.data.caseName}`))
+    host.appendChild(CopyCommandBox.render(CliCommand.project('guards', ctx.data.caseName)))
   }
 
   private static renderGuardRow(g: GuardState): HTMLElement {

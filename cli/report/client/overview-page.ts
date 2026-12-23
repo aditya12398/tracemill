@@ -1,7 +1,12 @@
+import { FlowText } from './words/flow-words'
+import { SCORE_V093_WORDS } from './words/score-v093-words'
 import { EventExport } from '../../../hooks/process/analysis/event-export'
-import { FixedGradeRule } from '../../score/fixed-grade-rule'
+import { GradeHold } from './grade-hold'
 import { Dom } from '../../viewer/client/dom'
+import { FactText } from './fact-text'
+import { FactsView } from './facts-view'
 import { HeaderMenus } from './header-menus'
+import { FactWords } from './words/fact-words'
 import { OverviewCallField } from './overview-call-field'
 import { OverviewTopProblems } from './overview-top-problems'
 import { OverviewFlowStrip } from './overview-flow-strip'
@@ -34,7 +39,8 @@ export class OverviewPage {
       page.appendChild(Dom.el('section', { class: 'tm-ov-strip', 'data-block-id': 'overview.flow', 'data-evidence-meaning': V1.meaning.flow },
         Dom.el('h3', { class: 'tm-ofs-title' }, V1.stripTitle),
         Dom.el('p', { class: 'tm-ofs-sub' }, V1.stripSub),
-        OverviewFlowStrip.render(flow, ctx)))
+        OverviewFlowStrip.render(flow, ctx),
+        ...(flow.agentMs > 0 ? [Dom.el('p', { class: 'tm-ofs-sub' }, `${FlowText.shareBase(flow.agentMs)} ${FlowText.shareRest(flow.agentMs, flow.restMs)}`)] : [])))
     }
     page.appendChild(OverviewCallField.render(ctx))
   }
@@ -51,19 +57,22 @@ export class OverviewPage {
     return classic ? V1.testLoop : band.label.toLowerCase()
   }
 
-  /** with a big score beside it: the loop when it takes real time, else the step that takes the most; otherwise the old full headline */
-  private static headlineText(view: OverviewViewData, ctx: PageContext, flow: WorkFlowData): string {
+  /** with a big score beside it: the loop when it takes real time, else the step that takes the most; otherwise the old full headline.
+      The loop share is the report fact time.loopShare, so it reads the same as on Work. */
+  private static headlineText(view: OverviewViewData, ctx: PageContext, flow: WorkFlowData): Node[] {
+    const text = (s: string): Node[] => [document.createTextNode(s)]
     const phrase = OverviewPage.loopPhrase(flow)
     const composite = ctx.data.score?.composite
-    if (composite === null || composite === undefined) return view.headline
-    const share = flow.loopBand?.sharePct ?? 0
+    if (composite === null || composite === undefined) return text(view.headline)
+    const facts = FactsView.of(ctx)
+    const share = facts.get('time.loopShare')?.value ?? 0
     if (phrase === null || share < LOOP_LEADS_PCT) {
-      const agent = flow.steps.filter((s) => V1.doing[s.id] !== undefined && s.totalMs > 0)
-      const total = agent.reduce((sum, s) => sum + s.totalMs, 0)
+      // the same base as Work and the strip: the agent's step time
+      const agent = flow.steps.filter((s) => V1.doing[s.id] !== undefined && s.totalMs > 0 && s.timeShare !== null)
       const top = [...agent].sort((a, b) => b.totalMs - a.totalMs)[0]
-      return top === undefined || agent.length < 2 ? view.headline : V1.timeSentence(V1.doing[top.id]!, Math.round((top.totalMs / total) * 100))
+      return top === undefined || agent.length < 2 ? text(view.headline) : text(V1.timeSentence(V1.doing[top.id]!, Math.round(top.timeShare! * 100)))
     }
-    return share >= 50 ? V1.loopSentence(phrase) : V1.loopBiggest(phrase, Math.round(share))
+    return share >= 50 ? text(V1.loopSentence(phrase)) : FactText.nodes(FactWords.loopBiggest(phrase), facts)
   }
 
   /** big plain score, its grade, and its anchor (out of 100, against your usual); null when not scored */
@@ -82,14 +91,14 @@ export class OverviewPage {
       // counts up once, the first time it is seen; the final number is in the DOM from the start
       Motion.onVisible(big, () => Motion.run(value + 1, 900, (i) => { big.textContent = String(i) }))
     }
-    return Dom.el('div', {}, row, Dom.el('p', { class: 'tm-ov-anchor' }, `${V1.bigOutOf}${vs}${score.earlyEstimate ? ' · early estimate' : score.smallSample ? ` · from ${score.counts.inScope} ${score.counts.inScope === 1 ? 'task' : 'tasks'} only` : ''}${OverviewPage.capped(score.composite, score.grade, score.axes)}`))
+    const means = usual === null ? [] : [Dom.el('p', { class: 'tm-ov-anchor tm-muted' }, SCORE_V093_WORDS.usualMeans)]
+    return Dom.el('div', {}, row, Dom.el('p', { class: 'tm-ov-anchor' }, `${V1.bigOutOf}${vs}${score.earlyEstimate ? ' · early estimate' : score.smallSample ? ` · from ${score.counts.inScope} ${score.counts.inScope === 1 ? 'task' : 'tasks'} only` : ''}${OverviewPage.capped(score.composite, score.grade, score.axes)}`), ...means)
   }
 
   /** why a high score has a lower grade: one weak area holds it back */
   private static capped(composite: number, grade: string | null, axes: { axis: string; score: number | null; weight: number }[]): string {
-    if (grade === null || grade === new FixedGradeRule().grade(composite, [])) return ''
-    const low = axes.filter((a) => a.weight > 0 && a.score !== null).sort((a, b) => a.score! - b.score!)[0]
-    return low === undefined ? '' : ` · grade held back by ${low.axis} ${Math.round(low.score!)}`
+    const by = GradeHold.by(composite, grade, axes)
+    return by === null ? '' : ` · grade held back by ${by}`
   }
 
   private static renderHeadline(view: OverviewViewData, ctx: PageContext, flow: WorkFlowData): HTMLElement {
@@ -97,8 +106,8 @@ export class OverviewPage {
     const textWrap = Dom.el('div', { class: 'tm-ov-hero-text' },
       Dom.el('p', { class: 'tm-ofs-question' }, V1.question),
       ...(scoreBlock ? [scoreBlock] : []),
-      Dom.el('h2', { class: scoreBlock ? 'tm-page-h tm-ov-h' : 'tm-page-h tm-ov-h plain' }, OverviewPage.headlineText(view, ctx, flow)),
-      Dom.el('p', { class: 'tm-page-sub', style: 'margin: 0;' }, view.meta))
+      Dom.el('h2', { class: scoreBlock ? 'tm-page-h tm-ov-h' : 'tm-page-h tm-ov-h plain' }, ...OverviewPage.headlineText(view, ctx, flow)),
+      OverviewPage.meta(ctx))
 
     const copyBtn = Dom.el('button', { type: 'button', class: 'tm-btn-primary' }, OverviewWords.COPY_LLM)
     copyBtn.addEventListener('click', () => {
@@ -131,7 +140,14 @@ export class OverviewPage {
       class: 'tm-ov-hero',
       'data-block-id': 'overview.headline',
       'data-evidence-meaning': OverviewWords.BLOCK_MEANING['overview.headline'],
-    }, textWrap, OverviewTopProblems.render(view.needsAttention, view.totalFindings, Boolean(ctx.data.health?.dbUnreadable)))
+    }, textWrap, OverviewTopProblems.render(view.needsAttention, FactsView.of(ctx), Boolean(ctx.data.health?.dbUnreadable), flow.loopBand !== null))
+  }
+
+  /** "demo-shop · last 30 days · 26 tasks in 6 sessions · …", every figure from the report facts */
+  private static meta(ctx: PageContext): HTMLElement {
+    const facts = FactsView.of(ctx)
+    const prefix = [ctx.data.caseName, ctx.data.periodLabel].filter(Boolean).map((x) => `${x} · `).join('')
+    return Dom.el('p', { class: 'tm-page-sub', style: 'margin: 0;' }, prefix, ...FactText.nodes(FactWords.overviewMeta(facts), facts))
   }
 
   private static buildMarkdown(view: OverviewViewData, ctx: PageContext): string {

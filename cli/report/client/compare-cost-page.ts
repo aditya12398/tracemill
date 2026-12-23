@@ -1,3 +1,9 @@
+import type { Fact, FactId } from '../facts/fact'
+import { ActivityLabel } from './activity-label'
+import { CostWindow } from './cost-window'
+import { FactText } from './fact-text'
+import { FactsView } from './facts-view'
+import { FactWords } from './words/fact-words'
 import type { ProcessEvent } from '../../../hooks/process/event'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
@@ -14,12 +20,15 @@ type By = 'activity' | 'stage' | 'agent' | 'model'
 
 interface Totals { thinking: number; waiting: number; other: number; total: number }
 
-const MAX_DAYS = 60
 /** the strip is drawn on a fixed 1000-unit width, so it fills the page at a steady height whatever the day count */
 const STRIP_W = 1000
 const MAX_BAR = 28
 const PLOT_H = 110
 const AXIS_H = 18
+/** room on the left for the y axis labels */
+const GUTTER = 64
+/** a column at least this wide fits a date such as "14 Dec" under its bar */
+const LABEL_ROOM = 56
 const TOP_STEPS = 3
 const COSTLY_MODE = 'cost'
 const SHOWN_FROM = 5
@@ -39,10 +48,9 @@ export class CompareCostPage {
 
     const measure = CompareCostPage.measures.get(ctx.state) ?? 'time'
     const by = CompareCostPage.bys.get(ctx.state) ?? 'activity'
-    const to = ctx.events.reduce((max, e) => Math.max(max, e.ts), -Infinity)
-    const first = ctx.events.reduce((min, e) => Math.min(min, e.ts), Infinity)
-    const from = Math.max(first, CompareCostPage.startBack(to, MAX_DAYS - 1))
-    const events = ctx.events.filter((e) => e.ts >= from && e.ts <= to)
+    // the same window the cost facts use
+    const { from, to, events } = CostWindow.of(ctx.events)
+    const facts = FactsView.of(ctx)
     const prevEvents = CompareCostPage.previous(ctx, from, to - from)
 
     const config = ctx.data.config
@@ -56,8 +64,8 @@ export class CompareCostPage {
     host.appendChild(root)
     root.appendChild(AnswerHeader.render({
       question: W.question,
-      headline: CompareCostPage.headline(totals, perTask, prevTask),
-      sub: W.sub(Format.duration(totals.total), bars.length),
+      headline: CompareCostPage.headline(facts, perTask, prevTask),
+      sub: W.sub(Format.duration(totals.total), bars.length, CompareCostPage.pauses(events)),
     }))
     root.appendChild(CompareCostPage.switches(host, ctx, measure, by))
 
@@ -68,7 +76,7 @@ export class CompareCostPage {
       CompareCostPage.listSection(shares, measure, by, omittedCalls, noNamedModel),
       Dom.el('div', {},
         CompareCostPage.perTaskBlock(perTask, prevTask),
-        CompareCostPage.waitingBlock(totals),
+        CompareCostPage.waitingBlock(totals, facts),
         ...CompareCostPage.costlyBlock(ctx))))
 
     root.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('compare', 'runs'))))
@@ -102,7 +110,10 @@ export class CompareCostPage {
     const emptyDays = bars.filter((b) => CompareCostPage.dayTotal(b) === 0).length
     const table = Dom.el('table', { class: 'tm-table' },
       Dom.el('thead', {}, Dom.el('tr', {}, ...W.dayHeaders.map((h) => Dom.el('th', {}, h)))),
-      Dom.el('tbody', {}, ...bars.map((b) => Dom.el('tr', {},
+      // a day with no sessions says so in one cell, not four zeros
+      Dom.el('tbody', {}, ...bars.map((b) => CompareCostPage.dayTotal(b) === 0
+        ? Dom.el('tr', {}, Dom.el('td', { class: 'tm-mono' }, W.dayLabel(b.day, W.months)), Dom.el('td', { class: 'tm-muted', colspan: '4' }, W.noSessions))
+        : Dom.el('tr', {},
         Dom.el('td', { class: 'tm-mono' }, W.dayLabel(b.day, W.months)),
         Dom.el('td', { class: 'tm-mono' }, Format.duration(b.thinkingMs)),
         Dom.el('td', { class: 'tm-mono' }, Format.duration(b.waitingMs)),
@@ -121,33 +132,46 @@ export class CompareCostPage {
   }
 
   private static strip(bars: DayBar[]): SVGElement {
-    const max = Math.max(1, ...bars.map((b) => CompareCostPage.dayTotal(b)))
+    const totals = bars.map((b) => CompareCostPage.dayTotal(b))
+    const max = Math.max(1, ...totals)
     const height = PLOT_H + AXIS_H
-    const col = STRIP_W / Math.max(1, bars.length)
+    const col = (STRIP_W - GUTTER) / Math.max(1, bars.length)
     const bar = Math.min(MAX_BAR, col * 0.7)
     const groups = bars.map((b, i) => CompareCostPage.dayGroup(b, i, max, col, bar))
     const last = bars.length - 1
+    const busiest = totals.indexOf(Math.max(...totals))
+    // every day when each column has room for its date; otherwise the first and last day,
+    // the busiest day, and every 7th day that does not crowd the busiest
+    const roomy = col >= LABEL_ROOM
+    const near = (i: number): boolean => i !== busiest && Math.abs(i - busiest) * col < 60
     const labels = bars
       .map((b, i) => ({ b, i }))
-      .filter(({ i }) => i === 0 || i === last || i % 7 === 0)
+      .filter(({ i }) => roomy || i === busiest || ((i === 0 || i === last || i % 7 === 0) && !near(i)))
       .map(({ b, i }) => Dom.svg('text', {
         class: 'tm-cost-axis',
-        x: String(i === 0 ? i * col + (col - bar) / 2 : i === last ? i * col + (col + bar) / 2 : i * col + col / 2),
+        x: String(GUTTER + (i === 0 ? i * col + (col - bar) / 2 : i === last ? i * col + (col + bar) / 2 : i * col + col / 2)),
         y: String(height - 4),
         'text-anchor': i === 0 ? 'start' : i === last ? 'end' : 'middle',
       }, document.createTextNode(W.dayLabel(b.day, W.months))))
+    // y axis: 0 at the base and the tallest day's time at the top
+    const yAxis = [
+      Dom.svg('line', { class: 'tm-cost-yline', x1: String(GUTTER - 6), x2: String(GUTTER - 6), y1: '0', y2: String(PLOT_H) }),
+      Dom.svg('text', { class: 'tm-cost-axis tm-cost-yaxis', x: String(GUTTER - 10), y: '10', 'text-anchor': 'end' }, document.createTextNode(Format.duration(max))),
+      Dom.svg('text', { class: 'tm-cost-axis tm-cost-yaxis', x: String(GUTTER - 10), y: String(PLOT_H), 'text-anchor': 'end' }, document.createTextNode('0')),
+    ]
     return Dom.svg('svg', {
       class: 'tm-cost-strip',
       viewBox: `0 0 ${STRIP_W} ${height}`,
       role: 'img',
       'aria-label': W.dayTitle,
-    }, ...groups, ...labels)
+    }, ...yAxis, ...groups, ...labels)
   }
 
   private static dayGroup(b: DayBar, i: number, max: number, col: number, bar: number): SVGElement {
-    const x = String(i * col + (col - bar) / 2)
-    const tip = W.dayTip(W.dayLabel(b.day, W.months),
-      Format.duration(b.thinkingMs), Format.duration(b.waitingMs), Format.duration(b.otherMs))
+    const x = String(GUTTER + i * col + (col - bar) / 2)
+    const tip = CompareCostPage.dayTotal(b) === 0
+      ? W.emptyDayTip(W.dayLabel(b.day, W.months))
+      : W.dayTip(W.dayLabel(b.day, W.months), Format.duration(b.thinkingMs), Format.duration(b.waitingMs), Format.duration(b.otherMs))
     const nodes: SVGElement[] = [Dom.svg('title', {}, document.createTextNode(tip))]
     if (CompareCostPage.dayTotal(b) === 0) {
       nodes.push(Dom.svg('rect', { class: 'tm-cost-stub', x, y: String(PLOT_H - 1), width: String(bar), height: '1' }))
@@ -184,6 +208,7 @@ export class CompareCostPage {
         Dom.el('td', { class: 'tm-mono' }, `${Math.round(s.share * 100)}%`)))))
     return Dom.el('section', {},
       Dom.el('h3', { class: 'tm-cost-h' }, W.listHeading(W.measureNoun[measure], W.byNoun[by])),
+      ...(measure === 'time' ? [Dom.el('p', { class: 'tm-cost-note' }, W.timeSharesNote)] : []),
       ...rows,
       ...CompareCostPage.modelNote(omittedCalls, noNamedModel),
       Dom.el('details', { class: 'tm-cost-details' }, Dom.el('summary', {}, W.tableToggle), table))
@@ -198,7 +223,7 @@ export class CompareCostPage {
     }
     const k = Math.round(perTask.perTask)
     if (perTask.finished < SHOWN_FROM) {
-      children.push(Dom.el('p', { class: 'tm-cost-note' }, W.fewTasks(Format.count(Math.round(perTask.perAnyTask)))))
+      children.push(Dom.el('p', { class: 'tm-cost-note' }, W.fewTasks(Format.count(Math.round(perTask.perAnyTask)), perTask.tasks)))
       return Dom.el('section', {}, ...children)
     }
     children.push(Dom.el('p', { class: 'tm-cost-big' }, W.perTaskBig(Format.count(k))))
@@ -218,10 +243,10 @@ export class CompareCostPage {
     return Dom.el('p', { class: 'tm-cost-anchor' }, W.lastPeriodSame(prev))
   }
 
-  private static waitingBlock(totals: Totals): HTMLElement {
+  private static waitingBlock(totals: Totals, facts: ReadonlyMap<FactId, Fact>): HTMLElement {
     return Dom.el('section', {},
       Dom.el('h3', { class: 'tm-cost-h' }, W.waitingTitle),
-      Dom.el('p', { class: 'tm-cost-note' }, W.waitingBody(Format.duration(totals.waiting), CompareCostPage.pct(totals.waiting, totals.total))))
+      FactText.el('p', { class: 'tm-cost-note' }, FactWords.waitingBody(Format.duration(totals.waiting)), facts))
   }
 
   private static costlyBlock(ctx: PageContext): HTMLElement[] {
@@ -246,6 +271,12 @@ export class CompareCostPage {
     return other.events.filter((e) => e.ts >= from - span && e.ts < from)
   }
 
+  /** pauses with nothing logged, said apart from the total; null when there are none */
+  private static pauses(events: ProcessEvent[]): string | null {
+    const ms = CostModel.pausesMs(events)
+    return ms > 0 ? Format.duration(ms) : null
+  }
+
   private static totals(bars: DayBar[]): Totals {
     const t: Totals = { thinking: 0, waiting: 0, other: 0, total: 0 }
     for (const b of bars) {
@@ -257,8 +288,8 @@ export class CompareCostPage {
     return t
   }
 
-  private static headline(totals: Totals, perTask: PerFinishedTask | null, prevTask: PerFinishedTask | null): string {
-    let text = W.headline(CompareCostPage.pct(totals.thinking, totals.total), CompareCostPage.pct(totals.waiting, totals.total))
+  private static headline(facts: ReadonlyMap<FactId, Fact>, perTask: PerFinishedTask | null, prevTask: PerFinishedTask | null): Node[] {
+    let text = FactWords.costHeadline(facts.get('time.thinkingShare')?.value ?? null, facts.get('time.waitingShare')?.value ?? null)
     if (perTask && perTask.output > 0 && perTask.finished >= SHOWN_FROM) {
       const k = Math.round(perTask.perTask)
       let change = ''
@@ -267,7 +298,7 @@ export class CompareCostPage {
       }
       text += W.perTaskClause(Format.count(k), change)
     }
-    return text
+    return FactText.nodes(text, facts)
   }
 
   /** hides zero-usage unknown and synthetic model rows when a named model exists (old cleanRows behaviour) */
@@ -301,23 +332,11 @@ export class CompareCostPage {
     return b.thinkingMs + b.waitingMs + b.otherMs
   }
 
-  private static pct(part: number, total: number): number {
-    return total === 0 ? 0 : Math.round((part / total) * 100)
-  }
-
-  private static startBack(to: number, days: number): number {
-    const d = new Date(to)
-    d.setUTCHours(0, 0, 0, 0)
-    d.setUTCDate(d.getUTCDate() - days)
-    return d.getTime()
-  }
-
   private static label(name: string, by: By): string {
     if (by === 'model' && name === 'unknown') return W.unrecordedModel
     if (by !== 'activity') return name
     const waiting = W.waitingLabels[name]
     if (waiting) return waiting
-    const [group, step] = name.split('/')
-    return step === undefined || step.toLowerCase() === group.toLowerCase() ? group : `${group}: ${step}`
+    return ActivityLabel.plain(name)
   }
 }

@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test'
+import { DemoData } from '../../demo/demo-data'
+import { RankedFixCatalogue } from '../../fixes/ranked-fix-catalogue'
 
 import { makeReportFixture } from '../fixtures/report-fixture'
 import { OverviewModel } from './overview-model'
@@ -100,11 +102,12 @@ describe('OverviewModel', () => {
 
     const expectedSessions = new Set(base.events.map((e) => e.session_id)).size
     const expectedTasks = new Set(base.events.map((e) => `${e.session_id}/${e.task_id}`)).size
-    expect(view.headline).toBe('Your harness scores 72 out of 100, up 6. Going in circles is what holds it back most.')
+    expect(view.headline).toBe('Your harness scores 72 out of 100, up 6. Repeated failing step is what holds it back most.')
     // the meta line also carries the failed share of tool calls and the token count (each left out when not recorded)
     expect(view.meta.startsWith(`demo-shop · last 30 days · ${expectedTasks} tasks in ${expectedSessions} sessions · `)).toBe(true)
     expect(view.meta).toMatch(/ · \d+% of tool calls failed/)
-    expect(view.meta).toMatch(/ · [\d.]+k? tokens$/)
+    // requirement change (report facts): the token figure names what it counts
+    expect(view.meta).toMatch(/ · [\d.]+k? output tokens$/)
 
     expect(view.kpis.map((k) => k.id)).toEqual(['score', 'tasks', 'corrections', 'failed', 'tokens'])
     expect(view.kpis.map((k) => k.href)).toEqual([
@@ -123,18 +126,20 @@ describe('OverviewModel', () => {
     expect(view.kpis[3].tone).toBe('bad')
     expect(view.kpis[4].label).toBe('tokens used')
 
-    expect(view.needsAttention).toHaveLength(3)
-    expect(view.needsAttention[0]).toMatchObject({
+    // the three patterns in cost order; a broken built-in rule takes the third shown row (see the rule-break test)
+    const modes = view.needsAttention.filter((r) => !r.id.startsWith('rule:'))
+    expect(modes).toHaveLength(3)
+    expect(modes[0]).toMatchObject({
       id: 'loop',
-      title: 'Going in circles',
-      stat: '6 times · 4m 10s lost',
+      title: 'Repeated failing step',
+      stat: '6 steps · 4m 10s lost',
       href: '#problems/causes/loop',
     })
-    expect(view.needsAttention[1].stat).toBe('9 times · 3m 12s lost')
-    expect(view.needsAttention[2].title).toBe('Spent a lot for little')
-    expect(view.needsAttention[2].stat).toContain('64k tokens')
-    expect(view.needsAttention[2].stat).toContain('4 steps')
-    expect(view.needsAttention[2].stat).toContain('% of tokens')
+    expect(modes[1].stat).toBe('9 steps · 3m 12s lost')
+    expect(modes[2].title).toBe('Spent a lot for little')
+    expect(modes[2].stat).toContain('64k tokens')
+    expect(modes[2].stat).toContain('4 steps')
+    expect(modes[2].stat).toContain('% of tokens')
     expect(view.totalFindings).toBe(19)
 
     const shareSum = view.timeByStage.reduce((acc, s) => acc + s.share, 0)
@@ -205,5 +210,91 @@ describe('OverviewModel', () => {
     const testStage = view.timeByStage.find((s) => s.stage === 'Test')
     expect(build?.ms).toBe(30_000)
     expect(testStage?.ms ?? 0).toBe(0)
+  })
+})
+
+describe('OverviewModel.example: the step shows what went wrong, with its date', () => {
+  const mode = (id: string, sample: { time: string; tool: string; target: string; outcome: string }) =>
+    ({ ...makeReportFixture().failureModes[0]!, id, sampleEvents: [{ id: 'e1', ...sample }] })
+
+  test('a redone-work example names the stage it went back to', () => {
+    expect(OverviewModel.example(mode('rework', { time: '11 Dec 09:28', tool: 'stage_move', target: 'Test', outcome: 'unknown' })))
+      .toBe('11 Dec 09:28 went back to Test and did that stage again')
+  })
+
+  test('a wrong-file example that passed says it was read again after a reset, not "passed"', () => {
+    const text = OverviewModel.example(mode('wrong_file', { time: '11 Dec 09:32', tool: 'Read', target: 'src/server/api.ts', outcome: 'ok' }))!
+    expect(text).toBe('11 Dec 09:32 Read src/server/api.ts again, soon after the conversation was reset')
+  })
+
+  test('a failed step says failed', () => {
+    expect(OverviewModel.example(mode('loop', { time: '8 Dec 09:01', tool: 'Bash', target: 'pytest', outcome: 'fail' }))).toBe('8 Dec 09:01 Bash pytest · failed')
+  })
+
+  test('a failed step under wrong file or lost context says it came right after a reset', () => {
+    expect(OverviewModel.example(mode('wrong_file', { time: '6 Dec 09:04', tool: 'Bash', target: 'pytest', outcome: 'fail' })))
+      .toBe('6 Dec 09:04 Bash pytest failed, soon after the conversation was reset')
+  })
+
+  test('a row prefers a step no earlier row used as its example', () => {
+    const m = { ...makeReportFixture().failureModes[0]!, id: 'wrong_file', sampleEvents: [
+      { id: 'e1', time: '6 Dec 09:04', tool: 'Bash', target: 'pytest', outcome: 'fail' },
+      { id: 'e2', time: '6 Dec 09:10', tool: 'Read', target: 'src/a.ts', outcome: 'fail' },
+    ] }
+    expect(OverviewModel.example(m, new Set(['e1']))).toBe('6 Dec 09:10 Read src/a.ts failed, soon after the conversation was reset')
+  })
+
+  test('when every sample is already used, the example says the step also counts under another pattern', () => {
+    const m = { ...makeReportFixture().failureModes[0]!, id: 'loop', sampleEvents: [{ id: 'e1', time: '8 Dec 09:01', tool: 'Bash', target: 'pytest', outcome: 'fail' }] }
+    expect(OverviewModel.example(m, new Set(['e1']))).toBe('8 Dec 09:01 Bash pytest · failed · also counted under another pattern above')
+  })
+})
+
+describe('OverviewModel: "Fix these first" includes the clearest rule break', () => {
+  test('a built-in rule broken in 3 or more tasks takes a row, with how often and a fix to copy', () => {
+    const demoData = DemoData.build()
+    const data = { ...makeReportFixture(), events: demoData.events, config: demoData.config }
+    const view = OverviewModel.build(data, demoData.events)
+    const rule = view.needsAttention.slice(0, 3).find((r) => r.id.startsWith('rule:'))
+    expect(rule).toBeDefined()
+    expect(rule!.stat).toMatch(/^broken in \d+ of \d+ tasks$/)
+    expect(rule!.fix).toMatch(/CLAUDE\.md/)
+  })
+})
+
+describe('OverviewModel: each "Fix these first" row says what it would save', () => {
+  test('time lost and tokens when measured; not measured otherwise', () => {
+    const demoData = DemoData.build()
+    const data = { ...makeReportFixture(), events: demoData.events, config: demoData.config }
+    const view = OverviewModel.build(data, demoData.events)
+    for (const r of view.needsAttention) expect(r.saves).toMatch(/^(Savings not measured|Could save up to .+ and \S+ tokens|Could save up to .+; tokens are logged per reply, not per step|Could save .+: the failed runs after the second in each task|No task failed more than twice .+|Could save \S+ tokens; time not measured)$/)
+  })
+})
+
+describe('OverviewModel: a lost-context example shows the evidence the rule used', () => {
+  test('with the events on hand it names the reset, when it happened and how many calls before the trouble', () => {
+    const m = { ...makeReportFixture().failureModes[0]!, id: 'wrong_file', sampleEvents: [{ id: 'x3', time: '6 Dec 09:04', tool: 'Bash', target: 'pytest', outcome: 'fail' }] }
+    const base = { session_id: 's1', task_id: 't1', raw_tool: '', file_paths: [], outcome: { status: 'ok' } }
+    const events = [
+      { ...base, id: 'x0', ts: Date.UTC(2026, 11, 6, 9, 2), event_type: 'context_loss', context_loss_kind: 'compaction' },
+      { ...base, id: 'x1', ts: Date.UTC(2026, 11, 6, 9, 3), event_type: 'tool_call', raw_tool: 'Read' },
+      { ...base, id: 'x2', ts: Date.UTC(2026, 11, 6, 9, 3, 30), event_type: 'tool_call', raw_tool: 'Edit' },
+      { ...base, id: 'x3', ts: Date.UTC(2026, 11, 6, 9, 4), event_type: 'tool_call', raw_tool: 'Bash', outcome: { status: 'fail' } },
+    ] as unknown as Parameters<typeof OverviewModel.example>[2]
+    expect(OverviewModel.example(m, new Set(), events)).toBe('6 Dec 09:04 Bash pytest failed, 3 calls after the conversation was compacted at 09:02')
+  })
+})
+
+describe('OverviewModel: a guard that only warns is never the first fix offered', () => {
+  test('for the loop, the first fix and the next steps lead with the CLAUDE.md line, as Causes does', () => {
+    const options = new RankedFixCatalogue().options('loop', { evidence_step_ids: ['s1'], sessions: 1, proposals: [] })
+    expect(options.find((o) => o.kind === 'guard')?.planned).toBe(false) // the warning guard ships
+    const base = makeReportFixture()
+    const mode = { ...base.failureModes[0]!, id: 'loop', fixOptions: options }
+    expect(OverviewModel.firstFix(mode)).toBe('add a line to CLAUDE.md')
+    const data = makeReportFixture({ failureModes: [mode] })
+    const next = OverviewModel.build(data, data.events).whatToDoNext
+    expect(next.length).toBeGreaterThan(0)
+    expect(next[0]!.id).toBe('loop:claude_md:1')
   })
 })

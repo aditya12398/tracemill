@@ -1,6 +1,7 @@
 import { DEFAULT_CONFIG } from '../../../hooks/process/config'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
+import { CliCommand } from './cli-command'
 import { CopyCommandBox } from './copy-command-box'
 import type { PageContext } from './page-registry'
 import { SETTINGS_WORDS, type ThresholdRowMeta } from './words/settings-words'
@@ -18,7 +19,7 @@ export class SettingsThresholdsPage {
     })
 
     const commandSlot = Dom.el('div', { 'data-command-slot': 'thresholds' },
-      CopyCommandBox.render(`bun ${ctx.data.cliPath} config thresholds.loopCount 4`))
+      CopyCommandBox.render(CliCommand.of('config thresholds.loopCount 4')))
 
     const showCommand = (cmd: string): void => {
       Dom.clear(commandSlot)
@@ -37,7 +38,7 @@ export class SettingsThresholdsPage {
         'data-reset': meta.key,
       }, W.resetLabel)
       resetBtn.addEventListener('click', () => {
-        showCommand(`bun ${ctx.data.cliPath} config thresholds.${meta.key} ${fallback}`)
+        showCommand(CliCommand.of(`config thresholds.${meta.key} ${fallback}`))
       })
 
       return Dom.el('tr', { 'data-threshold-key': meta.key },

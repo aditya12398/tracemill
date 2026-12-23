@@ -30,7 +30,7 @@ function app(hash: string): FakeNode {
   return root
 }
 
-const sum = (text: string): number => [...text.matchAll(/(\d+) (?:committed|corrected|left failing|no signal)/gi)].reduce((n, m) => n + Number(m[1]), 0)
+const sum = (text: string): number => [...text.matchAll(/(\d+) (?:committed|corrected|left failing|tests passed with no commit|no commit or test)/gi)].reduce((n, m) => n + Number(m[1]), 0)
 
 describe('how tasks ended, on screen', () => {
   test('the overview says it in one line that leads to Variants', () => {
@@ -42,7 +42,7 @@ describe('how tasks ended, on screen', () => {
   test('Variants counts every task once, and labels each colour', () => {
     const root = app('#variants')
     const keys = cls(root, 'ending-key')
-    expect(keys.map((k) => k.textContent.replace(/ \d+$/, ''))).toEqual(['Corrected', 'Left failing', 'Committed', 'No signal'])
+    expect(keys.map((k) => k.textContent.replace(/ \d+$/, ''))).toEqual(['Corrected', 'Left failing', 'Committed', 'Tests passed, no commit', 'No commit or test'])
     expect(keys.reduce((n, k) => n + Number(k.textContent.match(/\d+$/)![0]), 0)).toBe(26)
     expect(cls(root, 'headline')[0].textContent).toContain('of 26 tasks ended in a commit')
   })
@@ -95,7 +95,7 @@ describe('applied rules on Proposals', () => {
 describe('the Checks tab', () => {
   test('shows each rule with how often it held, and a sentence for the whole', () => {
     const root = app('#checks')
-    expect(cls(root, 'headline')[0].textContent).toMatch(/Your rules held in \d+% of the tasks they applied to\./)
+    expect(cls(root, 'headline')[0].textContent).toMatch(/The rules held in \d+% of their checks\. A check is one rule on one task\./)
     expect(cls(root, 'rule-name').map((n) => n.textContent)).toEqual(['Test before commit', 'Read a file before editing it', 'Stop after two failures'])
     for (const row of cls(root, 'rule-row')) expect(cls(row, 'rule-count')[0].textContent).toMatch(/^\d+ of \d+ tasks$|^Nothing to check yet$/)
   })

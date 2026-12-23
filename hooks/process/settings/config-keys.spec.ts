@@ -7,9 +7,9 @@ import { LocalModelAllowlist } from './local-model-allowlist'
 const URL1 = 'https://x.example/v1'
 const plan = (name: string, args: string[], options = {}) => ConfigKeys.plan(name, args, options)
 
-test('names are the 15 table keys, sorted; unknown keys are refused', () => {
+test('names are the 16 table keys, sorted; unknown keys are refused', () => {
   expect(ConfigKeys.names()).toEqual([
-    'judge', 'judge.budgetTokens', 'judge.keyEnv', 'judge.model', 'judge.url',
+    'judge', 'judge.allow', 'judge.budgetTokens', 'judge.keyEnv', 'judge.model', 'judge.url',
     'thresholds.awayMs', 'thresholds.costMs', 'thresholds.costTokens', 'thresholds.idleMs', 'thresholds.loopCount',
     'thresholds.loopFailures', 'thresholds.stallCalls', 'thresholds.too_few', 'viewer.autoBuild', 'viewer.openOnStart',
   ])
@@ -44,6 +44,9 @@ test('judge plans and what leaves the machine', () => {
   expect(gemini.sets).toEqual([
     { path: ['judge', 'kind'], value: 'hosted' },
     { path: ['judge', 'url'], value: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+    // the yes is saved with the address it was given for (privacy gate)
+    { path: ['judge', 'sendConsent'], value: 'hosted' },
+    { path: ['judge', 'sendConsentUrl'], value: 'https://generativelanguage.googleapis.com/v1beta/openai' },
     { path: ['judge', 'keyEnv'], value: 'GEMINI_API_KEY' },
     { path: ['judge', 'model'], value: 'gemini-2.5-flash' },
   ])
@@ -52,6 +55,8 @@ test('judge plans and what leaves the machine', () => {
   expect(deepseek.sets).toEqual([
     { path: ['judge', 'kind'], value: 'hosted' },
     { path: ['judge', 'url'], value: 'https://api.deepseek.com/v1' },
+    { path: ['judge', 'sendConsent'], value: 'hosted' },
+    { path: ['judge', 'sendConsentUrl'], value: 'https://api.deepseek.com/v1' },
     { path: ['judge', 'keyEnv'], value: 'DEEPSEEK_API_KEY' },
     { path: ['judge', 'model'], value: 'deepseek-flash' },
   ])
@@ -61,7 +66,7 @@ test('judge plans and what leaves the machine', () => {
   expect(hosted.send!.where).toContain('https://x.example/v1')
   expect(hosted.send!.where).toContain('X_KEY')
   expect(hosted.send!.what).toContain('200 characters')
-  expect(hosted.sets.map((s) => s.path.join('.'))).toEqual(['judge.kind', 'judge.url', 'judge.keyEnv'])
+  expect(hosted.sets.map((s) => s.path.join('.'))).toEqual(['judge.kind', 'judge.url', 'judge.sendConsent', 'judge.sendConsentUrl', 'judge.keyEnv'])
   expect(plan('judge', ['endpoint', URL1]).send).not.toBeNull()
   expect(plan('judge', ['endpoint', 'http://localhost:1/v1']).send).not.toBeNull()
   expect(() => plan('judge', ['hosted', 'http://x.example'], { keyEnv: 'K' })).toThrow()
@@ -88,12 +93,14 @@ test('key variable names: a name only, never a key', () => {
 })
 
 test('JudgeSettingsReader falls back on garbage and round-trips a valid block', () => {
-  const dflt = { kind: null, url: null, keyEnv: null, model: null, agyConsent: false, budgetTokens: 100000 }
+  const dflt = { kind: null, url: null, keyEnv: null, model: null, agyConsent: false, sendConsent: null, sendConsentUrl: null, budgetTokens: 100000 }
   for (const g of [null, [], { kind: 7 }, { url: 'file:///x' }, { keyEnv: 'sk-ant-1234567890123456' }, { budgetTokens: -5 }, 'x', { budgetTokens: 1.5 }]) {
     expect(JudgeSettingsReader.from(g)).toEqual(dflt)
   }
   const ok = { kind: 'hosted', url: 'https://x.example/v1', keyEnv: 'X_KEY', model: 'm', budgetTokens: 5000 }
-  expect(JudgeSettingsReader.from(ok)).toEqual({ ...ok, agyConsent: false })
+  expect(JudgeSettingsReader.from(ok)).toEqual({ ...ok, agyConsent: false, sendConsent: null, sendConsentUrl: null })
+  const yes = { ...ok, sendConsent: 'hosted', sendConsentUrl: 'https://x.example/v1' }
+  expect(JudgeSettingsReader.from(yes)).toEqual({ ...yes, agyConsent: false })
   expect(JudgeSettingsReader.DEFAULT_LOCAL_URL).toBe('http://127.0.0.1:11434/v1')
 })
 

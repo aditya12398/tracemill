@@ -5,6 +5,7 @@ import { TerminalPanel } from '../ui/terminal-panel'
 import { Motion } from '../ui/motion'
 import { HARNESS_GROWTH_WORDS as W } from '../words/harness-growth-words'
 import { HARNESS_WORDS } from '../words/harness-words'
+import { HARNESS_GAPS_WORDS } from '../words/harness-gaps-words'
 import { GrowthChart } from './growth-chart'
 import type { HarnessData, HarnessFix, HarnessGap } from './harness-data'
 import { HarnessFrame } from './harness-frame'
@@ -94,7 +95,7 @@ export class HarnessStagePage {
         Dom.el('span', { class: 'tm-stage-gap-track' },
           Dom.el('span', { class: 'tm-stage-gap-bar', style: `width:${Math.max(2, (g.tasksHit / most) * 100)}%` })),
         Dom.el('span', { class: 'tm-stage-gap-count mono' }, HarnessStagePage.gapCount(g)),
-        Dom.el('span', { class: 'tm-stage-gap-basis' }, Dom.el('span', { class: 'tm-stage-dot', 'aria-hidden': 'true' }), g.basis)))
+        Dom.el('span', { class: 'tm-stage-gap-basis' }, Dom.el('span', { class: 'tm-stage-dot', 'aria-hidden': 'true' }), HARNESS_GAPS_WORDS.basis[g.basis] ?? g.basis)))
     }
     if (top.length === 0) list.appendChild(Dom.el('li', { class: 'tm-stage-gap' }, W.stage.noGaps))
     return { headline: W.stage.gapsHeadline, sub: W.stage.gapsSub, body: list }

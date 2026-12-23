@@ -1,3 +1,7 @@
+import type { Fact, FactId } from '../facts/fact'
+import { FactText } from './fact-text'
+import { FactsView } from './facts-view'
+import { FactWords } from './words/fact-words'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
 import type { PageContext } from './page-registry'
@@ -28,6 +32,8 @@ interface PlacedArc {
   label: string
   width: number
   length: number
+  /** a forward step that skips over a neighbour, drawn above in the forward colour, never a go-back */
+  forward?: boolean
 }
 
 interface Reveal {
@@ -38,7 +44,7 @@ interface Reveal {
 }
 
 const VIEW_W = 1376
-const VIEW_H = 300
+const VIEW_H = 344 // room for the loop bracket and its label under the lowest text line of a loop step
 const BOX_W = 150
 const BOX_H = 58
 const BOX_Y = 170
@@ -57,10 +63,10 @@ const NODE_MIN_R = 10
 const MARKER_DELAY_MS = 300
 const ARROW_FWD = 'tm-ofs-arrow-fwd'
 const ARROW_BACK = 'tm-ofs-arrow-back'
+const ARROW_SKIP = 'tm-ofs-arrow-skip'
 const CY = BOX_Y + BOX_H / 2
-const BRACKET_Y = CY + 82
-/** used when a loop step has a "usually after" line, which would else be crossed */
-const BRACKET_LOW_Y = CY + 96
+/** the bracket sits this far under the lowest text line of the loop's steps */
+const BRACKET_GAP = 12
 const CHAR_W = 7.3
 /** where along an arc its label may sit, the top first */
 const LABEL_SPOTS = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]
@@ -80,14 +86,14 @@ export class OverviewFlowStrip {
     const forward = data.edges.filter((e) => !e.back && (index.get(e.to) ?? -9) - (index.get(e.from) ?? 0) === 1)
     const backs = OverviewFlowStrip.keptBacks(data, index)
     // a step no drawn line reaches says what it usually follows, so it never looks cut off
-    const after = new Map<string, string>()
-    data.steps.forEach((st, i) => {
-      if (i === 0 || forward.some((e) => e.to === st.id)) return
-      const best = data.edges.filter((e) => !e.back && e.to === st.id).sort((a, b) => b.count - a.count)[0]
-      if (best) after.set(st.id, best.from)
-    })
+    // one source with Work (WorkFlowModel.usuallyAfter), so both pages name the same step
+    const after = WorkFlowModel.usuallyAfter(data)
     const maxCount = Math.max(1, ...data.edges.map((e) => e.count))
-    const arcs = OverviewFlowStrip.arcs(backs, placed, index, maxCount)
+    // a step fed only from further back gets its own forward curve from that step, laid out with the go-backs so none cross
+    const skips: FlowEdge[] = [...after].filter(([to, from]) => index.has(to) && index.has(from) && (index.get(from) as number) < (index.get(to) as number))
+      .map(([to, from]) => data.edges.find((e) => !e.back && e.from === from && e.to === to)!)
+      .filter((e) => e !== undefined)
+    const arcs = OverviewFlowStrip.arcs([...backs, ...skips], placed, index, maxCount, new Set(skips))
 
     // crop the empty sky: start the view just above the highest arc label (or the loop band when there are no arcs)
     const top = Math.max(0, Math.min(BOX_Y - 40, ...arcs.map((a) => a.apexY - LABEL_H - 4)))
@@ -108,16 +114,23 @@ export class OverviewFlowStrip {
     const defs = Dom.svg('defs', {})
     defs.appendChild(marker(ARROW_FWD, 'tm-ofs-arrow fwd'))
     defs.appendChild(marker(ARROW_BACK, 'tm-ofs-arrow back'))
+    defs.appendChild(marker(ARROW_SKIP, 'tm-ofs-arrow skip'))
     svg.appendChild(defs)
 
-    OverviewFlowStrip.drawBand(svg, data, placed, placed.some((p) => p.inLoop && after.has(p.step.id)))
+    // the lowest text under a loop step: its meta line, then "usually after", then why it is red
+    const lowest = Math.max(...placed.filter((p) => p.inLoop).map((p) => {
+      let y = CY + 64
+      if (after.has(p.step.id)) y = CY + 80
+      if (WorkFlowModel.isProblem(p.step)) y = after.has(p.step.id) ? CY + 96 : CY + 80
+      return y
+    }), CY + 64)
+    OverviewFlowStrip.drawBand(svg, data, placed, lowest + BRACKET_GAP)
     for (const e of forward) reveals.push(OverviewFlowStrip.drawForward(svg, e, placed, index, maxCount))
     for (const arc of arcs) reveals.push(OverviewFlowStrip.drawArc(svg, arc))
 
     const tip = Dom.el('span', { class: 'tm-hover-tip tm-ofs-tip', role: 'tooltip', hidden: '' })
-    const totalMs = data.steps.reduce((s, st) => s + st.totalMs, 0)
     placed.forEach((p, i) => {
-      const node = OverviewFlowStrip.drawBox(p, tip, totalMs, ctx, top, after.get(p.step.id) ?? null)
+      const node = OverviewFlowStrip.drawBox(p, tip, ctx, top, after.get(p.step.id) ?? null)
       // nodes pop in left to right (CSS, off under reduced motion)
       node.setAttribute('style', `--i: ${i}`)
       svg.appendChild(node)
@@ -137,7 +150,8 @@ export class OverviewFlowStrip {
 
     wrap.appendChild(Dom.el('div', { class: 'tm-ofs-stage' }, svg, tip))
     // one line under the strip: the loop on the left; the table and the full flow on the right
-    wrap.appendChild(OverviewFlowStrip.caption(data, OverviewFlowStrip.table(data, backs)))
+    const hidden = data.edges.filter(WorkFlowModel.wentBack).length - arcs.filter((a) => !a.forward).length
+    wrap.appendChild(OverviewFlowStrip.caption(data, OverviewFlowStrip.table(data, backs), FactsView.of(ctx), hidden, skips))
 
     if (animate) {
       Motion.onVisible(wrap, () => {
@@ -186,17 +200,20 @@ export class OverviewFlowStrip {
     return MIN_W + (MAX_W - MIN_W) * Math.min(1, count / max)
   }
 
-  private static drawBand(svg: SVGElement, data: WorkFlowData, placed: PlacedStep[], low: boolean): void {
+  private static drawBand(svg: SVGElement, data: WorkFlowData, placed: PlacedStep[], y: number): void {
     const loop = placed.filter((p) => p.inLoop)
     if (!data.loopBand || loop.length === 0) return
     // a red bracket under the loop's steps, not a shaded box
     const x1 = loop[0].x + BOX_W / 2 - 34
     const x2 = loop[loop.length - 1].x + BOX_W / 2 + 34
-    const y = low ? BRACKET_LOW_Y : BRACKET_Y
     svg.appendChild(Dom.svg('path', {
       d: `M ${x1} ${y - 8} L ${x1} ${y} L ${x2} ${y} L ${x2} ${y - 8}`,
       fill: 'none', class: 'tm-ofs-band', 'data-role': 'loop-band',
     }))
+    // the loop's name sits under its bracket, not apart from it
+    const name = Dom.svg('text', { x: String((x1 + x2) / 2), y: String(y + 16), 'text-anchor': 'middle', class: 'tm-ofs-meta', 'data-role': 'loop-band-label' })
+    name.appendChild(document.createTextNode(data.loopBand.label))
+    svg.appendChild(name)
   }
 
   private static drawForward(svg: SVGElement, e: FlowEdge, placed: PlacedStep[], index: Map<string, number>, max: number): Reveal {
@@ -232,7 +249,7 @@ export class OverviewFlowStrip {
     }
   }
 
-  private static arcs(backs: FlowEdge[], placed: PlacedStep[], index: Map<string, number>, max: number): PlacedArc[] {
+  private static arcs(backs: FlowEdge[], placed: PlacedStep[], index: Map<string, number>, max: number, forward: ReadonlySet<FlowEdge> = new Set()): PlacedArc[] {
     const maxSpan = Math.max(1, placed.length - 1)
     const taken: Array<{ x: number; y: number }> = []
     const sorted = [...backs].sort((a, b) => spanOf(a) - spanOf(b) || b.count - a.count)
@@ -244,7 +261,9 @@ export class OverviewFlowStrip {
     for (const edge of sorted) {
       const a = placed[index.get(edge.from) as number]
       const b = placed[index.get(edge.to) as number]
-      const sx = a.x + BOX_W / 2
+      const fwd = forward.has(edge)
+      // a forward curve leaves just left of its step's top, so it rises over a go-back that lands there
+      const sx = a.x + BOX_W / 2 - (fwd ? 12 : 0)
       const ex = b.x + BOX_W / 2
       const sy = CY - a.r - 4
       const ey = CY - b.r - 4
@@ -267,7 +286,8 @@ export class OverviewFlowStrip {
         apexY,
         labelX: mid,
         labelY: apexY - 6,
-        label: short ? W.arcLabelShort(edge.count) : W.arcLabel(edge.count),
+        label: fwd ? '' : short ? W.arcLabelShort(edge.count) : W.arcLabel(edge.count),
+        forward: fwd,
         width: OverviewFlowStrip.width(edge.count, max),
         length: Math.abs(ex - sx) + 2 * (BOX_Y - apexY),
       })
@@ -309,28 +329,33 @@ export class OverviewFlowStrip {
 
   private static drawArc(svg: SVGElement, arc: PlacedArc): Reveal {
     const el = Dom.svg('path', {
-      d: arc.d, fill: 'none', class: 'tm-ofs-arc', 'stroke-width': String(arc.width),
-      'data-edge-kind': 'back', 'data-from': arc.edge.from, 'data-to': arc.edge.to, 'marker-end': `url(#${ARROW_BACK})`,
+      // a skip is a plain forward step: thin and grey with its own arrow, never louder than a red go-back
+      d: arc.d, fill: 'none', class: arc.forward ? 'tm-ofs-skip' : 'tm-ofs-arc', 'stroke-width': String(arc.forward ? MIN_W : arc.width),
+      'data-edge-kind': arc.forward ? 'skip' : 'back', 'data-from': arc.edge.from, 'data-to': arc.edge.to, 'marker-end': `url(#${arc.forward ? ARROW_SKIP : ARROW_BACK})`,
     })
     svg.appendChild(el)
+    if (arc.forward) {
+      return { el, length: arc.length }
+    }
     const label = Dom.svg('text', {
       x: String(arc.labelX), y: String(arc.labelY), 'text-anchor': 'middle', class: 'tm-ofs-arc-label',
     })
     label.appendChild(document.createTextNode(arc.label))
     svg.appendChild(label)
-    // one red dot keeps going round the loop
+    // one red dot keeps going round a go-back; a forward curve gets the forward marks
     if (!Motion.reduced()) OverviewFlowStrip.flowDots(svg, arc.d, 1, 'tm-ofs-loopdot', 2.8)
     return { el, length: arc.length, label }
   }
 
-  private static drawBox(p: PlacedStep, tip: HTMLElement, totalMs: number, ctx: PageContext, top = 0, follows: string | null = null): SVGElement {
+  private static drawBox(p: PlacedStep, tip: HTMLElement, ctx: PageContext, top = 0, follows: string | null = null): SVGElement {
     const s = p.step
     // no time was recorded for any of them: say nothing, never 0
     const avg = s.totalMs > 0 ? Format.duration(s.avgMs) : null
-    const sharePct = Math.round((totalMs > 0 ? s.totalMs / totalMs : 0) * 100)
+    // the same base as Work: the agent's step time (WorkFlowModel), null for your own time
+    const sharePct = s.sharePct
     const href = ReportRouter.link('work', 'step', s.id)
     const g = Dom.svg('g', {
-      class: p.inLoop ? 'tm-ofs-node loop' : 'tm-ofs-node',
+      class: WorkFlowModel.isProblem(s) ? 'tm-ofs-node loop' : 'tm-ofs-node',
       'data-step-id': s.id,
       role: 'button',
       tabindex: '0',
@@ -339,7 +364,7 @@ export class OverviewFlowStrip {
     const cx = p.x + BOX_W / 2
     // a generous invisible hit area, then the filled node: size is how often, red is the loop
     g.appendChild(Dom.svg('rect', { x: String(p.x + 10), y: String(CY - 30), width: String(BOX_W - 20), height: '96', class: 'tm-ofs-hit' }))
-    g.appendChild(Dom.svg('circle', { cx: String(cx), cy: String(CY), r: String(p.r), class: p.inLoop ? 'tm-ofs-box loop' : 'tm-ofs-box' }))
+    g.appendChild(Dom.svg('circle', { cx: String(cx), cy: String(CY), r: String(p.r), class: WorkFlowModel.isProblem(s) ? 'tm-ofs-box loop' : 'tm-ofs-box' }))
     const label = Dom.svg('text', { x: String(cx), y: String(CY + 46), 'text-anchor': 'middle', class: 'tm-ofs-label' })
     label.appendChild(document.createTextNode(s.label))
     const meta = Dom.svg('text', { x: String(cx), y: String(CY + 64), 'text-anchor': 'middle', class: 'tm-ofs-meta' })
@@ -349,11 +374,17 @@ export class OverviewFlowStrip {
       f.appendChild(document.createTextNode(W.follows(follows)))
       g.appendChild(f)
     }
+    // a red dot says why it is red, so it never looks wrong when its go-back arc is one of those left out
+    if (WorkFlowModel.isProblem(s)) {
+      const why = Dom.svg('text', { x: String(cx), y: String(CY + (follows !== null ? 96 : 80)), 'text-anchor': 'middle', class: 'tm-ofs-follows', 'data-role': 'why-red' })
+      why.appendChild(document.createTextNode(W.whyRed(s.failed, s.loops, s.sharePct)))
+      g.appendChild(why)
+    }
     g.appendChild(label)
     g.appendChild(meta)
 
     const show = (): void => {
-      tip.textContent = `${s.label}: ${W.tipBody(s.count, s.totalMs > 0 ? sharePct : null, s.failed)}`
+      tip.textContent = `${s.label}: ${W.tipBody(s.count, sharePct, s.failed, s.totalMs > 0)}`
       tip.setAttribute('style', `left: ${((p.x + BOX_W / 2) / VIEW_W) * 100}%; top: ${((CY + 72 - top) / (VIEW_H - top)) * 100}%;`)
       tip.removeAttribute('hidden')
     }
@@ -371,25 +402,26 @@ export class OverviewFlowStrip {
     return g
   }
 
-  private static caption(data: WorkFlowData, table: HTMLElement): HTMLElement {
-    const link = Dom.el('a', { class: 'tm-btn-link tm-ofs-open', href: ReportRouter.link('work', 'flow') }, W.openFlow)
+  private static caption(data: WorkFlowData, table: HTMLElement, facts: ReadonlyMap<FactId, Fact>, hidden = 0, skips: FlowEdge[] = []): HTMLElement {
+    const open = Dom.el('a', { class: 'tm-btn-link tm-ofs-open', href: ReportRouter.link('work', 'flow') }, W.openFlow)
+    const link = hidden > 0 ? Dom.el('span', { class: 'tm-ofs-hidden' }, `${W.hiddenBacks(hidden)} `, open) : open
     const band = data.loopBand
     const left = band
       ? Dom.el('span', { class: 'tm-ofs-loopnote' },
         Dom.el('span', { class: 'tm-dot bad', 'aria-hidden': 'true' }),
         Dom.el('strong', { class: 'tm-ofs-loopname' }, band.label),
-        Dom.el('span', { class: 'tm-ofs-loopshare' }, W.loopShare(band.sharePct)))
+        FactText.el('span', { class: 'tm-ofs-loopshare' }, FactWords.loopShare(), facts))
       : Dom.el('span', {})
-    return Dom.el('div', { class: 'tm-ofs-caption' }, left, table, link)
+    const skipNote = skips.length > 0 ? [Dom.el('span', { class: 'tm-ofs-skipnote' }, W.skipNote(skips.map((e) => `${e.from} to ${e.to}`)))] : []
+    return Dom.el('div', { class: 'tm-ofs-caption' }, left, ...skipNote, table, link)
   }
 
   private static table(data: WorkFlowData, backs: FlowEdge[]): HTMLElement {
-    const totalMs = data.steps.reduce((s, st) => s + st.totalMs, 0)
     const cell = (tag: string, text: string): HTMLElement => Dom.el(tag, {}, text)
     const head = (cols: readonly string[]): HTMLElement => Dom.el('tr', {}, ...cols.map((c) => cell('th', c)))
     const stepRows = data.steps.map((s) => Dom.el('tr', {},
       cell('td', s.label), cell('td', String(s.count)), cell('td', s.totalMs > 0 ? Format.duration(s.avgMs) : W.noTime),
-      cell('td', s.totalMs > 0 ? `${Math.round((s.totalMs / totalMs) * 100)}%` : W.noTime), cell('td', String(s.failed))))
+      cell('td', s.totalMs <= 0 ? W.noTime : s.sharePct === null ? W.yourTime : `${s.sharePct}%`), cell('td', String(s.failed))))
     const backRows = backs.map((e) => Dom.el('tr', {}, cell('td', e.from), cell('td', e.to), cell('td', String(e.count))))
     const kids: HTMLElement[] = [
       Dom.el('summary', {}, W.tableSummary),

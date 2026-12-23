@@ -1,6 +1,7 @@
 import type { JudgeResult, JudgeStep } from './judge-adapter'
 
-export interface JudgeJob { step: JudgeStep; goal: string }
+/** harness: which tool recorded the step; read by the privacy gate only, never sent to the judge */
+export interface JudgeJob { step: JudgeStep; goal: string; harness?: string }
 export interface JudgeRunReport {
   /** step id -> result, only for steps judged or found in the cache */
   results: Map<string, JudgeResult>

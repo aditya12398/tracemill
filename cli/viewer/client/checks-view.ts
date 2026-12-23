@@ -28,7 +28,7 @@ export class ChecksView {
   static sentence(results: RuleResult[]): string {
     const applies = results.reduce((n, r) => n + r.applies, 0)
     const held = results.reduce((n, r) => n + r.held, 0)
-    return applies === 0 ? 'No rule had anything to check here.' : `Your rules held in ${Math.round((100 * held) / applies)}% of the tasks they applied to.`
+    return applies === 0 ? 'No rule had anything to check here.' : `The rules held in ${Math.round((100 * held) / applies)}% of their checks. A check is one rule on one task.`
   }
 
   render(into: HTMLElement): void {

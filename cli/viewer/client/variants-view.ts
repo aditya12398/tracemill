@@ -65,18 +65,18 @@ export class VariantsView {
 
   /** the whole view's endings, which also says what each colour means */
   private static ended(n: Record<Ending, number>): HTMLElement {
-    const total = n.corrected + n.failing + n.committed + n.none
+    const total = n.corrected + n.failing + n.committed + n.passed + n.none
     return Dom.el('div', { class: 'endings' },
-      Dom.el('p', { class: 'headline' }, `${n.committed} of ${total} task${total === 1 ? '' : 's'} ended in a commit with nothing left failing. ${n.corrected} corrected, ${n.failing} ended with a failing test or step.`),
+      Dom.el('p', { class: 'headline' }, `${n.committed} of ${total} task${total === 1 ? '' : 's'} ended in a commit with nothing left failing. ${n.passed} ended on passing tests with no commit. ${n.corrected} corrected, ${n.failing} ended with a failing test or step.`),
       Dom.el('p', { class: 'ending-keys' }, ...ENDINGS.map(([id, label]) => Dom.el('span', { class: 'ending-key' }, Dom.el('span', { class: `ending-swatch ${id}` }), `${label} ${n[id]}`))))
   }
 
   private static how(endings: Map<string, Ending>, v: Variant): HTMLElement {
     if (v.count < ENOUGH) return Dom.el('span', { class: 'ending-how ending-few' }, `${v.count} task${v.count === 1 ? '' : 's'}: too few to judge`)
     const n = TaskEndings.count(endings, v.traceIds)
-    const words = `${n.corrected} corrected · ${n.failing} failing · ${n.committed} committed`
+    const words = `${n.corrected} corrected · ${n.failing} failing · ${n.committed} committed${n.passed > 0 ? ` · ${n.passed} tests passed` : ''}`
     const parts = ENDINGS.filter(([id]) => n[id] > 0).map(([id]) => Dom.el('span', { class: `ending-part ${id}`, style: `flex-grow: ${n[id]}` }))
-    return Dom.el('span', { class: 'ending-how', title: `${words} · ${n.none} no signal` }, Dom.el('span', { class: 'ending-bar' }, ...parts), Dom.el('span', { class: 'ending-words muted' }, words))
+    return Dom.el('span', { class: 'ending-how', title: `${words} · ${n.none} no commit or test` }, Dom.el('span', { class: 'ending-bar' }, ...parts), Dom.el('span', { class: 'ending-words muted' }, words))
   }
 
   private list(variants: Variant[], endings: Map<string, Ending>, key: boolean, tasks: Trace[], mapper: ActivityMapper): HTMLElement {

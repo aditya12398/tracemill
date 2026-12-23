@@ -50,7 +50,8 @@ export function makeReportFixture(overrides: Partial<ReportData> = {}): ReportDa
     rateLabel: '9 per 100 edits',
     lostMs: (5 - idx) * 60_000,
     tokens: 14_000 * (idx + 1),
-    why: m.why_template,
+    // filled the way TemplateWhy fills them, so stored page text never shows a raw {placeholder}
+    why: m.why_template.map((l) => l.replace(/\{count\}/g, String([7, 6, 9][idx] ?? 3)).replace(/\{tool\}/g, 'Bash').replace(/\{target\}/g, 'src/cart.ts').replace(/\{label\}/g, m.name)),
     whySource: 'rule template',
     whyTokens: 0,
     lowConfidence: idx === 2,
@@ -146,7 +147,7 @@ export function makeReportFixture(overrides: Partial<ReportData> = {}): ReportDa
       rows: [
         { id: 'local', name: 'Local open model', subtitle: 'Selene Mini 8B or Flow Judge 3.8B, through Ollama or LM Studio', licence: 'Apache-2.0', runsWhere: 'Your machine. Nothing leaves it.', cost: 'Free. Slower.', testedRight: 28, testedOf: 30 },
         { id: 'claude', name: 'Your Claude', subtitle: 'Haiku by default, Sonnet to explain', licence: 'Your Claude plan', runsWhere: 'Your steps go to Anthropic, as in normal use.', cost: 'About 14k tokens per 4 sessions.', testedRight: 29, testedOf: 30 },
-        { id: 'hosted', name: 'Hosted decision judge', subtitle: 'JEV or another vendor judge, with your own key', licence: 'Vendor terms', runsWhere: 'Step text goes to the vendor. Opt in.', cost: 'Vendor price. Fast.', testedRight: null, testedOf: 30 },
+        { id: 'hosted', name: 'Hosted AI check', subtitle: 'A model from a vendor, with your own key', licence: 'Vendor terms', runsWhere: 'Step text goes to the vendor. Opt in.', cost: 'Vendor price. Fast.', testedRight: null, testedOf: 30 },
         { id: 'endpoint', name: 'Your own endpoint', subtitle: 'Any OpenAI-compatible server', licence: 'Your choice', runsWhere: 'Where you point it.', cost: 'Yours.', testedRight: null, testedOf: 30 },
       ],
     },

@@ -1,3 +1,5 @@
+import { ReportDate } from '../report/facts/report-date'
+import { ReportExporter } from '../report/report-exporter'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -59,7 +61,7 @@ export class DemoCommand {
         applied: demo.applied,
         sessionNames: demo.sessionNames,
         sessionBranches: demo.sessionBranches,
-        generatedAt: env.now(),
+        generatedAt: ReportDate.of(demo.events, () => env.now()),
         maxEvents: demo.config.scale.maxEvents,
         cliPath: 'cli/main.ts',
         eventsRoot: '/demo/events',
@@ -67,9 +69,7 @@ export class DemoCommand {
         demo: true,
       }
 
-      const rawHtml = await new ReportBuilder().build(input)
-      const html = rawHtml.replaceAll(tmpDir, '/demo')
-      await env.files.write(path, html)
+      await ReportExporter.writeHtml(env, path, input, (html) => html.replaceAll(tmpDir, '/demo'))
       const data = await ReportBuilder.collect(input)
       const mdPath = ReportFile.path(path)
       const md = ReportMarkdown.build(data).replaceAll(tmpDir, '/demo')

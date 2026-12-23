@@ -72,7 +72,7 @@ describe('Harness · Gaps', () => {
   test('a gap with no tokens figure says it is not measured', () => {
     const root = renderAt('#harness/gaps?sample=1')
     const observed = byClass(root, 'tm-gaps-item').find((i) => i.textContent.includes('Did not read the file'))!
-    expect(byClass(observed, 'tm-gaps-detail')[0].textContent).toContain('Not measured yet')
+    expect(byClass(observed, 'tm-gaps-detail')[0].textContent).toContain('Tokens spent on these failures: not measured yet') // requirement changed: the figure that is missing is named
     expect(byClass(observed, 'tm-gaps-tick').length).toBe(0)
   })
 
@@ -87,5 +87,74 @@ describe('Harness · Gaps', () => {
     data.gaps[0] = { ...data.gaps[0], failure: '<b>x</b>' }
     const root = renderAt('#harness/gaps', { harness: data } as Partial<ReportData>)
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'b').length).toBe(0)
+  })
+  test('plain words: no internal labels for an unproven gap', () => {
+    const d = HarnessSample.data()
+    d.gaps = d.gaps.map((g) => ({ ...g, basis: 'observed' as const, tasksLost: null, runs: [], part: g.part === 'model-limit' ? 'unknown' : g.part }))
+    const root = renderAt('#harness/gaps', { harness: d } as Partial<ReportData>)
+    const text = root.textContent
+    expect(text).not.toContain('No run ids')
+    expect(text).not.toContain('What was missing')
+    expect(text).not.toMatch(/\bobserved\b/)
+    expect(text).not.toMatch(/\bunknown\b/)
+    expect(text).toContain('seen in logs')
+    expect(text).toContain('Not run again yet')
+  })
+
+  test('a gap says what could help and gives the command that lists every gap with its fix', () => {
+    const d = HarnessSample.data()
+    d.gaps = [{ ...d.gaps[0]!, failure: 'Bash pytest failed', part: 'check', basis: 'observed', tasksLost: null, runs: [], advice: 'a check that runs right after each edit' }]
+    const root = renderAt('#harness/gaps', { harness: d, caseName: 'demo-shop' } as Partial<ReportData>)
+    expect(root.textContent).toContain('Could help: a check that runs right after each edit.')
+    expect(root.textContent).toContain('npx tracemill@beta gaps demo-shop')
+  })
+})
+
+describe('HarnessGapsPage: one stance and only concrete gaps', () => {
+  test('gaps whose cause is not clear sit in one line under the list, not as rows', () => {
+    const d = HarnessSample.data()
+    d.gaps = [
+      { ...d.gaps[0]!, failure: 'Bash pytest failed', part: 'check', basis: 'observed', tasksLost: null, runs: [], tasksHit: 5, advice: 'the one failing test alone' },
+      { ...d.gaps[0]!, failure: 'Step hit a tool error', part: 'unknown', basis: 'observed', tasksLost: null, runs: [], tasksHit: 2, advice: undefined },
+    ]
+    const root = renderAt('#harness/gaps', { harness: d } as Partial<ReportData>)
+    expect(all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-gaps-item')).length).toBe(1)
+    expect(root.textContent).toContain('1 gap seen in the logs')
+    expect(root.textContent).toContain('Not clear yet: Step hit a tool error (in 2 tasks).')
+  })
+  test('a failing test is called normal work on the way to a pass; it is listed because the same failure came back', () => {
+    const root = renderAt('#harness/gaps?sample=1')
+    expect(root.textContent).toContain('A failing test is often normal work on the way to a pass')
+  })
+  test('the token figure says what it counts', () => {
+    const d = HarnessSample.data()
+    d.gaps = [{ ...d.gaps[0]!, part: 'check', tokensSpent: 8460 }]
+    const root = renderAt('#harness/gaps', { harness: d } as Partial<ReportData>)
+    expect(root.textContent).toContain("8,460 tokens spent on these failures, counting the agent's replies from each failure to the next success")
+  })
+})
+
+describe('HarnessGapsPage: every value says what it is', () => {
+  test('a gap with no token count says which figure is not measured', () => {
+    const root = renderAt('#harness/gaps?sample=1')
+    const tokens = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-gaps-tokens')).map((n) => n.textContent)
+    expect(tokens.length).toBeGreaterThan(0)
+    for (const t of tokens) expect(t).toMatch(/tokens spent on these failures|Tokens spent on these failures: not measured yet/)
+    expect(tokens).not.toContain('Not measured yet')
+  })
+  test('the table names the runs column plainly and fills a gap never run again', () => {
+    const root = renderAt('#harness/gaps?sample=1')
+    const heads = all(root, (n) => n.nodeName === 'th').map((n) => n.textContent)
+    expect(heads).not.toContain('Runs again')
+    expect(heads).toContain('Runs with the part added')
+    const lastCells = all(root, (n) => n.nodeName === 'tr').map((tr) => tr.children.filter((c) => c.nodeName === 'td')).filter((tds) => tds.length > 0).map((tds) => tds[tds.length - 1]!.textContent)
+    for (const c of lastCells) expect(c).not.toBe('')
+  })
+  test('the next link goes to the fix options that exist, on Causes, not the Fixes page that is not built yet', () => {
+    const root = renderAt('#harness/gaps?sample=1')
+    expect(root.textContent).toContain('Which fixes fit these?')
+    expect(root.textContent).not.toContain('Which fixes came from these?')
+    const hrefs = all(root, (n) => n.nodeName === 'a').map((a) => a.attributes.href ?? '')
+    expect(hrefs.some((h) => h.startsWith('#problems/causes'))).toBe(true)
   })
 })

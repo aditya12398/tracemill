@@ -74,7 +74,7 @@ describe('WorkTasksPage', () => {
     expect(search.attributes.placeholder).toBe('Search prompts, files, commands')
 
     expect(cls(root, 'tm-task-row').length).toBeGreaterThan(0)
-    expect(root.textContent).toContain('Each task is one line. Open it for its events; open an event for every recorded field.')
+    expect(root.textContent).toContain('Each task is one line, with its task time: from your prompt to the next one, pauses included. Open it for its events; open an event for every recorded field.')
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 
@@ -167,5 +167,29 @@ describe('WorkTasksPage', () => {
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
     expect(root.textContent).toContain(hostile)
+  })
+
+  test('event rows read in plain words: a model turn is the agent\'s reply, a stage move says so', () => {
+    const root = renderAt('#work/tasks')
+    const labels = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-ev-activity')).map((n) => n.textContent)
+    expect(labels).not.toContain('Think')
+    expect(labels).not.toContain('Stage move')
+    // no event names: a question to you reads as one, a stage change is bookkeeping, not work
+    expect(labels).not.toContain('Ask user')
+    expect(labels).not.toContain('Moving to another stage')
+    expect(labels).toContain('Asked you')
+    expect(labels).toContain('New stage')
+  })
+
+  test('a question that waited for you says when you answered', () => {
+    const root = renderAt('#work/tasks')
+    expect(root.textContent).toMatch(/you answered after \d+m/)
+  })
+
+  test('each task names its day and its session, as Findings does', () => {
+    const root = renderAt('#work/tasks')
+    const heads = cls(root, 'tm-task-when').map((n) => n.textContent)
+    expect(heads.length).toBeGreaterThan(0)
+    expect(heads[0]).toMatch(/^\d{1,2} [A-Z][a-z]{2} · Session \d+$/)
   })
 })

@@ -39,8 +39,9 @@ afterEach(() => {
 })
 
 describe('Harness frame and routes', () => {
-  test('router knows the harness sections and defaults to growth', () => {
-    expect(ReportRouter.parse('#harness')).toEqual({ tab: 'harness', section: 'growth' })
+  // this version records no fix rounds, so the tab opens on Gaps, the page with something to act on
+  test('router knows the harness sections and defaults to gaps', () => {
+    expect(ReportRouter.parse('#harness')).toEqual({ tab: 'harness', section: 'gaps' })
     for (const s of ['growth', 'gaps', 'fixes', 'process', 'stage']) expect(ReportRouter.parse(`#harness/${s}`).section).toBe(s)
   })
 
@@ -57,6 +58,15 @@ describe('Harness frame and routes', () => {
     const tag = all(root, (n) => hasClass(n, 'tm-harness-tag'))
     expect(tag.length).toBe(1)
     expect(tag[0].textContent).toContain('Sample data')
+  })
+
+  test('logs-only data says it was seen in your logs; in the demo report it says sample project', () => {
+    const data = { ...HarnessSample.data(), source: 'recorded' as const }
+    const mine = all(renderAt('#harness/gaps', { harness: data } as Partial<ReportData>), (n) => hasClass(n, 'tm-harness-tag'))[0].textContent
+    expect(mine).toContain('Seen in your logs')
+    expect(mine).not.toContain('Recorded results')
+    const demo = all(renderAt('#harness/gaps', { harness: data, demo: true } as Partial<ReportData>), (n) => hasClass(n, 'tm-harness-tag'))[0].textContent
+    expect(demo).toContain('Sample project')
   })
 
   test('real harness data wins over the sample switch and is labelled by its source', () => {

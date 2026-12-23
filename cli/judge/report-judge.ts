@@ -1,6 +1,7 @@
 import type { JudgeSettings } from '../../hooks/process/settings/judge-settings'
 import type { JudgeAdapter } from './judge-adapter'
 import { JudgeChooser } from './judge-chooser'
+import { JudgeGate } from './judge-gate'
 import { JudgeRubric } from './judge-rubric'
 import { JudgeStanding, type JudgeTested } from './judge-standing'
 import { ProjectJudgeJobs } from './project-judge-jobs'
@@ -16,6 +17,8 @@ export interface ReportJudgeOutcome {
   tokensUsed: number
   answers: { yes: number; no: number; unsure: number }
   notice: string | null
+  /** steps without an answer that the privacy gate keeps back: they would go to a company other than the one whose agent recorded them; not checked, never counted as 0 */
+  held?: number
   /** what the user answered when asked to turn the check on */
   consent?: JudgeConsentAnswer
   /** the judge's test on the current rubric */
@@ -52,25 +55,39 @@ export class ReportJudge implements ReportJudging {
       const store = this.deps.openStore?.(dbPath) ?? ReportJudge.open(dbPath)
       const answers = { yes: 0, no: 0, unsure: 0 }
       let pending = 0
+      let held = 0
       let tested: JudgeTested = 'untested'
       try {
         tested = JudgeStanding.of(store.judgeRow(judge.id))
-        for (const job of new ProjectJudgeJobs(dbPath).jobs(caseName)) {
+        const gate = JudgeGate.split(new ProjectJudgeJobs(dbPath).jobs(caseName), settings)
+        const heldIds = new Set(gate.held.map((j) => j.step.id))
+        for (const job of [...gate.send, ...gate.held]) {
           const hit = store.getJudgment(job.step.id, judge.id, JudgeRubric.VERSION)
-          if (hit === null) pending++
-          else answers[hit.verdict]++
+          // an answer given before is kept; a held step without one is never sent from here
+          if (hit !== null) answers[hit.verdict]++
+          else if (heldIds.has(job.step.id)) held++
+          else pending++
         }
       } finally {
         store.close()
       }
       if (pending > 0) this.deps.start?.(caseName)
-      const notice = pending > 0
-        ? `AI check is working in the background on ${pending} more steps. The next report includes them.`
-        : null
-      return { judgeId: judge.id, kind: judge.kind, name: judge.name, tokensUsed: 0, answers, notice, consent, tested }
+      const parts: string[] = []
+      if (pending > 0) parts.push(`AI check is working in the background on ${pending} more steps. The next report includes them.`)
+      if (held > 0) parts.push(ReportJudge.heldNotice(held, settings, caseName))
+      const notice = parts.length > 0 ? parts.join(' ') : null
+      return { judgeId: judge.id, kind: judge.kind, name: judge.name, tokensUsed: 0, answers, notice, held, consent, tested }
     } catch (e) {
       return off(`AI check is off: ${e instanceof Error ? e.message : String(e)}. The rest of the report is unchanged.`)
     }
+  }
+
+  /** why steps were not checked, and the two commands that check them later if the user wants */
+  static heldNotice(held: number, settings: JudgeSettings, caseName: string): string {
+    const steps = `${held} ${held === 1 ? 'step was' : 'steps were'}`
+    const head = `${steps} not checked: they were recorded by another company's agent, or by one not known yet, and would go to the judge's company.`
+    const allow = JudgeGate.allowCommand(settings)
+    return allow === null ? head : `${head} To check them too: tracemill ${allow}, then: tracemill judge run ${caseName}`
   }
 
   private static open(dbPath: string): SqliteJudgeStore {

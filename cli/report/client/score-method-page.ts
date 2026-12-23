@@ -1,4 +1,8 @@
+import { COMPARE_WORDS } from './words/compare-words'
+import { ModeMapper } from '../../trajectory/mode-mapper'
+import type { ProblemClass } from '../../../hooks/process/analysis/problem-classifier'
 import { Dom } from '../../viewer/client/dom'
+import { FactWords } from './words/fact-words'
 import { AXIS_IDS, AXIS_LABELS } from '../../score/axis-id'
 import { ModeWeightTable } from '../../score/mode-weight-table'
 import { MODE_LABELS, TASK_MODES } from '../../score/task-mode'
@@ -40,7 +44,11 @@ export class ScoreMethodPage {
     // Weights table built directly from ModeWeightTable
     col.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, 'What counts most depends on the kind of work'))
     col.appendChild(Dom.el('p', { class: 'tm-muted' },
-      'A test of code means little for research, so each kind of work has its own weights. Each task is matched to a mode by its type, and you can pin one.'))
+      'A test of code means little for research, so each kind of work has its own weights. Each task type, named as in the setups comparison on Compare, uses one column of the table:'))
+    col.appendChild(Dom.el('p', { class: 'tm-muted', 'data-type-columns': '' }, ScoreMethodPage.typeColumns()))
+    col.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, SCORE_WORDS.measuredFromTitle))
+    col.appendChild(Dom.el('p', { class: 'tm-muted' }, `Each area averages the scored tasks. ${FactWords.SCORED_RULE}`))
+    for (const axis of AXIS_IDS) col.appendChild(Dom.el('p', { class: 'tm-muted', 'data-measured-from': axis }, SCORE_WORDS.measuredFrom[axis]))
     col.appendChild(ScoreMethodPage.buildWeightsTable())
     col.appendChild(Dom.el('p', { class: 'tm-muted' }, SCORE_WORDS.weightsCaption))
 
@@ -55,7 +63,7 @@ export class ScoreMethodPage {
     col.appendChild(Dom.el('p', {},
       Dom.el('span', { class: 'tm-dot good' }),
       Dom.el('strong', { class: 'tm-good' }, 'Checked: '),
-      'A rule we verified by hand on 30 cases. 29 were right.'))
+      'A rule tested by hand on 30 cases. It counts as checked when 29 or more are right.'))
     col.appendChild(Dom.el('p', {},
       Dom.el('span', { class: 'tm-dot warn' }),
       Dom.el('strong', { class: 'tm-warn' }, 'AI-judged: '),
@@ -81,6 +89,17 @@ export class ScoreMethodPage {
     col.appendChild(Dom.el('p', { class: 'tm-muted' }, SCORE_WORDS.gradesDraftNote))
 
     return col
+  }
+
+  /** one source: ModeMapper decides the column, Compare setups' type names label it */
+  private static typeColumns(): string {
+    const types = COMPARE_WORDS.setups.types
+    const parts = Object.keys(types).map((t) => {
+      const withEdits = ModeMapper.of(t as ProblemClass, 1)
+      const without = ModeMapper.of(t as ProblemClass, 0)
+      return withEdits === without ? `${types[t]}: ${withEdits}.` : `${types[t]}: ${withEdits} when it changed code, otherwise ${without}.`
+    })
+    return parts.join(' ')
   }
 
   private static buildWeightsTable(): HTMLElement {
@@ -117,13 +136,15 @@ export class ScoreMethodPage {
     const curveVersion = ctx.data.score?.curveVersion ?? 'default-v1'
     const judgeLabel = ctx.data.judge.active ? ctx.data.judge.activeLabel : 'off'
 
-    const details = Dom.el('details', { class: 'tm-details', open: '' },
-      Dom.el('summary', {}, 'For nerds and LLMs'),
+    // the formula for anyone who wants it, closed so it does not crowd the plain steps
+    const details = Dom.el('details', { class: 'tm-details' },
+      Dom.el('summary', {}, 'The exact formula'),
       Dom.el('p', { class: 'tm-mono' }, SCORE_WORDS.nerdFormulaAxis),
       Dom.el('p', { class: 'tm-mono' }, SCORE_WORDS.nerdFormulaScore),
-      Dom.el('p', { class: 'tm-mono' }, 'loop rule: 29/30 right, Wilson 95% lower bound 83%'),
+      Dom.el('p', {}, SCORE_WORDS.nerdFormulaKey),
+      Dom.el('p', { class: 'tm-mono' }, SCORE_WORDS.nerdCheckedRule),
       Dom.el('p', { class: 'tm-mono' }, `curve version: ${curveVersion}`),
-      Dom.el('p', { class: 'tm-muted' }, `Active judge: ${judgeLabel}`),
+      Dom.el('p', { class: 'tm-muted' }, `AI check in use: ${judgeLabel}`),
       Dom.el('p', { class: 'tm-muted' }, SCORE_WORDS.nerdDraftNote),
       CopyCommandBox.render(llmText, 'Copy the method for an LLM'))
 

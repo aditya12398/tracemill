@@ -71,7 +71,7 @@ describe('Harness · Stage', () => {
     expect(byClass(rows[1], 'tm-stage-gap-count')[0].textContent).toBe('seen in 12 tasks, 9 lost')
     expect(byClass(rows[2], 'tm-stage-gap-name')[0].textContent).toBe('Did not read the file before editing')
     expect(byClass(rows[2], 'tm-stage-gap-count')[0].textContent).toBe('seen in 11 tasks')
-    expect(rows[2].textContent).toContain('observed')
+    expect(rows[2].textContent).toContain('seen in logs')
     expect(rows[2].textContent).not.toContain('lost')
   })
 
@@ -102,7 +102,7 @@ describe('Harness · Stage', () => {
     d.baseline = null
     const root = renderAt('#harness/stage/4?sample=1', d)
     expect(byClass(root, 'tm-stage-big-n').map((n) => n.textContent)).toEqual(['61%'])
-    expect(byClass(root, 'tm-stage-sub')[0].textContent).toContain('No baseline run yet')
+    expect(byClass(root, 'tm-stage-sub')[0].textContent).toContain('No run of the agent without fixes yet')
   })
 
   test('the screen number is clamped and read from the route', () => {

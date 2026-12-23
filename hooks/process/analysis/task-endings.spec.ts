@@ -40,12 +40,21 @@ describe('how a task ended', () => {
   test('order of the log does not matter, time does', () => {
     const fail = test_('T', 'fail')
     const pass = test_('T', 'ok')
-    expect(of([pass, fail])).toBe('none')
+    // the pass is later in time, so the task ends on a passing test
+    expect(of([pass, fail])).toBe('passed')
+  })
+
+  test('a task whose tests passed at the end, with no commit, ended on a passing test: that is a signal, not none', () => {
+    expect(of([ev('T', {}), test_('T', 'ok')])).toBe('passed')
+  })
+
+  test('no commit and no test is no signal', () => {
+    expect(of([ev('T', {})])).toBe('none')
   })
 
   test('counts endings over a set of tasks', () => {
     const endings = TaskEndings.of([commit('a'), correction('b'), ev('c', {})], mapper)
-    expect(TaskEndings.count(endings, ['s/a', 's/b', 's/c', 'missing'])).toEqual({ corrected: 1, failing: 0, committed: 1, none: 1 })
-    expect(TaskEndings.count(endings)).toEqual({ corrected: 1, failing: 0, committed: 1, none: 1 })
+    expect(TaskEndings.count(endings, ['s/a', 's/b', 's/c', 'missing'])).toEqual({ corrected: 1, failing: 0, committed: 1, passed: 0, none: 1 })
+    expect(TaskEndings.count(endings)).toEqual({ corrected: 1, failing: 0, committed: 1, passed: 0, none: 1 })
   })
 })

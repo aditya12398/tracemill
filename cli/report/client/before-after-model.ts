@@ -31,6 +31,9 @@ export interface MeasureRow {
   max: number
   verdict: 'better' | 'worse' | 'same'
   verdictText: string
+  /** lowest to highest single-task value on each side, when known */
+  aRange?: string
+  bRange?: string
 }
 
 interface Judgement {
@@ -83,6 +86,50 @@ export class BeforeAfterModel {
       out.push(BeforeAfterModel.finishRow(a.finished / a.tasks, b.finished / b.tasks))
     }
     return out
+  }
+
+  /** per measure, the lowest and highest value of one task on this side: the spread behind a mean over few tasks */
+  static ranges(events: ProcessEvent[], config: ProcessConfig = DEFAULT_CONFIG): Partial<Record<RowId, { low: number; high: number }>> {
+    const byTask = new Map<string, ProcessEvent[]>()
+    for (const e of events) {
+      if (e.task_id === '') continue
+      const k = TaskTags.key(e)
+      const list = byTask.get(k) ?? []
+      list.push(e)
+      byTask.set(k, list)
+    }
+    const out: Partial<Record<RowId, { low: number; high: number }>> = {}
+    const put = (id: RowId, v: number): void => {
+      const cur = out[id]
+      out[id] = cur === undefined ? { low: v, high: v } : { low: Math.min(cur.low, v), high: Math.max(cur.high, v) }
+    }
+    for (const list of byTask.values()) {
+      const f = BeforeAfterModel.figures(list, config)
+      put('time', f.activeMsPerTask)
+      put('output', f.outputPerTask)
+      put('loops', f.loopsPerTask)
+      put('rework', f.reworkPerTask)
+      put('steps', f.stepsPerTask)
+    }
+    return out
+  }
+
+  static withRanges(rows: MeasureRow[], a: ReturnType<typeof BeforeAfterModel.ranges>, b: ReturnType<typeof BeforeAfterModel.ranges>): MeasureRow[] {
+    const fmt = (id: string, n: number): string => id === 'time' ? Format.duration(n) : id === 'output' ? Format.count(Math.round(n)) : BeforeAfterModel.decimal(n)
+    const text = (id: string, r: { low: number; high: number } | undefined): string | undefined =>
+      r === undefined ? undefined : RUNS_V093_WORDS.range(fmt(id, r.low), fmt(id, r.high))
+    return rows.map((row) => row.id === 'finish' ? row : { ...row, aRange: text(row.id, a[row.id as RowId]), bRange: text(row.id, b[row.id as RowId]) })
+  }
+
+  /**
+   * The row with the largest relative change, the same figure the chart prints ("638% more").
+   * A rise from zero has no relative size, so it leads only when no row with a base changed; null when nothing changed.
+   */
+  static biggest(rows: MeasureRow[]): MeasureRow | null {
+    const rel = (r: MeasureRow): number | null => (r.a === 0 ? null : Math.abs((r.b - r.a) / r.a))
+    const based = rows.filter((r) => r.a !== r.b && rel(r) !== null).sort((x, y) => rel(y)! - rel(x)!)
+    if (based.length > 0) return based[0]!
+    return rows.find((r) => r.a !== r.b) ?? null
   }
 
   static enough(a: SideFigures, b: SideFigures): boolean {

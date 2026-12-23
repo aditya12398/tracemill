@@ -1,4 +1,5 @@
 import { ConfigLoader, type ProcessConfig } from '../../hooks/process/config'
+import { SignalSettings } from '../../hooks/process/signals/signal-settings'
 import type { ProcessEvent } from '../../hooks/process/event'
 import type { AppliedRule } from '../../hooks/process/analysis/rule-effect'
 import { DemoSession } from './demo-session'
@@ -50,6 +51,8 @@ export class DemoData {
         stageOrder: ['Explore', 'Plan', 'Build', 'Test', 'Fix', 'Ship'],
         allowedSkips: ['Plan', 'Fix'],
         allowedLoops: [['Test', 'Fix']],
+        // the demo keeps why a hook or permission stopped a call, which a real recording does only with content capture on
+        signals: { ...SignalSettings.DEFAULTS, content: true },
       }),
       events: sessions.flatMap((s) => s.events),
       sessionNames: Object.fromEntries(sessions.map((s, i) => [s.id, names[i]])),
@@ -69,8 +72,8 @@ export class DemoData {
     // t1: Build features
     s.prompt('add a cart page and a checkout button', 'new_request')
     s.stage('Explore').reads('src/app.ts', 'src/routes.ts', 'src/cart/store.ts', 'src/ui/button.tsx').think('Cart store exists; no page yet.')
-    s.stage('Plan').ask('One page or a drawer for the cart?', ['Page', 'Drawer'], 'Page').after(25).think('Plan: route, list, total, button.')
-    s.stage('Build').edits('src/cart/page.tsx', 'src/cart/line.tsx', 'src/routes.ts')
+    s.stage('Plan').ask('One page or a drawer for the cart?', ['Page', 'Drawer'], 'Page', 25).think('Plan: route, list, total, button.')
+    s.stage('Build').creates('src/cart/page.tsx', 'src/cart/line.tsx').edits('src/routes.ts')
     s.stage('Test').tests('fail', 3, 4).stage('Fix').edits('src/cart/line.tsx').stage('Test').tests('ok', 7, 0)
     s.commit('add the cart page')
 
@@ -102,8 +105,8 @@ export class DemoData {
     s.prompt('take card payments at checkout, plan it first', 'new_request')
     s.stage('Explore').reads('src/cart/store.ts', 'src/server/api.ts').research('payment intents api').agent('kb-lookup', 'Find past payment work', 6_000)
     s.stage('Plan').think('Server creates the intent; the client confirms it.')
-    s.stage('Build').agent('implementer', 'Payment intent endpoint', 62_000).edits('src/server/pay.ts', 'src/cart/pay.tsx')
-    s.denied('Bash', 'curl to the live payment API')
+    s.stage('Build').agent('implementer', 'Payment intent endpoint', 62_000).creates('src/server/pay.ts', 'src/cart/pay.tsx')
+    s.denied('Bash', 'curl to the live payment API', 'curl')
     s.stage('Test').tests('fail', 5, 3).stage('Fix').edits('src/server/pay.ts')
     s.stage('Test').tests('fail', 5, 3).stage('Fix').edits('src/server/pay.ts')
     s.stage('Test').tests('fail', 6, 2).stage('Fix').edits('test/pay.test.ts', 'src/server/pay.ts')
@@ -113,7 +116,7 @@ export class DemoData {
     s.compaction()
     s.after(15).prompt('fix the test assertion in src/server/pay.ts', 'new_request')
     s.stage('Explore').reads('src/server/pay.ts', 'src/server/api.ts')
-    s.stage('Fix').edits('src/server/pay.ts').toolError('Bash', 'timeout calling mock gateway')
+    s.stage('Fix').edits('src/server/pay.ts').toolError('Bash', 'timeout', 'timeout calling mock gateway', 'curl')
     s.stage('Test').tests('ok', 9, 0).commit('fix pay test assertion')
 
     // t3: Research
@@ -145,7 +148,7 @@ export class DemoData {
     s.after(10).prompt('fix server rounding error to use integer cents', 'new_request')
     s.stage('Explore').reads('src/server/pay.ts', 'src/server/api.ts')
     s.stage('Build').edits('src/server/pay.ts').syntaxCheck('fail', 'src/server/pay.ts').edits('src/server/pay.ts', 'src/cart/total.ts')
-    s.toolError('Bash', 'psql: connection refused')
+    s.toolError('Bash', 'network', 'psql: connection refused', 'psql')
     s.stage('Test').tests('ok', 12, 0).commit('store money in cents')
 
     // t3: Build features
@@ -164,7 +167,7 @@ export class DemoData {
     // t1: Fix bugs (hook_block)
     s.prompt('fix webhook retry backoff failing on 503', 'new_request')
     s.stage('Explore').reads('src/server/api.ts', 'src/server/pay.ts', 'src/routes.ts')
-    s.stage('Build').edits('src/server/api.ts').hookBlocked('Bash', 'pre-commit hook blocked unformatted file')
+    s.stage('Build').edits('src/server/api.ts').hookBlocked('Bash', 'pre-commit hook blocked unformatted file', 'git')
     s.stage('Test').tests('fail', 11, 2).stage('Fix').edits('src/server/api.ts').stage('Test').tests('fail', 11, 2).stage('Fix').edits('src/server/api.ts')
     s.stage('Test').tests('ok', 14, 0).commit('fix webhook backoff')
 

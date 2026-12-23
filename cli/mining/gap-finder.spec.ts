@@ -66,3 +66,8 @@ test('gap: an other error kind keeps the old rules', () => {
   expect(partOf('failed', 'failed|Read|||ts|other')).toBe('unknown')
   expect(partOf('tool_error', 'tool_error|Edit|||ts|other')).toBe('tool')
 })
+
+test('gap: carries what could help, in the same words as the gaps command', () => {
+  const [gap] = GapFinder.find([mistake('failed', 'failed|Bash|pytest||', 'pytest failed')])
+  expect(gap.advice).toBe('a quicker check right after each edit: the one failing pytest test alone, before the full run')
+})

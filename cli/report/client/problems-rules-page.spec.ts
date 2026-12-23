@@ -55,7 +55,7 @@ describe('ProblemsRulesPage', () => {
     const root = renderAt('#problems/rules', data)
     const text = root.textContent
 
-    expect(text).toContain('Your rules held in')
+    expect(text).toContain('The rules held in')
     expect(text).toContain('Test before commit')
     expect(text).toContain('Read a file before editing it')
     expect(text).toContain('Stop after two failures')
@@ -111,5 +111,46 @@ describe('ProblemsRulesPage', () => {
   test('passes OldTabScan with zero hits', () => {
     const root = renderAt('#problems/rules')
     expect(OldTabScan.find(serialize(root))).toEqual([])
+  })
+})
+
+describe('ProblemsRulesPage plain words', () => {
+  test('each built-in rule says which tasks it checks, so a prose-only commit is not a missing check', () => {
+    const root = renderAt('#problems/rules')
+    const text = root.textContent
+    expect(text).toContain('Checks tasks that change code and then commit. Changes to notes or docs only (.md, .txt) are not checked.')
+    expect(text).toContain('Checks tasks that edit a file.')
+    expect(text).toContain('Checks tasks with at least one tool call.')
+  })
+
+  test('the headline says these are the built-in rules and counts one rule on one task', () => {
+    const text = renderAt('#problems/rules').textContent
+    expect(text).toMatch(/The rules held in \d+% of their checks\. A check is one rule on one task\./)
+  })
+
+  test('the "more" button says it shows more tasks that broke the rule', () => {
+    const root = renderAt('#problems/rules')
+    const more = all(root, (n) => n.nodeName === 'button' && /more/.test(n.textContent))
+    for (const b of more) expect(b.textContent).toMatch(/^Show \d+ more tasks? that broke it$/)
+  })
+
+  test('without guard settings it says why, not that the report is at fault', () => {
+    const data = makeReportFixture({ guards: undefined })
+    const root = renderAt('#problems/rules', data)
+    expect(root.textContent).not.toContain('This report does not say which guards are on.')
+    expect(root.textContent).toContain('Which guards are on is not part of this report.')
+    expect(root.textContent).toContain('npx tracemill@beta guards')
+    // the command is brought in once, not twice
+    expect(root.textContent).not.toContain('The command below lists')
+    expect(root.textContent).toContain('Which guards are on is not part of this report. To list the guards that are on, with how often each stepped in, and the ones that fit your logs with how each would have done, run:')
+  })
+})
+
+describe('ProblemsRulesPage bars', () => {
+  test('every rule row uses the same columns, so equal shares draw equal bars', async () => {
+    const { REPORT_STYLE } = await import('./report-style')
+    const rule = /\.tm-rule-row \{([^}]*)\}/.exec(REPORT_STYLE)![1]!
+    expect(rule).toContain('display: grid')
+    expect(rule).toMatch(/grid-template-columns: minmax\(0, 1fr\) \d+px \d+px \d+px;/)
   })
 })

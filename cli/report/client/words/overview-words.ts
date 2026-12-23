@@ -1,28 +1,51 @@
 export type OverviewSubTab = 'attention' | 'stages' | 'next' | 'paths'
 
 const MODE_SHORT_NAMES: Record<string, string> = {
-  loop: 'Going in circles',
+  loop: 'Repeated failing step',
   rework: 'Redone work',
   cost: 'Spent a lot for little',
   syntax_edit: 'Syntax errors in edits',
   permission_denial: 'Permission denial',
   hook_block: 'Hook block',
   tool_error: 'Tool error',
-  wrong_file: 'Wrong file or lost context',
+  wrong_file: 'Trouble after a reset',
 }
 
 export class OverviewWords {
+  /** what fixing a row would save: the time it lost and its tokens; each says not measured when it was not */
+  static saves(lost: string | null, tokens: string | null): string {
+    if (lost === null && tokens === null) return 'Savings not measured'
+    if (lost === null) return `Could save ${tokens} tokens; time not measured`
+    if (tokens === null) return `Could save up to ${lost}; tokens are logged per reply, not per step`
+    return `Could save up to ${lost} and ${tokens} tokens`
+  }
+
+  /** what a stop-after-two-failures rule could save: only the failed runs after the second (RetrySavings) */
+  static retrySaves(saved: string | null): string {
+    return saved === null
+      ? 'No task failed more than twice at one step, so a stop-after-two rule saves no time here yet'
+      : `Could save ${saved}: the failed runs after the second in each task`
+  }
+
+  /** the fix for a broken built-in rule: one line to add to CLAUDE.md */
+  static readonly RULE_FIX: Record<string, string> = {
+    'read-before-edit': 'add to CLAUDE.md: read a file before you edit it',
+    'test-before-commit': 'add to CLAUDE.md: run the tests before each commit',
+    'stop-after-two-failures': 'add to CLAUDE.md: after two failures in a row, stop and ask',
+  }
+
   /** "the last 7 days", but "all history" without "the" */
   static inPeriod(label: string): string {
     return label.startsWith('last ') ? `the ${label}` : label
   }
 
   static readonly NO_SCORE = 'Your sessions are recorded. More tasks will firm up your score.'
-  static readonly COPY_LLM = 'Copy for an LLM'
+  /** the page as plain text, to paste into a chat with an AI or a note */
+  static readonly COPY_LLM = 'Copy as text for an AI chat'
   static readonly COPIED = 'Copied'
   static readonly DOWNLOAD_MD = 'Download .md'
-  static readonly DOWNLOAD_CSV = 'CSV'
-  static readonly DOWNLOAD_XES = 'XES'
+  static readonly DOWNLOAD_CSV = 'Steps as CSV'
+  static readonly DOWNLOAD_XES = 'Steps for process-mining tools (XES)'
   static readonly KPI_HINT = 'Click a number to see what is behind it.'
   static readonly RADAR_HEADING = 'Score by area'
   static readonly RADAR_LINK = 'Open the score ›'
@@ -44,7 +67,7 @@ export class OverviewWords {
 
   static readonly DEEPER_LINKS: Array<{ title: string; subtitle: string; href: string }> = [
     { title: 'Score ›', subtitle: 'How well it went, by area', href: '#score' },
-    { title: 'Findings ›', subtitle: 'Every problem step, with proof', href: '#problems/findings' },
+    { title: 'Evidence ›', subtitle: 'Every problem step, with proof', href: '#problems/findings' },
     { title: 'Causes and fixes ›', subtitle: 'Fixes to try, with the reason', href: '#problems/causes' },
     { title: 'Files ›', subtitle: 'Files that cause the most trouble', href: '#problems/files' },
     { title: 'Tasks ›', subtitle: 'Every step, in order', href: '#work/tasks' },
@@ -70,12 +93,6 @@ export class OverviewWords {
     if (delta !== null && delta > 0) lead = `Your harness scores ${score} out of 100, up ${delta}.`
     else if (delta !== null && delta < 0) lead = `Your harness scores ${score} out of 100, down ${Math.abs(delta)}.`
     return topIssue ? `${lead} ${topIssue} is what holds it back most.` : lead
-  }
-
-  static tasksCount(finished: number, sessions: number): string {
-    const tLabel = finished === 1 ? 'task' : 'tasks'
-    const sLabel = sessions === 1 ? 'session' : 'sessions'
-    return `${finished} ${tLabel} in ${sessions} ${sLabel}`
   }
 
   static sessionsTrend(sessions: number): string {
@@ -107,10 +124,6 @@ export class OverviewWords {
     return pct < 0
       ? { trend: `${Math.abs(pct)}% lower than usual`, tone: 'good' }
       : { trend: `${pct}% higher than usual`, tone: 'bad' }
-  }
-
-  static seeAllFindings(total: number): string {
-    return `See all ${total} ${total === 1 ? 'finding' : 'findings'} ›`
   }
 
   static axesScoredNote(scored: number, total: number): string {

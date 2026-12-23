@@ -4,8 +4,7 @@ export const JUDGE_V093_WORDS = {
   passAt: 29,
   off: {
     headline: 'The AI check is off.',
-    title: 'The AI check is off.',
-    body: 'Turn it on to have each step checked by your own Claude. Your steps go to Anthropic, as in normal use.',
+    body: 'Turn it on to have up to 8 recent steps of each task checked by your own Claude. Steps Claude Code recorded go to Anthropic, as in normal use; steps another agent recorded wait for your yes.',
   },
   working: (label: string, total: number): string =>
     `On, and working. ${label} has checked ${total} ${total === 1 ? 'step' : 'steps'}.`,
@@ -15,7 +14,7 @@ export const JUDGE_V093_WORDS = {
     headline: 'Not asked yet.',
     tag: 'Not asked',
     title: 'Not asked yet.',
-    sends: 'What would be sent: the steps of your sessions, checked one at a time.',
+    sends: 'What would be sent: up to 8 recent steps of each task, checked one at a time.',
     where: (runsWhere: string): string => `Where it goes: ${runsWhere}.`,
     cost: (tokens: string): string => `Rough cost: ${tokens} used so far.`,
     ask: 'Nothing is sent until you say yes. Paste a command below to turn it on.',
@@ -51,7 +50,7 @@ export const JUDGE_V093_WORDS = {
     `${total} steps checked: ${yes} yes, ${no} no, ${unsure} unsure`,
   changeHeading: 'Change it',
   readOnly: 'The report is read-only. Paste a command in Claude Code or your terminal.',
-  otherHeading: 'Other judges and how each was tested',
+  otherHeading: 'Other AI checks and how each was tested',
   nextQuestion: 'What did it flag?',
   nextLabel: 'Evidence',
 }

@@ -1,3 +1,4 @@
+import { ReportDate } from '../report/facts/report-date'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -80,7 +81,7 @@ export class ViewCommand {
       applied,
       sessionNames,
       sessionBranches,
-      generatedAt: env.now(),
+      generatedAt: ReportDate.of(events, () => env.now()),
       maxEvents: config.scale.maxEvents,
       other,
       cliPath,

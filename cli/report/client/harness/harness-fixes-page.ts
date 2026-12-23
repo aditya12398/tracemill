@@ -1,4 +1,5 @@
 import { Dom } from '../../../viewer/client/dom'
+import { CliCommand } from '../cli-command'
 import { CopyCommandBox } from '../copy-command-box'
 import type { PageContext } from '../page-registry'
 import { ReportRouter } from '../report-router'
@@ -25,6 +26,11 @@ export class HarnessFixesPage {
     const data = view.data
     if (data.fixes.length === 0) {
       host.appendChild(EmptyState.render({ title: W.emptyTitle, body: W.emptyBody }))
+      // commands go in the copy box every other page uses, not inline in the sentence
+      host.appendChild(Dom.el('p', { class: 'tm-muted' }, W.gapsLead))
+      host.appendChild(CopyCommandBox.render(CliCommand.project('gaps', ctx.data.caseName)))
+      host.appendChild(Dom.el('p', { class: 'tm-muted' }, W.guardsLead))
+      host.appendChild(CopyCommandBox.render(CliCommand.project('guards', ctx.data.caseName)))
       return
     }
     const fixes = [...data.fixes].sort((a, b) => (a.addedRound ?? Infinity) - (b.addedRound ?? Infinity))

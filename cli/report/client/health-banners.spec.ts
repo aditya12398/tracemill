@@ -82,7 +82,7 @@ describe('HealthBanners', () => {
     expect(host.textContent).toContain('Demo data')
     expect(host.textContent).toContain('You are looking at a sample project. Nothing here is yours.')
     expect(host.textContent).toContain('Import my past sessions')
-    expect(cls(host, 'tm-cmd-code').map((c) => c.textContent)).toContain('tracemill backfill .')
+    expect(cls(host, 'tm-cmd-code').map((c) => c.textContent)).toContain('npx tracemill@beta backfill .')
   })
 
   test('renders importing banner with exact progress wording and clamped progress bar (X-11)', () => {
@@ -109,8 +109,8 @@ describe('HealthBanners', () => {
     const host = render({ health: { recorderOff: true } })
     expect(banners(host).map((b) => b.attributes['data-health-banner'])).toEqual(['recorderOff'])
     expect(host.textContent).toContain('Recorder off')
-    expect(host.textContent).toContain('No events arrived in the last session. Run tracemill doctor to turn it on.')
-    expect(cls(host, 'tm-cmd-code').map((c) => c.textContent)).toContain('tracemill doctor')
+    expect(host.textContent).toContain('No events arrived in the last session. Run npx tracemill@beta doctor to turn it on.')
+    expect(cls(host, 'tm-cmd-code').map((c) => c.textContent)).toContain('npx tracemill@beta doctor')
   })
 
   test('renders logGap banner with exact missing range wording (X-11)', () => {
@@ -143,7 +143,7 @@ describe('HealthBanners', () => {
     const host = render({ health: { dbUnreadable: 'file is not a database <script>x</script>' } })
     expect(banners(host).map((b) => b.attributes['data-health-banner'])).toEqual(['dbUnreadable'])
     expect(host.textContent).toContain('mean not read, not zero')
-    expect(host.textContent).toContain('tracemill migrate')
+    expect(host.textContent).toContain('npx tracemill@beta migrate')
     expect(all(host, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
   })
 

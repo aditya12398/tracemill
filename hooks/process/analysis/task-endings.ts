@@ -2,11 +2,11 @@ import type { ActivityMapper } from '../activity-map'
 import type { ProcessEvent } from '../event'
 import { TaskTags } from './task-tags'
 
-export type Ending = 'corrected' | 'failing' | 'committed' | 'none'
+export type Ending = 'corrected' | 'failing' | 'committed' | 'passed' | 'none'
 
 /** worst first, which is also the order they are shown in */
 export const ENDINGS: [Ending, string][] = [
-  ['corrected', 'Corrected'], ['failing', 'Left failing'], ['committed', 'Committed'], ['none', 'No signal'],
+  ['corrected', 'Corrected'], ['failing', 'Left failing'], ['committed', 'Committed'], ['passed', 'Tests passed, no commit'], ['none', 'No commit or test'],
 ]
 
 /** How each task turned out, keyed like TaskTags.key. The first of these that applies. */
@@ -24,7 +24,7 @@ export class TaskEndings {
 
   /** how many of `keys` (all tasks when not given) ended each way */
   static count(endings: Map<string, Ending>, keys: Iterable<string> = endings.keys()): Record<Ending, number> {
-    const counts: Record<Ending, number> = { corrected: 0, failing: 0, committed: 0, none: 0 }
+    const counts: Record<Ending, number> = { corrected: 0, failing: 0, committed: 0, passed: 0, none: 0 }
     for (const key of keys) {
       const ending = endings.get(key)
       if (ending !== undefined) counts[ending] += 1
@@ -35,13 +35,16 @@ export class TaskEndings {
   private static ending(events: ProcessEvent[], mapper: ActivityMapper): Ending {
     if (events.some((e) => e.prompt_tag === 'correction')) return 'corrected'
     let testsFail = false
+    let testsRan = false
     let lastCall: ProcessEvent | undefined
     for (const e of events) {
       if (e.event_type !== 'tool_call') continue
       lastCall = e
-      if (mapper.map(e).group === 'Run tests' && e.outcome.status !== 'unknown') testsFail = e.outcome.status === 'fail'
+      if (mapper.map(e).group === 'Run tests' && e.outcome.status !== 'unknown') { testsFail = e.outcome.status === 'fail'; testsRan = true }
     }
     if (testsFail || lastCall?.outcome.status === 'fail') return 'failing'
-    return events.some((e) => e.event_type === 'commit') ? 'committed' : 'none'
+    if (events.some((e) => e.event_type === 'commit')) return 'committed'
+    // the last test run passed: the task ended on a check, so it is not "no signal"
+    return testsRan ? 'passed' : 'none'
   }
 }

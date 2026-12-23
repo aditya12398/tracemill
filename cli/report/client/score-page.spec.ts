@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { SCORE_V093_WORDS } from './words/score-v093-words'
+import { OVERVIEW_V1_WORDS } from './words/overview-v1-words'
 
 import { OldTabScan } from '../../evidence/old-tab-scan'
 import { makeReportFixture } from '../fixtures/report-fixture'
@@ -57,6 +59,18 @@ afterEach(() => {
 })
 
 describe('ScorePage', () => {
+  test('the headline names what holds the score back by the same rule as the chart: an area with no weight never does, and it says so', () => {
+    const base = makeReportFixture()
+    const axes = base.score!.axes.map((a) => a.axis === 'efficiency' ? { ...a, score: 40, weight: 0 } : a.axis === 'focus' ? { ...a, score: 80 } : a.axis === 'reliability' ? { ...a, score: 75 } : a)
+    const root = renderAt('#score', makeReportFixture({ score: { ...base.score!, axes, composite: 88, grade: 'A' } }))
+    const text = root.textContent
+    expect(text).toContain('88, an A')
+    expect(text).not.toContain('is holding you back')
+    expect(text).toContain('Every area that counts in the score is 70 or above.')
+    const eff = cls(root, 'tm-meter-row').find((n) => n.textContent.startsWith('Efficiency'))
+    expect(eff?.textContent).toContain('not counted in the score yet')
+  })
+
   test('renders six meter rows, a missing axis, and passes OldTabScan at #score', () => {
     const root = renderAt('#score')
     expect(cls(root, 'tm-meter-row').length).toBe(6)
@@ -137,7 +151,9 @@ describe('ScorePage', () => {
     expect(headline.textContent).toContain('72, a B')
     expect(headline.textContent).toContain('6 points above your usual 66')
     expect(headline.textContent).toContain('is holding you back.')
-    expect(cls(root, 'tm-answer-q')[0].textContent).toBe('How am I doing?')
+    // the same question as Overview: both pages answer it with the same number
+    expect(cls(root, 'tm-answer-q')[0].textContent).toBe(OVERVIEW_V1_WORDS.question)
+    expect(OVERVIEW_V1_WORDS.question).toBe('How is my agent doing?')
   })
 
   test('early estimate hover note shows at 19 tasks and is hidden at 20 tasks', () => {
@@ -155,7 +171,8 @@ describe('ScorePage', () => {
     expect(tip19.attributes.hidden).toBe('')
     btn19.dispatch('focus')
     expect(tip19.attributes.hidden).toBeUndefined()
-    expect(tip19.textContent).toContain('A normal score needs 20 finished tasks across your projects. You have 19')
+    // the score counts its own tasks by its own rule, and says that rule; it does not call them finished
+    expect(tip19.textContent).toContain('A normal score needs 20 scored tasks across your projects. You have 19. A scored task finished (the task ended in a commit, or a test passed after its last failure, and you did not correct it) or ran at least 3 tool calls.')
     btn19.dispatch('blur')
     expect(tip19.attributes.hidden).toBe('')
 
@@ -176,6 +193,51 @@ describe('ScorePage', () => {
     qualityRow!.dispatch('click')
     const title = cls(root, 'tm-score-detail-h')[0]
     expect(title.textContent).toContain('Quality 83')
+  })
+
+  test('a grade held back by a weak area says so beside the grade, by name', () => {
+    const base = makeReportFixture()
+    const axes = base.score!.axes.map((x) => x.axis === 'autonomy' ? { ...x, score: 32, weight: 10, dropped: null, n: 11 } : x)
+    const root = renderAt('#score', makeReportFixture({ score: { ...base.score!, composite: 83, grade: 'C', axes } }))
+    expect(cls(root, 'tm-score-summary')[0].textContent).toContain('Grade held back by Autonomy at 32 of 100')
+  })
+
+  test('Autonomy names what pulled it down and one thing to do, and says what it counts', () => {
+    const base = makeReportFixture()
+    const axes = base.score!.axes.map((x) => x.axis === 'autonomy' ? { ...x, score: 32, weight: 10, dropped: null, n: 11 } : x)
+    const root = renderAt('#score', makeReportFixture({ score: { ...base.score!, axes } }))
+    cls(root, 'tm-meter-row').find((n) => n.textContent.startsWith('Autonomy'))!.dispatch('click')
+    const text = cls(root, 'tm-score-detail')[0].textContent
+    expect(text).toContain('Steps the agent took for each time you had to step in')
+    expect(text).toMatch(/\d+ corrections?, \d+ permission prompts? and \d+ questions?/)
+    expect(text).not.toContain('No single pattern pulls Autonomy down')
+  })
+
+  test('an area level with your usual but falling week on week does not say level with usual', () => {
+    const base = makeReportFixture()
+    const wk = (v: number) => ({ ...base.score!, axes: base.score!.axes.map((x) => x.axis === 'focus' ? { ...x, score: v } : x) })
+    const root = renderAt('#score', makeReportFixture({ scoresByScope: { ...base.scoresByScope, session: { s1: wk(54), s2: wk(54), s3: wk(54), s4: wk(54), s5: wk(54) }, week: { '2026-W49': wk(70), '2026-W50': wk(60), '2026-W51': wk(54) } } }))
+    const row = cls(root, 'tm-meter-row').find((n) => n.textContent.startsWith('Focus'))!
+    expect(row.textContent).not.toContain('level with usual')
+    expect(row.textContent).toContain('falling')
+  })
+
+  test('Focus names its loops and redone work, and the source line says in words how it was found', () => {
+    const base = makeReportFixture()
+    const failureModes = [
+      ...base.failureModes.filter((m) => m.id !== 'loop' && m.id !== 'rework'),
+      { ...base.failureModes[0], id: 'loop', count: 3 },
+      { ...base.failureModes[0], id: 'rework', count: 14 },
+    ]
+    const root = renderAt('#score', makeReportFixture({ failureModes }))
+    cls(root, 'tm-meter-row').find((n) => n.textContent.startsWith('Focus'))!.dispatch('click')
+    const text = cls(root, 'tm-score-detail')[0].textContent
+    // "loop" is kept for the test, fix, test loop on Work
+    expect(text).toContain('3 repeated failing steps, 14 redone')
+    expect(text).not.toContain('No single pattern pulls Focus down')
+    // never a bare trust word: "26 tasks, checked." means nothing to a reader
+    expect(text).not.toMatch(/tasks?, checked\./)
+    expect(text).toMatch(/tasks?, counted from your logs/)
   })
 
   test('a link to the method page exists', () => {
@@ -339,7 +401,8 @@ describe('ScorePage', () => {
     const base = makeReportFixture()
     const noJudgeScore = { ...base.score!, judgeId: '' }
     const root = renderAt('#score', makeReportFixture({ score: noJudgeScore }))
-    expect(root.textContent).toContain('the AI-judged parts are left out')
+    // one name, the AI check, on every page
+    expect(root.textContent).toContain('The AI check is off, so the parts it would judge are left out.')
     expect(all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#settings/judge').length).toBeGreaterThan(0)
   })
 
@@ -363,5 +426,99 @@ describe('ScorePage', () => {
     const hooks = all(root, (n) => n.attributes['data-axis-select'] !== undefined).map((n) => n.attributes['data-axis-select'])
     expect(hooks).toContain('focus')
     expect(hooks).toHaveLength(6)
+  })
+})
+
+describe('ScorePage: an area that holds the score back says why and where to look', () => {
+  const lowAutonomy = (): ReportData => {
+    const base = makeReportFixture()
+    const axes = base.score!.axes.map((a) => a.axis === 'autonomy' ? { ...a, raw: 0.2, score: 20, weight: 0.15, n: 11, dropped: null } : a)
+    return makeReportFixture({ score: { ...base.score!, axes } })
+  }
+  test('area scores read "N of 100"', () => {
+    const text = renderAt('#score', lowAutonomy()).textContent
+    expect(text).toMatch(/Autonomy \d+ of 100/)
+  })
+
+  test('autonomy shows its raw figure: all steps over all step-ins, and how it maps to 0 to 100', () => {
+    const base = makeReportFixture()
+    const axes = base.score!.axes.map((a) => a.axis === 'autonomy' ? { ...a, raw: 7.25, score: 20, weight: 0.15, n: 11, dropped: null } : a)
+    const text = renderAt('#score', makeReportFixture({ score: { ...base.score!, axes } })).textContent
+    // pooled: all steps over all step-ins, with the scale mapping beside it
+    expect(text).toContain('Raw figure: 7.3 steps for each time you stepped in, across 11 scored tasks (capped at 100). On the 0 to 100 scale, 8 steps scores 40, 20 scores 70 and 50 or more scores 90 and up.')
+  })
+
+  test('autonomy quotes a correction you made and links to the corrections on Tasks', () => {
+    const root = renderAt('#score', lowAutonomy())
+    expect(root.textContent).toMatch(/You corrected it with: “[^”]+”/)
+    const toTasks = all(root, (n) => n.nodeName === 'a' && /See your corrections/.test(n.textContent))[0]
+    expect(String(toTasks?.attributes.href)).toContain('#work/tasks')
+    expect(String(toTasks?.attributes.href)).toContain('filter=correction')
+  })
+})
+
+describe('ScorePage: the grade scale is to scale', () => {
+  test('each grade label sits at the start of its band', () => {
+    const root = renderAt('#score')
+    const ticks = all(root, (n) => n.attributes?.class === 'tm-grade-ticks')[0]!
+    const at = (label: string): string => String(all(ticks, (n) => n.nodeName === 'span' && n.textContent === label)[0]?.attributes.style)
+    expect(at('E')).toContain('left:0%')
+    expect(at('D 40')).toContain('left:40%')
+    expect(at('C 55')).toContain('left:55%')
+    expect(at('B 70')).toContain('left:70%')
+    expect(at('A 85+')).toContain('left:85%')
+  })
+})
+
+describe('ScorePage: the trend names each week under its point', () => {
+  const trend = () => {
+    const base = makeReportFixture()
+    const wk = (v: number) => ({ ...base.score!, axes: base.score!.axes.map((x) => ({ ...x, score: v })) })
+    const root = renderAt('#score', makeReportFixture({ scoresByScope: { ...base.scoresByScope, week: { '2026-11-30': wk(70), '2026-12-07': wk(51), '2026-12-14': wk(34) } } }))
+    return all(root, (n) => (n.attributes?.class ?? '') === 'tm-score-trend-svg')[0]!
+  }
+
+  test('each point has its week as "30 Nov" under it, at the same x', () => {
+    const svg = trend()
+    const dots = all(svg, (n) => n.attributes?.class === 'tm-score-trend-dot')
+    const dates = all(svg, (n) => n.attributes?.class === 'tm-score-trend-date')
+    expect(dates.map((d) => d.textContent)).toEqual(['30 Nov', '7 Dec', '14 Dec'])
+    dates.forEach((d, i) => expect(d.attributes.x).toBe(dots[i]!.attributes.cx))
+  })
+
+  test('a value label never sits on a reference line', () => {
+    const svg = trend()
+    const refs = all(svg, (n) => n.attributes?.class === 'tm-score-ref').map((n) => Number(n.attributes.y1))
+    for (const v of all(svg, (n) => n.attributes?.class === 'tm-score-trend-val')) {
+      const y = Number(v.attributes.y)
+      for (const r of refs) expect(Math.abs(y - 4 - r)).toBeGreaterThanOrEqual(6)
+    }
+  })
+})
+
+test('where "your usual" appears, one line says what it is, on Score and on Overview', () => {
+  const means = 'Your usual is the middle of your per-session scores in this project.'
+  expect(renderAt('#score').textContent).toContain(means)
+  expect(renderAt('#overview').textContent).toContain(means)
+})
+
+test('the trend says how many tasks each week\'s value comes from, under its date and in the table', () => {
+  const base = makeReportFixture()
+  const withN = (n: number) => ({ ...base.score!, axes: base.score!.axes.map((a) => ({ ...a, n })) })
+  const root = renderAt('#score', makeReportFixture({ scoresByScope: { session: {}, week: { '2026-W49': withN(1), '2026-W50': withN(4), '2026-W51': withN(9) } } }))
+  const counts = all(root, (n) => (n.attributes.class ?? '') === 'tm-score-trend-n').map((t) => t.textContent)
+  expect(counts).toEqual(['1 task', '4 tasks', '9 tasks'])
+  expect(root.textContent).toContain('Tasks')
+})
+
+describe('ScorePage autonomy: prompts and denials are told apart', () => {
+  test('a denial by a rule is named and said not to count, since you were not asked', () => {
+    const line = SCORE_V093_WORDS.autonomyPulls(3, 0, 1, 1)
+    expect(line).toContain('3 corrections, 0 permission prompts and 1 question.')
+    expect(line).toContain('The 1 permission denial on Evidence was a rule refusing a call, not a prompt you answered, so it is not counted here.')
+  })
+  test('without denials the sentence says nothing about them', () => {
+    expect(SCORE_V093_WORDS.autonomyPulls(3, 0, 1, 0)).not.toContain('denial')
+    expect(SCORE_V093_WORDS.autonomyPulls(3, 0, 1)).not.toContain('denial')
   })
 })

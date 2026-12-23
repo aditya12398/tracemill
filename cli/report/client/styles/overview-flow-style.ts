@@ -9,11 +9,13 @@ export const OVERVIEW_FLOW_STYLE = `
 .tm-ofs-follows { font: italic 400 11px 'IBM Plex Sans', system-ui, sans-serif; fill: var(--muted); }
 .tm-ofs-band { stroke: var(--bad); stroke-width: 2; fill: none; }
 .tm-ofs-fwd { stroke: var(--asagi); stroke-linecap: round; transition: stroke-dashoffset 0.25s ease-out, opacity 0.2s; }
+.tm-ofs-skip { stroke: var(--muted); stroke-linecap: round; opacity: 0.7; transition: stroke-dashoffset 0.25s ease-out, opacity 0.2s; }
 .tm-ofs-arc { stroke: var(--bad); stroke-linecap: round; transition: stroke-dashoffset 0.3s ease-out, opacity 0.2s; }
 .tm-ofs-arc-label { fill: var(--bad); font-family: 'IBM Plex Mono', ui-monospace, monospace; font-size: 12px; font-weight: 600; transition: opacity 0.3s; }
 .tm-ofs-flow { fill: var(--accent); opacity: 0.85; pointer-events: none; }
 .tm-ofs-arrow.fwd { fill: var(--asagi); }
 .tm-ofs-arrow.back { fill: var(--bad); }
+.tm-ofs-arrow.skip { fill: var(--muted); }
 .tm-ofs-loopdot { fill: var(--bad); pointer-events: none; }
 .tm-ofs-node { cursor: pointer; outline: none; transition: opacity 0.2s; }
 .tm-ofs-hit { fill: transparent; }
@@ -105,9 +107,10 @@ export const OVERVIEW_FLOW_STYLE = `
 .tm-otp-name.bad { color: var(--bad); }
 .tm-otp-name.warn { color: var(--warn); }
 .tm-otp-stat { justify-self: end; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.tm-otp-example { grid-column: 1; font: 400 12px 'IBM Plex Mono', ui-monospace, monospace; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tm-otp-example { grid-column: 1; font: 400 12px 'IBM Plex Mono', ui-monospace, monospace; color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
 .tm-otp-detail { grid-column: 1; font-size: 12px; color: var(--muted); min-width: 0; }
-.tm-otp-fix { grid-column: 2; grid-row: 2; justify-self: end; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30ch; }
+.tm-otp-fix { grid-column: 2; grid-row: 2; justify-self: end; text-align: right; font-size: 13px; max-width: 34ch; }
+.tm-otp-saves { grid-column: 2; justify-self: end; text-align: right; font-size: 12px; max-width: 34ch; }
 .tm-otp-all { display: inline-block; margin-top: 10px; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { .tm-otp-row { animation: none; } }
 @media (max-width: 1000px) { .tm-ov-onescreen .tm-ocf { grid-template-columns: minmax(0, 1fr); } .tm-ov-onescreen .tm-ocf > .tm-ocf-callout { grid-column: 1; grid-row: auto; margin-top: 12px; } }

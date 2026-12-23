@@ -74,7 +74,8 @@ const threeAndCost = () => makeReportFixture({
 describe('ProblemsCausesPage', () => {
   test('less than a minute lost is said so, not as 0 minutes', () => {
     const text = renderAt('#problems/causes', makeReportFixture({ failureModes: [mode('hook_block', 'Gamma loop', 8000), mode('syntax_edit', 'Alpha syntax', 4000)] })).textContent
-    expect(text).toContain('Gamma loop costs the most. Less than a minute was lost')
+    // the requirement changed: a small loss is said in exact seconds (one rounding rule), never as 0 minutes
+    expect(text).toContain('cost all 12s lost')
     expect(text).not.toContain('0 minutes')
   })
 
@@ -133,7 +134,7 @@ describe('ProblemsCausesPage', () => {
     const root = renderAt('#problems/causes', threeAndCost())
     const detail = cls(root, 'tm-causes-anchors')[0].textContent
     expect(detail).toContain('lost of')
-    expect(detail).toContain('agent time')
+    expect(detail).toContain('logged time, waiting for you included') // the base is named: logged time, as on Cost
     expect(detail).toContain('times in')
     expect(root.textContent).toContain('What happened')
     expect(root.textContent).toContain('Why it happens')
@@ -250,6 +251,119 @@ describe('ProblemsCausesPage fix terminal', () => {
     expect(last(0).attributes.class).toBe('tm-muted')
     expect(last(1).attributes.class).toBe('tm-bad')
     expect(last(2).attributes.class).toBe('tm-good')
-    expect(rows.map((r) => last(rows.indexOf(r)).textContent)).toEqual(['no result', 'failed', 'passed'])
+    // a step with no pass or fail (a stage move) says nothing rather than a vague "no result"
+    expect(rows.map((r) => last(rows.indexOf(r)).textContent)).toEqual(['', 'failed', 'passed'])
+  })
+})
+
+describe('ProblemsCausesPage words a person can act on', () => {
+  const SEC = 1000
+  const small = () => makeReportFixture({
+    failureModes: [
+      mode('rework', 'Redone work (rework)', 70 * SEC),
+      mode('loop', 'Going in circles (loops)', 33 * SEC),
+      mode('wrong_file', 'Wrong file or lost context', 12 * SEC),
+      mode('tool_error', 'Tool error', 5 * SEC),
+    ],
+  })
+
+  test('a loss under ten minutes reads in minutes and seconds, never rounded up to "1 min"', () => {
+    const root = renderAt('#problems/causes', small())
+    const labels = cls(root, 'tm-cause-min').map((n) => n.textContent)
+    expect(labels).toEqual(['1m 10s', '33s', '12s', '5s'])
+  })
+
+  test('the headline says how many of the listed patterns cover most of the loss, with exact times', () => {
+    const root = renderAt('#problems/causes', small())
+    const headline = cls(root, 'tm-answer-h')[0].textContent
+    expect(headline).toContain('2 of 4 patterns')
+    expect(headline).toContain('1m 43s')
+    expect(headline).toContain('2m 0s')
+    expect(headline).not.toContain('make up')
+  })
+
+  test('the fix is titled once, has no stray "help" word, and does not repeat the why text', () => {
+    const data = makeReportFixture()
+    const root = renderAt('#problems/causes', data)
+    const textNodes = all(root, (n) => n.nodeName === '#text').map((n) => n.textContent.trim())
+    expect(textNodes.filter((t) => t === 'The fix')).toHaveLength(1)
+    const term = cls(root, 'tm-term')[0]
+    expect(term.textContent).not.toMatch(/\bhelp\b/)
+    expect(term.textContent).not.toContain(data.failureModes[0].why[0])
+  })
+
+  test('the report changes nothing itself: its buttons give real commands and say so', () => {
+    const data = makeReportFixture()
+    const root = renderAt('#problems/causes', data)
+    expect(root.textContent).toContain(CAUSES_V093_WORDS.actionsNote)
+    expect(root.textContent).not.toContain('Re-run this analysis')
+    const rerun = all(root, (n) => n.nodeName === 'button' && n.textContent === CAUSES_V093_WORDS.rerunLabel)[0]
+    rerun.dispatch('click')
+    // the one command form the report writes: npx tracemill@beta runs the installed program
+    expect(root.textContent).toContain(`npx tracemill@beta report ${data.caseName}`)
+    expect(root.textContent).not.toContain('tracemill why')
+  })
+})
+
+describe('ProblemsCausesPage: its totals are the ones other pages link to, and add up', () => {
+  test('the page states the problem-step total that Overview links to', () => {
+    const data = makeReportFixture()
+    const total = data.failureModes.reduce((sum, m) => sum + m.count, 0)
+    expect(renderAt('#problems/causes', data).textContent).toContain(`${total} steps with a problem in all.`)
+  })
+
+  test('a step two patterns flag counts once in the total, and the page says the rows can add up to more', () => {
+    const data = makeReportFixture()
+    const [m1, m2, ...rest] = data.failureModes
+    data.failureModes = [{ ...m1!, count: 3, stepIds: ['s:1', 's:2', 's:3'] }, { ...m2!, count: 2, stepIds: ['s:3', 's:4'] }, ...rest.map((m, i) => ({ ...m, stepIds: Array.from({ length: m.count }, (_, k) => `x${i}:${k}`) }))]
+    data.facts = undefined
+    const distinct = new Set(data.failureModes.flatMap((m) => m.stepIds!)).size
+    const text = renderAt('#problems/causes', data).textContent
+    expect(text).toContain(`${distinct} steps with a problem in all.`)
+    expect(text).toContain('A step can count under more than one pattern; the total counts it once.')
+  })
+
+  test('the headline total is the sum of the rounded row times', () => {
+    const data = makeReportFixture()
+    const text = renderAt('#problems/causes', data).textContent
+    const m = /of the (?:(\d+)m )?(\d+)s lost/.exec(text) ?? /all (?:(\d+)m )?(\d+)s lost/.exec(text)
+    if (m === null) return
+    const shown = Number(m[1] ?? 0) * 60 + Number(m[2])
+    const rows = data.failureModes.filter((f) => f.id !== 'cost' && (f.lostMs ?? 0) > 0).reduce((s, f) => s + Math.round((f.lostMs ?? 0) / 1000), 0)
+    expect(shown).toBe(rows)
+  })
+})
+
+describe('ProblemsCausesPage: a guard you can use now comes with its command', () => {
+  test('the warning guard names the runnable command and offers it to copy', () => {
+    const data = makeReportFixture()
+    const loop = data.failureModes.find((m) => m.id === 'loop') ?? data.failureModes[0]!
+    const guard = { id: 'loop-guard', kind: 'guard', title: 'Warn at the second failed run', summary: 'Stop a step after two failed runs and ask. This version cannot stop it yet; a guard that warns at the second failed run is available now: tracemill guards.', planned: false, rank: 1, copy_text: '', config_text: '', cost: 'Low', evidence: 'Seen in 3 steps over 2 sessions' }
+    const modes = [{ ...loop, id: 'loop', fixOptions: [guard] }]
+    const text = renderAt('#problems/causes/loop', makeReportFixture({ failureModes: modes as never })).textContent
+    expect(text).toContain('available now: npx tracemill@beta guards.')
+    expect(text).toContain(`npx tracemill@beta guards ${data.caseName}`)
+    expect(text).not.toContain('the guards command')
+  })
+})
+
+describe('ProblemsCausesPage: the headline names its patterns; the update link is not inside "Why it happens"', () => {
+  test('the headline names each pattern it counts, most first', () => {
+    const SEC = 1000
+    const base = makeReportFixture().failureModes[0]!
+    const m = (id: string, name: string, lostMs: number) => ({ ...base, id, name, lostMs })
+    const data = makeReportFixture({ failureModes: [m('rework', 'Redone work (rework)', 70 * SEC), m('loop', 'Going in circles (loops)', 33 * SEC), m('wrong_file', 'Wrong file or lost context', 12 * SEC), m('tool_error', 'Tool error', 5 * SEC)] as never })
+    const headline = cls(renderAt('#problems/causes', data), 'tm-answer-h')[0].textContent
+    expect(headline).toContain('Redone work (rework) and Going in circles (loops), most first')
+  })
+
+  test('"Update this report" sits after the fixes, not between the why and the fix', () => {
+    const data = makeReportFixture()
+    const root = renderAt(`#problems/causes/${encodeURIComponent(data.failureModes[0]!.id)}`, data)
+    const text = root.textContent
+    const fixAt = text.indexOf('The fix')
+    const updateAt = text.indexOf('Update this report with your latest sessions')
+    expect(fixAt).toBeGreaterThan(-1)
+    expect(updateAt).toBeGreaterThan(fixAt)
   })
 })

@@ -13,7 +13,7 @@ export interface TaskFacts {
   finished: boolean
   /** reached a verified end (commit, or tests passing after the last failure); absent means yes */
   verified?: boolean
-  outcome: 'corrected' | 'failing' | 'committed' | 'none'
+  outcome: 'corrected' | 'failing' | 'committed' | 'passed' | 'none'
   /** task.step_count */
   steps: number
   /** task.failed_steps */

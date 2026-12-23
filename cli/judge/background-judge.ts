@@ -1,12 +1,14 @@
 import type { JudgeSettings } from '../../hooks/process/settings/judge-settings'
 import { BudgetedJudgeRunner } from './budgeted-judge-runner'
 import { JudgeChooser } from './judge-chooser'
+import { JudgeGate } from './judge-gate'
 import { JudgeLock } from './judge-lock'
 import type { JudgeRunReport } from './judge-runner'
 import { ProjectJudgeJobs } from './project-judge-jobs'
 import { SqliteJudgeStore } from './sqlite-judge-store'
 
-export type BackgroundResult = { ran: false; why: string } | { ran: true; report: JudgeRunReport }
+/** held: steps the privacy gate kept back, by harness */
+export type BackgroundResult = { ran: false; why: string } | { ran: true; report: JudgeRunReport; held: number; heldBy: Record<string, number> }
 
 /** judges every step of a project that has no cached answer, with no time limit; one run per project at a time */
 export class BackgroundJudge {
@@ -19,8 +21,9 @@ export class BackgroundJudge {
       if (choice.judge === null) return { ran: false, why: choice.reason }
       const store = this.deps.openStore?.(dbPath) ?? BackgroundJudge.open(dbPath)
       try {
-        const report = await new BudgetedJudgeRunner(choice.judge, store, settings.budgetTokens).run(new ProjectJudgeJobs(dbPath).jobs(caseName))
-        return { ran: true, report }
+        const gate = JudgeGate.split(new ProjectJudgeJobs(dbPath).jobs(caseName), settings)
+        const report = await new BudgetedJudgeRunner(choice.judge, store, settings.budgetTokens).run(gate.send)
+        return { ran: true, report, held: gate.held.length, heldBy: gate.heldBy }
       } finally {
         store.close()
       }

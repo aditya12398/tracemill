@@ -30,4 +30,12 @@ describe('demo command', () => {
     await DemoCommand.run(['--out', '/x/d.html'], env(files, []))
     expect(Object.keys(files)).toContain('/x/d.html')
   })
+
+  test('with no hand-check on file, no score area claims to be checked by hand', async () => {
+    const files: Record<string, string> = {}
+    await DemoCommand.run(['--out', '/x/d.html'], env(files, []))
+    const json = /<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(files['/x/d.html']!)![1]!
+    const axes = (JSON.parse(json) as { score: { axes: { axis: string; trust: string }[] } }).score.axes
+    expect(axes.filter((a) => a.trust === 'checked').map((a) => a.axis)).toEqual([])
+  })
 })

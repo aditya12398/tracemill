@@ -182,9 +182,13 @@ describe('CompareSetupsPage', () => {
     expect(text).toContain('Sides')
     expect(text).toContain('Only')
     expect(text).toContain('Detours per task:')
-    expect(text).toContain('All tasks count, finished or not. Green marks the fewest detours in a type. A model with fewer than 5 tasks in a type shows “too few”.')
+    expect(text).toContain('All tasks count, finished or not. Green marks the fewest detours in a type, only when every side has 20 tasks or more there. A model with fewer than 5 tasks in a type shows “too few”.')
     const headers = all(root, (n) => n.nodeName === 'th').map((h) => h.textContent)
-    expect(headers).toEqual(['Type', 'Model', 'Tasks', 'Finished', 'Finish rate', 'Loops / task', 'Rework / task', 'Detours / task', 'Steps to finish'])
+    // "finished" is the score's word (a verified end or 3 tool calls or more); this column counts verified ends only, so it has its own name
+    expect(headers).toEqual(['Type', 'Model', 'Tasks', 'Finished', 'Finish rate', 'Repeats / task', 'Redone work / task', 'Detours / task', 'Steps to finish'])
+    expect(text).toContain('Finished: the task ended in a commit, or a test passed after its last failure, and you did not correct it.')
+    expect(text).toContain('Detours: repeats plus returns per task, where a task that has both counts one less, as one stretch of work.')
+    expect(text).not.toContain('Finished here means')
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 
@@ -196,9 +200,10 @@ describe('CompareSetupsPage', () => {
       sessionBranches: { 's-sonnet': 'feature/a', 's-opus': 'feature/b', 's-haiku': 'fix/c' },
     })
     expect(root.textContent).toContain('too few')
-    const green = cls(root, 'tm-good')
-    expect(green.length).toBeGreaterThan(0)
-    expect(green[0].textContent).toBe('0.00')
+    // a green verdict needs 20 tasks or more on each side compared; with 5 the difference may be chance
+    expect(cls(root, 'tm-good').length).toBe(0)
+    expect(root.textContent).toContain('Too few tasks yet to say which is better.')
+    expect(root.textContent).toContain('Each side needs 20 tasks, and the sides did different kinds of task.')
   })
 
   test('expanding a row reveals sample tasks with links to #work/tasks?task=<id> and Show all N tasks', () => {
@@ -231,8 +236,10 @@ describe('CompareSetupsPage', () => {
     bySelect.dispatch('change')
     const headers = all(root, (n) => n.nodeName === 'th').map((h) => h.textContent)
     expect(headers[1]).toBe('Harness')
-    expect(root.textContent).toContain('claude-code')
-    expect(root.textContent).toContain('opencode')
+    // the harness side reads by its display name (HarnessName), not the recorded id
+    expect(root.textContent).toContain('Claude Code')
+    expect(root.textContent).not.toContain('claude-code')
+    expect(root.textContent).toContain('OpenCode')
 
     const byStageBtn = all(root, (n) => n.attributes['data-control'] === 'mode' && n.textContent === 'By stage')[0]
     byStageBtn.dispatch('click')
@@ -275,7 +282,7 @@ describe('CompareSetupsPage', () => {
     expect(root.textContent).toContain(hostile)
   })
 
-  test('tasks no type rule matched show as Untyped with their count, never as "general" (v1-01 item 4)', () => {
+  test('tasks no type rule matched show as Other work with their count, never as "general" (v1-01 item 4)', () => {
     // one task whose prompt no type rule matches, and too long to be a follow-up of the request before it
     const vague = makeTaskEvents({ sessionId: 's-sonnet', taskId: 'son-vague', baseTs: 1_800_000_000_000, model: 'claude-sonnet-5-5', harness: 'claude-code', prompt: 'hmm, so now we are here and I would like this to be as nice as it was on that day, with the same feel and the same kind of calm to it, you know the one', runId: 'r1', withRework: false, withLoop: false, finish: true })
     const root = renderAt('#compare/setups', {
@@ -285,6 +292,44 @@ describe('CompareSetupsPage', () => {
     })
     const typeCells = all(root, (n) => n.nodeName === 'td').map((c) => c.textContent)
     expect(typeCells).not.toContain('general')
-    expect(typeCells).toContain('Untyped')
+    expect(typeCells).toContain('Other work')
+  })
+
+  test('task types and models read in plain words, never raw ids', () => {
+    const root = renderAt('#compare/setups')
+    const text = root.textContent
+    expect(text).not.toMatch(/\bbugfix\b|\bops\b|Untyped|claude-(opus|sonnet|haiku)-\d/)
+  })
+})
+
+test('a harness shows by the name a person reads, not its recorded id', () => {
+  const ctx = { events: [] } as unknown as Parameters<typeof CompareSetupsPage.label>[2]
+  expect(CompareSetupsPage.label('harness', 'claude-code', ctx)).toBe('Claude Code')
+  expect(CompareSetupsPage.label('harness', 'codex', ctx)).toBe('Codex')
+})
+
+test('with too few tasks the headline is one short sentence; the per-side figures sit under it', () => {
+  const root = renderAt('#compare/setups')
+  const h = all(root as unknown as FakeNode, (n) => n.nodeName.toLowerCase() === 'h2' && String(n.attributes.class ?? '').includes('tm-page-h'))[0]!
+  expect(h.textContent).toBe('Too few tasks yet to say which is better.')
+  expect(root.textContent).toContain('Detours per task:')
+})
+
+describe('CompareSetupsPage: bars under 20 tasks', () => {
+  test('a side under 20 tasks gets a hollow grey bar, labelled a rough guide, never a solid coloured one', () => {
+    const root = renderAt('#compare/setups', {
+      events: makeRichEvents(),
+      config: { ...DEFAULT_CONFIG, thresholds: { ...DEFAULT_CONFIG.thresholds, tooFew: 5 } },
+      sessionBranches: { 's-sonnet': 'feature/a', 's-opus': 'feature/b', 's-haiku': 'fix/c' },
+    })
+    const bars = all(root, (n) => (n.attributes.style ?? '').includes('height:8px'))
+    expect(bars.length).toBeGreaterThan(0) // the values still have bars
+    for (const b of bars) {
+      expect(b.attributes['data-tentative']).toBe('true')
+      expect(b.attributes.style).toContain('background:transparent')
+      expect(b.attributes.style).toContain('border:1px solid var(--muted)')
+      expect(b.attributes.title).toBe('Fewer than 20 tasks: a rough guide, not a result')
+    }
+    expect(root.textContent).toContain('Hollow bars: fewer than 20 tasks, a rough guide only.')
   })
 })

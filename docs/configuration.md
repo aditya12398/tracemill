@@ -28,6 +28,7 @@ The first 15 keys can be updated with `tracemill config <key> <value>` or `/trac
 | `judge.budgetTokens` | `100000` | Most tokens the AI check judge may use per build (whole number, 0 to 10,000,000). |
 | `judge.keyEnv` | none | Name of the environment variable holding the judge API key (capitals, digits and `_`, starting with a capital). Key value is never stored. |
 | `judge.model` | none | Optional judge model name (letters, digits and `. _ : / -`). |
+| `judge.allow` | none | Let the judge read steps recorded by your other coding agents too, not only by its own company's agent: `claude`, `agy` or `none`. Needs `--confirm-send-data` in a terminal. |
 | `judge.url` | none | Judge endpoint URL (`https://...`, or `http://` for localhost only). Non-local URLs require `--confirm-send-data`. |
 | `thresholds.awayMs` | `3600000` (1 hour) | Gap in ms that means you had left; not counted as a wait (1,000 to 864,000,000). |
 | `thresholds.costMs` | `900000` (15 min) | Time limit in ms for a high-cost finding (1,000 to 864,000,000). |
@@ -55,7 +56,7 @@ The first 15 keys can be updated with `tracemill config <key> <value>` or `/trac
 | `tagger` | built in | Regex patterns for `approval` and `correction` prompts. |
 | `intentMax` | `200` | Maximum characters kept for prompt and intent text fields. |
 
-Three settings send data off this machine: `judge hosted` (including `gemini` and `deepseek` presets), `judge endpoint`, and a `judge.url` that is not localhost. They print what is sent and where, and apply only in a terminal with `--confirm-send-data`.
+Four settings send data off this machine: `judge hosted` (including `gemini` and `deepseek` presets), `judge endpoint`, a `judge.url` that is not localhost, and `judge.allow`. They print what is sent and where, and apply only in a terminal with `--confirm-send-data`.
 
 Default fast models per harness/provider: `claude` uses `haiku` (`claude -p`), `agy` uses `gemini-4-hydrogen-low` (`agy -p`), `gemini` uses `gemini-2.5-flash` (`GEMINI_API_KEY`), `deepseek` uses `deepseek-chat` (`DEEPSEEK_API_KEY`; override with `--model deepseek-flash`), and `local` uses an allowlisted Apache-2.0 model on Ollama or LM Studio.
 
@@ -84,7 +85,7 @@ A session is filed under the name of the folder it started in, or of the project
 
 ## CLI
 
-Run from the plugin folder (`~/.claude/pipeline-plugin` after `npx tracemill`) or a clone. Every command matches `USAGE` in `cli/main.ts`:
+After install, type `npx tracemill@beta <command>` from any folder: it runs the installed program, so `bun cli/main.ts report` below is `npx tracemill@beta report`. The forms below are as typed from a clone or the plugin folder (`~/.claude/pipeline-plugin`), and match `USAGE` in `cli/main.ts`:
 
 ```
 bun cli/main.ts backfill <projectFolder> [--out <eventsRoot>] [--until <ISO time>]       # import past transcripts for one project
@@ -109,6 +110,7 @@ bun cli/main.ts undo [<id>] [--case <case>]   # list what was installed (rule li
 bun cli/main.ts migrate [--root <eventsRoot>]                                            # back up logs and build trajectories.db
 bun cli/main.ts restore [--logs <backupDir>] [--force] [--root <eventsRoot>]             # rebuild db (or restore logs first with --logs)
 bun cli/main.ts recover commits [<case>] [--apply] [--root <eventsRoot>]                 # find commits old versions missed; --apply backs up, then adds them
+bun cli/main.ts facts <case> [--root <eventsRoot>] [--db <path>] [--out <file>] | facts --demo | facts --diff <a.json> <b.json>  # print a report's figures, or what changed between two facts.json files
 bun cli/main.ts hotspots <case> [--root <eventsRoot>] [--window all|30d] [--limit <n>] [--format text|json] [--check stability] [--db <path>]  # rank trouble files
 bun cli/main.ts samples [--count <n>] [--seed <n>] [--root <eventsRoot>]                 # verify stored steps against event logs
 bun cli/main.ts handcheck draw <detector> --outputs <file> [--out <file>]                # draw a 30-sample set for hand-checking

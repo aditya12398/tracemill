@@ -6,7 +6,7 @@ const DEFAULT_SECTION: Record<ReportTab, string> = {
   work: 'flow',
   problems: 'causes',
   compare: 'runs',
-  harness: 'growth',
+  harness: 'gaps',
   settings: 'judge',
 }
 

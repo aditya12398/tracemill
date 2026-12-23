@@ -1,5 +1,7 @@
 import { Dom } from '../../../viewer/client/dom'
 import type { PageContext } from '../page-registry'
+import { CliCommand } from '../cli-command'
+import { CopyCommandBox } from '../copy-command-box'
 import { ReportRouter } from '../report-router'
 import { AnswerHeader } from '../ui/answer-header'
 import { EmptyState } from '../ui/empty-state'
@@ -10,6 +12,8 @@ import type { HarnessGap } from './harness-data'
 import { HarnessFrame } from './harness-frame'
 
 const isLimit = (g: HarnessGap): boolean => g.part === 'model-limit'
+/** no likely cause yet: listed in one line, not as a gap of its own */
+const isUnclear = (g: HarnessGap): boolean => g.part === 'unknown' && g.basis === 'observed'
 /** only a replay or a switch-off test with a measured count may say "lost" */
 const isProven = (g: HarnessGap): boolean => g.basis !== 'observed' && g.tasksLost !== null
 
@@ -23,7 +27,9 @@ export class HarnessGapsPage {
       host.appendChild(EmptyState.render({ title: W.emptyTitle, body: W.emptyBody }))
       return
     }
-    const ranked = HarnessGapsPage.rank(gaps)
+    const all = HarnessGapsPage.rank(gaps)
+    const ranked = all.filter((g) => !isUnclear(g))
+    const unclear = all.filter(isUnclear)
     host.appendChild(AnswerHeader.render({ question: W.question, headline: HarnessGapsPage.headline(ranked), sub: W.sub }))
 
     const max = Math.max(1, ...ranked.map((g) => HarnessGapsPage.size(g)))
@@ -31,10 +37,12 @@ export class HarnessGapsPage {
     list.appendChild(Dom.el('div', { class: 'tm-gaps-head', 'aria-hidden': 'true' },
       ...[W.columns.failure, W.columns.missing, W.columns.tasks, W.columns.proof, W.columns.how].map((c) => Dom.el('span', {}, c))))
     ranked.forEach((g, i) => list.appendChild(HarnessGapsPage.row(g, i, max)))
-    host.appendChild(list)
+    if (ranked.length > 0) host.appendChild(list)
+    if (unclear.length > 0) host.appendChild(Dom.el('p', { class: 'tm-gaps-note' }, W.unclear(unclear.map((g) => ({ failure: g.failure, tasks: g.tasksHit })))))
     if (ranked.some(isLimit)) host.appendChild(Dom.el('p', { class: 'tm-gaps-note' }, W.modelLimitNote))
-    host.appendChild(HarnessGapsPage.table(ranked))
-    host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('harness', 'fixes', undefined, ctx.route.query))))
+    host.appendChild(HarnessGapsPage.table(all))
+    host.appendChild(Dom.el('p', { class: 'tm-page-sub' }, W.listAll, ' ', CopyCommandBox.render(CliCommand.project('gaps', ctx.data.caseName))))
+    host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'causes', undefined, ctx.route.query))))
   }
 
   /** proven by tasks lost, then observed by tasks hit, model limits last */
@@ -76,8 +84,9 @@ export class HarnessGapsPage {
       bar, proof,
       Dom.el('span', { class: `tm-gaps-how${g.basis === 'observed' ? ' muted' : ''}` }, W.basis[g.basis]))
     const detail = Dom.el('div', { id: detailId, class: 'tm-gaps-detail', hidden: '' },
+      ...(g.advice === undefined ? [] : [Dom.el('p', { class: 'tm-gaps-advice' }, W.couldHelp(g.advice))]),
       Dom.el('p', { class: 'tm-gaps-runids' }, g.runs.length > 0 ? g.runs.join(' · ') : W.noRuns),
-      Dom.el('p', { class: 'tm-gaps-tokens' }, g.tokensSpent === null ? HARNESS_WORDS.notMeasured : W.tokens(g.tokensSpent)))
+      Dom.el('p', { class: 'tm-gaps-tokens' }, g.tokensSpent === null ? W.tokensNotMeasured : W.tokens(g.tokensSpent)))
     let open = false
     button.addEventListener('click', () => {
       open = !open
@@ -89,11 +98,11 @@ export class HarnessGapsPage {
   }
 
   private static table(ranked: HarnessGap[]): HTMLElement {
-    const num = (n: number | null): string => (n === null ? HARNESS_WORDS.notMeasured : String(n))
+    const num = (n: number | null): string => (n === null ? HARNESS_WORDS.notMeasured : n.toLocaleString('en-US'))
     const rows = ranked.map((g) => Dom.el('tr', {},
       Dom.el('td', {}, g.failure), Dom.el('td', {}, W.parts[g.part] ?? g.part), Dom.el('td', {}, W.basis[g.basis]),
       Dom.el('td', {}, String(g.occurrences)), Dom.el('td', {}, String(g.tasksHit)), Dom.el('td', {}, num(g.tasksLost)),
-      Dom.el('td', {}, num(g.tokensSpent)), Dom.el('td', {}, g.runs.join(', '))))
+      Dom.el('td', {}, num(g.tokensSpent)), Dom.el('td', {}, g.runs.length === 0 ? W.noReplay : g.runs.join(', '))))
     return Dom.el('details', { class: 'tm-gaps-table' }, Dom.el('summary', {}, W.tableSummary),
       Dom.el('table', {}, Dom.el('thead', {}, Dom.el('tr', {}, ...W.tableCols.map((c) => Dom.el('th', {}, c)))), Dom.el('tbody', {}, ...rows)))
   }

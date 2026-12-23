@@ -13,6 +13,11 @@ import { Variants } from '../../hooks/process/analysis/variants'
 import { BenchmarkLoader } from '../benchmarks/benchmark-loader'
 import { FailureModeTaxonomy } from '../failure-modes/failure-mode-taxonomy'
 import { FailureReporter } from '../monitoring/failure-reporter'
+import { NodeFileStore } from '../node-file-store'
+import { RetrySavings } from './retry-savings'
+import { JsonlHandCheckLog } from '../handcheck/jsonl-hand-check-log'
+import { HandcheckSnapshot } from '../score/handcheck-snapshot'
+import type { HandcheckLookup } from '../score/handcheck-lookup'
 import { RankedFixCatalogue } from '../fixes/ranked-fix-catalogue'
 import { ObservedHarness } from '../harness/observed-harness'
 import type { HotspotReport } from '../hotspots/hotspot-types'
@@ -41,6 +46,9 @@ import { SpendSource } from '../spend/spend-source'
 import { TemplateWhy } from '../why/template-why'
 import { REPORT_STYLE } from './client/report-style'
 import type { Notice } from '../monitoring/notice'
+import type { FactSet } from './facts/fact'
+import { FactStamp } from './facts/fact-stamp'
+import { ReportFacts } from './facts/report-facts'
 import type { FailureModeSummary, JudgeStatusSnapshot, ReportBuildInput, ReportData, ReportDbStats, ReportHealth } from './report-data'
 
 const EMPTY_FAILURES: QueryAnswer = {
@@ -102,6 +110,11 @@ interface RawStepRow {
 
 export class ReportBuilder {
   async build(input: ReportBuildInput): Promise<string> {
+    return (await this.render(input)).html
+  }
+
+  /** the report page and the facts it shows; the same input gives byte-identical output */
+  async render(input: ReportBuildInput): Promise<{ html: string; facts: FactSet }> {
     const data = await ReportBuilder.collect(input)
     const packed: Omit<ReportData, 'events' | 'other'> & { events: Packed; other?: { caseName: string; events: Packed } } = {
       ...data,
@@ -110,7 +123,7 @@ export class ReportBuilder {
     }
     const json = JSON.stringify(packed).replace(/</g, '\\u003c')
     const client = await ReportBuilder.bundle()
-    return [
+    const html = [
       '<!doctype html>',
       '<html lang="en">',
       '<head>',
@@ -128,6 +141,7 @@ export class ReportBuilder {
       '</html>',
       '',
     ].join('\n')
+    return { html, facts: data.facts! }
   }
 
   static policy(script: string): string {
@@ -219,7 +233,9 @@ export class ReportBuilder {
             for (const r of m.evidenceRefs ?? []) evidenceRefs.add(r)
           }
 
-          const scored = ReportBuilder.collectScores(input.dbPath, input.caseName, events, input.config, input.generatedAt, resolveRef, judged?.judgeId ?? null)
+          // an area is 'checked' only when its detector passed a hand-check on file; none on file means counted
+          const handcheck = await HandcheckSnapshot.from(new JsonlHandCheckLog(new NodeFileStore(), `${input.pipelineDir}/handchecks.jsonl`))
+          const scored = ReportBuilder.collectScores(input.dbPath, input.caseName, events, input.config, input.generatedAt, resolveRef, judged?.judgeId ?? null, handcheck)
           score = scored.score
           projectTaskCount = scored.taskCount
           for (const m of TASK_MODES) scoresByMode[m] = scored.scoresByMode[m]
@@ -264,6 +280,7 @@ export class ReportBuilder {
       activeLabel: judged?.name ?? 'Off',
       notice: judged?.notice ?? null,
       answers: judged?.answers,
+      held: judged?.held,
       consent: judged?.consent,
       tested: judged?.tested,
       rubricVersion: judged === null ? undefined : JudgeRubric.VERSION,
@@ -272,12 +289,12 @@ export class ReportBuilder {
       rows: [
         { id: 'local', name: 'Local open model', subtitle: 'Selene Mini 8B or Flow Judge 3.8B, through Ollama or LM Studio', licence: 'Apache-2.0', runsWhere: 'Your machine. Nothing leaves it.', cost: 'Free. Slower.', testedRight: null, testedOf: 30 },
         { id: 'claude', name: 'Your Claude', subtitle: 'Haiku by default', licence: 'Your Claude plan', runsWhere: 'Your steps go to Anthropic, as in normal use.', cost: 'About 1,200 tokens a step, at most 100,000 per report.', testedRight: null, testedOf: 30 },
-        { id: 'hosted', name: 'Hosted decision judge', subtitle: 'JEV or another vendor judge, with your own key', licence: 'Vendor terms', runsWhere: 'Step text goes to the vendor. Opt in.', cost: 'Vendor price. Fast.', testedRight: null, testedOf: 30 },
+        { id: 'hosted', name: 'Hosted AI check', subtitle: 'A model from a vendor, with your own key', licence: 'Vendor terms', runsWhere: 'Step text goes to the vendor. Opt in.', cost: 'Vendor price. Fast.', testedRight: null, testedOf: 30 },
         { id: 'endpoint', name: 'Your own endpoint', subtitle: 'Any OpenAI-compatible server', licence: 'Your choice', runsWhere: 'Where you point it.', cost: 'Yours.', testedRight: null, testedOf: 30 },
       ],
     }
 
-    return {
+    const data: ReportData = {
       caseName: input.caseName,
       periodLabel: input.periodLabel,
       generatedAt: input.generatedAt,
@@ -312,6 +329,8 @@ export class ReportBuilder {
       harness: ObservedHarness.of(input.events),
       guards: input.guards,
     }
+    data.facts = FactStamp.set(ReportFacts.compute(ReportFacts.inputOf(data, events)), FactStamp.of(events, input.generatedAt))
+    return data
   }
 
   private static collectScores(
@@ -322,6 +341,7 @@ export class ReportBuilder {
     now: number,
     resolveRef: (stepId: string) => string | null,
     judgeId: string | null,
+    handcheck: HandcheckLookup,
   ): {
     score: ScoreResult | null
     scoresByMode: Record<TaskMode, ScoreResult | null>
@@ -340,7 +360,6 @@ export class ReportBuilder {
       const projectTasks = source.tasksInScope(projectScope)
       if (projectTasks.length === 0) return { score: null, scoresByMode, scoresByScope, usualScore: null, evidenceRefs, taskCount: 0 }
 
-      const handcheck = { passed: () => true }
       goals = judgeId === null
         ? { judgeId: () => null, verdictsFor: () => null, close: () => {} }
         : new SqliteGoalCheckSource(dbPath, judgeId, JudgeRubric.VERSION)
@@ -486,7 +505,7 @@ export class ReportBuilder {
       const chain = mode.id === 'tool_error' && reasons !== null ? why.chain.map((line, i) => (i === 2 ? `The errors here: ${reasons}.` : line)) : why.chain
       const sampleEvents = stepRows.slice(0, 5).map((s) => ({ s, call: byId.get(FailureEcho.callId(s.id)) })).map(({ s, call }) => ({
         id: s.id,
-        time: new Date(s.ts).toISOString().slice(11, 16),
+        time: Format.dayTime(s.ts),
         tool: s.tool || call?.raw_tool || s.event_type,
         target: s.files[0] ?? ([s.cmd_head || call?.file_paths[0] || call?.command_head || s.stage, FailureEcho.reason(call?.error_kind)].filter(Boolean).join(': ')),
         outcome: s.outcome || 'unknown',
@@ -511,6 +530,7 @@ export class ReportBuilder {
         sessions,
         rateLabel: `in ${tasksHit} of ${denom} tasks`,
         lostMs,
+        ...(mode.id === 'loop' ? { savableMs: RetrySavings.ms(hits.map((h) => FailureEcho.callId(h.id)), events) } : {}),
         tokens,
         why: chain,
         whySource: 'rule template',
@@ -519,6 +539,7 @@ export class ReportBuilder {
         sampleEvents,
         fixOptions,
         evidenceRefs,
+        stepIds: [...new Set(hits.map((h) => h.id))],
       })
     }
 

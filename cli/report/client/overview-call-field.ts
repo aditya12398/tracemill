@@ -3,6 +3,7 @@ import { Dom } from '../../viewer/client/dom'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { Motion } from './ui/motion'
+import { ToolCalls } from '../facts/tool-calls'
 import { OVERVIEW_V1_WORDS as V1 } from './words/overview-v1-words'
 
 export type CallResult = 'ok' | 'fail' | 'none'
@@ -36,7 +37,7 @@ export class OverviewCallField {
 
   static model(events: ProcessEvent[]): CallFieldModel {
     const all = events
-      .filter((e) => e.event_type === 'tool_call')
+      .filter(ToolCalls.is)
       .sort((a, b) => a.ts - b.ts)
       .map((e): FieldCall => ({
         id: e.id,

@@ -45,6 +45,8 @@ export class JudgeKey implements ConfigKey {
           sets: [
             { path: ['judge', 'kind'], value: 'hosted' },
             { path: ['judge', 'url'], value: preset.url },
+            { path: ['judge', 'sendConsent'], value: 'hosted' },
+            { path: ['judge', 'sendConsentUrl'], value: preset.url },
             { path: ['judge', 'keyEnv'], value: keyEnv },
             { path: ['judge', 'model'], value: model },
           ],
@@ -80,6 +82,8 @@ export class JudgeKey implements ConfigKey {
     const keyEnv = options.keyEnv === undefined ? null : JudgeKeyEnvKey.check(options.keyEnv)
     const model = options.model === undefined ? null : JudgeModelKey.check(options.model)
     const sets: ConfigSet[] = [{ path: ['judge', 'url'], value: url.text }]
+    // applied only with --confirm-send-data: that yes is saved with the address it was given for
+    sets.push({ path: ['judge', 'sendConsent'], value: kind }, { path: ['judge', 'sendConsentUrl'], value: url.text })
     if (keyEnv !== null) sets.push({ path: ['judge', 'keyEnv'], value: keyEnv })
     if (model !== null) sets.push({ path: ['judge', 'model'], value: model })
     return { ...JudgeKey.done(kind, sets), send: JudgeUrlKey.sendNotice(url.text, keyEnv) }

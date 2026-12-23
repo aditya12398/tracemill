@@ -45,7 +45,7 @@ export class TaskProfiler {
     const endings = TaskEndings.of(sorted, mapper)
     const loops = TaskProfiler.tally(LoopFlag.find(input).map((f) => f.trace_id))
     const returns = TaskProfiler.tally(TraceBuilder.build(sorted, 'run')
-      .flatMap((t) => [...ReworkFlag.visits(t.events).values()].flatMap((list) => list.slice(1).map(TaskTags.key))))
+      .flatMap((t) => [...ReworkFlag.returns(t.events).values()].flatMap((list) => list.map(TaskTags.key))))
     const staged = new Set(sorted.filter((e) => e.event_type === 'stage_move').map((e) => e.session_id))
     const asked = new Map<string, ProcessEvent>()
 

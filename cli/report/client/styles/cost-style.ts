@@ -12,6 +12,7 @@ export const COST_STYLE = `
 .tm-cost-other { fill: var(--node-outline); }
 .tm-cost-stub { fill: var(--hairline); }
 .tm-cost-axis { fill: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 11px; }
+.tm-cost-yline { stroke: var(--hairline); stroke-width: 1; }
 .tm-cost-legend { font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
 .tm-cost-legend span { margin-right: 14px; }
 .tm-cost-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
@@ -21,7 +22,7 @@ export const COST_STYLE = `
 .tm-cost-busiest { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
 .tm-cost-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; }
 @media (max-width: 760px) { .tm-cost-cols { grid-template-columns: 1fr; } }
-.tm-cost-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(80px, 2fr) auto 48px; gap: 10px; align-items: center; padding: 5px 0; font-size: 13px; }
+.tm-cost-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(80px, 2fr) 84px 48px; gap: 10px; align-items: center; padding: 5px 0; font-size: 13px; }
 .tm-cost-name { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-cost-row.tm-cost-top .tm-cost-name { font-weight: 700; color: var(--accent); }
 .tm-cost-track { height: 10px; background: var(--track); border-radius: 2px; }

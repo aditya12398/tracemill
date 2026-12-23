@@ -4,6 +4,7 @@ import { DemoData } from '../../demo/demo-data'
 import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
 import { makeReportFixture } from '../fixtures/report-fixture'
 import { OverviewCallField } from './overview-call-field'
+import { ToolCalls } from '../facts/tool-calls'
 import type { PageContext } from './page-registry'
 
 const g = globalThis as { document?: unknown; matchMedia?: unknown }
@@ -29,9 +30,10 @@ function ctx(events: ProcessEvent[] = demo.events, navigated: string[] = []): Pa
 }
 
 describe('OverviewCallField', () => {
-  test('model: one call per tool_call event, in run order, counted by result', () => {
+  // a call is a tool call or a call stopped before it ran (ToolCalls), the same count as the facts
+  test('model: one dot per call, in run order, counted by result', () => {
     const m = OverviewCallField.model(demo.events)
-    const calls = demo.events.filter((e) => e.event_type === 'tool_call')
+    const calls = ToolCalls.of(demo.events)
     expect(m.total).toBe(calls.length)
     expect(m.passed + m.failed + m.none).toBe(m.total)
     expect(m.failed).toBe(calls.filter((e) => e.outcome.status === 'fail').length)

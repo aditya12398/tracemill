@@ -1,4 +1,5 @@
 import { Dom } from '../../../viewer/client/dom'
+import { CliCommand } from '../cli-command'
 import type { PageContext } from '../page-registry'
 import { ReportRouter } from '../report-router'
 import { AnswerHeader } from '../ui/answer-header'
@@ -28,15 +29,21 @@ export class HarnessGrowthPage {
     const query = ctx.route.query
     const rounds = [...d.rounds].sort((a, b) => a.round - b.round)
     const measured = rounds.filter((r) => r.finished !== null)
+    if (measured.length === 0 && d.baseline === null) {
+      // nothing added and tested yet: one plain line and the command to use now, said once
+      host.appendChild(AnswerHeader.render({ question: W.question, headline: W.notInVersion, sub: W.forNow(CliCommand.project('gaps', ctx.data.caseName)) }))
+      host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('harness', 'gaps', undefined, query))))
+      return
+    }
 
-    const stageLink = Dom.el('a', { class: 'tm-hgrow-stage', href: ReportRouter.link('harness', 'stage', undefined, query) }, W.show)
+    // the full-screen view is offered only when there is a chart to show in it
     const head = Dom.el('div', { class: 'tm-hgrow-head' },
       AnswerHeader.render({ question: W.question, headline: HarnessGrowthPage.headline(d), sub: HarnessGrowthPage.sub(d) }),
-      stageLink)
+      ...(measured.length >= MIN_ROUNDS ? [Dom.el('a', { class: 'tm-hgrow-stage', href: ReportRouter.link('harness', 'stage', undefined, query) }, W.show)] : []))
     host.appendChild(head)
 
     if (measured.length < MIN_ROUNDS) {
-      host.appendChild(HarnessGrowthPage.early(d, measured))
+      host.appendChild(HarnessGrowthPage.early(d, measured, CliCommand.project('gaps', ctx.data.caseName)))
     } else {
       host.appendChild(GrowthChart.render(view, { query }))
       host.appendChild(HarnessGrowthPage.strips(rounds))
@@ -55,7 +62,7 @@ export class HarnessGrowthPage {
     if (d.baseline === null) return `${head}.`
     const base = GrowthChart.pct(d.baseline.finished.mean)
     const way = now > base ? 'up from' : now < base ? 'down from' : 'level with'
-    return `${head}, ${way} ${base}% with the bare agent.`
+    return `${head}, ${way} ${base}% with no fixes added.`
   }
 
   static sub(d: HarnessData): string {
@@ -75,15 +82,16 @@ export class HarnessGrowthPage {
   }
 
   /** fewer than 3 rounds: no curve, only the numbers that exist */
-  private static early(d: HarnessData, measured: HarnessRound[]): HTMLElement {
+  private static early(d: HarnessData, measured: HarnessRound[], gapsCmd: string): HTMLElement {
     const list = Dom.el('ul', { class: 'tm-hgrow-early-list' })
-    if (d.baseline) list.appendChild(Dom.el('li', {}, `Bare agent: ${GrowthChart.pct(d.baseline.finished.mean)}% finished (${d.baseline.finished.tasks} tasks × ${d.baseline.finished.runs} runs)`))
+    if (d.baseline) list.appendChild(Dom.el('li', {}, `Agent with no fixes: ${GrowthChart.pct(d.baseline.finished.mean)}% finished (${d.baseline.finished.tasks} tasks × ${d.baseline.finished.runs} runs)`))
     for (const r of measured) if (r.finished) list.appendChild(Dom.el('li', {}, GrowthChart.tip(r)))
     const box = Dom.el('div', { class: 'tm-hgrow-early', role: 'status' },
-      Dom.el('p', { class: 'tm-hgrow-early-title' }, Dom.el('span', { class: 'tm-hgrow-early-dot', 'aria-hidden': 'true' }), W.tooEarlyTitle))
+      Dom.el('p', { class: 'tm-hgrow-early-title' }, Dom.el('span', { class: 'tm-hgrow-early-dot', 'aria-hidden': 'true' }), measured.length === 0 && d.baseline === null ? W.notInVersionTitle : W.tooEarlyTitle))
     if (list.children.length) box.appendChild(list)
     if (d.baseline === null) box.appendChild(Dom.el('p', { class: 'tm-hgrow-early-note' }, W.noBaseline))
     box.appendChild(Dom.el('p', { class: 'tm-hgrow-early-note' }, W.tooEarlyHint))
+    if (measured.length === 0) box.appendChild(Dom.el('p', { class: 'tm-hgrow-early-note' }, W.nowHint(gapsCmd)))
     return box
   }
 

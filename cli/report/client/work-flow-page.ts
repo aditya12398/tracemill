@@ -1,3 +1,8 @@
+import { OVERVIEW_V1_WORDS } from './words/overview-v1-words'
+import type { Fact, FactId } from '../facts/fact'
+import { FactText } from './fact-text'
+import { FactsView } from './facts-view'
+import { FactWords } from './words/fact-words'
 import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
 import { GraphView, type ViewerData } from '../../viewer/client/graph-view'
@@ -70,7 +75,7 @@ export class WorkFlowPage {
     Dom.el('p', {
       class: 'tm-page-sub',
       style: 'margin: 0; font-size: 13px; color: var(--muted);',
-    }, data.subtitle))
+    }, ...FactText.nodes(data.subtitle, FactsView.of(ctx))))
 
     const modeSwitch = Dom.el('div', {
       class: 'tm-flow-modes',
@@ -121,7 +126,7 @@ export class WorkFlowPage {
     }, FLOW_WORDS.directionHint))
 
     leftCol.appendChild(WorkFlowPage.renderDiagram(data, ui.mode, selectedStep?.id ?? null, ctx))
-    leftCol.appendChild(WorkFlowPage.renderLegend(data.other ?? 0))
+    leftCol.appendChild(WorkFlowPage.renderLegend(data.other ?? 0, data.otherFailed ?? 0, data.calls ?? null, data))
     bodyGrid.appendChild(leftCol)
 
     // Right column: sticky StepDetailDrawer OR What this diagram says
@@ -131,7 +136,7 @@ export class WorkFlowPage {
         ctx.navigate(ReportRouter.link('work', 'flow'))
       })
     } else {
-      rightCol.appendChild(WorkFlowPage.renderSummaryPanel(data, stepNotFound, () => setMode('full')))
+      rightCol.appendChild(WorkFlowPage.renderSummaryPanel(data, stepNotFound, () => setMode('full'), FactsView.of(ctx)))
     }
     bodyGrid.appendChild(rightCol)
 
@@ -230,13 +235,14 @@ export class WorkFlowPage {
           fill: 'var(--bad)',
           'font-size': '12',
         })
-        pctText.appendChild(document.createTextNode(FlowText.loopBandShare(data.loopBand.sharePct)))
+        for (const n of FactText.svgNodes(FactWords.loopBandShare(), FactsView.of(ctx))) pctText.appendChild(n)
         svg.appendChild(pctText)
       }
     }
 
     // Forward vertical spine edges
     const maxEdgeCount = Math.max(1, ...data.edges.filter((e) => !e.back).map((e) => e.count))
+    const usuallyAfter = WorkFlowModel.usuallyAfter(data)
     const cx = BOX_X + BOX_W / 2
     WorkFlowPage.drawDownArrow(svg, cx, START_Y + START_H, FIRST_BOX_Y, 2)
     for (let i = 0; i < count - 1; i++) {
@@ -246,7 +252,14 @@ export class WorkFlowPage {
       const weight = e ? Math.min(6, Math.max(2, Math.round((e.count / maxEdgeCount) * 6))) : 2
       const y1 = FIRST_BOX_Y + i * PITCH + BOX_H
       const y2 = FIRST_BOX_Y + (i + 1) * PITCH
-      WorkFlowPage.drawDownArrow(svg, cx, y1, y2, weight)
+      // no step ever went straight from a to b: a faint dashed spine, and what b usually follows (the same words as Overview)
+      WorkFlowPage.drawDownArrow(svg, cx, y1, y2, weight, e === undefined)
+      const from = usuallyAfter.get(b.id)
+      if (e === undefined && from !== undefined) {
+        const note = Dom.svg('text', { x: String(cx + 10), y: String((y1 + y2) / 2 + 4), class: 'tm-flow-after', fill: 'var(--muted)', 'font-size': '12' })
+        note.appendChild(document.createTextNode(OVERVIEW_V1_WORDS.follows(from)))
+        svg.appendChild(note)
+      }
     }
     WorkFlowPage.drawDownArrow(svg, cx, FIRST_BOX_Y + (count - 1) * PITCH + BOX_H, endY, 2)
 
@@ -257,7 +270,8 @@ export class WorkFlowPage {
     for (const step of data.steps) {
       const y = pos.get(step.id)!
       const isSelected = step.id === selectedId
-      const isProblem = step.failed > 0 || step.level === 'high'
+      // red means failed or looped, as the legend says
+      const isProblem = WorkFlowModel.isProblem(step)
       const g = Dom.svg('g', {
         class: isSelected ? 'tm-flow-node selected' : 'tm-flow-node',
         'data-step-id': step.id,
@@ -325,13 +339,24 @@ export class WorkFlowPage {
     if (mode === 'loops') {
       const backs = data.edges.filter(WorkFlowModel.wentBack).slice(0, 6)
       const labels: Array<{ text: string; x: number; w: number; y: number; lo: number; hi: number }> = []
+      // each line gets its own height on every box it touches, so two lines never share a segment or an arrowhead
+      const touches = new Map<string, number>()
+      for (const e of backs) for (const box of [e.from, e.to]) touches.set(box, (touches.get(box) ?? 0) + 1)
+      const used = new Map<string, number>()
+      const slot = (box: string, centre: number): number => {
+        const n = touches.get(box) ?? 1
+        const k = used.get(box) ?? 0
+        used.set(box, k + 1)
+        const step = Math.min(10, (BOX_H - 16) / Math.max(1, n - 1))
+        return n === 1 ? centre : centre - (step * (n - 1)) / 2 + step * k
+      }
       backs.forEach((edge, idx) => {
         const yFrom = pos.get(edge.from)
         const yTo = pos.get(edge.to)
         if (yFrom === undefined || yTo === undefined) return
         const laneX = BOX_X + BOX_W + 34 + idx * 42
-        const sy = yFrom + BOX_H / 2
-        const ey = yTo + BOX_H / 2
+        const sy = slot(edge.from, yFrom + BOX_H / 2)
+        const ey = slot(edge.to, yTo + BOX_H / 2)
         const d = `M ${BOX_X + BOX_W} ${sy} L ${laneX} ${sy} L ${laneX} ${ey} L ${BOX_X + BOX_W + 6} ${ey}`
 
         svg.appendChild(Dom.svg('path', {
@@ -349,6 +374,7 @@ export class WorkFlowPage {
         svg.appendChild(Dom.svg('polygon', {
           points: `${BOX_X + BOX_W},${ey} ${BOX_X + BOX_W + 8},${ey - 4} ${BOX_X + BOX_W + 8},${ey + 4}`,
           fill: 'var(--bad)',
+          'data-edge-kind': 'back-head',
         }))
 
         const text = FlowText.backArrow(edge.count)
@@ -429,19 +455,22 @@ export class WorkFlowPage {
     }
   }
 
-  private static drawDownArrow(svg: SVGElement, cx: number, y1: number, y2: number, width: number): void {
+  /** faint: no step went straight this way, so the line is dashed and grey and only keeps the order readable */
+  private static drawDownArrow(svg: SVGElement, cx: number, y1: number, y2: number, width: number, faint = false): void {
     const lineEnd = Math.max(y1, y2 - 6)
+    const colour = faint ? 'var(--muted)' : 'var(--asagi)'
     svg.appendChild(Dom.svg('line', {
       x1: String(cx),
       y1: String(y1),
       x2: String(cx),
       y2: String(lineEnd),
-      stroke: 'var(--asagi)',
-      'stroke-width': String(width),
+      stroke: colour,
+      'stroke-width': String(faint ? 1.5 : width),
+      ...(faint ? { 'stroke-dasharray': '4 4', 'data-faint': 'true' } : {}),
     }))
     svg.appendChild(Dom.svg('polygon', {
       points: `${cx - 5},${lineEnd} ${cx + 5},${lineEnd} ${cx},${y2}`,
-      fill: 'var(--asagi)',
+      fill: colour,
     }))
   }
 
@@ -468,7 +497,7 @@ export class WorkFlowPage {
     return g
   }
 
-  private static renderLegend(other: number): HTMLElement {
+  private static renderLegend(other: number, otherFailed = 0, calls: number | null = null, data?: WorkFlowData): HTMLElement {
     const dot = (color: string, label: string): HTMLElement =>
       Dom.el('span', { style: 'display: inline-flex; align-items: center; gap: 5px; margin-left: 10px;' },
         Dom.el('span', {
@@ -481,14 +510,15 @@ export class WorkFlowPage {
       style: 'display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); padding-top: 8px;',
     },
     Dom.el('div', {}, FLOW_WORDS.legendEdges),
-    Dom.el('div', {}, FlowText.legendSteps(other)),
+    Dom.el('div', {}, FlowText.legendSteps(other, otherFailed, calls)),
+    ...(data && data.agentMs > 0 ? [Dom.el('div', {}, `${FlowText.shareBase(data.agentMs)} ${FlowText.shareRest(data.agentMs, data.restMs)}`)] : []),
     Dom.el('div', { style: 'display: flex; flex-wrap: wrap; align-items: center;' },
       FLOW_WORDS.legendBar,
       dot('var(--node-stroke)', FLOW_WORDS.levels.low),
       dot('var(--bad)', FLOW_WORDS.levels.high)))
   }
 
-  private static renderSummaryPanel(data: WorkFlowData, stepNotFound: boolean, onOpenFull: () => void): HTMLElement {
+  private static renderSummaryPanel(data: WorkFlowData, stepNotFound: boolean, onOpenFull: () => void, facts: ReadonlyMap<FactId, Fact>): HTMLElement {
     const panel = Dom.el('aside', {
       'data-evidence-meaning': 'flow-summary-panel',
       style: 'background: transparent; border-left: 1px solid var(--hairline); padding: 4px 0 4px 24px; display: flex; flex-direction: column; gap: 14px;',
@@ -512,8 +542,8 @@ export class WorkFlowPage {
       }, String(c.num))
 
       const body = Dom.el('div', { style: 'display: flex; flex-direction: column; gap: 4px; min-width: 0;' },
-        Dom.el('strong', { style: 'font-size: 14px; font-weight: 600; color: var(--ink);' }, c.title),
-        Dom.el('span', { style: 'font-size: 12px; color: var(--muted);' }, c.detail),
+        FactText.el('strong', { style: 'font-size: 14px; font-weight: 600; color: var(--ink);' }, c.title, facts),
+        FactText.el('span', { style: 'font-size: 12px; color: var(--muted);' }, c.detail, facts),
         Dom.el('a', {
           href: c.href,
           style: 'font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; margin-top: 2px;',
@@ -659,11 +689,11 @@ export class WorkFlowPage {
       side.appendChild(Dom.el('div', { class: 'tm-event-kv' },
         Dom.el('span', { class: 'tm-event-k' }, 'Events'),
         Dom.el('span', { class: 'tm-event-v tm-mono' }, Format.count(picked.count)),
-        Dom.el('span', { class: 'tm-event-k' }, 'Mean time'),
+        Dom.el('span', { class: 'tm-event-k' }, 'Mean step time'),
         Dom.el('span', { class: 'tm-event-v tm-mono' }, Format.duration(picked.meanMs)),
         Dom.el('span', { class: 'tm-event-k' }, 'Failed'),
         Dom.el('span', { class: picked.failed > 0 ? 'tm-event-v tm-mono tm-bad' : 'tm-event-v tm-mono' }, String(picked.failed)),
-        Dom.el('span', { class: 'tm-event-k' }, 'Loops'),
+        Dom.el('span', { class: 'tm-event-k' }, 'Went back'),
         Dom.el('span', { class: picked.loops > 0 ? 'tm-event-v tm-mono tm-bad' : 'tm-event-v tm-mono' }, String(picked.loops))))
       const members = model.members.get(picked.id) ?? []
       if (members.length > 0) {

@@ -12,7 +12,7 @@ export interface TaskRow {
   type_tag: ProblemClass
   type_reason: string
   mode: TaskMode
-  outcome: 'corrected' | 'failing' | 'committed' | 'none'
+  outcome: 'corrected' | 'failing' | 'committed' | 'passed' | 'none'
   finished: boolean
   steps_to_finish: number          // -1 when the task did not finish
   step_count: number               // tool_call events

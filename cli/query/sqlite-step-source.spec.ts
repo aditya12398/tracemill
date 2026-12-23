@@ -57,7 +57,7 @@ test('Q-01 failures: grouped by mode with counts, names from the taxonomy, newes
   expect(r.total).toBe(2)
   const loop = r.rows.find((x) => x.fields.mode === 'loop')!
   expect(loop.fields.steps).toBe(3)
-  expect(loop.fields.name).toBe('Going in circles (loops)')
+  expect(loop.fields.name).toBe('Repeated failing step (retries)')
   expect(loop.evidence_total).toBe(3)
   expect(loop.evidence.map((e) => e.step_id)).toEqual(['st12', 'st8', 'st4'])
   expect(r.rows[0]!.fields.steps).toBeGreaterThanOrEqual(r.rows[1]!.fields.steps as number)

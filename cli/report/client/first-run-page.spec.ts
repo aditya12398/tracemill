@@ -120,9 +120,9 @@ describe('FirstRunPage', () => {
 
     const cmds = cls(root, 'tm-cmd-code').map((n) => n.textContent)
     expect(cmds).toEqual([
-      'tracemill demo',
-      'tracemill backfill .',
-      'tracemill import <file> --case demo-shop',
+      'npx tracemill@beta demo',
+      'npx tracemill@beta backfill .',
+      'npx tracemill@beta import <file> --case demo-shop',
     ])
     expect(cls(root, 'tm-cmd-copy').length).toBe(3)
 
@@ -142,12 +142,12 @@ describe('FirstRunPage', () => {
   test('uses ctx.data.caseName in the import command and falls back to demo-shop when empty', () => {
     const custom = renderShell('#overview', makeData({ events: [], caseName: 'acme-web' }))
     expect(cls(custom, 'tm-cmd-code').map((n) => n.textContent)).toContain(
-      'tracemill import <file> --case acme-web',
+      'npx tracemill@beta import <file> --case acme-web',
     )
 
     const empty = renderShell('#overview', makeData({ events: [], caseName: '   ' }))
     expect(cls(empty, 'tm-cmd-code').map((n) => n.textContent)).toContain(
-      'tracemill import <file> --case demo-shop',
+      'npx tracemill@beta import <file> --case demo-shop',
     )
   })
 
@@ -172,7 +172,7 @@ describe('FirstRunPage', () => {
       makeData({ events: [], health: { recorderOff: true } }),
     )
     expect(off.textContent).toContain('Recorder off')
-    expect(off.textContent).toContain('No events arrived in the last session. Run tracemill doctor to turn it on.')
+    expect(off.textContent).toContain('No events arrived in the last session. Run npx tracemill@beta doctor to turn it on.')
     expect(off.textContent).toContain('Nothing recorded for this project yet')
   })
 

@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { FactWords } from './words/fact-words'
+import { COST_STYLE } from './styles/cost-style'
+import { COST_V093_WORDS } from './words/cost-v093-words'
 
 import type { ProcessEvent } from '../../../hooks/process/event'
 import { OldTabScan } from '../../evidence/old-tab-scan'
@@ -100,7 +103,8 @@ describe('CompareCostPage', () => {
     const root = renderAt('#compare/cost', { events: makeCostEvents() })
     const headline = all(root, (n) => n.attributes.class === 'tm-answer-h')[0]
     expect(headline.textContent).toContain('%')
-    expect(headline.textContent).toContain('Thinking took')
+    // two short clauses, each naming its base once
+    expect(headline.textContent).toMatch(/^Waiting for you: \d+% of logged time\. Agent thinking: \d+%\./)
   })
 
   test('with no cost mode there is no Costly steps list, and the page still renders', () => {
@@ -215,8 +219,9 @@ describe('CompareCostPage', () => {
       ev({ id: `s${i}-c`, ts: at(1, 11), session_id: `s${i}`, task_id: 't', event_type: 'commit', raw_tool: '', commit_sha: 'abc' }),
     ])
     const root = renderAt('#compare/cost', { events })
-    expect(root.textContent).toContain('Cost per task: 1,000 output tokens (fewer than 5 finished tasks)')
-    expect(root.textContent).not.toContain('Shown from 5.')
+    // says what it divides: all output tokens over all tasks
+    expect(root.textContent).toContain('Cost per task: 1,000 output tokens, all output tokens divided by all 2 tasks (fewer than 5 finished tasks)')
+    expect(root.textContent).not.toContain('Based on')
   })
 
   test('5 or more finished tasks shows the cost per finished task panel', () => {
@@ -226,7 +231,73 @@ describe('CompareCostPage', () => {
     ])
     const root = renderAt('#compare/cost', { events })
     expect(root.textContent).toContain('2,000 output tokens')
-    expect(root.textContent).toContain('Based on 5 finished tasks. Shown from 5.')
+    // the definition of finished is named, the score's rule, and the 5 says what it is for
+    // says what it divides: every output token, unfinished tasks' too, over the finished tasks
+    expect(root.textContent).toContain('All output tokens, unfinished tasks included, divided by the 5 finished tasks.')
+    expect(root.textContent).toContain('All output tokens divided by finished tasks: 2,000 for each finished task.')
+    expect(root.textContent).not.toContain('Each finished task cost')
+    expect(root.textContent).toContain("Based on 5 finished tasks. Finished: the task ended in a commit, or a test passed after its last failure, and you did not correct it. With fewer than 5 finished tasks this figure is not shown.")
+  })
+
+  test('the total names what it holds: logged time with waiting for you, and the pauses with nothing logged are said apart', () => {
+    const events = [
+      ev({ id: 'a', ts: at(1), duration_ms: 60_000 }),
+      // 10 minutes pass with nothing logged
+      ev({ id: 'b', ts: at(1) + 60_000 + 600_000, duration_ms: 60_000 }),
+    ]
+    const root = renderAt('#compare/cost', { events })
+    const text = root.textContent
+    expect(text).not.toContain('agent time')
+    expect(text).not.toContain('without the pauses')
+    expect(text).toContain('2m 0s of logged time over 1 day, waiting for you included.')
+    expect(text).toContain('Another 10m 0s passed between steps with nothing logged; no share counts it.')
+  })
+
+  test('the time list says its shares are of all logged time, waiting included', () => {
+    const root = renderAt('#compare/cost', { events: makeCostEvents() })
+    expect(root.textContent).toContain('Shares are of all logged time, waiting for you included.')
+  })
+
+  test('the day chart has a y axis from 0 to its tallest day, and names the busiest day under its bar', () => {
+    const root = renderAt('#compare/cost')
+    const axis = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-cost-yaxis')).map((n) => n.textContent)
+    expect(axis).toContain('0')
+    expect(axis.length).toBe(2)
+    const busiestText = all(root, (n) => (n.attributes.class ?? '').includes('tm-cost-busiest'))[0]!.textContent
+    const day = /Busiest day: (\d+ \w+),/.exec(busiestText)![1]
+    const xLabels = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-cost-axis')).map((n) => n.textContent)
+    expect(xLabels).toContain(day)
+  })
+
+  test('with room for them, every day on the chart has its date under it', () => {
+    const root = renderAt('#compare/cost')
+    const bars = all(root, (n) => n.nodeName.toLowerCase() === 'g' && (n.attributes.class ?? '').includes('tm-cost-day')).length
+    const xLabels = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-cost-axis') && !(n.attributes.class ?? '').includes('tm-cost-yaxis'))
+    expect(bars).toBeGreaterThan(3)
+    expect(xLabels.length).toBe(bars)
+  })
+
+  test('a day with no sessions says so, not 0ms', () => {
+    const root = renderAt('#compare/cost')
+    expect(root.textContent).not.toContain('0ms')
+    expect(root.textContent).toContain('no sessions')
+  })
+})
+
+describe('CompareCostPage: one name for thinking, and bars that line up', () => {
+  test('the activity row, the legend and the day table all say Agent thinking', () => {
+    const root = renderAt('#compare/cost', { events: [ev({ id: 'm', ts: at(1), event_type: 'model_turn', raw_tool: '', duration_ms: 5000 })] })
+    const names = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-cost-name')).map((n) => n.textContent)
+    expect(names).toContain('Agent thinking')
+    expect(names).not.toContain('Think')
+    expect(COST_V093_WORDS.legend.thinking).toBe('Agent thinking')
+    expect(COST_V093_WORDS.dayHeaders[1]).toBe('Agent thinking')
+  })
+  test('every row has the same column widths, so the bars start and end at one place', () => {
+    const rule = COST_STYLE.split('\n').find((l) => l.startsWith('.tm-cost-row {'))!
+    const columns = /grid-template-columns:([^;]+);/.exec(rule)![1]
+    // a column sized by its own content ("auto") differs per row, since each row is its own grid
+    expect(columns).not.toMatch(/\bauto\b|max-content|min-content/)
   })
 
   test('tokens the logs do not hold are not measured, never 0; the rule for finished is said', () => {
@@ -236,7 +307,7 @@ describe('CompareCostPage', () => {
     expect(none).toContain('Not measured: the logs hold no token counts for this period.')
     expect(none).not.toContain('cost 0 output tokens')
     expect(none).not.toContain('Shown from 5.')
-    expect(renderAt('#compare/cost', { events: tasks(10) }).textContent).toContain('Finished here means a commit, a passing test, or 3 steps or more.')
+    expect(renderAt('#compare/cost', { events: tasks(10) }).textContent).toContain(`Finished: ${FactWords.FINISHED_RULE}`) // the requirement changed: one finished rule on every page
   })
 
   test('output by activity is not measured when no tokens were logged', () => {

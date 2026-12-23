@@ -1,3 +1,5 @@
+import { ModelName } from './model-name'
+import { HarnessName } from './harness-name'
 import { GroupComparison, type CompareQuery, type Dimension, type GroupRow } from '../../../hooks/process/analysis/group-comparison'
 import { TaskProfiler, type TaskProfile } from '../../../hooks/process/analysis/task-profiler'
 import { CompareView } from '../../viewer/client/compare-view'
@@ -19,9 +21,11 @@ const SWATCH_COLORS = ['var(--bar-a, #cdbfa3)', 'var(--accent)', 'var(--warn)', 
 const TASKS_SHOWN = 3
 const TEXT_MAX = 80
 const BAR_MAX_PX = 160
-const MODEL_RE = /^claude-([a-z]+)-(\d+)-(\d+)/
 
 /** Compare → Setups (Penpot board 19): problem-type comparison using GroupComparison. */
+/** a green verdict needs this many tasks on each side; below it the difference may be chance */
+const VERDICT_MIN = 20
+
 export class CompareSetupsPage {
   private static readonly states = new WeakMap<object, SetupsState>()
 
@@ -59,7 +63,11 @@ export class CompareSetupsPage {
 
     const allRows = result.rows.filter((r) => r.problem_class === 'all')
     const summaryText = `${COMPARE_WORDS.setups.summaryPrefix} ${allRows.map((r) => CompareSetupsPage.headlinePart(r, by, ctx)).join(', ')}.`
-    root.appendChild(Dom.el('h2', { class: 'tm-page-h', style: 'font-size:17px;margin-top:16px;' }, summaryText))
+    // no verdict on small samples: say so, and that the sides did different kinds of task
+    const fair = CompareSetupsPage.verdictTypes(result.rows).has('all')
+    // one short sentence leads; with too few tasks the per-side figures and why sit under it
+    root.appendChild(Dom.el('h2', { class: 'tm-page-h', style: 'font-size:17px;margin-top:16px;' }, fair ? summaryText : COMPARE_WORDS.setups.noVerdictHead))
+    if (!fair) root.appendChild(Dom.el('p', { class: 'tm-page-sub' }, `${summaryText} ${COMPARE_WORDS.setups.noVerdict}`))
 
     const loopsOnly = result.rows.some((r) => r.loops_only)
     root.appendChild(Dom.el('p', { class: 'tm-page-sub' }, COMPARE_WORDS.setups.caption(loopsOnly, by, tooFew)))
@@ -155,7 +163,7 @@ export class CompareSetupsPage {
       return Dom.el('label', { class: 'tm-compare-pick', style: 'display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;' },
         box,
         CompareSetupsPage.swatch(SWATCH_COLORS[i % SWATCH_COLORS.length]!),
-        CompareSetupsPage.formatLabel(by, side, ctx))
+        CompareSetupsPage.label(by, side, ctx))
     })
 
     const onlyEl = Dom.el('select', { 'data-control': 'only', style: 'font:inherit;font-size:13px;background:var(--page);color:var(--ink);border:1px solid var(--hairline);border-radius:6px;padding:3px 6px;' }) as HTMLSelectElement
@@ -164,7 +172,7 @@ export class CompareSetupsPage {
       if (dim === by) continue
       const dimName = COMPARE_WORDS.setups.dimensions.find(([d]) => d === dim)![1]
       for (const value of GroupComparison.choices(profiles, dim, queryBase)) {
-        onlyEl.appendChild(Dom.el('option', { value: `${dim}=${value}` }, `${dimName}: ${CompareSetupsPage.formatLabel(dim, value, ctx)}`))
+        onlyEl.appendChild(Dom.el('option', { value: `${dim}=${value}` }, `${dimName}: ${CompareSetupsPage.label(dim, value, ctx)}`))
       }
     }
     onlyEl.value = only ? `${only.dim}=${only.value}` : ''
@@ -198,6 +206,7 @@ export class CompareSetupsPage {
     const dimLabel = (COMPARE_WORDS.setups.dimensions.find(([d]) => d === by)?.[1] ?? by)
     const head = COMPARE_WORDS.setups.columns.map((h, i) => (i === 1 ? dimLabel : h))
     const maxDetours = Math.max(0, ...rows.map((r) => r.detours_per_task ?? 0))
+    const verdictIn = CompareSetupsPage.verdictTypes(rows)
     const byKey = new Map(profiles.map((p) => [p.key, p]))
     const bodyRows: HTMLElement[] = []
     let currentType: string | null = null
@@ -209,8 +218,8 @@ export class CompareSetupsPage {
       const isStart = r.problem_class !== currentType
       currentType = r.problem_class
 
-      // "general" is what the classifier gives a task no rule matched: shown as Untyped, never folded away
-      const typeLabel = !isStart ? '' : r.problem_class === 'all' ? COMPARE_WORDS.setups.allTypes : r.problem_class === 'general' ? COMPARE_WORDS.setups.untyped : r.problem_class
+      // "general" is what the classifier gives a task no rule matched: shown as Other work, never folded away
+      const typeLabel = !isStart ? '' : r.problem_class === 'all' ? COMPARE_WORDS.setups.allTypes : COMPARE_WORDS.setups.types[r.problem_class] ?? r.problem_class
       const cells: HTMLElement[] = [
         Dom.el('td', { style: r.problem_class === 'all' ? 'font-weight:700;' : 'font-weight:600;' }, typeLabel),
       ]
@@ -220,7 +229,7 @@ export class CompareSetupsPage {
         class: 'tm-btn-link',
         'data-control': 'open',
         style: 'color:var(--ink);font-size:12px;',
-      }, `${CompareSetupsPage.formatLabel(by, r.side, ctx)} ${isOpen ? '▾' : '▸'}`)
+      }, `${CompareSetupsPage.label(by, r.side, ctx)} ${isOpen ? '▾' : '▸'}`)
       toggle.addEventListener('click', () => {
         st.open = isOpen ? null : key
         st.allTasks = false
@@ -237,7 +246,7 @@ export class CompareSetupsPage {
         cells.push(Dom.el('td', { class: 'tm-mono' }, `${Math.round(r.finish_rate! * 100)}%`))
         cells.push(Dom.el('td', { class: 'tm-mono' }, (r.loops_per_task ?? 0).toFixed(2)))
         cells.push(Dom.el('td', { class: 'tm-mono' }, r.rework_per_task === null ? COMPARE_WORDS.dash : r.rework_per_task.toFixed(2)))
-        cells.push(CompareSetupsPage.detoursCell(r, maxDetours, color))
+        cells.push(CompareSetupsPage.detoursCell({ ...r, fewest: r.fewest && verdictIn.has(r.problem_class) }, maxDetours, color))
         cells.push(CompareSetupsPage.stepsCell(r))
       }
 
@@ -260,11 +269,15 @@ export class CompareSetupsPage {
     const cls = r.fewest ? 'tm-mono tm-good' : 'tm-mono'
     const numSpan = Dom.el('span', { class: cls, ...(r.fewest ? { style: 'font-weight:600;' } : {}) }, val.toFixed(2))
     const kids: Array<HTMLElement | string> = [numSpan]
-    if (r.loops_only) kids.push(' ', Dom.el('span', { class: 'tm-muted' }, 'loops only'))
+    if (r.loops_only) kids.push(' ', Dom.el('span', { class: 'tm-muted' }, 'repeats only'))
     if (max > 0 && val > 0) {
       const w = Math.max(2, Math.round((val / max) * BAR_MAX_PX))
+      // under VERDICT_MIN tasks the bar is a rough guide: hollow and grey, so it does not read as a result
+      const firm = r.tasks >= VERDICT_MIN
+      const fill = firm ? `background:${color};` : 'background:transparent;border:1px solid var(--muted);box-sizing:border-box;'
       kids.push(' ', Dom.el('span', {
-        style: `display:inline-block;height:8px;width:${w}px;background:${color};vertical-align:middle;border-radius:2px;`,
+        style: `display:inline-block;height:8px;width:${w}px;${fill}vertical-align:middle;border-radius:2px;`,
+        ...(firm ? {} : { 'data-tentative': 'true', title: COMPARE_WORDS.setups.hollowTip }),
       }))
     }
     return Dom.el('td', {}, ...kids)
@@ -299,8 +312,8 @@ export class CompareSetupsPage {
     const href = ReportRouter.link('work', 'tasks', undefined, { task: p.task_id })
     const summary = [
       p.finished ? 'finished' : 'not finished',
-      ...(p.loops > 0 ? [`${p.loops} ${p.loops === 1 ? 'loop' : 'loops'}`] : []),
-      ...(p.rework > 0 ? [`${p.rework} rework`] : []),
+      ...(p.loops > 0 ? [`${p.loops} ${p.loops === 1 ? 'repeat' : 'repeats'}`] : []),
+      ...(p.rework > 0 ? [`${p.rework} redone`] : []),
       ...(p.steps !== null ? [`${p.steps} ${p.steps === 1 ? 'step' : 'steps'}`] : []),
     ].join(' · ')
     return Dom.el('div', { style: 'display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;padding:4px 0;font-size:12px;' },
@@ -309,17 +322,26 @@ export class CompareSetupsPage {
       Dom.el('span', { class: 'tm-muted' }, summary))
   }
 
+  /** types where a green verdict is fair: every side with numbers has VERDICT_MIN tasks or more */
+  static verdictTypes(rows: GroupRow[]): Set<string> {
+    const out = new Set<string>()
+    for (const type of new Set(rows.map((r) => r.problem_class))) {
+      const sides = rows.filter((r) => r.problem_class === type && !r.too_few)
+      if (sides.length >= 2 && sides.every((r) => r.tasks >= VERDICT_MIN)) out.add(type)
+    }
+    return out
+  }
+
   private static headlinePart(r: GroupRow, by: Dimension, ctx: PageContext): string {
-    const name = CompareSetupsPage.formatLabel(by, r.side, ctx)
+    const name = CompareSetupsPage.label(by, r.side, ctx)
     const n = `${r.tasks} ${r.tasks === 1 ? 'task' : 'tasks'}`
     return r.too_few ? `${name} too few (${n})` : `${name} ${r.detours_per_task!.toFixed(2)} over ${n}`
   }
 
-  private static formatLabel(dim: Dimension, value: string, ctx: PageContext): string {
-    if (dim === 'model') {
-      const m = MODEL_RE.exec(value)
-      if (m) return `${m[1]!.charAt(0).toUpperCase()}${m[1]!.slice(1)} ${m[2]}.${m[3]}`
-    }
+  /** the name a person reads for a side: model and harness display names, run labels */
+  static label(dim: Dimension, value: string, ctx: PageContext): string {
+    if (dim === 'model') return ModelName.of(value)
+    if (dim === 'harness') return HarnessName.of(value)
     if (dim === 'run') return CompareView.runs(ctx.events).find((r) => r.id === value)?.label ?? value
     return value
   }

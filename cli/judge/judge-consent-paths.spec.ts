@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { Database } from 'bun:sqlite'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,6 +23,11 @@ beforeEach(async () => {
   store.open(db)
   store.upsertSteps([StepFixture.row({ id: 'a', case_name: 'app', tool: 'Bash' })])
   store.close()
+  // recorded by Claude Code, so a yes for Claude covers it under the privacy gate
+  const raw = new Database(db)
+  const sid = (raw.query("SELECT session_id FROM step WHERE id = 'a'").get() as { session_id: string }).session_id
+  raw.run("INSERT OR REPLACE INTO session (id, case_name, project, started, ended, branch, title, harness) VALUES (?, 'app', 'app', 1, 2, '', '', 'claude-code')", [sid])
+  raw.close()
 })
 afterEach(async () => { await rm(dir, { recursive: true, force: true }) })
 

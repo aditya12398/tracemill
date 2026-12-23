@@ -12,6 +12,10 @@ export interface JudgeSettings {
   budgetTokens: number
   /** the user agreed to send steps through their agy to Google; off unless set */
   agyConsent?: boolean
+  /** the judge kind the user said yes to sending steps of every harness to; null = only the judge's own company's steps */
+  sendConsent?: JudgeKind | null
+  /** for hosted and endpoint: the address that yes was given for; another address is not covered */
+  sendConsentUrl?: string | null
 }
 
 /** Reads the `judge` block of the config file. Never throws; anything wrong falls back. */
@@ -21,7 +25,7 @@ export class JudgeSettingsReader {
 
   static from(rawJudgeBlock: unknown): JudgeSettings {
     const o = typeof rawJudgeBlock === 'object' && rawJudgeBlock !== null && !Array.isArray(rawJudgeBlock) ? (rawJudgeBlock as Record<string, unknown>) : {}
-    const kind = o.kind === 'off' || o.kind === 'claude' || o.kind === 'agy' || o.kind === 'local' || o.kind === 'hosted' || o.kind === 'endpoint' ? o.kind : null
+    const kind = JudgeSettingsReader.kind(o.kind)
     const model = typeof o.model === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(o.model) ? o.model : null
     const b = o.budgetTokens
     return {
@@ -30,8 +34,14 @@ export class JudgeSettingsReader {
       keyEnv: typeof o.keyEnv === 'string' && JudgeKeyEnvKey.isValid(o.keyEnv) ? o.keyEnv : null,
       model,
       agyConsent: o.sendConsent === 'agy',
+      sendConsent: JudgeSettingsReader.kind(o.sendConsent),
+      sendConsentUrl: typeof o.sendConsentUrl === 'string' ? JudgeSettingsReader.url(o.sendConsentUrl) : null,
       budgetTokens: typeof b === 'number' && Number.isInteger(b) && b >= 0 && b <= 10000000 ? b : JudgeSettingsReader.DEFAULT_BUDGET,
     }
+  }
+
+  static kind(v: unknown): JudgeKind | null {
+    return v === 'off' || v === 'claude' || v === 'agy' || v === 'local' || v === 'hosted' || v === 'endpoint' ? v : null
   }
 
   private static url(text: string): string | null {

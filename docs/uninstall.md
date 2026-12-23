@@ -59,7 +59,7 @@ Or remove that project's event folder directly:
 rm -rf ~/.claude/pipeline/events/<project>
 ```
 
-If you have already migrated logs into `trajectories.db`, run `bun cli/main.ts restore` afterward so the database matches the remaining logs (or remove the database as shown below).
+If you have already migrated logs into `trajectories.db`, run `npx tracemill@beta restore` afterward so the database matches the remaining logs (or remove the database as shown below).
 
 ### Delete all Tracemill data
 

@@ -1,5 +1,8 @@
 /** Owned by the judge page agent (v0.9.3). Hairlines and whitespace, no boxes. Palette as CSS variables only. */
 export const JUDGE_STYLE = `
+.tm-privacy-sent td.tm-privacy-off { min-width: 300px; }
+.tm-privacy-sent .tm-cmd-box { flex-wrap: wrap; gap: 6px; }
+.tm-privacy-sent .tm-cmd-code { overflow-wrap: normal; white-space: nowrap; }
 .tm-judge-tag { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 .tm-judge-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .tm-judge-dot.good, .tm-judge-seg.yes { background: var(--good); }

@@ -13,8 +13,8 @@ export class ScoreMethodText {
     const judgeTest = SCORE_WORDS.judgeTestLine(data.judge)
     const activeJudgeRow = data.judge.rows.find((r) => r.id === data.judge.active)
     const goalCheckLine = activeJudgeRow && activeJudgeRow.testedRight !== null && activeJudgeRow.testedOf !== null
-      ? `goal check: ${activeJudgeRow.testedRight}/${activeJudgeRow.testedOf} right on the sample set${activeJudgeRow.testedRight < 29 ? ', bar 29, so rough' : ''}`
-      : 'goal check: Not tested yet'
+      ? `AI check tested: ${activeJudgeRow.testedRight} of ${activeJudgeRow.testedOf} right on your marked steps${activeJudgeRow.testedRight < 29 ? ', under the bar of 29, so treat it as rough' : ''}`
+      : 'AI check tested: not yet tested against your marked steps'
 
     const weightLines = AXIS_IDS.map((axis) => {
       const cols = TASK_MODES.map((mode) => {
@@ -36,20 +36,21 @@ export class ScoreMethodText {
       'Formulas:',
       SCORE_WORDS.nerdFormulaAxis,
       SCORE_WORDS.nerdFormulaScore,
-      'loop rule: 29/30 right, Wilson 95% lower bound 83%',
+      SCORE_WORDS.nerdFormulaKey,
+      SCORE_WORDS.nerdCheckedRule,
       goalCheckLine,
       `curve version: ${curveVersion}`,
       SCORE_WORDS.nerdDraftNote,
       '',
-      'Mode weights (from ModeWeightTable):',
+      'Weights by kind of task:',
       ...weightLines,
       '',
       'Trust levels:',
       '- Counted: Straight from your recorded steps. Nothing is guessed.',
-      '- Checked: A rule we verified by hand on 30 cases. 29 were right.',
-      `- AI-judged: An AI reads each step and answers. Active judge: ${judgeLabel}. ${judgeTest}.`,
+      '- Checked: A rule tested by hand on 30 cases. It counts as checked when 29 or more are right.',
+      `- AI-judged: An AI reads up to 8 recent steps of each task and answers. AI check in use: ${judgeLabel}. ${judgeTest}.`,
       '',
-      'Grades (from FixedGradeRule):',
+      'Grades:',
       ...gradeLines,
       SCORE_WORDS.gradesDraftNote,
       '',

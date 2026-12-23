@@ -1,6 +1,13 @@
+import { FactWords } from './fact-words'
 export const RUNS_V093_WORDS = {
   question: 'Did this change make things better?',
+  /** when no change is recorded between the sides: two stretches of work, not a before and after */
+  questionPlain: 'How do these two stretches of work compare?',
+  plainNote: 'No change is recorded between these sides, so a difference may come from the work itself, not from a change you made.',
+  range: (low: string, high: string): string => `${low} to ${high}`,
   sub: 'Per task, so sides of different size compare fairly. Green: B is better. Red: B is worse. Changes under 10% stay grey.',
+  /** no recorded change: no colour key, because there is no verdict */
+  subPlain: 'Per task, so sides of different size compare fairly.',
   subEarly: 'Per task, so sides of different size compare fairly. Better and worse are marked once each side has enough tasks.',
   pickDifferent: 'Pick two different sides.',
   compareBy: 'Compare by',
@@ -15,12 +22,12 @@ export const RUNS_V093_WORDS = {
   unitTasks: 'tasks',
   unitSessions: 'sessions',
   rows: {
-    time: { label: 'Active time per task', sub: 'with short pauses, lower is better' },
+    time: { label: 'Task time, long pauses left out, per task', sub: 'every pause over 10 minutes left out; lower is better' },
     output: { label: 'Output tokens per task', sub: 'lower is better' },
-    loops: { label: 'Loops per task', sub: 'same step repeated, lower is better' },
-    rework: { label: 'Rework per task', sub: 'lower is better' },
+    loops: { label: 'Repeated failing steps per task', sub: 'a step that kept failing in its task: 3 runs or more, 2 or more failed; lower is better' },
+    rework: { label: 'Redone work per task', sub: 'returns to an earlier stage before the next commit; lower is better' },
     steps: { label: 'Steps per task', sub: 'lower is better' },
-    finish: { label: 'Finish rate', sub: 'an end, or 3 steps or more; higher is better' },
+    finish: { label: 'Finish rate', sub: `finished: ${FactWords.FINISHED_RULE.replace(/\.$/, '')}; higher is better` },
   },
   verdict: {
     faster: (pct: number): string => `${pct}% faster`,
@@ -29,13 +36,17 @@ export const RUNS_V093_WORDS = {
     more: (pct: number): string => `${pct}% more`,
     signed: (pct: number, up: boolean): string => (pct === 0 ? '0%' : `${up ? '+' : '-'}${pct}%`),
     points: (pts: number): string => `${pts > 0 ? '+' : ''}${pts} points`,
-    fromZero: 'from zero',
+    fromZero: 'up from none',
   },
   headline: {
     better: (phrases: string[]): string => `With B, ${phrases.join(' and ')}.`,
     noneBetter: 'B is not better on any measure.',
     worse: (phrase: string): string => `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}.`,
+    /** a measure that was 0 on A: say what it became */
+    fromNone: (label: string, b: string): string => `${label} went from none to ${b}`,
     noChange: 'No measure changed by more than 10%.',
+    plainBiggest: (label: string, a: string, b: string): string => `The biggest difference is ${label}: ${a} on A and ${b} on B.`,
+    plainSame: 'The two sides are about the same on every measure.',
     notEnough: 'Not enough tasks on both sides to call it yet.',
   },
   tooEarly: {
@@ -49,10 +60,13 @@ export const RUNS_V093_WORDS = {
     a: 'A',
     b: 'B',
     change: 'Change',
+    rangeA: 'A, lowest to highest task',
+    rangeB: 'B, lowest to highest task',
   },
   stagesHeading: 'Where the difference is',
   singleOption: (by: string): string => `Only one ${by.toLowerCase()} is recorded here. Pick Session to compare sessions.`,
   setupsLink: 'Compare setups',
   nextCost: { question: 'What did it cost?', label: 'Cost' },
   nextCauses: { question: 'What causes the worse rows?', label: 'Causes' },
+  nextCausesPlain: { question: 'What slows the work down?', label: 'Causes' },
 }

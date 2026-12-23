@@ -1,3 +1,5 @@
+import { FactWords } from './fact-words'
+import { TimeWords } from './time-words'
 import { Format } from '../../../viewer/client/format'
 import type { FlowMode } from '../work-flow-model'
 
@@ -15,7 +17,7 @@ export type FlowStepId = (typeof FLOW_STEP_ORDER)[number]
 
 export const FLOW_MODE_LABELS: Record<FlowMode, string> = {
   main: 'Main path',
-  loops: 'With loops',
+  loops: 'With go-backs',
   full: 'Full state graph ›',
 }
 
@@ -23,17 +25,17 @@ export const FLOW_WORDS = {
   start: 'Start',
   end: 'End',
   directionHint: 'Work flows from the top down.',
-  legendEdges: 'Solid line: what came next, thicker means more often.   Dashed red: Claude went back.',
+  legendEdges: 'Solid line: what came next, thicker means more often.   Dashed red: the agent went back.',
   legendBar: 'Box colour:',
   levels: {
     low: 'normal',
     middle: 'slow',
-    high: 'failed or looped',
+    high: 'failed or went back',
   },
   panelTitle: 'What this diagram says',
   pickBoxHint: 'Pick a box to see its detail: how often, how long, what failed.',
   aboutFullTitle: 'About the full state graph',
-  aboutFullBody: "It shows every state Claude's work can be in, including handoffs to helper agents. Open it to study how the work is organised.",
+  aboutFullBody: "It shows every state the agent's work can be in, including handoffs to helper agents. Open it to study how the work is organised.",
   openFullLink: 'Open the full state graph ›',
   noLoopsHeadline: 'Work moved straight through with no repeated failure loops.',
   noLoopsSubtitle: 'Each step moved forward in order without sending Claude back to repeat work.',
@@ -44,11 +46,11 @@ export const FLOW_WORDS = {
   calmCalloutDetail: 'No repeated failure loops or post-commit rework appeared in the selected sessions.',
   calmCalloutLink: 'Browse all tasks ›',
   loopBandLabel: 'The test loop',
-  loopCalloutLink: 'Show the loop ›',
+  loopCalloutLink: 'Show the test loop ›',
   fullGraphHeading: 'Full state-space transition summary',
   fullGraphIntro: 'Every observed state and transition across the selected sessions, including helper-agent handoffs. This state-space view is only shown behind this toggle.',
   fullGraphLimitation: 'Shown as a structured state-transition list because the interactive canvas graph viewer requires browser layout measurements.',
-  backToLoops: '‹ Back to With loops',
+  backToLoops: '‹ Back to With go-backs',
   statesHeading: 'Observed states',
   transitionsHeading: 'Top transitions',
   helperBadge: 'helper',
@@ -74,20 +76,21 @@ export class FlowText {
   /** "most" only when it is over half of the measured time */
   static loopHeadline(sharePct: number | null): string {
     if (sharePct === null) return 'Work loops back before finishing.'
-    return sharePct >= 50 ? 'Claude loses most of its time in a test, fix, test loop.' : `A test, fix, test loop takes ${FlowText.pct(sharePct)} of the time.`
+    return sharePct >= 50 ? 'Claude loses most of its step time in a test, fix, test loop.' : `A test, fix, test loop takes ${FlowText.pct(sharePct)} of the agent's step time.`
   }
 
   static pct(share: number): string {
     return share < 1 ? 'under 1%' : `${share}%`
   }
 
+  /** when no test step exists: the step that takes most of the agent's step time (a step figure, not a report fact) */
   static loopSubtitle(dominantLabel: string, dominantPct: number, rounds: number): string {
-    const base = `${dominantLabel} takes ${dominantPct}% of the time.`
-    return rounds > 0 ? `${base} Tests were run again after a failure ${rounds} ${rounds === 1 ? 'time' : 'times'}.` : base
+    const base = `${dominantLabel} takes ${dominantPct}% of the agent's step time.`
+    return rounds > 0 ? `${base} ${rounds} ${rounds === 1 ? 'time' : 'times'}, a failed test run was followed by another run.` : base
   }
 
   static loopBandShare(sharePct: number): string {
-    return `${FlowText.pct(sharePct)} of the time`
+    return `${FlowText.pct(sharePct)} of the agent's step time`
   }
 
   static stepMeta(count: number, avgMs: number): string {
@@ -104,31 +107,47 @@ export class FlowText {
   }
 
   /** what Fixes means, and what is not in the picture */
-  static legendSteps(other: number): string {
-    const fixes = 'Fixes are edits made after a failed test run.'
-    return other === 0 ? fixes : `${fixes} ${Format.count(other)} other ${other === 1 ? 'command is' : 'commands are'} not drawn, such as git add or a build.`
+  /** calls: every call, drawn or not; Commits count commits and Plans count planning turns and questions, which are no calls */
+  static legendSteps(other: number, otherFailed = 0, calls: number | null = null): string {
+    const fixes = 'Fixes are edits made after a failed test run. Commits is each commit made; Plans is each planning turn and each answer you gave to a question.'
+    const failed = otherFailed > 0 ? `; ${Format.count(otherFailed)} of them failed` : ''
+    const such = 'such as git add, a build or a blocked command'
+    const held = calls === null ? '' : ` Reads code, Edits code, Runs tests and Fixes hold ${Format.count(calls - other)} of the ${Format.count(calls)} calls.`
+    const notDrawn = other === 0 ? '' : calls === null
+      ? ` ${Format.count(other)} other ${other === 1 ? 'call is' : 'calls are'} not drawn, ${such}${failed}.`
+      : ` The other ${Format.count(other)} ${other === 1 ? 'is' : 'are'} not drawn, ${such}${failed}.`
+    const sum = `${held}${notDrawn}${calls === null ? '' : ' Commits and Plans are not calls.'}`
+    return `${fixes}${sum} ${TimeWords.STEP_TIME_DEF}`
+  }
+
+  /** the total every share is of; agentMs is WorkFlowData.agentMs */
+  static shareBase(agentMs: number): string {
+    return `Shares are of ${Format.duration(agentMs)}, the agent's step time: all logged time except waiting for your prompt or your answer.`
+  }
+
+  /** the share outside the drawn steps, so the shown shares and this add up to 100% */
+  static shareRest(agentMs: number, rest: { thinking: number; otherCalls: number; other?: number; pct?: { total: number; thinking: number; otherCalls: number; other: number } }): string {
+    if (agentMs <= 0) return ''
+    // rest.pct is rounded with the step shares, so everything shown adds up to 100
+    const p = rest.pct ?? { thinking: Math.round((rest.thinking / agentMs) * 100), otherCalls: Math.round((rest.otherCalls / agentMs) * 100), other: Math.round(((rest.other ?? 0) / agentMs) * 100), total: 0 }
+    const parts = [`thinking and replies ${p.thinking}%`, `calls not drawn ${p.otherCalls}%`]
+    if (p.other > 0) parts.push(`moving between stages and helper agents ${p.other}%`)
+    return `The rest of that time: ${parts.join(', ')}.`
   }
 
   static backArrow(count: number): string {
     return `↑ ${count} ${count === 1 ? 'time' : 'times'}`
   }
 
-  static loopCalloutTitle(sharePct: number): string {
-    return sharePct >= 50 ? 'Most of the time goes to one loop.' : `One loop takes ${FlowText.pct(sharePct)} of the time.`
-  }
-
-  static loopCalloutDetail(rounds: number): string {
-    return `A test run failed and was run again ${rounds} ${rounds === 1 ? 'time' : 'times'}. The share is the time from a failure to the next runs, until one passed.`
-  }
-
-  /** "keeps going back" only when most failed runs were followed straight away by another edit */
+  /** "followed straight away by an edit" only when most failed runs were followed straight away by another edit */
   static failCalloutTitle(failed: number, total: number, failedThenEdited: number): string {
     const head = `Tests fail in ${Math.round((failed / Math.max(1, total)) * 100)}% of runs`
-    return failed > 1 && failedThenEdited * 2 >= failed ? `${head}, and Claude keeps going back to edit.` : `${head}.`
+    return failed > 1 && failedThenEdited * 2 >= failed ? `${head}, and most failed runs are followed straight away by an edit.` : `${head}.`
   }
 
-  static failCalloutDetail(failed: number, total: number, pct: number, editBack: number): string {
-    const base = `${failed} of ${total} runs failed (${pct}%).`
+  /** a fact template: the failed and total runs come from the report facts */
+  static failCalloutDetail(editBack: number): string {
+    const base = FactWords.testsFailed()
     // editBack counts test runs followed straight away by an edit, failed or not
     return editBack > 0 ? `${base} After ${editBack} test ${editBack === 1 ? 'run' : 'runs'}, Claude went straight back to editing.` : base
   }

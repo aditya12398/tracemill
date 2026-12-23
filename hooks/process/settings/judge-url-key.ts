@@ -18,7 +18,8 @@ export class JudgeUrlKey implements ConfigKey {
     if (args.length !== 1) throw new ConfigError(`${this.name} takes one value`)
     const u = UrlPolicy.parse(args[0])
     return {
-      sets: [{ path: ['judge', 'url'], value: u.text }],
+      // an address off this machine is applied only with --confirm-send-data, so that yes covers this address
+      sets: UrlPolicy.isLoopback(u) ? [{ path: ['judge', 'url'], value: u.text }] : [{ path: ['judge', 'url'], value: u.text }, { path: ['judge', 'sendConsentUrl'], value: u.text }],
       send: UrlPolicy.isLoopback(u) ? null : JudgeUrlKey.sendNotice(u.text, null),
       summary: `${this.name} = ${u.text}`,
     }

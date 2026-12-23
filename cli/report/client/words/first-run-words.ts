@@ -13,15 +13,15 @@ export const FIRST_RUN_WORDS = {
   commands: [
     {
       label: 'See the report with made-up data',
-      command: () => 'tracemill demo',
+      command: () => 'npx tracemill@beta demo',
     },
     {
       label: 'Bring in past sessions Claude Code still has',
-      command: () => 'tracemill backfill .',
+      command: () => 'npx tracemill@beta backfill .',
     },
     {
       label: 'Bring in a log from another tool',
-      command: (caseName: string) => `tracemill import <file> --case ${caseName.trim() || 'demo-shop'}`,
+      command: (caseName: string) => `npx tracemill@beta import <file> --case ${caseName.trim() || 'demo-shop'}`,
     },
   ],
   previewHeading: 'After a few sessions',
@@ -41,7 +41,7 @@ export const HEALTH_BANNER_WORDS = {
     title: 'Demo data',
     body: 'You are looking at a sample project. Nothing here is yours.',
     hint: 'Import my past sessions',
-    command: 'tracemill backfill .',
+    command: 'npx tracemill@beta backfill .',
   },
   importing: {
     title: 'While importing',
@@ -55,12 +55,12 @@ export const HEALTH_BANNER_WORDS = {
   dbUnreadable: {
     title: 'Scores and problems not read',
     body: (why: string) => `The saved results could not be opened (${why}). Empty scores and lists on these pages mean not read, not zero.`,
-    command: 'tracemill migrate',
+    command: 'npx tracemill@beta migrate',
   },
   recorderOff: {
     title: 'Recorder off',
-    body: 'No events arrived in the last session. Run tracemill doctor to turn it on.',
-    command: 'tracemill doctor',
+    body: 'No events arrived in the last session. Run npx tracemill@beta doctor to turn it on.',
+    command: 'npx tracemill@beta doctor',
   },
   logGap: {
     title: 'Gap in the log',

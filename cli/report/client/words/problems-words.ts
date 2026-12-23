@@ -22,7 +22,7 @@ export const PROBLEMS_WORDS = {
       '4  Why it repeats',
       '5  What would stop it',
     ] as const,
-    templateCost: 'Recording and counting cost 0 tokens. Written from a fixed text for this pattern; no model was called.',
+    templateCost: 'Written from a fixed text for this pattern. No AI model was used, so it cost no tokens.',
     rerunLabel: 'Re-run this analysis',
     fixesTitle: 'How to fix it, most reliable first',
     rejectNote: 'Rejecting is recorded, so we stop suggesting it.',
@@ -30,7 +30,7 @@ export const PROBLEMS_WORDS = {
     hookBadge: 'Use a hook',
     toolMeta: 'Always runs · no model call · standard tool',
     claudeMdMeta: 'Less reliable: it works only when Claude remembers it',
-    guardMeta: 'Strict: it stops the step. Off until you switch it on with guards',
+    guardMeta: 'Strict: it stops the step. Off until you switch it on with npx tracemill@beta guards <project> --on <guard>',
     empty: 'No failure modes recorded yet.',
     unclassifiedName: 'Unclassified',
     unclassifiedSummary: 'Recorded failure events with no matching failure mode rule.',
@@ -39,8 +39,32 @@ export const PROBLEMS_WORDS = {
     lowConfFallback: 'This failure mode rule has not passed its 30-sample hand-check yet.',
   },
   findings: {
-    sub: 'Found by a rule on each recorded event, not guessed. Every row names the tool, the command and why it was stopped.',
-    retryNote: 'Retries are not counted here: no rule detects them.',
+    sub: 'Found by a rule on each recorded event, not guessed. Each row names the tool, the command or file when one was recorded, and why it was stopped or what kind of error it hit.',
+    notRecorded: 'not recorded',
+    colHeads: ['Kind', 'Tool', 'Command or file', 'Reason', 'Session', 'When'] as const,
+    session: (n: number): string => `Session ${n}`,
+    plural: (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`,
+    amongFailed: (listed: number, all: number): string =>
+      `These are ${listed} of the ${all} failed calls. The other ${all - listed} are failed test runs and other failed steps, shown on Work.`,
+    countLine: (all: number, blocked: number, flagged: number): string =>
+      `${all} findings on this page: ${blocked} stopped or failed ${blocked === 1 ? 'call' : 'calls'} and ${flagged} ${flagged === 1 ? 'finding' : 'findings'} from the step rules. A finding can hold several steps, and one step can be found by more than one rule, so this is not the count of steps with a problem on Overview.`,
+    /** the same names as Causes, so a kind reads the same on both pages */
+    kindNames: { friction: 'Stopped or failed', rework: 'Redone work', loop: 'Repeated failing step', off_track: 'Waits, detours and resets', high_cost: 'High cost' } as const,
+    stepsOnCauses: (name: string, findings: number, steps: number): string =>
+      `${name}: ${findings} ${findings === 1 ? 'finding' : 'findings'} holding ${steps} ${steps === 1 ? 'step' : 'steps'}, as on Causes.`,
+    /** shown on Findings, which has no chart of its own: it speaks of the charts on the other pages */
+    auditLine: (shown: number, total: number): string => shown === total ? 'On the other pages of this report, clicking a chart or table shows the steps behind it.' : `On the other pages of this report, clicking a chart or table shows the steps behind it. ${shown} of ${total} can do this now.`,
+    /** the note under the filters, for the filter that is selected */
+    kindMeanings: {
+      all: 'All: every stopped or failed call and every step the step rules flagged.',
+      friction: 'Stopped or failed: calls a permission or a hook stopped, and calls whose tool reported an error.',
+      rework: 'Redone work: a return to a stage the task had already been through.',
+      loop: 'Repeated failing step: a step that kept failing in its task: 3 runs or more, 2 or more failed.',
+      high_cost: 'High cost: steps that used far more tokens or time than the others.',
+    } as Record<string, string>,
+    offTrackMeaning: 'Waits, detours and resets: long waits, a step out of the usual order, a conversation reset, drifting from the plan, or trouble right after work was passed to a helper agent or a new conversation.',
+    auditMissing: (name: string): string => `${name}: no steps linked yet.`,
+    retryNote: 'A call run again unchanged right after it failed is not listed as a stopped or failed call. When it keeps failing, it shows under Repeated failing step.',
     zeroFriction: 'No friction events found in the selected sessions.',
     zeroFindings: 'No findings match this filter.',
     whyTitle: 'Why is this here?',
@@ -48,7 +72,7 @@ export const PROBLEMS_WORDS = {
     howComputed: 'How it was computed',
     eventsBehind: 'Events behind it',
     openInTasks: 'Open in Tasks',
-    auditTitle: 'Evidence audit',
+    auditTitle: 'Steps behind each chart',
     clearFilter: 'Clear filter',
     pageSize: 7,
     kindLabels: {
@@ -59,7 +83,7 @@ export const PROBLEMS_WORDS = {
     kindDescriptions: {
       permission_denial: 'The tool call was refused before it ran, because the command or action was not allowed.',
       hook_block: 'A configured hook stopped this call before it executed.',
-      tool_error: 'The tool ran and returned an error instead of succeeding.',
+      tool_error: 'The call ran and its tool reported an error, such as a failed command or a missing file.',
     } as Record<AllowedFrictionKind, string>,
     kindRules: {
       permission_denial: 'Every refused call in the logs counts. No threshold, no model.',
@@ -99,7 +123,7 @@ export const PROBLEMS_WORDS = {
     openInTasks: 'Open in Tasks',
     footnote: 'Files counts files named in tool events. It does not read your code. Nothing is fixed for you in this version.',
     signals: [
-      { key: 'loops', label: 'Loops' },
+      { key: 'loops', label: 'Repeated failing steps' },
       { key: 'rework', label: 'Reworked edits' },
       { key: 'failedTests', label: 'Failed tests' },
       { key: 'toolErrors', label: 'Tool errors' },
@@ -110,10 +134,11 @@ export const PROBLEMS_WORDS = {
   rules: {
     footer: 'Turn rules off or add your own under "rules" in ~/.claude/pipeline/process-config.json',
     guardsTitle: 'Guards',
-    guardsSub: 'A guard is a rule that acts while Claude works. None is on until you switch it on.',
+    guardsSub: 'A guard is a rule that acts while the agent works. None is on until you switch it on.',
     guardsNone: 'No guard is switched on for this project.',
-    guardsUnknown: 'This report does not say which guards are on.',
-    guardsSee: 'See the ones that fit your logs, and how each would have done:',
+    guardsUnknown: 'Which guards are on is not part of this report.',
+    moreBroke: (n: number): string => `Show ${n} more ${n === 1 ? 'task' : 'tasks'} that broke it`,
+    guardsSee: 'To list the guards that are on, with how often each stepped in, and the ones that fit your logs with how each would have done, run:',
     guardsHead: ['Guard', 'Mode', 'Stepped in', 'Of those', 'Proof'],
     guardMode: { on: 'On', watch: 'Watching, changes nothing' },
     guardTimes: (n: number): string => `${n} ${n === 1 ? 'time' : 'times'}`,
@@ -121,6 +146,12 @@ export const PROBLEMS_WORDS = {
     guardProof: { proven: 'proven in a test', rejected: 'a test did not show that it helps', none: 'not tested', unknown: 'not known, the record of tests is damaged' },
     guardsFooter: 'The counts come from your real sessions since you switched each one on.',
     builtIn: 'Built in',
+    /** which tasks each built-in rule checks; the count beside it is out of these */
+    appliesTo: {
+      'test-before-commit': 'Checks tasks that change code and then commit. Changes to notes or docs only (.md, .txt) are not checked.',
+      'read-before-edit': 'Checks tasks that edit a file.',
+      'stop-after-two-failures': 'Checks tasks with at least one tool call.',
+    } as Record<string, string>,
     custom: 'Yours, from process-config.json',
     months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const,
   },

@@ -9,13 +9,15 @@ import { SCHEMA_V4 } from '../score/schema-v4'
 import { SCHEMA_V5 } from '../score/schema-v5'
 import { SCHEMA_V7 } from './schema-v7'
 import { SCHEMA_V9 } from './schema-v9'
+import { SchemaV10 } from './schema-v10'
 
-/** ordered schema versions: STEPS[n - 1] is the statements of version n */
-const STEPS: string[][] = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5,
+/** ordered schema versions: STEPS[n - 1] is the statements of version n, or a function for a step that must look first */
+const STEPS: Array<string[] | ((db: Database) => void)> = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5,
   [], // version 6: reserved, unused
   SCHEMA_V7, // judge tables
   SCHEMA_BASELINES, // version 8: claim baselines
-  SCHEMA_V9] // version 9: cost is spend, not a mode
+  SCHEMA_V9, // version 9: cost is spend, not a mode
+  (db: Database) => SchemaV10.apply(db)] // version 10: harness per session, for the privacy gate
 
 /** applies the versions above the database's user_version, forward only */
 export class ForwardMigrator implements SchemaMigrator {
@@ -30,7 +32,9 @@ export class ForwardMigrator implements SchemaMigrator {
     if (current > STEPS.length) throw new Error(`database is from a newer Tracemill: v${current}`)
     for (let version = current + 1; version <= STEPS.length; version++) {
       db.transaction(() => {
-        for (const sql of STEPS[version - 1]) db.run(sql)
+        const step = STEPS[version - 1]
+        if (typeof step === 'function') step(db)
+        else for (const sql of step) db.run(sql)
         db.run(`PRAGMA user_version = ${version}`)
       })()
     }

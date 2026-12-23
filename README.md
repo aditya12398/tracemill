@@ -23,14 +23,14 @@ npx tracemill@beta
 
 It records your Claude Code sessions and turns them into one page you can open offline. Say yes when it offers to read your past sessions, and you have a report right away. Your logs stay on your machine.
 
-## See where it goes round in circles
+## See where it goes round in loops
 
 Every prompt, edit and test run becomes a map of how your agent works. Red shows where it fails and where it goes back.
 
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/flow-dark.png">
-<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/flow-light.png" alt="A map of the steps from start to end. The test loop is marked in red: tests failed 8 times and the agent went back 12 times" width="620">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/flow-light.png" alt="A map of the steps from start to end. The test loop is marked in red: tests failed 8 times, and the agent went from Fixes back to Runs tests 8 times" width="620">
 </picture>
 </p>
 
@@ -41,7 +41,7 @@ Tracemill groups repeated failures, shows the steps behind them and drafts a fix
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/causes-dark.png">
-<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/causes-light.png" alt="The pattern Going in circles: the same test failed three times, why that happens, and a line for CLAUDE.md to copy" width="620">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/causes-light.png" alt="The pattern Repeated failing step: pytest failed three times, why that happens, and a line for CLAUDE.md to copy" width="620">
 </picture>
 </p>
 
@@ -54,7 +54,7 @@ Time and tokens by day, by step and by model, with what each finished task cost.
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-dark.png">
-<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-light.png" alt="Time by day, split into thinking, waiting for you and other work, with the headline: each finished task cost 7,385 output tokens" width="760">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-light.png" alt="Time by day, split into thinking, waiting for you and other work, with the headline: waiting for you took 56% of logged time, and each finished task cost 8,727 output tokens" width="760">
 </picture>
 </p>
 
@@ -129,6 +129,7 @@ Run them as `npx tracemill@beta <command>`, or `bun cli/main.ts <command>` from 
 
 - `view`, `report`, `demo`: build the HTML report and Markdown summary.
 - `config`: view or change allowed settings atomically (`.bak` kept).
+- `facts`: print every figure a report shows, with its base and sample size, or `facts --diff` two saved `facts.json` files to see what changed and why.
 - `query`: read-only answers (`score`, `failures`, `hotspots`, `steps`) from the local database.
 - `migrate`, `restore`, `ingest`: back up logs, build or rebuild the trajectory database, and run background import.
 - `recover commits`: find commits that older versions failed to record. It shows them first and changes nothing until you add `--apply`.

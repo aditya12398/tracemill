@@ -40,11 +40,14 @@ export class ProblemsFilesPage {
       const avg = ProblemsFilesPage.average(ranked)
       const top = ranked[0] ?? null
 
-      const headline = top
-        ? W.headline(top.path, top.perTouch.toFixed(2), ProblemsFilesPage.ratioWord(ProblemsFilesPage.ratio(top, avg)), avg.toFixed(2))
+      const tied = top ? ranked.filter((f) => f.perTouch.toFixed(2) === top.perTouch.toFixed(2)) : []
+      const headline = top && tied.length > 1
+        ? W.tieHeadline(tied.map((f) => ({ path: f.path, trouble: f.troubleEvents, touches: f.touches })), top.perTouch.toFixed(2), ProblemsFilesPage.ratioWord(ProblemsFilesPage.ratio(top, avg)), avg.toFixed(2))
+        : top
+        ? W.headline(top.path, top.troubleEvents, top.touches, top.perTouch.toFixed(2), ProblemsFilesPage.ratioWord(ProblemsFilesPage.ratio(top, avg)), avg.toFixed(2))
         : W.emptyHeadline(report.totalFiles)
 
-      body.appendChild(AnswerHeader.render({ question: W.question, headline, sub: W.sub }))
+      body.appendChild(AnswerHeader.render({ question: W.question, headline, sub: W.sub(!report.signalsMissing.includes('corrections')) }))
       body.appendChild(ProblemsFilesPage.windowRow(activeWindow, (w) => {
         activeWindow = w
         showAllLow = false
@@ -75,9 +78,7 @@ export class ProblemsFilesPage {
       }))
 
       body.appendChild(Dom.el('p', { class: 'tm-files-foot' }, W.footnote))
-      if (report.signalsMissing.length > 0) {
-        body.appendChild(Dom.el('p', { class: 'tm-files-foot' }, W.missing(report.signalsMissing.join(', '))))
-      }
+      for (const key of report.signalsMissing) body.appendChild(Dom.el('p', { class: 'tm-files-foot' }, W.missing(key)))
       body.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'evidence'))))
     }
 
@@ -230,7 +231,8 @@ export class ProblemsFilesPage {
         ? Dom.el('div', { class: 'tm-files-tags' }, ...tags)
         : Dom.el('p', { class: 'tm-muted' }, W.noPatterns),
       evidence,
-      Dom.el('p', {}, W.onThisFile(Format.duration(file.agentTimeMs), Format.count(file.tokens))),
+      // tokens sit on model turns, not on tool calls, so a file with 0 has them not counted, not none spent
+      Dom.el('p', {}, W.onThisFile(Format.duration(file.agentTimeMs), file.tokens > 0 ? Format.count(file.tokens) : null)),
       Dom.el('p', { class: 'tm-files-links' },
         Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('problems', 'causes') }, W.openCauses),
         Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'tasks', undefined, { file: file.path }) }, W.seeTasks)))

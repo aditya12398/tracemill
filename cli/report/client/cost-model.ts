@@ -53,6 +53,26 @@ export class CostModel {
     return list.sort((a, b) => value(b) - value(a) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
   }
 
+  /** time between one step ending and the next starting, per session, with nothing logged: you away, or the agent idle. No share counts it. */
+  static pausesMs(events: ProcessEvent[]): number {
+    const bySession = new Map<string, ProcessEvent[]>()
+    for (const e of events) {
+      const list = bySession.get(e.session_id)
+      if (list) list.push(e)
+      else bySession.set(e.session_id, [e])
+    }
+    let total = 0
+    for (const list of bySession.values()) {
+      const sorted = [...list].sort((a, b) => a.ts - b.ts)
+      let end = -Infinity
+      for (const e of sorted) {
+        if (end !== -Infinity && e.ts > end) total += e.ts - end
+        end = Math.max(end, e.ts + Math.max(0, e.duration_ms))
+      }
+    }
+    return total
+  }
+
   /** null only when there are no tasks; finished counts tasks as the score does */
   static perFinishedTask(events: ProcessEvent[], config: ProcessConfig = DEFAULT_CONFIG): PerFinishedTask | null {
     const tasks = new Set(events.map((e) => TaskTags.key(e)))

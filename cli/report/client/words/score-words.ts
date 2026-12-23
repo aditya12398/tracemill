@@ -1,3 +1,4 @@
+import { FactWords } from './fact-words'
 import type { AxisId } from '../../../score/axis-id'
 import { FixedGradeRule } from '../../../score/fixed-grade-rule'
 import type { Grade } from '../../../score/grade-rule'
@@ -29,8 +30,8 @@ export const SCORING_MODE_OPTIONS: Array<{ id: TaskMode | 'auto'; label: string 
 ]
 
 export const METHOD_STEPS: Array<{ num: string; title: string; body: string }> = [
-  { num: '1', title: 'Measure', body: 'We count what happened: loops, failures, tokens, tests.' },
-  { num: '2', title: 'Compare', body: 'Each number is compared with your own usual, so 100 means your best and 0 your worst.' },
+  { num: '1', title: 'Measure', body: 'We count what happened: repeated failing steps, failures, tokens, tests.' },
+  { num: '2', title: 'Compare', body: 'Each number is placed on a fixed scale: a typical result is 70, a strong one 90. Your own usual is shown beside it.' },
   { num: '3', title: 'Weight', body: 'Six areas. How much each counts depends on the kind of work.' },
   { num: '4', title: 'Add up', body: 'The areas add to one score out of 100.' },
 ]
@@ -90,19 +91,24 @@ export const BENCHMARK_SHORT_INTERPRET: Record<string, string> = {
 export const SCORE_WORDS = {
   earlyEstimateTitle: 'Early estimate',
   smallSampleTitle: 'Small sample',
-  judgeOffNote: 'The AI judge is off, so the AI-judged parts are left out.',
-  selfPreferenceTitle: 'Self-preference note',
+  judgeOffNote: 'The AI check is off, so the parts it would judge are left out.',
+  judgeOffLink: 'Turn on the AI check',
+  selfPreferenceTitle: 'When Claude checks Claude',
   selfPreferenceBody:
-    'Using Claude judging Claude carries a self-preference risk: a model family can rate its own outputs more kindly than another judge would. We show the 30-sample tested result next to each judge so you can see how well it agrees with human labels, and you can switch to a local open model or another judge in Settings at any time.',
-  nerdFormulaAxis: 'axis_i = curve(x_i, your 30-day history)   0 to 100',
+    'When Claude checks Claude, it may rate its own kind of work more kindly than another judge would. Once you mark 30 steps by hand, each judge is tested on them and its result is shown beside it. You can switch to a local open model or another judge in Settings at any time.',
+  nerdFormulaAxis: 'axis_i = curve(x_i, shipped anchors: p10 is 40, p50 is 70, p90 is 90)   0 to 100',
   nerdFormulaScore: 'score = sum(w_i * axis_i) / sum(w_i)   w_i set by mode, axes with data only',
-  nerdDraftNote: 'The curve and weights are a draft until Backend design.',
-  gradesDraftNote: 'The cut-offs are our draft, not learned from data yet. We check them against your own ranking, and against pooled data once it exists.',
-  weightsCaption: 'These weights are our first guess, shown openly. We check them against your own ranking of sessions. An area with nothing to measure, and Efficiency until there is a usual of your own to compare with, has no weight; the others share it.',
-  benchmarkNerdLine: 'For nerds: step labels +1 / 0 / -1 (AgentProcessBench, 1,000 runs); decision judge with escalate-when-unsure (JEV style).',
+  /** each symbol of the two formulas in plain words */
+  nerdFormulaKey: 'In words: x_i is what was measured for area i (for example the share of tasks finished). curve turns it into 0 to 100: a value at the 10th, 50th and 90th percentile of the shipped reference gets 40, 70 and 90. w_i is the weight of area i for this kind of work, from the weights table. The score is the weighted average of the area scores, over the areas that have data.',
+  nerdCheckedRule: 'a rule counts as checked at 29 or more right of 30: then, with 95% confidence, at least 83% of its answers are right',
+  nerdDraftNote: 'The curve and weights are a first guess, not yet fitted to data.',
+  gradesDraftNote: 'The cut-offs are a first guess, not learned from data yet.',
+  weightsCaption: 'These weights are a first guess, shown openly, not yet fitted to data. An area with nothing to measure has no weight, and the others share it. Efficiency compares you only with your own usual, so on the shared scale it is shown but not counted.',
+  benchmarkNerdLine: 'How the benchmark is labelled: each step marked helpful (+1), neutral (0) or harmful (-1) on 1,000 runs (AgentProcessBench); the AI check answers yes, no or unsure, and unsure goes to you.',
 
   earlyEstimateBody(finishedTotal: number, neededTotal = MIN_FINISHED_TASKS): string {
-    return `A normal score needs ${neededTotal} finished tasks across your projects. You have ${finishedTotal} that ended in a commit or passing tests, so this one uses typical values for the rest. It firms up as you work.`
+    // the count is the score's own (scored tasks), so the words give the score's rule, not the finished rule
+    return `A normal score needs ${neededTotal} scored tasks across your projects. You have ${finishedTotal}. ${FactWords.SCORED_RULE} Until then this one uses typical values for the rest. It firms up as you work.`
   },
 
   smallSampleBody(inScope: number, neededScope = SMALL_SAMPLE_BELOW): string {
@@ -128,13 +134,24 @@ export const SCORE_WORDS = {
     return 'AI-judged'
   },
 
+  /** what each area is computed from, in the words of its measure (cli/score/*-measure.ts) */
+  measuredFrom: {
+    success: 'Success: the share of tasks that ended in a commit (or, where commits are not recorded, on passing tests).',
+    reliability: 'Reliability: the share of steps that neither failed nor repeated a failing step.',
+    focus: 'Focus: the share of steps not in a repeated failing step or redone work.',
+    efficiency: 'Efficiency: tokens and time per task against your usual; shown, but not counted in the score, because it compares you only with yourself.',
+    autonomy: 'Autonomy: steps for each time you stepped in (a correction, a permission prompt or a question), all tasks pooled.',
+    quality: 'Quality: tasks that ended without a correction, a revert or a failing test, with the AI check\'s answers when it is on.',
+  } as Record<AxisId, string>,
+  measuredFromTitle: 'What each area is measured from',
+
   axisSummary(axis: AxisId): string {
     const map: Record<AxisId, string> = {
       success: 'Share of tasks finished cleanly and verified by checks or tests.',
       reliability: 'How often tool calls and repeated runs succeed without surprises.',
-      focus: 'How tightly steps stayed on the task goal without loops or redone work.',
+      focus: 'How tightly steps stayed on the task goal without repeated failing steps or redone work.',
       efficiency: 'Time and token use compared with your usual pace.',
-      autonomy: 'How long runs proceeded smoothly before needing a prompt or reply.',
+      autonomy: 'Steps the agent took for each time you had to step in: a correction, a permission prompt or a question it asked you. Higher is better.',
       quality: 'Code and output quality across recorded edits and checks.',
     }
     return map[axis]

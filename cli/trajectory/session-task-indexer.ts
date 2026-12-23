@@ -5,6 +5,7 @@ import { TraceBuilder, type Trace } from '../../hooks/process/analysis/trace-bui
 import { DEFAULT_CONFIG, type ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
 import type { FileStore } from '../../hooks/process/file-store'
+import { Harness } from '../../hooks/process/harness'
 import { ModeMapper } from './mode-mapper'
 import { SessionEventReader } from './session-event-reader'
 import type { IndexTarget, SessionIndexer } from './session-indexer'
@@ -123,7 +124,8 @@ export class SessionTaskIndexer implements SessionIndexer {
       SessionTaskIndexer.label(() => this.labels.branches([session]), session),
     ])
     const fromLog = events.find((e) => e.event_type === 'session_start' && typeof e.git_branch === 'string' && e.git_branch !== '')?.git_branch ?? ''
-    return { id: session, case_name: first.case, project: first.case, started, ended, branch: branch === '' ? fromLog : branch, title }
+    const harness = Harness.of(events.find((e) => e.harness !== undefined) ?? first)
+    return { id: session, case_name: first.case, project: first.case, started, ended, branch: branch === '' ? fromLog : branch, title, harness }
   }
 
   private static async label(load: () => Promise<Record<string, string>>, session: string): Promise<string> {

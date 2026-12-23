@@ -1,3 +1,4 @@
+import { WorkFlowModel } from './work-flow-model'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { OldTabScan } from '../../evidence/old-tab-scan'
@@ -57,12 +58,12 @@ afterEach(() => {
 })
 
 describe('WorkFlowPage', () => {
-  test('renders full report shell at #work/flow with With loops default and no state-space wording', () => {
+  test('renders full report shell at #work/flow with With go-backs default and no state-space wording', () => {
     const root = renderAt('#work/flow')
     const text = root.textContent
 
     expect(text).toContain('Main path')
-    expect(text).toContain('With loops')
+    expect(text).toContain('With go-backs')
     expect(text).toContain('Full state graph ›')
     expect(text).toContain('What this diagram says')
     expect(text).toContain('Work flows from the top down.')
@@ -169,5 +170,66 @@ describe('WorkFlowPage', () => {
       const overlap = a.x < b.x + b.w && b.x < a.x + a.w && Math.abs(a.y - b.y) < 14
       expect(overlap ? `${labels[i].textContent} on ${labels[j].textContent}` : '').toBe('')
     }
+  })
+
+  test('a box is red when its step failed or looped, as the legend says (Commits looping with no failure is red too)', () => {
+    const data = makeReportFixture()
+    const flow = WorkFlowModel.build(data.events, data.config)
+    const looped = flow.steps.filter((st) => st.loops > 0 && st.failed === 0)
+    expect(looped.length).toBeGreaterThan(0)
+    const root = renderAt('#work/flow', data)
+    for (const st of flow.steps) {
+      const node = all(root, (n) => n.attributes['data-step-id'] === st.id && n.attributes.role === 'button')[0]
+      const rect = all(node, (n) => n.nodeName === 'rect')[0]
+      const problem = st.failed > 0 || st.loops > 0 || st.level === 'high'
+      expect({ step: st.id, red: rect.attributes.stroke === 'var(--bad)' }).toEqual({ step: st.id, red: problem })
+    }
+  })
+})
+
+describe('WorkFlowPage: what the boxes count', () => {
+  test('the footnote says which boxes hold calls and that Commits and Plans are not calls, with the step-time total', () => {
+    const text = renderAt('#work/flow').textContent
+    expect(text).toMatch(/Reads code, Edits code, Runs tests and Fixes hold \d+ of the \d+ calls\. The other \d+ (is|are) not drawn, such as git add, a build or a blocked command/)
+    expect(text).toContain('Commits and Plans are not calls.')
+    // the calls left out are named once, not twice
+    expect(text.match(/not drawn/g)?.length ?? 0).toBeLessThanOrEqual(2) // once here, once in the shares line ("calls not drawn N%")
+    expect(text).not.toContain('more are not drawn')
+    expect(text).toMatch(/Shares are of (\d+m )?\d+s, the agent's step time: all logged time except waiting for your prompt or your answer\./)
+  })
+})
+
+describe('WorkFlowPage go-back lines', () => {
+  test('each go-back line has its own height where it leaves and enters a box, and its own arrowhead', () => {
+    const root = renderLoops()
+    const svg = all(root, (n) => n.nodeName === 'svg' && n.children.some((k) => k.attributes['data-edge-kind'] === 'back'))[0]!
+    const backs = svg.children.filter((n) => n.attributes['data-edge-kind'] === 'back')
+    expect(backs.length).toBeGreaterThan(1)
+    const seen = new Map<string, number[]>()
+    for (const p of backs) {
+      const n = p.attributes.d!.match(/-?\d+(\.\d+)?/g)!.map(Number)
+      for (const [box, y] of [[p.attributes['data-from']!, n[1]!], [p.attributes['data-to']!, n[n.length - 1]!]] as const) {
+        const ys = seen.get(box) ?? []
+        expect(ys).not.toContain(y)
+        seen.set(box, [...ys, y])
+      }
+    }
+    const heads = svg.children.filter((n) => n.attributes['data-edge-kind'] === 'back-head').map((h) => h.attributes.points)
+    expect(heads.length).toBe(backs.length)
+    expect(new Set(heads).size).toBe(heads.length)
+  })
+})
+
+describe('WorkFlowPage: the spine between two steps no task went between', () => {
+  test('is faint and dashed, and names what the step usually follows, as Overview does', () => {
+    const data = makeReportFixture()
+    const flow = WorkFlowModel.build(data.events, data.config)
+    const after = WorkFlowModel.usuallyAfter(flow)
+    const root = renderAt('#work/flow', data)
+    const faint = all(root, (n) => n.attributes?.['data-faint'] === 'true')
+    const gaps = flow.steps.filter((st, i) => i > 0 && !flow.edges.some((e) => !e.back && e.from === flow.steps[i - 1]!.id && e.to === st.id))
+    expect(gaps.length).toBeGreaterThan(0)
+    expect(faint.length).toBe(gaps.length)
+    for (const [, from] of after) expect(root.textContent).toContain(`usually after ${from}`)
   })
 })

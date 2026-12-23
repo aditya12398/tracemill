@@ -117,6 +117,8 @@ export const SCORE_STYLE = `
 }
 .tm-score-ref-label { font: 400 9px 'IBM Plex Mono', ui-monospace, monospace; fill: var(--muted); }
 .tm-score-trend-val { font: 600 10px 'IBM Plex Mono', ui-monospace, monospace; fill: var(--ink); }
+.tm-score-trend-date { font: 400 9px 'IBM Plex Mono', ui-monospace, monospace; fill: var(--muted); }
+.tm-score-trend-n { font: 400 9px 'IBM Plex Mono', ui-monospace, monospace; fill: var(--muted); }
 .tm-score-trend-dot { fill: var(--accent); }
 .tm-score-trend-line {
   stroke: var(--accent);

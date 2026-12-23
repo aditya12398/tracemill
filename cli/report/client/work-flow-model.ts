@@ -1,6 +1,9 @@
 import { FailureEcho } from '../../../hooks/process/failure-echo'
+import { WholePercents } from '../facts/whole-percents'
+import { FactWords } from './words/fact-words'
 import type { ProcessConfig } from '../../../hooks/process/config'
 import type { ProcessEvent } from '../../../hooks/process/event'
+import { ToolCalls } from '../facts/tool-calls'
 import { FLOW_STEP_ORDER, FLOW_WORDS, FlowText, type FlowStepId } from './words/flow-words'
 
 export type FlowMode = 'main' | 'loops' | 'full'
@@ -11,7 +14,10 @@ export interface FlowStepSummary {
   count: number
   avgMs: number
   totalMs: number
-  timeShare: number
+  /** share of the agent's step time; null for You ask, which is your time, not the agent's */
+  timeShare: number | null
+  /** timeShare as a whole percent, rounded with the rest so all shown shares add to 100; null for You ask */
+  sharePct: number | null
   level: 'low' | 'middle' | 'high'
   failed: number
   loops: number
@@ -47,9 +53,19 @@ export interface FlowStateTransition {
 }
 
 export interface WorkFlowData {
+  /** every call, drawn or not (ToolCalls): the same total as the calls fact and the call dots */
+  calls?: number
   /** commands and tools that are none of the steps (git add, builds): counted, not drawn */
   other?: number
+  /** of those, the calls that failed (a type check, a blocked command) */
+  otherFailed?: number
+  /** the agent's step time: every step and the time between them, leaving out waiting for you (You ask). The base of every share here. */
+  agentMs: number
+  /** the part of agentMs outside the drawn steps: thinking and replies (model turns), calls that are not drawn, and other logged time
+   *  (moving between stages, helper agents starting and reporting back, conversation resets); pct: the same as whole percents, adding up with the steps to 100 */
+  restMs: { thinking: number; otherCalls: number; other: number; pct?: { total: number; thinking: number; otherCalls: number; other: number } }
   headline: string
+  /** a fact template (see FactTemplate); plain text is a template with no figures */
   subtitle: string
   steps: FlowStepSummary[]
   edges: Array<{ from: string; to: string; count: number; back: boolean }>
@@ -89,6 +105,9 @@ export class WorkFlowModel {
         loopBand: null,
         callouts: [],
         stateSummary,
+        agentMs: 0,
+        restMs: { thinking: 0, otherCalls: 0, other: 0 },
+        calls: 0,
       }
     }
 
@@ -101,7 +120,11 @@ export class WorkFlowModel {
     let nextSessionNum = 1
     let loopMs = 0
     let talkMs = 0
+    let thinkMs = 0
+    let otherCallMs = 0
+    let otherMs = 0
     let other = 0
+    let otherFailed = 0
     let loopRounds = 0
     let failedThenEdited = 0
     for (const [sessionId, sessionEvents] of bySession) {
@@ -116,10 +139,18 @@ export class WorkFlowModel {
         const ms = Math.max(0, e.duration_ms)
         if (step === null) {
           // no step, but the time was spent
-          if (e.event_type === 'tool_call') other += 1
+          if (ToolCalls.is(e)) {
+            other += 1
+            if (e.outcome.status === 'fail') otherFailed += 1
+          }
           if (e.event_type === 'model_turn' || e.event_type === 'tool_call') {
             talkMs += ms
+            if (e.event_type === 'model_turn') thinkMs += ms
+            else otherCallMs += ms
             if (afterFailedTest) pendingMs += ms
+          } else if (e.event_type !== 'user_prompt' && e.event_type !== 'decision') {
+            // stage moves, helper agents, resets: logged time that is the agent's, not yours
+            otherMs += ms
           }
           continue
         }
@@ -166,9 +197,11 @@ export class WorkFlowModel {
 
     const edges = [...edgeCounts.values()].sort((a, b) => b.count - a.count || a.from.localeCompare(b.from))
     const totalMsAll = [...buckets.values()].reduce(
-      (sum, evs) => sum + evs.reduce((s, e) => s + Math.max(0, e.duration_ms), 0),
-      talkMs,
+      (sum, evs) => sum + evs.reduce((s, e) => s + WorkFlowModel.stepMs(e), 0),
+      talkMs + otherMs,
     )
+    const askMs = (buckets.get('You ask') ?? []).reduce((s, e) => s + WorkFlowModel.stepMs(e), 0)
+    const agentMs = totalMsAll - askMs
 
     const backFrom = new Map<string, number>()
     const backTo = new Map<string, number>()
@@ -182,13 +215,13 @@ export class WorkFlowModel {
     for (const id of FLOW_STEP_ORDER) {
       const evs = buckets.get(id)
       if (!evs || evs.length === 0) continue
-      const totalMs = evs.reduce((s, e) => s + Math.max(0, e.duration_ms), 0)
+      const totalMs = evs.reduce((s, e) => s + WorkFlowModel.stepMs(e), 0)
       const avgMs = evs.length > 0 ? totalMs / evs.length : 0
-      const timeShare = totalMsAll > 0 ? totalMs / totalMsAll : 0
+      const timeShare = id === 'You ask' ? null : agentMs > 0 ? totalMs / agentMs : 0
       const failedEvs = evs.filter((e) => e.outcome.status === 'fail' || e.event_type === 'friction')
       const failed = failedEvs.length
       const loops = backFrom.get(id) ?? 0
-      const level = WorkFlowModel.levelFor(timeShare, failed)
+      const level = WorkFlowModel.levelFor(timeShare ?? 0, failed)
       const tokensOut = evs.reduce((s, e) => s + Math.max(0, e.tokens?.output ?? 0), 0)
 
       const intentSet = new Set<string>()
@@ -240,6 +273,7 @@ export class WorkFlowModel {
         avgMs,
         totalMs,
         timeShare,
+        sharePct: null,
         level,
         failed,
         loops,
@@ -257,7 +291,7 @@ export class WorkFlowModel {
     let loopBand: WorkFlowData['loopBand'] = null
     if (loopRounds > 0) {
       const bandSteps = steps.filter((s) => LOOP_BAND_STEPS.has(s.id))
-      const sharePct = totalMsAll > 0 ? Math.round((loopMs / totalMsAll) * 100) : 0
+      const sharePct = agentMs > 0 ? Math.round((loopMs / agentMs) * 100) : 0
       const firstId = bandSteps[0]?.id ?? 'Edits code'
       const lastId = bandSteps[bandSteps.length - 1]?.id ?? 'Fixes'
       loopBand = {
@@ -270,21 +304,31 @@ export class WorkFlowModel {
     }
 
     const callouts = WorkFlowModel.buildCallouts(steps, edges, loopBand, failedThenEdited)
+    // one rounding for every shown share: the steps and the rest add up to exactly 100
+    const agentSteps = steps.filter((x) => x.timeShare !== null)
+    const pcts = WholePercents.of([...agentSteps.map((x) => x.totalMs), thinkMs, otherCallMs, otherMs])
+    agentSteps.forEach((x, i) => { x.sharePct = pcts[i]! })
+    const [pThink, pCalls, pOther] = pcts.slice(agentSteps.length)
+    const restPct = { total: pThink! + pCalls! + pOther!, thinking: pThink!, otherCalls: pCalls!, other: pOther! }
     const hasLoops = backEdges.length > 0
-    const dominant = [...steps].sort((a, b) => b.totalMs - a.totalMs)[0]
+    const dominant = steps.filter((s) => s.timeShare !== null).sort((a, b) => b.totalMs - a.totalMs)[0]
+    const testsStep = steps.find((s) => s.id === 'Runs tests')
     const headline = !hasLoops
       ? FLOW_WORDS.noLoopsHeadline
       : FlowText.loopHeadline(loopBand?.sharePct ?? null)
+    // the tests subtitle is a fact template: its figure comes from the report facts
     const subtitle = !hasLoops
       ? FLOW_WORDS.noLoopsSubtitle
-      : FlowText.loopSubtitle(
-          dominant?.label ?? 'Working',
-          Math.round((dominant?.timeShare ?? 0) * 100),
-          loopBand?.rounds ?? 0,
-        )
+      : loopBand !== null && testsStep && (testsStep.timeShare ?? 0) > 0
+        ? FactWords.testsSubtitle(loopBand?.rounds ?? 0)
+        : FlowText.loopSubtitle(dominant?.label ?? 'Working', Math.round((dominant?.timeShare ?? 0) * 100), loopBand?.rounds ?? 0)
 
     return {
       other,
+      otherFailed,
+      calls: events.filter((e) => ToolCalls.is(e)).length,
+      agentMs,
+      restMs: { thinking: thinkMs, otherCalls: otherCallMs, other: otherMs, pct: restPct },
       headline,
       subtitle,
       steps,
@@ -313,20 +357,19 @@ export class WorkFlowModel {
     if (loopBand !== null) {
       out.push({
         num: out.length + 1,
-        title: FlowText.loopCalloutTitle(loopBand.sharePct),
-        detail: FlowText.loopCalloutDetail(loopBand.rounds),
+        title: FactWords.loopCalloutTitle(loopBand.sharePct >= 50),
+        detail: FactWords.loopCalloutDetail(loopBand.rounds),
         linkLabel: FLOW_WORDS.loopCalloutLink,
         href: '#work/tasks?filter=loop',
       })
     }
 
     if (testsStep && testsStep.failed > 0) {
-      const pct = Math.round((testsStep.failed / testsStep.count) * 100)
       const failIds = testsStep.failedItems.map((f) => f.id).join(',')
       out.push({
         num: out.length + 1,
         title: FlowText.failCalloutTitle(testsStep.failed, testsStep.count, failedThenEdited),
-        detail: FlowText.failCalloutDetail(testsStep.failed, testsStep.count, pct, editBack),
+        detail: FlowText.failCalloutDetail(editBack),
         linkLabel: FlowText.failCalloutLink(testsStep.failed),
         href: failIds
           ? `#work/tasks?filter=failed&ids=${encodeURIComponent(failIds)}`
@@ -431,6 +474,11 @@ export class WorkFlowModel {
   }
 
   /** your next request starts new work; that is not the agent going back */
+  /** a step's own time; a question's duration is the wait for your answer, which is your time, so it counts 0 here (Cost shows it as waiting) */
+  private static stepMs(e: ProcessEvent): number {
+    return e.event_type === 'decision' ? 0 : Math.max(0, e.duration_ms)
+  }
+
   static wentBack(e: { to: string; back: boolean }): boolean {
     return e.back && e.to !== 'You ask'
   }
@@ -466,7 +514,8 @@ export class WorkFlowModel {
       // words without a tool call are no step of the work
       return null
     }
-    if (e.event_type === 'friction') return 'Fixes'
+    // a blocked or refused call is no edit, so no fix: it is counted as a call that is not drawn
+    if (e.event_type === 'friction') return null
     if (EDIT_TOOLS.has(e.raw_tool)) {
       return afterFailedTest ? 'Fixes' : 'Edits code'
     }
@@ -475,6 +524,24 @@ export class WorkFlowModel {
     }
     // git add, a build, a tool we do not know: a step was taken, but not one of these
     return null
+  }
+
+  /** red on every page: the step failed, went back, or takes a large share of the agent's step time */
+  /** a step with no forward line from the step before it: the step it most often follows (Overview and Work both say this) */
+  static usuallyAfter(data: Pick<WorkFlowData, 'steps' | 'edges'>): Map<string, string> {
+    const after = new Map<string, string>()
+    data.steps.forEach((st, i) => {
+      if (i === 0) return
+      const prev = data.steps[i - 1]!.id
+      if (data.edges.some((e) => !e.back && e.from === prev && e.to === st.id)) return
+      const best = data.edges.filter((e) => !e.back && e.to === st.id).sort((a, b) => b.count - a.count)[0]
+      if (best) after.set(st.id, best.from)
+    })
+    return after
+  }
+
+  static isProblem(step: Pick<FlowStepSummary, 'failed' | 'loops' | 'level'>): boolean {
+    return step.failed > 0 || step.loops > 0 || step.level === 'high'
   }
 
   private static levelFor(timeShare: number, failed: number): 'low' | 'middle' | 'high' {

@@ -42,6 +42,10 @@ describe('read before edit', () => {
   test('breaks for a file changed unseen', () => {
     expect(check('read-before-edit', [edit('/a.ts')]).broke).toEqual(['s/T'])
   })
+  test('a read that comes after the edit does not count, in a later task or the same one', () => {
+    expect(check('read-before-edit', [edit('/a.ts', 'A'), read('/a.ts', 'B')]).broke).toEqual(['s/A'])
+    expect(check('read-before-edit', [edit('/a.ts'), read('/a.ts')]).broke).toEqual(['s/T'])
+  })
   test('another session’s reading does not count', () => {
     expect(check('read-before-edit', [{ ...read('/a.ts'), session_id: 'other' }, edit('/a.ts')]).broke).toEqual(['s/T'])
   })

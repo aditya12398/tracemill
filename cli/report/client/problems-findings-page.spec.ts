@@ -1,3 +1,4 @@
+import { ReportFacts } from '../facts/report-facts'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { OldTabScan } from '../../evidence/old-tab-scan'
@@ -6,6 +7,7 @@ import { makeReportFixture } from '../fixtures/report-fixture'
 import { DefaultPages } from './default-pages'
 import { ProblemsFindingsPage } from './problems-findings-page'
 import { ReportShell } from './report-shell'
+import { PROBLEMS_WORDS } from './words/problems-words'
 
 const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
 let saved: [unknown, unknown, unknown, unknown]
@@ -56,23 +58,32 @@ describe('ProblemsFindingsPage', () => {
     const text = root.textContent
 
     expect(text).toContain('All ')
-    expect(text).toContain('Friction ')
-    expect(text).toContain('Rework ')
-    expect(text).toContain('Loop ')
-    expect(text).toContain('Off track ')
+    // tool errors ran and failed: the group is named for what it holds, never 'Blocked'
+    expect(text).toContain('Stopped or failed ')
+    expect(text).not.toMatch(/\bBlocked\b|blocked steps?\b/)
+    expect(text).toContain('Redone work ')
+    expect(text).toContain('Repeated failing step ')
+    expect(text).toContain('Waits, detours and resets ')
+    // the catch-all tab says what it holds
+    // the note under the filters describes the selected filter (Stopped or failed by default)
+    expect(text).toContain('Stopped or failed: calls a permission or a hook stopped, and calls whose tool reported an error.')
     expect(text).toContain('High cost ')
-    expect(text).toContain('permission denials')
-    expect(text).toContain('hook blocks')
-    expect(text).toContain('tool errors')
+    // one or many, in agreement with the count
+    expect(text).toMatch(/permission denials?\b/)
+    expect(text).toMatch(/hook blocks?\b/)
+    expect(text).toMatch(/tool errors?\b/)
     expect(text).toContain('Found by a rule on each recorded event, not guessed.')
     expect(text).toContain('Why is this here?')
     expect(text).toContain('What it is')
     expect(text).toContain('How it was computed')
     expect(text).toContain('Events behind it')
     expect(text).toContain('Open in Tasks')
-    expect(text).toContain('Evidence audit')
-    expect(text).toContain('11 of 12 viewer blocks show their evidence.')
-    expect(text).toContain('Usage cost estimate: no evidence yet. Logged as work item.')
+    // the self-check is said in the reader's words
+    expect(text).toContain('Steps behind each chart')
+    // this page has no chart: the line says it is about the charts and tables on the other pages (requirement changed)
+    expect(text).toContain('On the other pages of this report, clicking a chart or table shows the steps behind it. 11 of 12 can do this now.')
+    expect(text).not.toContain('Click a chart or table')
+    expect(text).toContain('Usage cost estimate: no steps linked yet.')
     expect(all(root, (n) => n.nodeName === 'a' && (n.attributes.href ?? '').startsWith('#work/event/')).length).toBeGreaterThanOrEqual(1)
   })
 
@@ -163,5 +174,55 @@ describe('ProblemsFindingsPage', () => {
   test('passes OldTabScan with zero hits', () => {
     const root = renderAt('#problems/findings')
     expect(OldTabScan.find(serialize(root))).toEqual([])
+  })
+})
+
+describe('ProblemsFindingsPage plain words', () => {
+  test('the note under the filters describes the filter that is selected', () => {
+    const root = renderAt('#problems/findings')
+    const note = (): string => cls(root, 'tm-findings-kinds')[0]!.textContent
+    const active = cls(root, 'tm-btn-subtle').find((b) => (b.attributes.class ?? '').split(' ').includes('active'))!
+    expect(note().startsWith(active.textContent.replace(/ \d+$/, ''))).toBe(true)
+    const offTrack = cls(root, 'tm-btn-subtle').find((b) => b.textContent.startsWith('Waits, detours and resets'))!
+    offTrack.dispatch('click')
+    expect(note().startsWith('Waits, detours and resets')).toBe(true)
+  })
+
+  test('the stopped or failed calls are placed among all failed calls, the same total as Overview, and the rest are named', () => {
+    const data = makeReportFixture()
+    const failed = ReportFacts.byId(ReportFacts.compute(ReportFacts.inputOf(data, data.events))).get('calls.failed')!.value!
+    const text = renderAt('#problems/findings', data).textContent
+    const m = /These are (\d+) of the (\d+) failed calls\. The other (\d+) are failed test runs and other failed steps, shown on Work\./.exec(text)
+    expect(m).not.toBeNull()
+    expect(Number(m![2])).toBe(failed)
+    expect(Number(m![1]) + Number(m![3])).toBe(failed)
+  })
+
+  test('no jargon headers, short session ids or bare dashes; counts agree in number', () => {
+    const root = renderAt('#problems/findings')
+    const text = root.textContent
+    expect(text).not.toContain('Command head')
+    expect(text).toContain('Command or file')
+    expect(text).not.toMatch(/\bS\d+\b/)
+    expect(text).not.toMatch(/\b1 (permission denials|hook blocks|tool errors)\b/)
+    expect(all(root, (n) => n.nodeName === 'td' && n.textContent === '—')).toHaveLength(0)
+  })
+
+  test('says what the All count counts, and every time carries its date', () => {
+    const root = renderAt('#problems/findings')
+    expect(root.textContent).toMatch(/\d+ findings on this page: \d+ stopped or failed calls? and \d+ findings? from the step rules\. A finding can hold several steps, and one step can be found by more than one rule, so this is not the count of steps with a problem on Overview\./)
+    const times = all(root, (n) => n.nodeName === 'td' && /\d\d:\d\d/.test(n.textContent)).map((n) => n.textContent)
+    expect(times.length).toBeGreaterThan(0)
+    for (const t of times) expect(t).toMatch(/^\d{1,2} [A-Z][a-z]{2} \d\d:\d\d$/)
+  })
+
+  test('never says retries go undetected: the same call run again after it failed is covered by Repeated failing step', () => {
+    const root = renderAt('#problems/findings')
+    expect(root.textContent).not.toContain('no rule detects them')
+    expect(root.textContent).toContain('Repeated failing step')
+  })
+
+  test('a tool error says what happened, not that it did not succeed', () => {
+    expect(PROBLEMS_WORDS.findings.kindDescriptions.tool_error).not.toContain('instead of succeeding')
   })
 })

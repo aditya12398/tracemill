@@ -206,7 +206,7 @@ test('config: judge block is read from process-config.json; bad JSON falls back'
   expect((seen as { kind: unknown }).kind).toBeNull()
 })
 
-function stepsDb(steps: number): void {
+function stepsDb(steps: number, harness = 'claude-code'): void {
   migrate()
   const d = new Database(join(dir, 'trajectories.db'))
   for (let i = 0; i < steps; i++) {
@@ -215,12 +215,15 @@ function stepsDb(steps: number): void {
       [`s${i}`, i],
     )
   }
+  // recorded by Claude Code: the privacy gate lets a Claude judge read it
+  d.run("INSERT OR REPLACE INTO session (id, case_name, project, started, ended, branch, title, harness) VALUES ('a', 'p', 'p', 0, 1, '', '', ?)", [harness])
   d.close()
 }
 const judgeNotices = () => FailureReporter.read(dir).then((all) => all.filter((n) => n.source === 'judge'))
 
 test('judge run: every step failing leaves a judge notice', async () => {
   stepsDb(2)
+  await mem.write(join(dir, 'process-config.json'), JSON.stringify({ judge: { kind: 'claude' } }))
   const code = await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(new FakeJudge('f', 'F', () => new Error('judge refused'))) })
   expect(code).toBe(0)
   expect(await judgeNotices()).toMatchObject([{ source: 'judge', message: 'no step could be judged' }])
@@ -235,6 +238,7 @@ test('judge run: a run that throws leaves a judge notice and still throws', asyn
 
 test('judge run: one step judged clears the judge notice', async () => {
   stepsDb(2)
+  await mem.write(join(dir, 'process-config.json'), JSON.stringify({ judge: { kind: 'claude' } }))
   await new FailureReporter(dir, () => 1).report('judge', new Error('old failure'))
   const code = await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(new FakeJudge('f', 'F', right(5))) })
   expect(code).toBe(0)
@@ -256,4 +260,19 @@ test('judge run: nothing to do leaves an existing notice unchanged', async () =>
   const code = await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(new FakeJudge('f', 'F', right(5))) })
   expect(code).toBe(0)
   expect(await judgeNotices()).toMatchObject([{ source: 'judge', message: 'old failure' }])
+})
+
+test('judge run: steps of another harness are held back, and the output says how to check them later', async () => {
+  stepsDb(2, 'opencode')
+  await mem.write(join(dir, 'process-config.json'), JSON.stringify({ judge: { kind: 'claude' } }))
+  const first = new FakeJudge('f', 'F', right(5))
+  expect(await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(first) })).toBe(0)
+  expect(first.calls).toBe(0)
+  expect(text()).toContain('2 steps were not checked')
+  expect(text()).toContain('tracemill config judge.allow claude --confirm-send-data, then: tracemill judge run p')
+  // the user allows it: the same command now checks them
+  await mem.write(join(dir, 'process-config.json'), JSON.stringify({ judge: { kind: 'claude', sendConsent: 'claude' } }))
+  const second = new FakeJudge('f', 'F', right(5))
+  await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(second) })
+  expect(second.calls).toBe(2)
 })

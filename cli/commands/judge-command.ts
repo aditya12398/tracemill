@@ -1,5 +1,6 @@
 import { JudgeSettingsReader, type JudgeSettings } from '../../hooks/process/settings/judge-settings'
 import { BackgroundJudge } from '../judge/background-judge'
+import { ReportJudge } from '../judge/report-judge'
 import { JudgeLock } from '../judge/judge-lock'
 import type { CandidateSource } from '../judge/candidate-source'
 import { FileJudgeSampleStore } from '../judge/file-judge-sample-store'
@@ -63,6 +64,10 @@ export class JudgeCommand {
     if (r.judged > 0) await reporter.clear('judge')
     else if (r.skipped > 0 && (r.stopped === 'none' || r.stopped === 'unavailable')) await reporter.report('judge', new Error('no step could be judged'))
     env.out(`Judged ${r.judged} steps (${r.cached} already answered, ${r.skipped} left). Tokens used: ${r.tokensUsed}.`)
+    if (result.held > 0) {
+      const settings = await JudgeCommand.settings(env)
+      env.out(ReportJudge.heldNotice(result.held, settings, caseName))
+    }
     if (r.notice) env.out(r.notice)
     return 0
   }

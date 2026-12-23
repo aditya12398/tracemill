@@ -34,7 +34,7 @@ describe('FailureModeTaxonomy', () => {
   test('label: unknown and empty ids are Unclassified, a known id gives its name', () => {
     expect(FailureModeTaxonomy.label('')).toBe('Unclassified')
     expect(FailureModeTaxonomy.label('nope')).toBe('Unclassified')
-    expect(FailureModeTaxonomy.label('loop')).toBe('Going in circles (loops)')
+    expect(FailureModeTaxonomy.label('loop')).toBe('Repeated failing step (retries)') // "loop" is kept for the test, fix, test loop on Work
     expect(FailureModeTaxonomy.byId('nope')).toBeNull()
   })
 
@@ -54,4 +54,21 @@ describe('FailureModeTaxonomy', () => {
     for (const rule of FailureModeTaxonomy.rules()) expect(rule.find(rows, ctx).map((h) => h.mode_id)).not.toContain('cost')
     expect(FailureModeTaxonomy.byId('cost')).toBeNull()
   })
+})
+
+describe('why lines read as sentences with the report reason filled in', () => {
+  test('no why line repeats the mode name or reads "The work <name>"', async () => {
+    const { TemplateWhy } = await import('../why/template-why')
+    for (const m of FailureModeTaxonomy.MODES) {
+      const why = await new TemplateWhy().write({ mode: m, steps: [], hit_reason: `${m.name}: 70 steps across 6 sessions` })
+      for (const line of why.chain) expect(line).not.toContain(m.name)
+    }
+  })
+})
+
+test('repeated failing step names how it differs from the test loop on Work', () => {
+  const { FailureModeTaxonomy } = require('./failure-mode-taxonomy')
+  const mode = FailureModeTaxonomy.MODES.find((m: { name: string }) => m.name.startsWith('Repeated failing step'))
+  // the rule text says what the code checks: no check that nothing changed between runs
+  expect(mode.rule).toBe('The same step ran 3 times or more in one task and failed at least twice. Each failed run counts once, here or under a pattern higher in this list. The test loop on Work counts every test run after a failure instead.')
 })

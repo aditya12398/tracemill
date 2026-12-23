@@ -66,8 +66,8 @@ describe('SettingsThresholdsPage', () => {
     const expectedLabels = [
       ['Idle gap', '10 min'],
       ['Away gap', '1 hour'],
-      ['Loop count', '3'],
-      ['Loop failures', '2'],
+      ['Repeat count', '3'],
+      ['Repeat failures', '2'],
       ['High cost: tokens', '50,000'],
       ['High cost: time', '15 min'],
       ['Too few tasks', '5'],
@@ -101,13 +101,13 @@ describe('SettingsThresholdsPage', () => {
     resetBtn.dispatch('click')
 
     const cmdCode = cls(content, 'tm-cmd-code')[0]
-    expect(cmdCode.textContent).toBe(`bun /tmp/cli/main.ts config thresholds.loopCount ${DEFAULT_CONFIG.thresholds.loopCount}`)
+    expect(cmdCode.textContent).toBe(`npx tracemill@beta config thresholds.loopCount ${DEFAULT_CONFIG.thresholds.loopCount}`)
     expect(data.config.thresholds.loopCount).toBe(7)
     expect(all(content, (n) => n.attributes['data-threshold-value'] === 'loopCount')[0].textContent).toBe('7')
 
     const idleReset = all(content, (n) => n.attributes['data-reset'] === 'idleMs')[0]
     idleReset.dispatch('click')
-    expect(cls(content, 'tm-cmd-code')[0].textContent).toBe(`bun /tmp/cli/main.ts config thresholds.idleMs ${DEFAULT_CONFIG.thresholds.idleMs}`)
+    expect(cls(content, 'tm-cmd-code')[0].textContent).toBe(`npx tracemill@beta config thresholds.idleMs ${DEFAULT_CONFIG.thresholds.idleMs}`)
     expect(data.config.thresholds.idleMs).toBe(900000)
   })
 
@@ -118,12 +118,13 @@ describe('SettingsThresholdsPage', () => {
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 
-  test('renders hostile cliPath strictly as text', () => {
+  // commands no longer carry the program path, so a hostile path cannot reach them at all
+  test('a hostile cliPath never reaches the page', () => {
     const hostile = '<script>alert(1)</script><img src=x onerror=alert(1)>'
     const root = render(makeReportFixture({ cliPath: hostile }))
     const content = cls(root, 'tm-content')[0]
     expect(all(content, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
     expect(all(content, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
-    expect(cls(content, 'tm-cmd-code')[0].textContent).toContain(hostile)
+    expect(cls(content, 'tm-cmd-code')[0].textContent).toBe('npx tracemill@beta config thresholds.loopCount 4')
   })
 })

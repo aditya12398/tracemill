@@ -1,3 +1,10 @@
+import { FactText } from './fact-text'
+import { Format } from '../../viewer/client/format'
+import { WeekKey } from '../../score/week-key'
+import { GradeHold } from './grade-hold'
+import { ScoreHold } from './score-hold'
+import { FactsView } from './facts-view'
+import { FactWords } from './words/fact-words'
 import { Dom } from '../../viewer/client/dom'
 import { AXIS_IDS, AXIS_LABELS, type AxisId } from '../../score/axis-id'
 import type { ProcessEvent } from '../../../hooks/process/event'
@@ -25,12 +32,16 @@ interface ScoreViewState {
   selectedAxis: AxisId | null
 }
 
-/** Score page (v0.9.3): "How am I doing?" */
+/** Score page (v0.9.3): "How is my agent doing?", the same question as Overview, about the same number */
 export class ScorePage {
   private static readonly viewStates = new WeakMap<object, ScoreViewState>()
   private static readonly BANDS_FROM_TASKS = 10
   private static readonly TREND_W = 280
   private static readonly TREND_H = 120
+  /** room under the plot for the week dates */
+  private static readonly TREND_DATES = 16
+  /** room under the dates for each week's task count */
+  private static readonly TREND_COUNTS = 14
   private static readonly TREND_PAD = 16
   /** room on the right for the 70 and 50 labels */
   private static readonly TREND_RIGHT = 26
@@ -44,12 +55,17 @@ export class ScorePage {
       host.appendChild(ScorePage.buildEmpty(ctx, score))
     } else {
       const events = ScorePage.evidenceEvents(ctx, view)
-      const weakest = SuccessEvidence.weakest(score, events)?.axis ?? null
-      const weakestLabel = weakest ? AXIS_LABELS[weakest] : null
+      // one rule (ScoreHold): the lowest area that counts in the score; it is named as holding you back only under the good band or when it holds the grade
+      const weakest = ScoreHold.weakest(score, events)?.axis ?? null
+      const holding = ScoreHold.holding(score, events)?.axis ?? null
+      const weakestLabel = holding ? AXIS_LABELS[holding] : null
       host.appendChild(AnswerHeader.render({
         question: W.question,
         headline: W.headline(score.composite, score.grade, ctx.data.usualScore, weakestLabel),
-        sub: W.subLine(score.counts.inScope, score.earlyEstimate),
+        // the project score's task count is a report fact; another scope or mode counts its own tasks
+        sub: score === ctx.data.score
+          ? FactText.nodes(FactWords.scoreBasedOn(score.earlyEstimate, FactsView.of(ctx)), FactsView.of(ctx))
+          : W.subLine(score.counts.inScope, score.earlyEstimate),
       }))
       const selectedAxis: AxisId = view.selectedAxis
         ?? weakest
@@ -183,6 +199,8 @@ export class ScorePage {
       Dom.el('span', { class: 'tm-score-big' }, String(val)))
     if (score.grade !== null) hero.appendChild(Dom.el('span', { class: 'tm-score-grade' }, score.grade))
     col.appendChild(hero)
+    const heldBy = GradeHold.by(score.composite as number, score.grade, score.axes)
+    if (heldBy !== null) col.appendChild(Dom.el('p', { class: 'tm-score-meta' }, W.gradeHeldBack(heldBy)))
     col.appendChild(Dom.el('p', { class: 'tm-score-meta' }, `out of 100 · ${ctx.data.periodLabel}`))
     col.appendChild(ScorePage.buildGradeScale(val, ctx.data.usualScore))
 
@@ -203,7 +221,7 @@ export class ScorePage {
     if (judgeOff) {
       col.appendChild(Dom.el('p', { class: 'tm-score-tier' },
         Dom.el('span', { class: 'tm-score-note' }, SCORE_WORDS.judgeOffNote, ' '),
-        Dom.el('a', { href: ReportRouter.link('settings', 'judge'), class: 'tm-btn-link' }, 'Add free local or API judge ›')))
+        Dom.el('a', { href: ReportRouter.link('settings', 'judge'), class: 'tm-btn-link' }, `${SCORE_WORDS.judgeOffLink} ›`)))
     } else {
       col.appendChild(Dom.el('p', { class: 'tm-score-tier' },
         Dom.el('span', { class: 'tm-score-note' }, `AI-judged · ${SCORE_WORDS.judgeTestLine(ctx.data.judge)}`)))
@@ -285,11 +303,9 @@ export class ScorePage {
     }))
 
     const ticks = Dom.el('div', { class: 'tm-grade-ticks', 'aria-hidden': 'true' },
-      Dom.el('span', {}, 'E'),
-      Dom.el('span', {}, 'D 40'),
-      Dom.el('span', {}, 'C 55'),
-      Dom.el('span', {}, 'B 70'),
-      Dom.el('span', {}, 'A 85+'))
+      // each label at the start of its band, to the same scale as the track
+      ...([['E', 0], ['D 40', 40], ['C 55', 55], ['B 70', 70], ['A 85+', 85]] as const).map(([label, start]) =>
+        Dom.el('span', { style: `left:${start}%` }, label)))
 
     return Dom.el('div', { class: 'tm-grade-scale' }, track, ticks)
   }
@@ -303,7 +319,10 @@ export class ScorePage {
       const unmeasured = SuccessEvidence.isMissing(ax, evidence)
       const value = unmeasured ? null : ax?.score ?? null
       const usual = unmeasured ? null : ScoreUsual.forAxis(ctx.data.scoresByScope.session, axis)
-      const delta = ScorePage.deltaFor(value, usual)
+      const change = ScorePage.deltaFor(value, usual, ScorePage.weeksOf(ctx, axis))
+      // an area with no weight is shown but does not count in the score, so it never holds the score back (ScoreHold)
+      const uncounted = value !== null && (ax?.weight ?? 0) <= 0
+      const delta = uncounted ? { text: change ? `${change.text} · ${W.notCounted}` : W.notCounted, tone: change?.tone ?? '' as const } : change
       col.appendChild(MeterRow.render({
         label: AXIS_LABELS[axis],
         key: axis,
@@ -328,6 +347,7 @@ export class ScorePage {
       legend.appendChild(ScorePage.swatch('good', W.legendGood))
     }
     legend.appendChild(Dom.el('span', { class: 'tm-score-legend-usual' }, W.legendUsual))
+    if (ctx.data.usualScore !== null && ctx.data.usualScore !== undefined) legend.appendChild(Dom.el('span', { class: 'tm-muted' }, ` ${W.usualMeans}`))
     col.appendChild(legend)
     return col
   }
@@ -338,12 +358,22 @@ export class ScorePage {
       label)
   }
 
-  private static deltaFor(value: number | null, usual: number | null): { text: string; tone: 'good' | 'bad' | '' } | null {
+  /** weeks: the area's weekly scores, oldest first; level with usual is not said while they fall */
+  private static deltaFor(value: number | null, usual: number | null, weeks: number[] = []): { text: string; tone: 'good' | 'bad' | '' } | null {
     if (value === null || usual === null) return null
     const d = Math.round(value) - Math.round(usual)
     if (d > 0) return { text: `+${d} vs usual`, tone: 'good' }
     if (d < 0) return { text: `${d} vs usual`, tone: 'bad' }
-    return { text: W.levelWithUsual, tone: '' }
+    const recent = weeks.slice(-W.trendMinWeeks).map((v) => Math.round(v))
+    const falling = recent.length >= W.trendMinWeeks && recent.every((v, i) => i === 0 || v < recent[i - 1]!)
+    return falling ? { text: W.fallingWeeks(recent[0]!, recent[recent.length - 1]!, recent.length), tone: 'bad' } : { text: W.levelWithUsual, tone: '' }
+  }
+
+  /** the area's weekly scores, oldest first */
+  private static weeksOf(ctx: PageContext, axis: AxisId): number[] {
+    return Object.keys(ctx.data.scoresByScope.week).sort()
+      .map((key) => ctx.data.scoresByScope.week[key]?.axes.find((a) => a.axis === axis)?.score ?? null)
+      .filter((v): v is number => v !== null)
   }
 
   private static missingText(axis: AxisId, ax: AxisScore | undefined): string {
@@ -362,7 +392,7 @@ export class ScorePage {
     const missingReason = SuccessEvidence.reason(ax, ScorePage.evidenceEvents(ctx, view), W.successNoEvidence)
     const unmeasured = missingReason !== null
     const valNum = !unmeasured && ax?.score !== null && ax?.score !== undefined ? Math.round(ax.score) : null
-    const valStr = valNum !== null ? String(valNum) : '—'
+    const valStr = valNum !== null ? `${valNum} of 100` : 'not measured'
     const dotCls = valNum === null ? 'tm-dot' : valNum >= 70 ? 'tm-dot good' : valNum >= 55 ? 'tm-dot warn' : 'tm-dot bad'
     const roughJudge = SCORE_WORDS.isJudgeRough(ctx.data.judge)
 
@@ -378,11 +408,34 @@ export class ScorePage {
       col.appendChild(Dom.el('p', { class: 'tm-empty-note' }, W.notEnoughData))
     }
     col.appendChild(Dom.el('p', { class: 'tm-score-axis-desc' }, SCORE_WORDS.axisSummary(selectedAxis)))
+    // the figure the score is read from, so the 0 to 100 number can be checked against something countable
+    if (selectedAxis === 'autonomy' && !unmeasured && typeof ax?.raw === 'number') {
+      col.appendChild(Dom.el('p', { class: 'tm-score-axis-raw tm-muted' }, W.autonomyRaw(ax.raw, ax.n)))
+    }
 
     const pulls = unmeasured ? [] : score.notes.filter((n) => n.toLowerCase().includes(label.toLowerCase()))
+    let correctionsLink = false
     if (selectedAxis === 'reliability' && !unmeasured && score.scope.kind === 'project') {
       const count = (id: string): number => ctx.data.failureModes.find((m) => m.id === id)?.count ?? 0
       const line = W.reliabilityPulls(count('tool_error'), count('loop'))
+      if (line !== null) pulls.push(line)
+    }
+    if (selectedAxis === 'autonomy' && !unmeasured) {
+      const evs = ScorePage.evidenceEvents(ctx, view)
+      const corrections = evs.filter((e) => e.event_type === 'user_prompt' && e.prompt_tag === 'correction').length
+      const permissions = evs.filter((e) => (e.permission?.answer ?? '') !== '').length
+      const questions = evs.filter((e) => e.event_type === 'decision').length
+      const denials = evs.filter((e) => e.friction_kind === 'permission_denial').length
+      const line = W.autonomyPulls(corrections, permissions, questions, denials)
+      if (line !== null) pulls.push(line)
+      // show what was corrected, from the recorded prompt text, and where every correction is listed
+      const said = evs.filter((e) => e.event_type === 'user_prompt' && e.prompt_tag === 'correction' && e.intent !== '').map((e) => e.intent)
+      if (said.length > 0) pulls.push(W.correctionQuote(said[said.length - 1]!, said.length))
+      if (corrections > 0) correctionsLink = true
+    }
+    if (selectedAxis === 'focus' && !unmeasured && score.scope.kind === 'project') {
+      const count = (id: string): number => ctx.data.failureModes.find((m) => m.id === id)?.count ?? 0
+      const line = W.focusPulls(count('loop'), count('rework'))
       if (line !== null) pulls.push(line)
     }
     col.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, W.pullsDownHeading))
@@ -391,8 +444,10 @@ export class ScorePage {
     } else {
       col.appendChild(Dom.el('p', { class: 'tm-score-note' }, W.nothingPullsDown(label)))
     }
-    col.appendChild(Dom.el('p', { class: 'tm-score-why-link' },
-      Dom.el('a', { href: ReportRouter.link('problems', 'causes'), class: 'tm-btn-link' }, `${W.causesLink} ›`)))
+    // autonomy is about you stepping in: its causes are your corrections, listed on Tasks, not on Causes
+    col.appendChild(Dom.el('p', { class: 'tm-score-why-link' }, correctionsLink
+      ? Dom.el('a', { href: ReportRouter.link('work', 'tasks', undefined, { filter: 'correction' }), class: 'tm-btn-link' }, `${W.correctionsLink} ›`)
+      : Dom.el('a', { href: ReportRouter.link('problems', 'causes'), class: 'tm-btn-link' }, `${W.causesLink} ›`)))
 
     col.appendChild(ScorePage.buildTrend(ctx, selectedAxis, label))
 
@@ -406,12 +461,33 @@ export class ScorePage {
     return col
   }
 
+  /** a value label's baseline: above the point, else below, keeping its middle (baseline − 4) at least 6 from each reference line */
+  private static valueLabelY(y: number, refs: number[]): number {
+    const clear = (ty: number): number => Math.min(...refs.map((r) => Math.abs(ty - 4 - r)))
+    const options = [y - 8, y + 14, y - 14, y + 20].filter((ty) => ty - 10 >= 0)
+    return options.find((ty) => clear(ty) >= 6) ?? options.sort((a, b) => clear(b) - clear(a))[0] ?? y + 14
+  }
+
+  /** a week id "2026-12-07" as "7 Dec", the date format every report page uses; another id as it is */
+  private static weekLabel(key: string): string {
+    const start = WeekKey.start(key)
+    return start === null ? key : Format.dayTime(start).replace(/ \d\d:\d\d$/, '')
+  }
+
+  private static taskCount(n: number): string {
+    return `${n} ${n === 1 ? 'task' : 'tasks'}`
+  }
+
   private static buildTrend(ctx: PageContext, axis: AxisId, label: string): HTMLElement {
     const wrap = Dom.el('div', { class: 'tm-score-trend' })
     wrap.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, `${W.trendHeading}: ${label}`))
     const weeks = Object.keys(ctx.data.scoresByScope.week).sort()
-      .map((key) => ({ key, value: ctx.data.scoresByScope.week[key]?.axes.find((a) => a.axis === axis)?.score ?? null }))
-      .filter((w): w is { key: string; value: number } => w.value !== null)
+      .map((key) => {
+        const a = ctx.data.scoresByScope.week[key]?.axes.find((x) => x.axis === axis)
+        // n: the tasks this week's value comes from, so a week of 1 task is not read like a week of 20
+        return { key, value: a?.score ?? null, n: a?.n ?? 0 }
+      })
+      .filter((w): w is { key: string; value: number; n: number } => w.value !== null)
 
     if (weeks.length < W.trendMinWeeks) {
       wrap.appendChild(Dom.el('p', { class: 'tm-score-note' }, W.trendNote(weeks.length)))
@@ -422,7 +498,8 @@ export class ScorePage {
     const right = ScorePage.TREND_RIGHT
     const xAt = (i: number): number => pad + (i / (weeks.length - 1)) * (width - 2 * pad - right)
     const yAt = (v: number): number => pad + ((100 - v) / 100) * (height - 2 * pad)
-    const svgAttrs = { viewBox: `0 0 ${width} ${height}`, class: 'tm-score-trend-svg', role: 'img', 'aria-label': `${label} by week` }
+    const svgAttrs = { viewBox: `0 0 ${width} ${height + ScorePage.TREND_DATES + ScorePage.TREND_COUNTS}`, class: 'tm-score-trend-svg', role: 'img', 'aria-label': `${label} by week` }
+    const refYs = [yAt(70), yAt(50)]
     const svg = Dom.svg('svg', svgAttrs,
       Dom.svg('line', { x1: String(pad), x2: String(width - pad - right), y1: String(yAt(70)), y2: String(yAt(70)), class: 'tm-score-ref' }),
       Dom.svg('line', { x1: String(pad), x2: String(width - pad - right), y1: String(yAt(50)), y2: String(yAt(50)), class: 'tm-score-ref' }),
@@ -433,29 +510,32 @@ export class ScorePage {
         class: 'tm-score-trend-line',
         fill: 'none',
       }),
-      // each week's value at its point: below the line when it would hit the top edge
+      // each week's value at its point, above or below, wherever it stays clear of the top edge and the 50 and 70 lines;
+      // its week's date sits under the point, at the same x
       ...weeks.flatMap((w, i) => {
         const y = yAt(w.value)
-        const ty = y - 10 < 8 ? y + 16 : y - 8
+        const ty = ScorePage.valueLabelY(y, refYs)
         const anchor = i === 0 ? 'start' : i === weeks.length - 1 ? 'end' : 'middle'
         return [
           Dom.svg('circle', { cx: String(xAt(i)), cy: String(y), r: '3', class: 'tm-score-trend-dot' }),
           Dom.svg('text', { x: String(xAt(i)), y: String(ty), 'text-anchor': anchor, class: 'tm-score-trend-val' }, document.createTextNode(String(Math.round(w.value)))),
+          Dom.svg('text', { x: String(xAt(i)), y: String(height + ScorePage.TREND_DATES - 4), 'text-anchor': anchor, class: 'tm-score-trend-date' }, document.createTextNode(ScorePage.weekLabel(w.key))),
+          Dom.svg('text', { x: String(xAt(i)), y: String(height + ScorePage.TREND_DATES + ScorePage.TREND_COUNTS - 4), 'text-anchor': anchor, class: 'tm-score-trend-n' }, document.createTextNode(ScorePage.taskCount(w.n))),
         ]
       }))
     wrap.appendChild(svg)
-    wrap.appendChild(Dom.el('p', { class: 'tm-score-note' }, weeks.map((w) => w.key).join(' · ')))
 
     const tableDetails = Dom.el('details', { class: 'tm-details tm-score-trend-details' },
       Dom.el('summary', {}, 'Show as a table'))
     const tbody = Dom.el('tbody')
     for (const w of weeks) {
       tbody.appendChild(Dom.el('tr', {},
-        Dom.el('td', { class: 'tm-mono' }, w.key),
-        Dom.el('td', { class: 'tm-mono' }, String(Math.round(w.value)))))
+        Dom.el('td', { class: 'tm-mono' }, ScorePage.weekLabel(w.key)),
+        Dom.el('td', { class: 'tm-mono' }, String(Math.round(w.value))),
+        Dom.el('td', { class: 'tm-mono' }, String(w.n))))
     }
     tableDetails.appendChild(Dom.el('table', { class: 'tm-table' },
-      Dom.el('thead', {}, Dom.el('tr', {}, Dom.el('th', {}, 'Week'), Dom.el('th', {}, label))),
+      Dom.el('thead', {}, Dom.el('tr', {}, Dom.el('th', {}, 'Week'), Dom.el('th', {}, label), Dom.el('th', {}, 'Tasks'))),
       tbody))
     wrap.appendChild(tableDetails)
     return wrap

@@ -1,6 +1,6 @@
 # Import format
 
-`bun cli/main.ts import <file> --case <name> [--root <eventsRoot>]` reads a JSONL log from any harness and adds its events to the case. The file is only read. Paths named inside it are never opened.
+`npx tracemill@beta import <file> --case <name> [--root <eventsRoot>]` reads a JSONL log from any harness and adds its events to the case. The file is only read. Paths named inside it are never opened.
 
 Run it again with the same file and nothing is added. A longer file adds only its new events.
 

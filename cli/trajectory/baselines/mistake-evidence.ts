@@ -26,8 +26,8 @@ export class MistakeEvidence {
     }
     for (const flag of LoopFlag.find(input)) slot(flag.trace_id).loop.push(...flag.evidence)
     for (const trace of TraceBuilder.build(sorted, 'run')) {
-      for (const list of ReworkFlag.visits(trace.events).values()) {
-        for (const e of list.slice(1)) slot(TaskTags.key(e)).rework.push(e.id)
+      for (const list of ReworkFlag.returns(trace.events).values()) {
+        for (const e of list) slot(TaskTags.key(e)).rework.push(e.id)
       }
     }
     for (const ids of out.values()) {

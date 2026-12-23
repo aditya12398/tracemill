@@ -2,11 +2,11 @@
 export const HARNESS_PROCESS_WORDS = {
   question: 'What changed in how it works?',
   fallbackHeadline: 'Here is the same work, before and after.',
-  emptyTitle: 'No process to compare yet.',
-  emptyBody: "This page needs recorded runs from the bare agent and from today's harness.",
-  bareAgent: 'the bare agent',
-  beforeTitle: 'Bare agent, round 0',
-  afterTitle: (round: number): string => `Today, round ${round}`,
+  emptyTitle: 'Not in this version yet.',
+  emptyBody: "This page will compare a run of your agent with no fixes added against today's harness. This version does not make those runs yet.",
+  bareAgent: 'the agent with no fixes',
+  beforeTitle: 'Agent with no fixes',
+  afterTitle: (round: number): string => `Today, after ${round} ${round === 1 ? 'fix round' : 'fix rounds'}`,
   todayTitle: 'Today',
   headline: (loop: string, before: number, after: number): string =>
     `${loop} ${after > before ? 'grew' : 'shrank'} from ${before}% of the time to ${after}%.`,

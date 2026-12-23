@@ -32,7 +32,7 @@ test('sets, shows one, lists all', async () => {
   expect(out).toEqual(['judge claude (set)'])
   out = []
   expect(await ConfigCommand.run([], env())).toBe(0)
-  expect(out.length).toBe(15)
+  expect(out.length).toBe(16) // judge.allow added by the privacy gate
 })
 
 test('off-machine setting needs the flag, in any position', async () => {

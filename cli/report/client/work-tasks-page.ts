@@ -1,3 +1,4 @@
+import { ActivityLabel } from './activity-label'
 import { ActivityMapper } from '../../../hooks/process/activity-map'
 import { LoopFlag } from '../../../hooks/process/analysis/loop-flag'
 import { TaskTags } from '../../../hooks/process/analysis/task-tags'
@@ -9,6 +10,7 @@ import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
+import { SessionLabels } from './session-labels'
 import { WORK_WORDS } from './words/work-words'
 
 type PillId = 'all' | 'prompts' | 'correction' | 'failed' | 'commit' | 'decision' | 'agent' | 'context_loss'
@@ -47,6 +49,7 @@ export class WorkTasksPage {
 
     const mapper = ActivityMapper.shared(ctx.data.config.mapping)
     const tasks = WorkTasksPage.buildTasks(ctx.events, ctx.data.events)
+    const sessions = SessionLabels.of(ctx.events)
     const loopTaskKeys = WorkTasksPage.findLoopTaskKeys(ctx)
 
     let activeFilter: FilterId = WorkTasksPage.normalizeFilter(query.filter)
@@ -269,7 +272,7 @@ export class WorkTasksPage {
           }
         : null
       for (const task of matched) {
-        list.appendChild(WorkTasksPage.renderTaskRow(task, mapper, openKeys, showAllEventsFor, focusMatcher))
+        list.appendChild(WorkTasksPage.renderTaskRow(task, mapper, openKeys, showAllEventsFor, focusMatcher, sessions))
       }
     }
 
@@ -289,6 +292,7 @@ export class WorkTasksPage {
     openKeys: Set<string>,
     showAllEventsFor: Set<string>,
     focusMatcher: ((e: ProcessEvent) => boolean) | null,
+    sessions: ReadonlyMap<string, string>,
   ): HTMLElement {
     const glyph = Dom.el('span', { class: 'tm-task-glyph' })
     const headChildren: (Node | string)[] = [
@@ -300,6 +304,8 @@ export class WorkTasksPage {
         Dom.el('span', { class: 'tm-dot bad' }),
         WORK_WORDS.tasks.correctionTag))
     }
+    const first = task.events[0]
+    if (first !== undefined) headChildren.push(Dom.el('span', { class: 'tm-task-when tm-muted' }, `${Format.dayTime(first.ts).replace(/ \d{2}:\d{2}$/, '')} · ${sessions.get(first.session_id) ?? 'Session 1'}`))
     headChildren.push(Dom.el('span', { class: 'tm-task-dur tm-muted' }, Format.duration(task.durationMs)))
     headChildren.push(Dom.el('span', { class: 'tm-task-count tm-muted' }, `${task.events.length} ${WORK_WORDS.tasks.eventWord(task.events.length)}`))
     if (task.failedCount > 0) {
@@ -356,7 +362,9 @@ export class WorkTasksPage {
     const mapped = mapper.map(e)
     const time = new Date(e.ts).toISOString().slice(11, 19)
     const cmd = [e.command_head, e.command_sub].filter(Boolean).join(' ')
-    const detail = e.file_paths[0] ?? (cmd || e.intent || mapped.step)
+    // a question lasts until your answer: say how long you took when it was a minute or more
+    const waited = e.event_type === 'decision' && e.duration_ms >= 60_000 ? WORK_WORDS.tasks.answeredAfter(Format.duration(e.duration_ms)) : ''
+    const detail = `${e.file_paths[0] ?? (cmd || e.intent || mapped.step)}${waited}`
     const status = e.friction_kind === 'retry'
       ? 'retry'
       : e.outcome.status === 'fail'
@@ -370,7 +378,8 @@ export class WorkTasksPage {
       href: ReportRouter.link('work', 'event', e.id),
     },
     Dom.el('span', { class: 'tm-ev-time tm-mono tm-muted' }, time),
-    Dom.el('span', { class: 'tm-ev-activity' }, mapped.group),
+    // a model turn's text is the agent's reply; other groups in the words Cost uses
+    Dom.el('span', { class: 'tm-ev-activity' }, e.event_type === 'model_turn' ? WORK_WORDS.tasks.agentReply : e.event_type === 'stage_move' ? WORK_WORDS.tasks.newStage : ActivityLabel.plain(mapped.group)),
     Dom.el('span', { class: 'tm-ev-detail' }, detail),
     Dom.el('span', { class: statusCls }, status))
   }

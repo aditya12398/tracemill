@@ -1,0 +1,179 @@
+{
+  "facts": [
+    {
+      "base": "allTasks",
+      "id": "tasks.all",
+      "n": 26,
+      "rule": "distinct-task-keys",
+      "template": "count",
+      "unit": "count",
+      "value": 26
+    },
+    {
+      "base": "finishedTasks",
+      "id": "tasks.finished",
+      "n": 26,
+      "rule": "verified-end",
+      "template": "count",
+      "unit": "count",
+      "value": 22
+    },
+    {
+      "base": "scoredTasks",
+      "id": "tasks.scored",
+      "n": 26,
+      "rule": "score-in-scope",
+      "template": "count",
+      "unit": "count",
+      "value": 26
+    },
+    {
+      "base": "allTasks",
+      "id": "tasks.committed",
+      "n": 26,
+      "rule": "task-endings-committed",
+      "template": "count",
+      "unit": "count",
+      "value": 20
+    },
+    {
+      "base": "sessions",
+      "id": "sessions.all",
+      "n": 6,
+      "rule": "distinct-session-ids",
+      "template": "count",
+      "unit": "count",
+      "value": 6
+    },
+    {
+      "base": "toolCalls",
+      "id": "calls.total",
+      "n": 133,
+      "rule": "tool-calls-rule",
+      "template": "count",
+      "unit": "count",
+      "value": 133
+    },
+    {
+      "base": "toolCalls",
+      "id": "calls.failed",
+      "n": 133,
+      "rule": "tool-calls-failed",
+      "template": "count",
+      "unit": "count",
+      "value": 15
+    },
+    {
+      "base": "toolCalls",
+      "id": "calls.failedPct",
+      "n": 133,
+      "rule": "tool-call-fail-share",
+      "template": "percent",
+      "unit": "percent",
+      "value": 11
+    },
+    {
+      "base": "outputTokens",
+      "id": "tokens.output",
+      "n": 320,
+      "rule": "sum-output-tokens",
+      "template": "tokens",
+      "unit": "tokens",
+      "value": 192000
+    },
+    {
+      "base": "agentStepTime",
+      "id": "time.loopShare",
+      "n": 173,
+      "rule": "flow-loop-band-share",
+      "template": "percent",
+      "unit": "percent",
+      "value": 16
+    },
+    {
+      "base": "agentStepTime",
+      "id": "time.testsShare",
+      "n": 173,
+      "rule": "flow-tests-share",
+      "template": "percent",
+      "unit": "percent",
+      "value": 22
+    },
+    {
+      "base": "allTime",
+      "id": "time.thinkingShare",
+      "n": 320,
+      "rule": "cost-thinking-share",
+      "template": "percent",
+      "unit": "percent",
+      "value": 22
+    },
+    {
+      "base": "allTime",
+      "id": "time.waitingShare",
+      "n": 320,
+      "rule": "cost-waiting-share",
+      "template": "percent",
+      "unit": "percent",
+      "value": 56
+    },
+    {
+      "base": "testRuns",
+      "id": "tests.runs",
+      "n": 31,
+      "rule": "flow-tests-count",
+      "template": "count",
+      "unit": "count",
+      "value": 31
+    },
+    {
+      "base": "testRuns",
+      "id": "tests.failed",
+      "n": 31,
+      "rule": "flow-tests-failed",
+      "template": "count",
+      "unit": "count",
+      "value": 8
+    },
+    {
+      "base": "testRuns",
+      "id": "tests.failedPct",
+      "n": 31,
+      "rule": "flow-tests-fail-share",
+      "template": "percent",
+      "unit": "percent",
+      "value": 26
+    },
+    {
+      "base": "findings",
+      "id": "findings.total",
+      "n": 7,
+      "rule": "failure-mode-hits",
+      "template": "count",
+      "unit": "count",
+      "value": 28
+    },
+    {
+      "base": "checkedSteps",
+      "id": "judge.checked",
+      "n": 0,
+      "rule": "judge-answers",
+      "template": "count",
+      "unit": "count",
+      "value": null
+    }
+  ],
+  "schema": "tracemill.facts",
+  "stamp": {
+    "eventCount": 320,
+    "eventsHash": "4addc262916f21fad774f157359e2e945fb843ce6f2901c03f0c4ed7e2596cdf",
+    "reportDate": 1797327533800,
+    "versions": {
+      "rubric": 3,
+      "rules": 2,
+      "schema": 1,
+      "tool": "1.0.0-beta.1"
+    }
+  },
+  "version": 1
+}

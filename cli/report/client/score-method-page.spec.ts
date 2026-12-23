@@ -60,6 +60,14 @@ afterEach(() => {
 })
 
 describe('ScoreMethodPage', () => {
+  test('shows which weight column each task type uses, in the type names Compare setups shows', () => {
+    const text = renderAt('#score/method').textContent
+    expect(text).not.toContain('as the table shows')
+    expect(text).toContain('Bug fixes: Fix bugs.')
+    expect(text).toContain('Tests: Build features.')
+    expect(text).toContain('Other work: Build features when it changed code, otherwise Research.')
+  })
+
   test('renders 4 steps, ModeWeightTable weights, FixedGradeRule cut-offs, self-preference note, and passes OldTabScan', () => {
     const root = renderAt('#score/method')
     const text = root.textContent
@@ -73,7 +81,7 @@ describe('ScoreMethodPage', () => {
     expect(text).toContain('SPACE (Microsoft Research, GitHub)')
     expect(text).toContain('DORA (Google)')
     expect(text).toContain('Credit scores')
-    expect(text).toContain('Claude judging Claude')
+    expect(text).toContain('When Claude checks Claude')
     expect(text).toContain('Open the rule list')
     expect(all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#problems/rules').length).toBe(1)
 
@@ -112,9 +120,14 @@ describe('ScoreMethodPage', () => {
   test('Copy the method for an LLM matches ScoreMethodText.forLlm exactly (S-12)', () => {
     const data = makeReportFixture()
     const llmText = ScoreMethodText.forLlm(data)
-    expect(llmText).toContain('axis_i = curve(x_i, your 30-day history)')
+    // the grade curve is the shipped one (p10 40, p50 70, p90 90), not your history; your history gives only "vs your usual"
+    expect(llmText).toContain('axis_i = curve(x_i, shipped anchors: p10 is 40, p50 is 70, p90 is 90)')
     expect(llmText).toContain('score = sum(w_i * axis_i) / sum(w_i)')
-    expect(llmText).toContain('Claude judging Claude')
+    expect(llmText).toContain('When Claude checks Claude')
+    // no internal names, no build stage, no promise of a ranking that does not exist, no result that was not measured
+    for (const t of [llmText, renderAt('#score/method', data).textContent]) {
+      expect(t).not.toMatch(/ModeWeightTable|FixedGradeRule|Backend design|ranking|loop rule: 29\/30|29 were right|100 means your best/)
+    }
     expect(llmText).toContain('default-v1')
 
     const root = renderAt('#score/method', data)
@@ -139,4 +152,25 @@ describe('ScoreMethodPage', () => {
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
     expect(root.textContent).toContain(hostile)
   })
+
+  test('the formula sits under a plain heading, closed until asked for', () => {
+    const root = renderAt('#score/method')
+    expect(root.textContent).not.toContain('For nerds')
+    const d = all(root, (n) => n.nodeName === 'details' && n.textContent.includes('The exact formula'))[0]!
+    expect(d.attributes.open).toBeUndefined()
+  })
+})
+
+test('the method says, for each area, what it is measured from', () => {
+  const text = renderAt('#score/method').textContent
+  for (const line of [
+    'Success: the share of tasks that ended in a commit',
+    'Reliability: the share of steps that neither failed nor repeated a failing step',
+    'Focus: the share of steps not in a repeated failing step or redone work',
+    'Efficiency: tokens and time per task against your usual',
+    'Autonomy: steps for each time you stepped in',
+    'Quality: tasks that ended without a correction, a revert or a failing test',
+  ]) expect(text).toContain(line)
+  // which tasks the areas average, by the score's own rule
+  expect(text).toContain('Each area averages the scored tasks. A scored task finished (the task ended in a commit, or a test passed after its last failure, and you did not correct it) or ran at least 3 tool calls.')
 })

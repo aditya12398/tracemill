@@ -1,13 +1,16 @@
 import type { CliEnv } from '../commands/cli-env'
+import { FactsFile } from './facts/facts-file'
 import { ReportBuilder } from './report-builder'
 import type { ReportBuildInput, ReportData } from './report-data'
 import { ReportMarkdown } from './report-markdown'
 
-/** Writes the single-file static HTML report and its Markdown companion using the env's file store. */
+/** Writes the single-file static HTML report, its facts.json and its Markdown companion using the env's file store. */
 export class ReportExporter {
-  static async writeHtml(env: CliEnv, path: string, input: ReportBuildInput): Promise<void> {
-    const html = await new ReportBuilder().build(input)
-    await env.files.write(path, html)
+  /** the page and, beside it, the facts it shows; `rewrite` adjusts the page text (the demo hides its temp folder) */
+  static async writeHtml(env: CliEnv, path: string, input: ReportBuildInput, rewrite: (html: string) => string = (h) => h): Promise<void> {
+    const { html, facts } = await new ReportBuilder().render(input)
+    await env.files.write(path, rewrite(html))
+    if (facts) await env.files.write(FactsFile.path(path), FactsFile.text(facts))
   }
 
   static async writeMarkdown(env: CliEnv, path: string, data: ReportData): Promise<void> {

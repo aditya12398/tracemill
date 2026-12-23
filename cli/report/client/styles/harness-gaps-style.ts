@@ -14,7 +14,7 @@ export const HARNESS_GAPS_STYLE = `
 .tm-gaps-bar-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 11ch; align-items: center; gap: 10px; min-width: 0; }
 .tm-gaps-track { position: relative; display: block; height: 8px; min-width: 0; overflow: hidden; border-radius: 2px; }
 .tm-gaps-bar { display: block; height: 100%; min-width: 4px; max-width: 100%; border-radius: 2px; }
-.tm-gaps-bar.lost { background: var(--bad); } .tm-gaps-bar.seen { background: var(--track); } .tm-gaps-bar.limit { background: var(--node-outline); }
+.tm-gaps-bar.lost { background: var(--bad); } .tm-gaps-bar.seen { background: var(--muted); } .tm-gaps-bar.limit { background: var(--node-outline); }
 .tm-gaps-count { font: 13px "IBM Plex Mono", ui-monospace, monospace; white-space: nowrap; text-align: left; overflow: hidden; text-overflow: ellipsis; }
 .tm-gaps-row.limit .tm-gaps-count, .tm-gaps-row.limit .tm-gaps-failure { color: var(--muted); }
 .tm-gaps-proof { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

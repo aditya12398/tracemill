@@ -119,6 +119,25 @@ test('rework: stage left and re-entered is rework with measure 1 and no loop fla
   expect(LoopFlag.find(input([task('R1', r.events)])).length).toBe(0)
 })
 
+test('rework: a commit closes the work, so the next task entering the same stages is not rework', () => {
+  const r = run('R3', [
+    move('R3:0', 0, 'Build'), move('R3:1', 1000, 'Test'),
+    ev({ id: 'R3:c', ts: 1500, event_type: 'commit' }),
+    move('R3:2', 2000, 'Build'), move('R3:3', 3000, 'Test'),
+    ev({ id: 'R3:g', ts: 3500, raw_tool: 'Bash', command_head: 'git', command_sub: 'commit' }),
+    move('R3:4', 4000, 'Build'),
+  ])
+  expect(ReworkFlag.find(input([r])).length).toBe(0)
+})
+
+test('rework: the evidence is the returns only, so its count of steps is the number of times', () => {
+  const r = run('R4', [move('R4:0', 0, 'Build'), move('R4:1', 1000, 'Test'), move('R4:2', 2000, 'Build'), move('R4:3', 3000, 'Test'), move('R4:4', 4000, 'Build')])
+  const flags = ReworkFlag.find(input([r]))
+  const build = flags.find((f) => f.label === 'Build')!
+  expect(build.measure).toBe(2)
+  expect(build.evidence).toEqual(['R4:2', 'R4:4'])
+})
+
 test('rework: a stage repeated in a row is not a move', () => {
   const r = run('R2', [move('R2:0', 0, 'Backend'), move('R2:1', 1000, 'Backend')])
   expect(ReworkFlag.find(input([r])).length).toBe(0)

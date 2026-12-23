@@ -1,4 +1,5 @@
 import { Dom } from '../../viewer/client/dom'
+import { ScoreMethodText } from './score-method-text'
 import { EventExport } from '../../../hooks/process/analysis/event-export'
 import type { SessionRow } from '../../viewer/client/session-list'
 import type { ProcessEvent } from '../../../hooks/process/event'
@@ -125,7 +126,7 @@ export class HeaderMenus {
 
   private drawExport(panel: HTMLElement): void {
     panel.appendChild(Dom.el('p', { class: 'tm-pop-title' }, 'Export'))
-    const copyLlm = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Copy for an LLM')
+    const copyLlm = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Copy as text for an AI chat')
     copyLlm.addEventListener('click', () => {
       const text = `${this.data.caseName} · ${this.data.periodLabel}\nScore: ${this.data.score?.composite ?? '—'} (${this.data.score?.grade ?? '—'})\nEvents: ${this.events.length}`
       HeaderMenus.copy(text)
@@ -135,11 +136,11 @@ export class HeaderMenus {
     dlMd.addEventListener('click', () => HeaderMenus.download(`${this.data.caseName || 'tracemill'}.md`, 'text/markdown', `# ${this.data.caseName}\n\nEvents: ${this.events.length}\n`))
     const dlCsv = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Download CSV')
     dlCsv.addEventListener('click', () => HeaderMenus.download(`${this.data.caseName || 'tracemill'}.csv`, 'text/csv', EventExport.csv(this.events, this.data.config, false)))
-    const dlXes = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Download XES (process mining)')
+    const dlXes = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Steps for process-mining tools (XES)')
     dlXes.addEventListener('click', () => HeaderMenus.download(`${this.data.caseName || 'tracemill'}.xes`, 'application/xml', EventExport.xes(this.events, this.data.config, false, [])))
     const copyMethod = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Copy the score method for an LLM')
     copyMethod.addEventListener('click', () => {
-      HeaderMenus.copy('axis_i = curve(x_i, your 30-day history) 0 to 100\nscore = sum(w_i * axis_i) / sum(w_i)')
+      HeaderMenus.copy(ScoreMethodText.forLlm(this.data))
       copyMethod.textContent = 'Copied score method'
     })
     panel.appendChild(copyLlm)

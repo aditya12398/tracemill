@@ -16,6 +16,9 @@ function db(): string {
   const d = new Database(path)
   d.run('CREATE TABLE task (session_id, task_id, prompt_head, type_tag, step_count, failed_steps)')
   d.run('CREATE TABLE step (id, case_name, session_id, task_id, ts, stage, tool, cmd_head, cmd_sub, outcome, failure_mode_id, friction_kind)')
+  // the privacy gate reads which harness recorded each session
+  d.run('CREATE TABLE session (id, harness)')
+  d.run("INSERT INTO session VALUES ('a', 'claude-code'), ('b', 'claude-code')")
   d.run('CREATE TABLE step_file (step_id, path)')
   for (let i = 0; i < 8; i++) d.run(`INSERT INTO step VALUES ('s${i}','p','a','1',${i},'Edit','Edit','','','ok','','')`)
   d.run("INSERT INTO step VALUES ('x','other','b','1',9,'Edit','Edit','','','ok','','')")
@@ -29,7 +32,8 @@ const judge: JudgeAdapter = {
   judge: async (step) => { calls.push(step.id); return { verdict: 'yes', reason: '', tokens: 10 } },
 }
 const store = () => ({ saveJudge() {}, getJudgment: () => null, judgeRow: () => null, putJudgment() {}, recordTest() {}, open() {}, close() {} }) as never
-const settings = JudgeSettingsReader.from(undefined)
+// the user said yes to Claude: a report reads its cached answers (the fake chooser stands in for the real one)
+const settings = JudgeSettingsReader.from({ kind: 'claude' })
 const make = (env: Record<string, string> = {}) =>
   new ReportJudge({ env, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: store })
 
@@ -87,4 +91,22 @@ test('the outcome says whether the user was asked and what they answered', async
   expect([no.judgeId, no.consent]).toEqual([null, 'no'])
   const yes = await new ReportJudge({ env: {}, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: store }).run(db(), 'p', JudgeSettingsReader.from({ kind: 'claude' }))
   expect([yes.judgeId, yes.consent]).toEqual(['fake', 'yes'])
+})
+
+test('privacy gate: steps of another harness are held, never started, and the notice says how to check them later', async () => {
+  const path = db()
+  const d = new Database(path)
+  d.run("UPDATE session SET harness = 'opencode' WHERE id = 'a'")
+  d.close()
+  const started: string[] = []
+  const none = { saveJudge() {}, getJudgment: () => null, judgeRow: () => null, putJudgment() {}, recordTest() {}, open() {}, close() {} } as never
+  const rj = new ReportJudge({ env: {}, chooser: { choose: async () => ({ judge, reason: 'default', offer: null }) }, openStore: () => none, start: (c) => started.push(c) })
+  const out = await rj.run(path, 'p', settings)
+  expect(out.held).toBe(8)
+  expect(started).toEqual([])
+  expect(out.notice).toContain('8 steps were not checked')
+  expect(out.notice).toContain('tracemill config judge.allow claude --confirm-send-data, then: tracemill judge run p')
+  // with the yes saved, the same steps are no longer held and the background run starts
+  const yes = await rj.run(path, 'p', JudgeSettingsReader.from({ kind: 'claude', sendConsent: 'claude' }))
+  expect([yes.held, started]).toEqual([0, ['p']])
 })

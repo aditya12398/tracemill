@@ -56,7 +56,7 @@ describe('GrowthChart', () => {
   test('baseline and by-hand lines are dashed and labelled; no baseline, no label and no line', () => {
     const d = HarnessSample.data()
     const labels = byClass(draw(d), 'tm-hgchart-reflabel').map((t) => t.textContent)
-    expect(labels).toContain('bare agent 18%')
+    expect(labels).toContain('agent with no fixes 18%')
     expect(labels).toContain('Built by hand (little-coder) 58%')
     expect(byClass(draw(d), 'tm-hgchart-ref').every((l) => l.attributes['stroke-dasharray'] !== undefined)).toBe(true)
     const none = draw({ ...d, baseline: null, byHand: null })

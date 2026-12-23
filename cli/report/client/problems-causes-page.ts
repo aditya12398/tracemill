@@ -1,3 +1,5 @@
+import { CliCommand } from './cli-command'
+import { ProblemSteps } from '../facts/problem-steps'
 import { StepWords } from './words/step-words'
 import { FailureModeTaxonomy } from '../../failure-modes/failure-mode-taxonomy'
 import type { FixOption } from '../../fixes/fix-option'
@@ -20,6 +22,8 @@ const W = CAUSES_V093_WORDS
 
 const SPEND_ID = 'cost'
 const MINUTE_MS = 60_000
+/** at or above this, a loss reads in whole minutes; below it, as minutes and seconds */
+const WHOLE_MINUTES_FROM_MS = 10 * MINUTE_MS
 const TOP_SHARE = 0.8
 const MAX_HEADLINE_PATTERNS = 3
 const MAX_EVENTS = 3
@@ -68,7 +72,8 @@ export class ProblemsCausesPage {
     host.appendChild(AnswerHeader.render({
       question: W.question,
       headline: ProblemsCausesPage.headline(failures, OverviewWords.inPeriod(ctx.data.periodLabel)),
-      sub: ProblemsCausesPage.fill(ProblemsCausesPage.isMeasured(failures) ? W.sub : W.subUnmeasured, { sessions }),
+      // the same total Overview links to (findings.total): every problem step, high cost included
+      sub: ProblemsCausesPage.fill(ProblemsCausesPage.isMeasured(failures) ? W.sub : W.subUnmeasured, { sessions, problemSteps: ProblemSteps.count(all) }) + (ProblemSteps.overlaps(all) ? ` ${W.overlap}` : ''),
     }))
 
     const selectedId = ctx.route.id && failures.some((m) => m.displayId === ctx.route.id)
@@ -96,7 +101,7 @@ export class ProblemsCausesPage {
             style: `width:${Math.round(share * 100)}%`,
           })),
         Dom.el('span', { class: 'tm-mono tm-cause-min' },
-          measured ? ProblemsCausesPage.minutesLabel(m.lostMs) : ProblemsCausesPage.fill(W.timesCount, { count: m.count })))
+          measured ? ProblemsCausesPage.lostLabel(m.lostMs, W.minuteUnit) : ProblemsCausesPage.fill(W.timesCount, { count: m.count })))
       btn.addEventListener('click', () => ctx.navigate(ReportRouter.link('problems', 'causes', m.displayId)))
       list.appendChild(btn)
     })
@@ -107,6 +112,7 @@ export class ProblemsCausesPage {
     const detail = Dom.el('section', { class: 'tm-causes-detail' })
     ProblemsCausesPage.renderDetail(detail, selected, {
       cliPath: ctx.data.cliPath,
+      caseName: ctx.data.caseName,
       totalMs,
       totalSessions: sessions,
     })
@@ -131,9 +137,9 @@ export class ProblemsCausesPage {
     return failures.some((m) => m.lostMs > 0)
   }
 
-  private static minutesLabel(ms: number): string {
-    const minutes = Math.round(ms / MINUTE_MS)
-    return minutes === 0 ? W.underMinute : `${minutes} ${W.minuteUnit}`
+  /** "33s", "1m 10s" under ten minutes; "41 min" or "41 minutes" from there, so a small loss is never rounded up */
+  private static lostLabel(ms: number, unit: string): string {
+    return ms < WHOLE_MINUTES_FROM_MS ? Format.duration(ms) : `${Math.round(ms / MINUTE_MS)} ${unit}`
   }
 
   private static headline(failures: CauseMode[], period: string): string {
@@ -141,25 +147,31 @@ export class ProblemsCausesPage {
     if (!ProblemsCausesPage.isMeasured(failures)) {
       return ProblemsCausesPage.fill(W.headlineUnmeasured, { top: top.displayName, count: top.count, period })
     }
+    const label = (ms: number): string => ProblemsCausesPage.lostLabel(ms, W.minutesWord)
     const measured = failures.filter((m) => m.lostMs > 0)
-    const totalMs = measured.reduce((sum, m) => sum + m.lostMs, 0)
-    const total = Math.round(totalMs / MINUTE_MS)
-    if (total === 0) return ProblemsCausesPage.fill(W.headlineSmall, { top: top.displayName, period })
-    if (measured.length === 1) {
+    // one rounding rule: each row is shown in whole seconds, and every total is the sum of the rows as shown
+    const shownMs = (m: CauseMode): number => Math.round(m.lostMs / 1000) * 1000
+    const totalMs = measured.reduce((sum, m) => sum + shownMs(m), 0)
+    const total = label(totalMs)
+    if (failures.length === 1) {
       return ProblemsCausesPage.fill(W.headlineOne, { top: top.displayName, lost: total, period })
     }
     let covered = 0
     let n = 0
     for (const m of measured.slice(0, MAX_HEADLINE_PATTERNS)) {
-      covered += m.lostMs
+      covered += shownMs(m)
       n += 1
       if (covered >= TOP_SHARE * totalMs) break
     }
-    const lost = Math.round(covered / MINUTE_MS)
+    const lost = label(covered)
     if (n === 1) {
       return ProblemsCausesPage.fill(W.headlineTop, { top: top.displayName, lost, total, period })
     }
-    return ProblemsCausesPage.fill(lost === total ? W.headlineAll : W.headlineMany, { count: n, lost, total, top: top.displayName, period })
+    // "all" only when the patterns named are every pattern listed, not when rounding makes two figures equal
+    // the headline names the patterns it counts, in rank order
+    const named = measured.slice(0, n).map((m) => m.displayName)
+    const names = `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`
+    return ProblemsCausesPage.fill(n === failures.length ? W.headlineAll : W.headlineMany, { count: n, all: failures.length, lost, total, names, period })
   }
 
   private static spendSection(spend: CauseMode): HTMLElement {
@@ -175,7 +187,7 @@ export class ProblemsCausesPage {
   private static renderDetail(
     host: HTMLElement,
     mode: CauseMode,
-    info: { cliPath: string; totalMs: number; totalSessions: number },
+    info: { cliPath: string; caseName: string; totalMs: number; totalSessions: number },
   ): void {
     const titleKids: (Node | string)[] = [mode.displayName]
     if (mode.lowConfidence) {
@@ -212,6 +224,7 @@ export class ProblemsCausesPage {
         : (ev.outcome as unknown as { status?: string } | undefined)?.status ?? 'unknown'
       // same rule as Work: only a recorded failure is red; no result is muted, not a failure
       const outcomeCls = outcomeText === 'ok' ? 'tm-good' : outcomeText === 'fail' ? 'tm-bad' : 'tm-muted'
+      // a step with no pass or fail (a stage move) says nothing: "no result" told the reader nothing either
       evList.appendChild(Dom.el('a', {
         class: 'tm-causes-ev',
         href: ReportRouter.link('work', 'event', ev.id),
@@ -219,7 +232,7 @@ export class ProblemsCausesPage {
         Dom.el('span', { class: 'tm-muted' }, String(ev.time ?? '')),
         Dom.el('span', {}, StepWords.tool(String(ev.tool ?? ''))),
         Dom.el('span', {}, String(ev.target ?? '')),
-        Dom.el('span', { class: outcomeCls }, StepWords.outcome(outcomeText))))
+        Dom.el('span', { class: outcomeCls }, outcomeCls === 'tm-muted' ? '' : StepWords.outcome(outcomeText))))
     }
     host.appendChild(evList)
     host.appendChild(Dom.el('p', { class: 'tm-pop-note' },
@@ -245,9 +258,10 @@ export class ProblemsCausesPage {
     const rerunBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.rerunLabel)
     rerunBtn.addEventListener('click', () => {
       Dom.clear(rerunHost)
-      rerunHost.appendChild(CopyCommandBox.render(`tracemill why ${mode.displayId}`, 'Copy command'))
+      // the analysis is written when the report is built, so rebuilding the report writes it again
+      rerunHost.appendChild(CopyCommandBox.render(CliCommand.project('report', info.caseName), 'Copy command'))
+      rerunHost.appendChild(Dom.el('p', { class: 'tm-pop-note' }, W.rerunNote))
     })
-    host.appendChild(Dom.el('div', { class: 'tm-cause-rerun' }, rerunBtn, rerunHost))
 
     host.appendChild(Dom.el('h3', { class: 'tm-pop-title' }, W.fixTitle))
     const ranked = [...mode.fixOptions].sort(
@@ -257,7 +271,7 @@ export class ProblemsCausesPage {
     if (!primary) {
       host.appendChild(Dom.el('p', { class: 'tm-muted' }, W.noFix))
     } else {
-      host.appendChild(ProblemsCausesPage.renderPrimaryFix(primary, info.cliPath, mode.why[0]))
+      host.appendChild(ProblemsCausesPage.renderPrimaryFix(primary, info.caseName))
     }
     const others = ranked.filter((o) => o !== primary)
     if (others.length > 0) {
@@ -265,13 +279,21 @@ export class ProblemsCausesPage {
       for (const opt of others) {
         host.appendChild(Dom.el('div', { class: 'tm-causes-other' },
           Dom.el('p', {}, Dom.el('strong', {}, opt.title), opt.planned ? Dom.el('span', { class: 'tm-muted' }, ` · ${W.planned}`) : ''),
-          Dom.el('p', { class: 'tm-muted' }, opt.summary)))
+          Dom.el('p', { class: 'tm-muted' }, CliCommand.inText(opt.summary)),
+          ...ProblemsCausesPage.guardsCopy(opt.summary, info.caseName)))
       }
     }
     host.appendChild(Dom.el('p', { class: 'tm-pop-note' }, W.rejectNote))
+    // updating the report is about the whole page, so it comes after the fixes, not inside "Why it happens"
+    host.appendChild(Dom.el('div', { class: 'tm-cause-rerun' }, rerunBtn, rerunHost))
   }
 
-  private static renderPrimaryFix(opt: FixOption, cliPath: string, whyLine?: string): HTMLElement {
+  /** a fix that points at the guards command gets that command, for this project, to copy */
+  private static guardsCopy(summary: string, caseName: string): HTMLElement[] {
+    return /\btracemill guards\b/.test(summary) ? [CopyCommandBox.render(CliCommand.project('guards', caseName), W.copyCommand)] : []
+  }
+
+  private static renderPrimaryFix(opt: FixOption, caseName: string): HTMLElement {
     let copy: HTMLElement | undefined
     if (opt.kind === 'hook') {
       const text = opt.config_text || opt.copy_text
@@ -280,14 +302,15 @@ export class ProblemsCausesPage {
       if (opt.copy_text) copy = CopyCommandBox.render(opt.copy_text, W.copyLine)
     } else if (opt.copy_text) {
       copy = CopyCommandBox.render(opt.copy_text, W.copyCommand)
+    } else {
+      copy = ProblemsCausesPage.guardsCopy(opt.summary, caseName)[0]
     }
+    // the section heading already says "The fix": the panel is titled by the fix itself, and the why is shown once, above
     const lines: Array<Array<{ text: string; tone: 'ink' | 'muted' | 'good' | 'bad' | 'accent' }>> = [
-      [{ text: W.helpWord, tone: 'good' }, { text: `: ${opt.title}`, tone: 'ink' }],
-      [{ text: opt.summary, tone: 'ink' }],
+      [{ text: CliCommand.inText(opt.summary), tone: 'ink' }],
     ]
-    if (whyLine) lines.push([{ text: whyLine, tone: 'muted' }])
     const term = TerminalPanel.render({
-      title: W.fixTitle,
+      title: opt.title,
       lines,
       ...(copy ? { action: Dom.el('div', { class: 'tm-causes-copy' }, copy) } : {}),
     })
@@ -305,15 +328,15 @@ export class ProblemsCausesPage {
     }
     const actions = Dom.el('div', { class: 'tm-pill-row tm-fix-actions' })
     const acceptBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.accept)
-    acceptBtn.addEventListener('click', () => showCmd(`bun ${cliPath} fix accept ${opt.id}`))
+    acceptBtn.addEventListener('click', () => showCmd(CliCommand.of(`fix accept ${opt.id}`)))
     const editBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.edit)
-    editBtn.addEventListener('click', () => showCmd(`bun ${cliPath} fix edit ${opt.id} --text "your wording"`))
+    editBtn.addEventListener('click', () => showCmd(CliCommand.of(`fix edit ${opt.id} --text "your wording"`)))
     const rejectBtn = Dom.el('button', { type: 'button', class: 'tm-btn-link' }, W.reject)
-    rejectBtn.addEventListener('click', () => showCmd(`bun ${cliPath} fix reject ${opt.id}`))
+    rejectBtn.addEventListener('click', () => showCmd(CliCommand.of(`fix reject ${opt.id}`)))
     actions.appendChild(acceptBtn)
     actions.appendChild(editBtn)
     actions.appendChild(rejectBtn)
-    kids.push(actions, cmdSlot)
+    kids.push(actions, Dom.el('p', { class: 'tm-pop-note' }, W.actionsNote), cmdSlot)
 
     return Dom.el('article', { class: 'tm-causes-fix', 'data-fix-kind': opt.kind }, ...kids)
   }

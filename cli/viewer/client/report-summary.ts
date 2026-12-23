@@ -41,7 +41,7 @@ export class ReportSummary {
   journeys: { session: string; ts: number; stages: string[] }[] = []
   proposals: Proposal[] = []
   /** how many tasks ended each way, judged on the whole task whatever the filter keeps of it */
-  ended: Record<Ending, number> = { corrected: 0, failing: 0, committed: 0, none: 0 }
+  ended: Record<Ending, number> = { corrected: 0, failing: 0, committed: 0, passed: 0, none: 0 }
 
   static of(data: ViewerData): ReportSummary {
     const s = new ReportSummary()

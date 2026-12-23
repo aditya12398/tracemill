@@ -18,6 +18,13 @@ const EVENT_NAMES: Record<string, string> = {
 /** how numbers and names read on the board: "1h 54m", "406k", "405,553", "Context loss → Prompt" */
 export class Format {
   /** under a minute: "58s"; under an hour: "41m 0s"; longer: "10h 25m" */
+  /** "11 Dec 09:05", in UTC: the date and time every report time is written with */
+  static dayTime(ts: number): string {
+    const d = new Date(ts)
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    return `${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.toISOString().slice(11, 16)}`
+  }
+
   static duration(ms: number): string {
     if (ms < SECOND) return `${Math.round(ms)}ms`
     if (ms < MINUTE) return `${Math.round(ms / SECOND)}s`

@@ -1,6 +1,6 @@
 # Guide
 
-Each tab answers one question. To follow along, build the demo (four to six sessions of a made-up shop) with `bun cli/main.ts demo`.
+Each tab answers one question. To follow along, build the demo (four to six sessions of a made-up shop) with `npx tracemill@beta demo`.
 
 The header shows the report title, your project, the time period, the **Search**, **Export** and **Settings** menus, and the **Dark** switch. The page only shows things: it never edits your config or calls a model. Whenever a setting or check needs a command, the page shows it with a copy button.
 
@@ -60,7 +60,7 @@ Each task is matched to a mode (**Build features**, **Fix bugs**, **Research**, 
 Every area carries a trust word:
 
 - **Counted**: straight from your recorded steps. Nothing is guessed.
-- **Checked**: a rule verified by hand on 30 cases (29 were right).
+- **Checked**: a rule that passed a hand-check on 30 of your own cases (29 or more right). `npx tracemill handcheck status` lists which rules have passed; until one has, its area says Counted.
 - **AI-judged**: an AI reads the step and answers. The active judge and its tested result appear under AI-judged areas.
 
 If you have fewer than 20 finished tasks (ended in a commit or passing tests) across your projects, the page shows **Early estimate**: a steady score needs 20 finished tasks. A scope with fewer than 5 tasks shows **Small sample**. Click any area to filter the findings behind it.
@@ -250,7 +250,7 @@ A detour is a loop or a return to a stage, counted once when a task has both. A 
 Command line:
 
 ```
-bun cli/main.ts compare <case> --by model [--sides a,b] [--only branch=main] [--format md|csv|json]
+npx tracemill@beta compare <case> --by model [--sides a,b] [--only branch=main] [--format md|csv|json]
 ```
 
 ### Runs
@@ -262,7 +262,7 @@ Pick side A and side B from the same project or compare two projects. Each pair 
 Command line:
 
 ```
-bun cli/main.ts view <case> --compare <case2>
+npx tracemill@beta view <case> --compare <case2>
 ```
 
 ### Cost
@@ -355,7 +355,7 @@ Every Settings page is read-only. To change a value, copy the shown command (`tr
 
 Shows the judge in use: **Your Claude** (Haiku, headless `claude -p`; off until you say yes), **Your agy CLI** (Gemini Hydrogen, headless `agy -p`), a **Local open model** (Ollama or LM Studio, offered when found and never switched silently), a **Hosted decision judge** (including one-line `gemini` and `deepseek` presets), or **Your own endpoint**.
 
-Each row shows its licence, where it runs, rough cost, and tested result on 30 steps you marked (`bun cli/main.ts judge mark`, then `judge test`). Hosted judges and your own endpoint are opt-in and only run from a terminal with `--confirm-send-data`. API keys come from a named environment variable and are never stored.
+Each row shows its licence, where it runs, rough cost, and tested result on 30 steps you marked (`npx tracemill@beta judge mark`, then `judge test`). Hosted judges and your own endpoint are opt-in and only run from a terminal with `--confirm-send-data`. API keys come from a named environment variable and are never stored.
 
 ### Thresholds
 
@@ -372,10 +372,10 @@ Shows where the local trajectory database lives (`~/.claude/pipeline/trajectorie
 Read-only queries you can run from a terminal or script:
 
 ```
-bun cli/main.ts query score --scope project --limit 5
-bun cli/main.ts query failures --project demo-shop --limit 10
-bun cli/main.ts query hotspots --project demo-shop --window 30d
-bun cli/main.ts query steps --session demo-1 --limit 10 --json
+npx tracemill@beta query score --scope project --limit 5
+npx tracemill@beta query failures --project demo-shop --limit 10
+npx tracemill@beta query hotspots --project demo-shop --window 30d
+npx tracemill@beta query steps --session demo-1 --limit 10 --json
 ```
 
 Example text output from `query hotspots`:
@@ -413,14 +413,14 @@ When a project has no recorded events yet, the page explains what to do next: st
 To look around right away, the page lists three commands:
 
 ```
-bun cli/main.ts demo                          # made-up data
-bun cli/main.ts backfill .                    # past sessions on this machine
-bun cli/main.ts import <file> --case <name>   # log from another tool
+npx tracemill@beta demo                          # made-up data
+npx tracemill@beta backfill .                    # past sessions on this machine
+npx tracemill@beta import <file> --case <name>   # log from another tool
 ```
 
 ## A review routine
 
-1. After updating from 0.8.0, run `bun cli/main.ts migrate` once so logs are backed up and the trajectory database is built.
+1. After updating from 0.8.0, run `npx tracemill@beta migrate` once so logs are backed up and the trajectory database is built.
 2. Work normally for a few days.
 3. Open the report. Read the **Overview** headline and **Needs attention**.
 4. Open **Diagnostics → Causes and fixes**. Check the events behind each finding and accept, edit or reject the fixes.
@@ -429,14 +429,14 @@ bun cli/main.ts import <file> --case <name>   # log from another tool
 To bring in history from before you installed:
 
 ```
-bun cli/main.ts backfill --recent 30          # projects used in the last 30 days, at most 10
-bun cli/main.ts backfill <projectFolder>      # one project
+npx tracemill@beta backfill --recent 30          # projects used in the last 30 days, at most 10
+npx tracemill@beta backfill <projectFolder>      # one project
 ```
 
 Logs from another harness come in through one format, described in [import-format.md](import-format.md):
 
 ```
-bun cli/main.ts import <file> --case <name>
+npx tracemill@beta import <file> --case <name>
 ```
 
 ## Reading the page in detail
