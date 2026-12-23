@@ -14,12 +14,18 @@ export class HarnessFrame {
     const view = HarnessSource.of(ctx.data, ctx.route)
     if (view === null) {
       host.appendChild(EmptyState.render({ title: W.emptyTitle, body: W.emptyBody, hint: W.emptyHint(CliCommand.project('gaps', ctx.data.caseName)) }))
-      host.appendChild(Dom.el('p', { class: 'tm-harness-sample-link' },
-        Dom.el('a', { href: HarnessSource.sampleLink(ctx.route) }, W.seeSample)))
+      host.appendChild(HarnessFrame.sampleLink(ctx))
       return null
     }
     host.appendChild(HarnessFrame.tag(view, ctx.data.demo === true))
+    // Gaps is built, and the full-screen view has room for the tag only
+    if (view.example && ctx.route.section !== 'gaps' && ctx.route.section !== 'stage') host.appendChild(Dom.el('p', { class: 'tm-page-sub' }, W.soon))
     return view
+  }
+
+  /** the way from an empty page to the same page with the labelled example */
+  static sampleLink(ctx: PageContext): HTMLElement {
+    return Dom.el('p', { class: 'tm-harness-sample-link' }, Dom.el('a', { href: HarnessSource.sampleLink(ctx.route) }, W.seeSample))
   }
 
   /** "Sample data", "Seen in your logs" (or, in the demo report, "Sample project"), with the model and harness; a kincha dot for sample */

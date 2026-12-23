@@ -7,6 +7,7 @@ export const HARNESS_WORDS = {
   /** gapsCmd: the full command that lists repeated mistakes */
   emptyHint: (gapsCmd: string): string => `For now, ${gapsCmd} lists the mistakes that keep coming back. The sample shows what this tab will look like.`,
   seeSample: 'See this page with sample data ›',
+  soon: 'Coming soon. This is what the page will show. Every number here is made up, and its commands do not work yet.',
   sampleTag: 'Sample data',
   recordedTag: 'Seen in your logs',
   demoTag: 'Sample project',

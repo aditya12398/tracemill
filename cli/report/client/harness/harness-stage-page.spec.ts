@@ -50,7 +50,7 @@ describe('Harness · Stage', () => {
     expect(slide.attributes['aria-roledescription']).toBe('slide')
     expect(slide.attributes['aria-label']).toStartWith('1 of 4: Round 9: 61% of unseen tasks finished')
     expect(byClass(root, 'tm-stage-count')[0].textContent).toBe('1 / 4')
-    expect(byClass(root, 'tm-harness-tag')[0].textContent).toBe('Sample data · Pi with qwen3.5:9b')
+    expect(byClass(root, 'tm-harness-tag')[0].textContent).toBe('Sample data · Example agent with a small model')
     expect(byClass(root, 'tm-hgchart').length).toBe(1)
     expect(byClass(root, 'tm-stage-keys')[0].textContent).toBe('← → to move · Esc to leave')
     expect(byClass(root, 'tm-stage-sr')[0].textContent).toContain('1 of 4')

@@ -149,6 +149,8 @@ export class WorkFlowPage {
     mode: 'main' | 'loops',
     selectedId: string | null,
     ctx: PageContext,
+    /** the loop's share in words, when the events drawn are not the report's own and its facts do not describe them */
+    loopShare?: string,
   ): HTMLElement {
     const wrap = Dom.el('div', {
       'data-evidence-meaning': 'flow-diagram',
@@ -235,7 +237,8 @@ export class WorkFlowPage {
           fill: 'var(--bad)',
           'font-size': '12',
         })
-        for (const n of FactText.svgNodes(FactWords.loopBandShare(), FactsView.of(ctx))) pctText.appendChild(n)
+        if (loopShare !== undefined) pctText.appendChild(document.createTextNode(loopShare))
+        else for (const n of FactText.svgNodes(FactWords.loopBandShare(), FactsView.of(ctx))) pctText.appendChild(n)
         svg.appendChild(pctText)
       }
     }

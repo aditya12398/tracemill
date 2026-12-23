@@ -4,7 +4,7 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 
 ## 1.0.0-beta.1
 
-- The report is called **Tracemill Report**. The Harness tabs that are not built yet (Growth, Fixes, How it works now) say "Coming soon" and point to Gaps.
+- The report is called **Tracemill Report**. The Harness tabs that are not built yet (Growth, Fixes, How it works now) say "Coming soon", point to Gaps and link to an example. The demo report opens them with the example, labelled as made up.
 - A shorter README with pictures recorded from the report as it is now, in light and dark. Install details moved to `docs/install.md`. The old pictures showed numbers the report no longer gives.
 - The Harness tab's sample (`?sample=1`, and the stage view) opens again when your logs show gaps but no measured rounds.
 - **Steps go only to the company whose agent recorded them.** A Claude Code session is checked only by Claude, an agy session only by agy. Anything else waits for your yes (`config judge.allow claude --confirm-send-data`), is counted as not checked, and is checked when you run `judge run` after allowing it.

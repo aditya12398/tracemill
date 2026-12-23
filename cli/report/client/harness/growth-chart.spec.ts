@@ -57,7 +57,7 @@ describe('GrowthChart', () => {
     const d = HarnessSample.data()
     const labels = byClass(draw(d), 'tm-hgchart-reflabel').map((t) => t.textContent)
     expect(labels).toContain('agent with no fixes 18%')
-    expect(labels).toContain('Built by hand (little-coder) 58%')
+    expect(labels).toContain('Built by hand 58%')
     expect(byClass(draw(d), 'tm-hgchart-ref').every((l) => l.attributes['stroke-dasharray'] !== undefined)).toBe(true)
     const none = draw({ ...d, baseline: null, byHand: null })
     expect(byClass(none, 'tm-hgchart-ref').length).toBe(0)

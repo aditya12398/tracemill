@@ -38,7 +38,7 @@ export class ProcessCompare {
 
   private static empty(id: string): FlowStepSummary {
     return {
-      id, label: id, count: 0, avgMs: 0, totalMs: 0, timeShare: 0, level: 'low', failed: 0, loops: 0, tokensOut: 0,
+      id, label: id, count: 0, avgMs: 0, totalMs: 0, timeShare: 0, sharePct: 0, level: 'low', failed: 0, loops: 0, tokensOut: 0,
       events: [], intents: [], failedItems: [], paths: [], findings: [],
     }
   }

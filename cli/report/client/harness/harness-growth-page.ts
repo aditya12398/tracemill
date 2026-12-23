@@ -32,6 +32,7 @@ export class HarnessGrowthPage {
     if (measured.length === 0 && d.baseline === null) {
       // nothing added and tested yet: one plain line and the command to use now, said once
       host.appendChild(AnswerHeader.render({ question: W.question, headline: W.notInVersion, sub: W.forNow(CliCommand.project('gaps', ctx.data.caseName)) }))
+      host.appendChild(HarnessFrame.sampleLink(ctx))
       host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('harness', 'gaps', undefined, query))))
       return
     }

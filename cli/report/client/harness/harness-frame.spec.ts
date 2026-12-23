@@ -83,6 +83,38 @@ describe('Harness frame and routes', () => {
     expect(at()?.data).toBe(observed)
   })
 
+  const observed = () => ({ ...HarnessSample.data(), source: 'recorded' as const, rounds: [], baseline: null, fixes: [], processBefore: undefined, processAfter: undefined })
+  const SOON = 'Coming soon. This is what the page will show. Every number here is made up, and its commands do not work yet.'
+
+  test('the demo report opens the unbuilt pages with the example, labelled as made up and coming soon', () => {
+    for (const s of ['growth', 'fixes', 'process']) {
+      const root = renderAt(`#harness/${s}`, { demo: true, harness: observed() } as Partial<ReportData>)
+      expect(all(root, (n) => hasClass(n, 'sample')).length).toBe(1)
+      expect(root.textContent).toContain('Sample data')
+      expect(root.textContent.split(SOON).length).toBe(2)
+    }
+  })
+
+  test('the demo keeps its own gaps, which are built, and measured rounds always win over the example', () => {
+    const gaps = renderAt('#harness/gaps', { demo: true, harness: observed() } as Partial<ReportData>)
+    expect(gaps.textContent).toContain('Sample project')
+    expect(gaps.textContent).not.toContain('Coming soon')
+    const measured = { ...HarnessSample.data(), source: 'recorded' as const }
+    expect(HarnessSource.of({ ...makeReportFixture(), demo: true, harness: measured } as ReportData, { tab: 'harness', section: 'growth' })?.sample).toBe(false)
+  })
+
+  test('a report of real work never opens on made-up numbers; each unbuilt page offers the example as a link', () => {
+    for (const s of ['growth', 'fixes', 'process']) {
+      const root = renderAt(`#harness/${s}`, { harness: observed() } as Partial<ReportData>)
+      expect(root.textContent).not.toContain('Sample data')
+      expect(all(root, (n) => n.attributes.href === `#harness/${s}?sample=1`).length).toBe(1)
+    }
+  })
+
+  test('the example names no real model or project, so no made-up score is pinned on one', () => {
+    expect(JSON.stringify(HarnessSample.data())).not.toMatch(/qwen|little-coder|"Pi"/i)
+  })
+
   test('stage view renders full screen: no header tabs or section links', () => {
     const root = renderAt('#harness/stage?sample=1')
     expect(hasClass(root, 'tm-stage-app')).toBe(true)

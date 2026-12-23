@@ -31,6 +31,7 @@ export class HarnessFixesPage {
       host.appendChild(CopyCommandBox.render(CliCommand.project('gaps', ctx.data.caseName)))
       host.appendChild(Dom.el('p', { class: 'tm-muted' }, W.guardsLead))
       host.appendChild(CopyCommandBox.render(CliCommand.project('guards', ctx.data.caseName)))
+      host.appendChild(HarnessFrame.sampleLink(ctx))
       return
     }
     const fixes = [...data.fixes].sort((a, b) => (a.addedRound ?? Infinity) - (b.addedRound ?? Infinity))

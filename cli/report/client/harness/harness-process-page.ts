@@ -5,6 +5,7 @@ import { ReportRouter } from '../report-router'
 import { AnswerHeader } from '../ui/answer-header'
 import { EmptyState } from '../ui/empty-state'
 import { NextLink } from '../ui/next-link'
+import { FlowText } from '../words/flow-words'
 import { HARNESS_PROCESS_WORDS as W } from '../words/harness-process-words'
 import { WorkFlowModel, type WorkFlowData } from '../work-flow-model'
 import { WorkFlowPage } from '../work-flow-page'
@@ -20,6 +21,7 @@ export class HarnessProcessPage {
     const d = view.data
     if (!d.processBefore || !d.processAfter) {
       host.appendChild(EmptyState.render({ title: W.emptyTitle, body: W.emptyBody }))
+      host.appendChild(HarnessFrame.sampleLink(ctx))
       return
     }
     const aligned = ProcessCompare.align(
@@ -36,7 +38,7 @@ export class HarnessProcessPage {
       HarnessProcessPage.column(W.beforeTitle, aligned.before, ctx, 'before'),
       HarnessProcessPage.column(last === null ? W.todayTitle : W.afterTitle(last), aligned.after, ctx, 'after', d.fixes, aligned)))
     page.appendChild(HarnessProcessPage.table(aligned))
-    page.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('harness', 'fixes'))))
+    page.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('harness', 'fixes', undefined, ctx.route.query))))
     host.appendChild(page)
   }
 
@@ -47,7 +49,7 @@ export class HarnessProcessPage {
   }
 
   private static column(title: string, data: WorkFlowData, ctx: PageContext, side: 'before' | 'after', fixes: HarnessFix[] = [], a?: AlignedProcess): HTMLElement {
-    const diagram = WorkFlowPage.renderDiagram(data, 'loops', null, ctx)
+    const diagram = WorkFlowPage.renderDiagram(data, 'loops', null, ctx, data.loopBand ? FlowText.loopBandShare(data.loopBand.sharePct) : undefined)
     const col = Dom.el('section', { class: `tm-hp-col ${side}` },
       Dom.el('h3', { class: 'tm-hp-title' }, title),
       Dom.el('div', { class: 'tm-hp-diagram' }, diagram))

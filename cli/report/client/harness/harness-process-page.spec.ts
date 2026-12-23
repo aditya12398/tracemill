@@ -45,6 +45,14 @@ describe('HarnessProcessPage', () => {
     expect(all(root, (n) => n.nodeName === 'details').length).toBeGreaterThan(0)
   })
 
+  test('each diagram gives its own loop share, the same two numbers as the headline, not the report-wide one', () => {
+    const root = renderAt('#harness/process?sample=1')
+    const [, before, after] = /from (\d+)% of the time to (\d+)%/.exec(root.textContent)!
+    const diagrams = all(root, (n) => n.attributes['data-evidence-meaning'] === 'flow-diagram')
+    expect(diagrams[0].textContent).toContain(`${before}% of the agent's step time`)
+    expect(diagrams[1].textContent).toContain(`${after}% of the agent's step time`)
+  })
+
   test('empty state when processAfter is missing', () => {
     const data = { ...HarnessSample.data(), processAfter: undefined }
     const root = renderAt('#harness/process', { harness: data } as Partial<ReportData>)
