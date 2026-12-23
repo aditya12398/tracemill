@@ -302,7 +302,7 @@ export class ProblemsFilesPage {
           : Dom.el('p', { class: 'tm-muted' }, W.noPatterns),
         evidence),
       Dom.el('p', { class: 'tm-files-links' },
-        Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('problems', 'causes') }, W.openCauses),
+        Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('problems', 'mistakes') }, W.openCauses),
         Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('work', 'tasks', undefined, { file: file.path }) }, W.seeTasks)))
   }
 

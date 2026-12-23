@@ -1,4 +1,5 @@
 import type { ReportRoute, ReportTab } from '../report-data'
+import { RouteRedirects } from './route-redirects'
 
 const DEFAULT_SECTION: Record<ReportTab, string> = {
   overview: 'main',
@@ -40,7 +41,7 @@ export class ReportRouter {
     const route: ReportRoute = { tab, section }
     if (id !== undefined) route.id = id
     if (query && Object.keys(query).length > 0) route.query = query
-    return route
+    return RouteRedirects.apply(route)
   }
 
   static link(tab: ReportTab, section?: string, id?: string, query?: Record<string, string>): string {

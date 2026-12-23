@@ -99,7 +99,7 @@ describe('GrowthChart', () => {
   test('a pin links to its fix and keeps the sample query; links can be switched off for the stage', () => {
     const root = draw(HarnessSample.data(), { query: { sample: '1' } })
     const hrefs = byClass(root, 'tm-hgchart-pinwrap').map((a) => a.attributes.href)
-    expect(hrefs).toContain('#harness/fixes/safe-edit?sample=1')
+    expect(hrefs).toContain('#problems/mistakes/safe-edit?sample=1')
     const off = draw(HarnessSample.data(), { links: false })
     expect(byClass(off, 'tm-hgchart-pinwrap').every((p) => p.attributes.href === undefined)).toBe(true)
   })

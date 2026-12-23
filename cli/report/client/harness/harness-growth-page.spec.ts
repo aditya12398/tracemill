@@ -161,10 +161,10 @@ describe('Harness · Growth', () => {
     expect(root.textContent.split('Coming soon').length).toBe(2)
   })
 
-  test('with nothing to plot, it offers no full-screen view and points to Gaps', () => {
+  test('with nothing to plot, it offers no full-screen view and points to Mistakes', () => {
     const d = { ...HarnessSample.data(), source: 'recorded' as const, rounds: [], baseline: null, fixes: [] }
     const root = renderAt('#harness/growth', d)
     expect(root.textContent).not.toContain('Show full screen')
-    expect(root.textContent).toContain('Gaps')
+    expect(all(root, (n) => String(n.attributes.href ?? '').startsWith('#problems/mistakes') && n.textContent.length > 0).length).toBeGreaterThan(0)
   })
 })

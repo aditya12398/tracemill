@@ -41,7 +41,7 @@ describe('HarnessProcessPage', () => {
     expect(root.textContent).toContain('shrank from')
     expect(root.textContent).toContain('Runs tests now runs as code')
     expect(root.textContent).toContain('Loops that went away')
-    expect(all(root, (n) => n.attributes.href === '#harness/fixes').length).toBeGreaterThan(0)
+    expect(all(root, (n) => n.attributes.href === '#problems/mistakes?sample=1').length).toBeGreaterThan(0)
     expect(all(root, (n) => n.nodeName === 'details').length).toBeGreaterThan(0)
   })
 

@@ -20,7 +20,6 @@ const ROUTES: Array<{ label: string; hash: string; tab: string; section: string 
   { label: 'overview:main', hash: '#overview', tab: 'overview', section: 'main' },
   { label: 'score:score', hash: '#score/score', tab: 'score', section: 'score' },
   { label: 'score:benchmarks', hash: '#score/benchmarks', tab: 'score', section: 'benchmarks' },
-  { label: 'score:method', hash: '#score/method', tab: 'score', section: 'method' },
   { label: 'work:flow', hash: '#work/flow', tab: 'work', section: 'flow' },
   { label: 'work:step', hash: '#work/step', tab: 'work', section: 'step' },
   { label: 'work:tasks', hash: '#work/tasks', tab: 'work', section: 'tasks' },
@@ -32,15 +31,10 @@ const ROUTES: Array<{ label: string; hash: string; tab: string; section: string 
   { label: 'problems:mistakes', hash: '#problems/mistakes', tab: 'problems', section: 'mistakes' },
   { label: 'problems:growth', hash: '#problems/growth?sample=1', tab: 'problems', section: 'growth' },
   { label: 'problems:process', hash: '#problems/process?sample=1', tab: 'problems', section: 'process' },
-  { label: 'problems:causes', hash: '#problems/causes', tab: 'problems', section: 'causes' },
   { label: 'problems:evidence', hash: '#problems/evidence', tab: 'problems', section: 'evidence' },
   { label: 'problems:files', hash: '#problems/files', tab: 'problems', section: 'files' },
   { label: 'compare:setups', hash: '#compare/setups', tab: 'compare', section: 'setups' },
   { label: 'compare:runs', hash: '#compare/runs', tab: 'compare', section: 'runs' },
-  { label: 'harness:growth', hash: '#harness/growth?sample=1', tab: 'harness', section: 'growth' },
-  { label: 'harness:gaps', hash: '#harness/gaps?sample=1', tab: 'harness', section: 'gaps' },
-  { label: 'harness:fixes', hash: '#harness/fixes?sample=1', tab: 'harness', section: 'fixes' },
-  { label: 'harness:process', hash: '#harness/process?sample=1', tab: 'harness', section: 'process' },
   { label: 'settings:judge', hash: '#settings/judge', tab: 'settings', section: 'judge' },
   { label: 'settings:thresholds', hash: '#settings/thresholds', tab: 'settings', section: 'thresholds' },
   { label: 'settings:privacy', hash: '#settings/privacy', tab: 'settings', section: 'privacy' },
@@ -107,8 +101,7 @@ describe('report accessibility audit', () => {
 
       const selected = tabs.filter((t) => t.attributes['aria-selected'] === 'true')
       const unselected = tabs.filter((t) => t.attributes['aria-selected'] === 'false')
-      // old Harness routes have no top tab of their own until they redirect to Troubleshoot
-      if (route.tab === 'settings' || route.tab === 'harness') {
+      if (route.tab === 'settings') {
         expect(selected.length).toBe(0)
         expect(unselected.length).toBe(5)
       } else {

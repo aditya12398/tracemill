@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { makeReportFixture } from '../../fixtures/report-fixture'
 import { FakeDocument, FakeNode } from '../../../viewer/fixtures/fake-dom'
 import type { ReportData } from '../../report-data'
-import { DefaultPages } from '../default-pages'
 import { ReportShell } from '../report-shell'
 import { HarnessSample } from './harness-sample'
+import { RetiredRoute } from '../../fixtures/retired-route'
+
+RetiredRoute.open()
 
 const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
 let saved: [unknown, unknown, unknown, unknown]
@@ -21,7 +23,7 @@ const byClass = (r: FakeNode, c: string): FakeNode[] => all(r, (n) => hasClass(n
 function renderAt(hash: string, overrides: Partial<ReportData> = {}): FakeNode {
   g.location = { hash }
   const root = (g.document as FakeDocument).createElement('div')
-  ReportShell.render(root as unknown as HTMLElement, makeReportFixture(overrides), DefaultPages.create())
+  ReportShell.render(root as unknown as HTMLElement, makeReportFixture(overrides), RetiredRoute.harnessPages())
   return root
 }
 

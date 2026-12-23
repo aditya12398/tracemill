@@ -155,7 +155,7 @@ export class ScoreMethodPage {
 
     rail.appendChild(details)
     rail.appendChild(Dom.el('p', {},
-      Dom.el('a', { href: ReportRouter.link('problems', 'rules'), class: 'tm-btn-link' }, 'Open the rule list ›')))
+      Dom.el('a', { href: ReportRouter.link('problems', 'evidence', undefined, { tag: 'rules' }), class: 'tm-btn-link' }, 'Open the rule list ›')))
 
     return rail
   }

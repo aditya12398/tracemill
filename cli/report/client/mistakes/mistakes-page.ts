@@ -46,7 +46,7 @@ export class MistakesPage {
       overlaps: !sample && ProblemSteps.overlaps(ctx.data.failureModes),
     }
     const query = MistakesPage.query(ctx.route.query)
-    const selected = shown.find((m) => m.id === ctx.route.id) ?? shown[0]
+    const selected = MistakesPage.named(shown, ctx.route.id, harness) ?? shown[0]
     const kept = selected?.harnessFix !== undefined && harness !== null
     ListStoryPage.render(host, {
       scope: 'project',
@@ -56,10 +56,10 @@ export class MistakesPage {
         question: kept ? W.keptQuestion : W.question,
         answer: kept ? MistakesPage.keptHeadline(selected.harnessFix!, harness) : MistakesPage.headline(mistakes, totalLostMs, ctx),
         numbers: [],
-        more: { id: 'method', title: W.howFound, body: () => Dom.el('div', {}, ...W.howFoundBody.map((p) => Dom.el('p', {}, p))) },
+        more: { id: 'method', title: W.howFound, body: () => Dom.el('div', {}, ...[...W.howFoundBody, ...(sample ? [] : [W.howFoundTotal(ctx.data.failureModes.reduce((sum, m) => sum + m.count, 0))])].map((p) => Dom.el('p', {}, p))) },
       },
       items: shown.map((m) => MistakesPage.item(m, totalLostMs)),
-      selectedId: ctx.route.id ?? null,
+      selectedId: selected?.id ?? null,
       renderDetail: (id, scope) => {
         const m = shown.find((x) => x.id === id)!
         const cause = m.source === 'recorded' ? causes.get(m.id) ?? null : null
@@ -74,6 +74,15 @@ export class MistakesPage {
         active: s === state,
       })),
     })
+  }
+
+  /** a mistake by its own id, or by the id of a fix built for it, as the old Fixes links name it */
+  private static named(mistakes: Mistake[], id: string | undefined, harness: HarnessData | null): Mistake | undefined {
+    if (id === undefined) return undefined
+    const own = mistakes.find((m) => m.id === id) ?? mistakes.find((m) => m.harnessFix?.id === id)
+    if (own !== undefined) return own
+    const gap = harness?.fixes.find((f) => f.id === id)?.gap
+    return gap === undefined ? undefined : mistakes.find((m) => m.harnessFix?.gap === gap)
   }
 
   private static state(raw: string | undefined): State {

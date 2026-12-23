@@ -311,7 +311,7 @@ describe('ScorePage: each part\'s detail is in its side panel', () => {
     const panel = partPanel('focus', makeReportFixture({ failureModes }))
     expect(panel.textContent).toContain('3 repeated failing steps, 14 redone')
     const hrefs = all(panel, (n) => n.nodeName === 'a').map((n) => n.attributes.href)
-    expect(hrefs).toContain('#problems/causes')
+    expect(hrefs).toContain('#problems/mistakes')
     expect(hrefs).toContain('#compare/runs')
   })
 

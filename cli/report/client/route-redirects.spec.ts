@@ -1,10 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
 import { ReportRouter } from './report-router'
-import { RouteRedirects } from './route-redirects'
 
 describe('RouteRedirects', () => {
-  const moved = (hash: string) => RouteRedirects.apply(ReportRouter.parse(hash))
+  const moved = (hash: string) => ReportRouter.parse(hash)
 
   test('old routes redirect with id and query', () => {
     expect(moved('#problems/causes/loop')).toEqual({ tab: 'problems', section: 'mistakes', id: 'loop' })
@@ -25,9 +24,14 @@ describe('RouteRedirects', () => {
     expect(moved('#problems/causes/loop?sample=1')).toEqual({ tab: 'problems', section: 'mistakes', id: 'loop', query: { sample: '1' } })
   })
 
+  test('old addresses with nothing picked land on the page that took their place', () => {
+    expect(moved('#problems/causes')).toEqual({ tab: 'problems', section: 'mistakes' })
+    expect(moved('#problems/findings')).toEqual({ tab: 'problems', section: 'evidence' })
+    expect(moved('#problems/findings?axis=focus')).toEqual({ tab: 'problems', section: 'evidence', query: { axis: 'focus' } })
+    expect(moved('#harness')).toEqual({ tab: 'problems', section: 'mistakes', query: { state: 'all' } })
+  })
+
   test('routes outside the map stay as they are', () => {
-    expect(moved('#problems/causes')).toEqual({ tab: 'problems', section: 'causes' })
-    expect(moved('#problems/findings?axis=focus')).toEqual({ tab: 'problems', section: 'findings', query: { axis: 'focus' } })
     expect(moved('#compare/runs')).toEqual({ tab: 'compare', section: 'runs' })
   })
 })

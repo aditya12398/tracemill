@@ -14,6 +14,9 @@ import { ScorePage } from './score-page'
 import { ScoreBenchmarksPage } from './score-benchmarks-page'
 import { ScoreMethodPage } from './score-method-page'
 import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
+import { RetiredRoute } from '../fixtures/retired-route'
+
+RetiredRoute.open()
 
 const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
 let saved: [unknown, unknown, unknown, unknown]
@@ -83,7 +86,7 @@ describe('ScoreMethodPage', () => {
     expect(text).toContain('Credit scores')
     expect(text).toContain('When Claude checks Claude')
     expect(text).toContain('Open the rule list')
-    expect(all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#problems/rules').length).toBe(1)
+    expect(all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#problems/evidence?tag=rules').length).toBe(1)
 
     // Verify weights match ModeWeightTable directly
     const table = new ModeWeightTable()

@@ -168,8 +168,8 @@ export class CompareRunsPage {
     root.appendChild(Dom.el('p', { class: 'tm-runs-links' },
       Dom.el('a', { class: 'tm-runs-link', href: ReportRouter.link('compare', 'setups') }, `${W.setupsLink} ›`)))
     root.appendChild(NextLink.row(
-      NextLink.render(W.nextCost.question, W.nextCost.label, ReportRouter.link('compare', 'cost')),
-      NextLink.render((hasOther ? W.nextCauses : W.nextCausesPlain).question, W.nextCauses.label, ReportRouter.link('problems', 'causes'))))
+      NextLink.render(W.nextCost.question, W.nextCost.label, ReportRouter.link('work', 'cost')),
+      NextLink.render((hasOther ? W.nextCauses : W.nextCausesPlain).question, W.nextCauses.label, ReportRouter.link('problems', 'mistakes'))))
   }
 
   /** the one session a side is, when it is one */

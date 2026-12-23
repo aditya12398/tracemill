@@ -19,10 +19,10 @@ const g = globalThis as { document?: unknown; location?: unknown; localStorage?:
 let saved: [unknown, unknown, unknown, unknown]
 
 const ROUTES = [
-  '#overview', '#score/score', '#score/benchmarks', '#score/method', '#work/flow', '#work/tasks', '#work/paths', '#work/helpers', '#work/cost',
-  '#problems/causes', '#problems/evidence', '#problems/evidence?tag=rules', '#problems/files',
+  '#overview', '#score/score', '#score/benchmarks', '#score/score?more=method', '#work/flow', '#work/tasks', '#work/paths', '#work/helpers', '#work/cost',
+  '#problems/mistakes', '#problems/evidence', '#problems/evidence?tag=rules', '#problems/files',
   '#compare/setups', '#compare/runs',
-  '#harness/growth', '#overview?more=method', '#settings/judge', '#settings/thresholds', '#settings/privacy', '#settings/access',
+  '#problems/growth', '#overview?more=method', '#settings/judge', '#settings/thresholds', '#settings/privacy', '#settings/access',
 ]
 
 /** where each moved figure must show, as a fact span */
@@ -184,7 +184,7 @@ describe('the same quantity has one number across pages', () => {
     expect(facts.get('findings.total')!.value).toBe(total)
     const root = renderAt('#overview?more=method', data)
     const link = all(root, (n) => (n.attributes.class ?? '').includes('tm-otp-all'))[0]
-    expect(link.attributes.href).toBe('#problems/causes')
+    expect(link.attributes.href).toBe('#problems/mistakes')
     expect(link.textContent).toBe(`See all ${total} ${total === 1 ? 'step' : 'steps'} with a problem ›`)
     for (const stat of all(root, (n) => (n.attributes.class ?? '').includes('tm-otp-stat'))) expect(stat.textContent).not.toMatch(/\d+ times?\b/)
   })

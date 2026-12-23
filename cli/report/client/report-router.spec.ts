@@ -13,7 +13,7 @@ describe('ReportRouter', () => {
   test('parses every tab and section', () => {
     expect(ReportRouter.parse('#score')).toEqual({ tab: 'score', section: 'score' })
     expect(ReportRouter.parse('#score/benchmarks')).toEqual({ tab: 'score', section: 'benchmarks' })
-    expect(ReportRouter.parse('#score/method')).toEqual({ tab: 'score', section: 'method' })
+    expect(ReportRouter.parse('#score/method')).toEqual({ tab: 'score', section: 'score', query: { more: 'method' } })
     expect(ReportRouter.parse('#work')).toEqual({ tab: 'work', section: 'flow' })
     expect(ReportRouter.parse('#work/flow')).toEqual({ tab: 'work', section: 'flow' })
     expect(ReportRouter.parse('#work/tasks')).toEqual({ tab: 'work', section: 'tasks' })
@@ -24,15 +24,15 @@ describe('ReportRouter', () => {
     expect(ReportRouter.parse('#problems/growth')).toEqual({ tab: 'problems', section: 'growth' })
     expect(ReportRouter.parse('#problems/process')).toEqual({ tab: 'problems', section: 'process' })
     expect(ReportRouter.parse('#problems/stage')).toEqual({ tab: 'problems', section: 'stage' })
-    expect(ReportRouter.parse('#problems/causes')).toEqual({ tab: 'problems', section: 'causes' })
+    expect(ReportRouter.parse('#problems/causes')).toEqual({ tab: 'problems', section: 'mistakes' })
     expect(ReportRouter.parse('#problems/evidence')).toEqual({ tab: 'problems', section: 'evidence' })
-    expect(ReportRouter.parse('#problems/findings')).toEqual({ tab: 'problems', section: 'findings' })
+    expect(ReportRouter.parse('#problems/findings')).toEqual({ tab: 'problems', section: 'evidence' })
     expect(ReportRouter.parse('#problems/files')).toEqual({ tab: 'problems', section: 'files' })
-    expect(ReportRouter.parse('#problems/rules')).toEqual({ tab: 'problems', section: 'rules' })
+    expect(ReportRouter.parse('#problems/rules')).toEqual({ tab: 'problems', section: 'evidence', query: { tag: 'rules' } })
     expect(ReportRouter.parse('#compare')).toEqual({ tab: 'compare', section: 'runs' })
     expect(ReportRouter.parse('#compare/setups')).toEqual({ tab: 'compare', section: 'setups' })
     expect(ReportRouter.parse('#compare/runs')).toEqual({ tab: 'compare', section: 'runs' })
-    expect(ReportRouter.parse('#compare/cost')).toEqual({ tab: 'compare', section: 'cost' })
+    expect(ReportRouter.parse('#compare/cost')).toEqual({ tab: 'work', section: 'cost' })
     expect(ReportRouter.parse('#settings')).toEqual({ tab: 'settings', section: 'judge' })
     expect(ReportRouter.parse('#settings/thresholds')).toEqual({ tab: 'settings', section: 'thresholds' })
     expect(ReportRouter.parse('#settings/privacy')).toEqual({ tab: 'settings', section: 'privacy' })
@@ -55,8 +55,9 @@ describe('ReportRouter', () => {
     expect(ReportRouter.parse('#work/agent/a49572ea')).toEqual({ tab: 'work', section: 'agent', id: 'a49572ea' })
     expect(ReportRouter.parse('#problems/rules/test-before-commit')).toEqual({
       tab: 'problems',
-      section: 'rules',
+      section: 'evidence',
       id: 'test-before-commit',
+      query: { tag: 'rules' },
     })
   })
 

@@ -113,7 +113,7 @@ export class OverviewPage {
       para(`A finished task: ${FactWords.FINISHED_RULE}`))
     if (score && score.composite !== null && ctx.data.usualScore !== null) body.appendChild(para(SCORE_V093_WORDS.usualMeans))
     if (flow.loopBand !== null) body.appendChild(FactText.el('p', {}, OverviewPage.LOOP_NOTE, facts))
-    if (rows.length > 0) body.appendChild(FactText.el('a', { class: 'tm-btn-link tm-otp-all', href: ReportRouter.link('problems', 'causes') }, FactWords.allFindings(facts), facts))
+    if (rows.length > 0) body.appendChild(FactText.el('a', { class: 'tm-btn-link tm-otp-all', href: ReportRouter.link('problems', 'mistakes') }, FactWords.allFindings(facts), facts))
     if (flow.steps.length >= 2) {
       body.appendChild(Dom.el('h3', {}, V1.stripTitle))
       body.appendChild(para(V1.stripSub))

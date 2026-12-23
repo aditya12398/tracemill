@@ -6,6 +6,9 @@ import { makeReportFixture } from '../fixtures/report-fixture'
 import { DefaultPages } from './default-pages'
 import { ProblemsRulesPage } from './problems-rules-page'
 import { ReportShell } from './report-shell'
+import { RetiredRoute } from '../fixtures/retired-route'
+
+RetiredRoute.open()
 
 const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
 let saved: [unknown, unknown, unknown, unknown]

@@ -9,6 +9,7 @@ export const TROUBLESHOOT_WORDS = {
   firstFix: { claude_md: 'One added line is the first fix.', hook: 'A hook is the first fix.', tool: 'A tool is the first fix.', guard: '' } as Record<string, string>,
   headlineEmpty: 'No repeated mistakes found in this period.',
   howFound: 'How mistakes are found',
+  howFoundTotal: (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'step' : 'steps'} with a problem in all.`,
   howFoundBody: [
     'A mistake is a pattern of steps that Tracemill looks for in your logs, such as the same step failing again and again, or work that is done twice.',
     'Each pattern is a fixed rule, not a model’s guess. Time lost is the time of every step the pattern flagged.',

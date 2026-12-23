@@ -98,7 +98,7 @@ export class ScorePartPanel {
     if (axis === 'autonomy' && ScorePartPanel.corrections(events).length) {
       link(ReportRouter.link('work', 'tasks', undefined, { filter: 'correction' }), W.correctionsLink)
     } else {
-      link(ReportRouter.link('problems', 'causes'), W.causesLink)
+      link(ReportRouter.link('problems', 'mistakes'), W.causesLink)
     }
     link(ReportRouter.link('compare', 'runs'), SCORE_PAGE_WORDS.beforeAfterLink)
   }

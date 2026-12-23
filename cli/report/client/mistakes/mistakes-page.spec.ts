@@ -176,6 +176,18 @@ describe('Troubleshoot · Mistakes', () => {
     expect(trigger[0].textContent).toBe('How mistakes are found ›')
   })
 
+  test('an old fix address opens the mistake that fix was built for', () => {
+    const picked = (id: string): string => byClass(renderAt(`#harness/fixes/${id}?sample=1`), 'tm-t2-item selected')[0].textContent
+    expect(picked('safe-edit')).toContain('Edit left a file that does not parse')
+    // a second fix for the same part of the harness, not the one its story is told from
+    expect(picked('bug-to-test')).toContain('Ran the whole test suite for one change')
+  })
+
+  test('the panel gives the total of problem steps that Overview links here with', () => {
+    const total = makeReportFixture().failureModes.reduce((sum, m) => sum + m.count, 0)
+    expect(renderAt('#problems/causes?more=method').textContent).toContain(`${total} steps with a problem in all.`)
+  })
+
   test('sample data is labelled when asked for, with the sample fix and its undo command', () => {
     const root = renderAt('#problems/mistakes?sample=1')
     expect(root.textContent).toContain('Sample data')

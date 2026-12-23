@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { makeReportFixture } from '../../fixtures/report-fixture'
 import type { ReportData } from '../../report-data'
 import { FakeDocument, FakeNode } from '../../../viewer/fixtures/fake-dom'
-import { DefaultPages } from '../default-pages'
-import { ReportRouter } from '../report-router'
 import { ReportShell } from '../report-shell'
 import { HarnessSample } from './harness-sample'
 import { HarnessSource } from './harness-source'
+import { RetiredRoute } from '../../fixtures/retired-route'
+
+RetiredRoute.open()
 
 const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
 let saved: [unknown, unknown, unknown, unknown]
@@ -22,7 +23,7 @@ const hasClass = (n: FakeNode, c: string): boolean => String(n.attributes.class 
 function renderAt(hash: string, overrides: Partial<ReportData> = {}): FakeNode {
   g.location = { hash }
   const root = (g.document as FakeDocument).createElement('div')
-  ReportShell.render(root as unknown as HTMLElement, makeReportFixture(overrides), DefaultPages.create())
+  ReportShell.render(root as unknown as HTMLElement, makeReportFixture(overrides), RetiredRoute.harnessPages())
   return root
 }
 
@@ -39,12 +40,6 @@ afterEach(() => {
 })
 
 describe('Harness frame and routes', () => {
-  // this version records no fix rounds, so the tab opens on Gaps, the page with something to act on
-  test('router knows the harness sections and defaults to gaps', () => {
-    expect(ReportRouter.parse('#harness')).toEqual({ tab: 'harness', section: 'gaps' })
-    for (const s of ['growth', 'gaps', 'fixes', 'process', 'stage']) expect(ReportRouter.parse(`#harness/${s}`).section).toBe(s)
-  })
-
   test('without harness data a page shows the empty state and a sample link, never zeros', () => {
     const root = renderAt('#harness/growth')
     expect(all(root, (n) => hasClass(n, 'tm-empty-state')).length).toBe(1)

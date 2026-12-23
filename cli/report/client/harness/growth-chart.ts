@@ -161,7 +161,7 @@ export class GrowthChart {
       if (opts.links === false) {
         wrap = Dom.svg('g', attrs, ...kids)
       } else {
-        wrap = Dom.svg('a', { ...attrs, href: ReportRouter.link('harness', 'fixes', pin.fix.id, opts.query), tabindex: '0' }, ...kids)
+        wrap = Dom.svg('a', { ...attrs, href: ReportRouter.link('problems', 'mistakes', pin.fix.id, opts.query), tabindex: '0' }, ...kids)
       }
       svg.appendChild(wrap)
       pinEls.push({ el: wrap, x: pin.x })

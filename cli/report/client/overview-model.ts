@@ -85,7 +85,7 @@ export class OverviewModel {
       title: OverviewWords.modeName(mode.id, mode.name),
       detail: mode.summary,
       meta: `${V1.mustFix.lost(ms > 0 ? Format.duration(ms) : null, partial ? newest : null)} · ${V1.mustFix.steps(steps)}`,
-      href: ReportRouter.link('problems', 'causes', mode.id),
+      href: ReportRouter.link('problems', 'mistakes', mode.id),
       copy: OverviewModel.fixText(mode),
     }))
     const rule = OverviewModel.brokenRule(events, data)
@@ -97,7 +97,7 @@ export class OverviewModel {
         title: V1.mustFix.rule(rule.name),
         detail: rule.broken[0]!.why,
         meta: V1.mustFix.ruleTasks(rule.broken.length, rule.applies),
-        href: rule.id === 'stop-after-two-failures' ? ReportRouter.link('problems', 'causes', 'loop') : ReportRouter.link('problems', 'rules'),
+        href: rule.id === 'stop-after-two-failures' ? ReportRouter.link('problems', 'mistakes', 'loop') : ReportRouter.link('problems', 'evidence', undefined, { tag: 'rules' }),
         copy: `${line.charAt(0).toUpperCase()}${line.slice(1)}.`,
       })
     }

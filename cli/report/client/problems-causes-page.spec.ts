@@ -7,6 +7,9 @@ import { DefaultPages } from './default-pages'
 import { ProblemsCausesPage } from './problems-causes-page'
 import { ReportShell } from './report-shell'
 import { CAUSES_V093_WORDS } from './words/causes-v093-words'
+import { RetiredRoute } from '../fixtures/retired-route'
+
+RetiredRoute.open()
 
 const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
 let saved: [unknown, unknown, unknown, unknown]
