@@ -43,7 +43,7 @@ const BASE_STYLE = `
 .tm-back-link:hover { color: var(--accent); }
 .tm-content { min-width: 0; padding: 24px var(--w-margin) 48px; max-width: calc(var(--w-page) + 2 * var(--w-margin)); width: 100%; margin: 0 auto; }
 .tm-overlay { position: relative; height: 0; z-index: 40; }
-.tm-popover { position: absolute; top: 4px; right: 32px; width: min(420px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; padding: 16px; background: var(--panel); border: 1px solid var(--hairline); border-radius: 10px; box-shadow: 0 10px 28px var(--shadow); color: var(--ink); }
+.tm-popover { position: absolute; top: 4px; right: max(var(--w-margin), calc((100% - var(--w-page)) / 2)); width: min(420px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; padding: 16px; background: var(--panel); border: 1px solid var(--hairline); border-radius: 10px; box-shadow: 0 10px 28px var(--shadow); color: var(--ink); }
 .tm-popover.tm-popover-wide { width: min(560px, calc(100vw - 32px)); }
 .tm-popover[hidden] { display: none; }
 .tm-pop-title { font-size: 13px; font-weight: 700; margin: 0 0 10px; color: var(--ink); }

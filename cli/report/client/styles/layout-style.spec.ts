@@ -68,13 +68,18 @@ test('the top bars centre their contents on the same column as the page', () => 
   for (const sel of ['.tm-top-brand', '.tm-tabs', '.tm-sections']) {
     expect(rule(REPORT_STYLE, sel)).toContain(BARS)
   }
+  // The header popovers sit on the same inner edge: their right offset is the bars' expression.
+  expect(rule(REPORT_STYLE, '.tm-popover')).toContain(`right: ${BARS}`)
   const contentMax = rule(REPORT_STYLE, '.tm-content').match(/max-width: ([^;]+);/)![1]
   for (const vw of [1280, 1440, 1920]) {
     const contentInnerLeft = (vw - Math.min(vw, evalAt(contentMax, vw))) / 2 + margin(vw)
     expect(evalAt(BARS, vw)).toBe(contentInnerLeft)
+    expect(vw - evalAt(BARS, vw)).toBe(vw - contentInnerLeft)
   }
   expect(evalAt(BARS, 1920)).toBe(160)
   expect(evalAt(BARS, 1440)).toBe(40)
+  expect(1920 - evalAt(BARS, 1920)).toBe(1760)
+  expect(1440 - evalAt(BARS, 1440)).toBe(1400)
 })
 
 test('no UI style rule sets a font size below 13px', () => {
