@@ -519,7 +519,8 @@ describe('ScorePage: the trend names each week under its point', () => {
 test('where "your usual" appears, one line says what it is, on Score and on Overview', () => {
   const means = 'Your usual is the middle of your per-session scores in this project.'
   expect(renderAt('#score').textContent).toContain(means)
-  expect(renderAt('#overview').textContent).toContain(means)
+  // Overview's board keeps method text in its side panel
+  expect(renderAt('#overview?more=method').textContent).toContain(means)
 })
 
 test('the trend says how many tasks each week\'s value comes from, under its date and in the table', () => {

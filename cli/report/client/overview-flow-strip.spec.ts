@@ -42,7 +42,7 @@ describe('OverviewFlowStrip', () => {
     }
   })
 
-  test('draws one arc per kept back edge, each labelled with the loop symbol', () => {
+  test('draws one arc per kept back edge, each labelled with its times', () => {
     const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
     const arcs = all(root, (n) => n.attributes['data-edge-kind'] === 'back')
     const total = flow.edges.reduce((s, e) => s + e.count, 0)
@@ -52,7 +52,7 @@ describe('OverviewFlowStrip', () => {
     expect(arcs.length).toBeGreaterThan(0)
     const labels = all(root, (n) => n.attributes.class === 'tm-ofs-arc-label')
     expect(labels).toHaveLength(arcs.length)
-    for (const l of labels) expect(l.textContent).toContain('↺')
+    for (const l of labels) expect(l.textContent).toMatch(/^\d+ times?$/)
   })
 
   test('arc labels never share a spot', () => {
@@ -102,26 +102,11 @@ describe('OverviewFlowStrip', () => {
     }
   })
 
-  test('the loop bracket runs under the "usually after" line, not through it', () => {
-    const root = OverviewFlowStrip.render(crowded, ctx()) as unknown as FakeNode
-    const band = all(root, (n) => n.attributes['data-role'] === 'loop-band')[0]!
-    const follows = all(root, (n) => n.attributes['data-role'] === 'follows')
-    expect(follows.length).toBeGreaterThan(0)
-    const tops = (band.attributes.d.match(/-?[\d.]+/g) ?? []).map(Number).filter((_, i) => i % 2 === 1)
-    for (const f of follows) expect(Math.min(...tops)).toBeGreaterThan(Number(f.attributes.y) + 3)
-    expect(Math.max(...tops)).toBeLessThan(300)
-  })
-
-  test('the loop bracket runs under every "why it is red" line too, never through it', () => {
+  test('nothing but the step, its count and its time is written under a dot, as on the board', () => {
     for (const d of [crowded, flow]) {
       const root = OverviewFlowStrip.render(d, ctx()) as unknown as FakeNode
-      const band = all(root, (n) => n.attributes['data-role'] === 'loop-band')[0]
-      if (band === undefined) continue
-      const tops = (band.attributes.d.match(/-?[\d.]+/g) ?? []).map(Number).filter((_, i) => i % 2 === 1)
-      for (const w of all(root, (n) => n.attributes['data-role'] === 'why-red')) expect(Math.min(...tops)).toBeGreaterThan(Number(w.attributes.y) + 3)
-      const label = all(root, (n) => n.attributes['data-role'] === 'loop-band-label')[0]!
-      const [, minY, , h] = String(root.attributes.viewBox ?? all(root, (n) => n.nodeName === 'svg')[0]!.attributes.viewBox).split(' ').map(Number)
-      expect(Number(label.attributes.y)).toBeLessThan(minY! + h! - 4)
+      expect(all(root, (n) => ['loop-band', 'follows', 'why-red'].includes(n.attributes['data-role'] ?? ''))).toHaveLength(0)
+      for (const node of all(root, (n) => n.attributes.role === 'button')) expect(all(node, (n) => n.nodeName === 'text')).toHaveLength(2)
     }
   })
 
@@ -137,7 +122,7 @@ describe('OverviewFlowStrip', () => {
     expect(into[0]!.attributes.class).toBe('tm-ofs-skip')
     const backs = all(root, (n) => n.attributes?.['data-edge-kind'] === 'back')
     for (const b of backs) expect(Number(into[0]!.attributes['stroke-width'])).toBeLessThanOrEqual(Number(b.attributes['stroke-width']))
-    expect(root.textContent).toContain('The thin grey curve goes forward: Runs tests to Commits')
+    expect((OverviewFlowStrip.detail(data, ctx()) as unknown as FakeNode).textContent).toContain('The thin grey curve goes forward: Runs tests to Commits')
   })
 
   test('a step with no recorded time shows no time, never 0ms', () => {
@@ -145,7 +130,7 @@ describe('OverviewFlowStrip', () => {
     expect(root.textContent).not.toContain('0ms')
     const fixes = all(root, (n) => n.attributes['data-step-id'] === 'Fixes')[0]!
     expect(fixes.attributes['aria-label']).toContain('time not recorded')
-    expect(root.textContent).toContain('not recorded')
+    expect((OverviewFlowStrip.detail(crowded, ctx()) as unknown as FakeNode).textContent).toContain('not recorded')
   })
 
   test('clicking a box opens that step on the Flow route', () => {
@@ -156,9 +141,9 @@ describe('OverviewFlowStrip', () => {
     expect(nav).toEqual([`#work/step/${encodeURIComponent(flow.steps[0].id)}`])
   })
 
-  test('has the loop band, the open-flow link and a table under details', () => {
-    const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
-    expect(all(root, (n) => n.attributes['data-role'] === 'loop-band')).toHaveLength(1)
+  test('the loop name, the open-flow link and the table are in the detail, for the side panel', () => {
+    const root = OverviewFlowStrip.detail(flow, ctx()) as unknown as FakeNode
+    expect(root.textContent).toContain(flow.loopBand!.label)
     expect(all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#work/flow')).toHaveLength(1)
     const details = all(root, (n) => n.nodeName === 'details')
     expect(details).toHaveLength(1)
@@ -213,14 +198,15 @@ describe('OverviewFlowStrip', () => {
     for (const a of all(root, (n) => n.nodeName === 'animateMotion')) expect(a.attributes.rotate).toBe('auto')
   })
 
-  test('a step no line reaches says what it usually follows (Commits in the demo)', () => {
+  test('hovering a dot says why it is red and what it usually follows', () => {
     const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
-    const follows = all(root, (n) => n.attributes['data-role'] === 'follows')
-    for (const f of follows) expect(f.textContent).toMatch(/^usually after /)
-    const reached = new Set(all(root, (n) => n.attributes['data-edge-kind'] === 'forward').map((e) => e.attributes['data-to']))
-    const steps = all(root, (n) => n.attributes.role === 'button')
-    // every step but the first is either reached by a line or carries a follows note
-    expect(follows.length + reached.size).toBeGreaterThanOrEqual(steps.length - 1)
+    const tip = all(root, (n) => (n.attributes.class ?? '').includes('tm-ofs-tip'))[0]!
+    for (const step of flow.steps) {
+      all(root, (n) => n.attributes['data-step-id'] === step.id)[0]!.dispatch('mouseenter')
+      if (WorkFlowModel.isProblem(step)) expect(tip.textContent).toMatch(/Red: .*(failed|went back|large share)/)
+      const from = WorkFlowModel.usuallyAfter(flow).get(step.id)
+      if (from !== undefined) expect(tip.textContent).toContain(`usually after ${from}`)
+    }
   })
 
   test('reduced motion: every arrowhead is on its line from the start', () => {
@@ -237,11 +223,9 @@ describe('OverviewFlowStrip', () => {
     }
   })
 
-  test('the loop bracket carries its own label, so the name sits on what it names', () => {
-    if (flow.loopBand === null) return
+  test('the red go-back says on hover what it counts', () => {
     const root = OverviewFlowStrip.render(flow, ctx()) as unknown as FakeNode
-    const label = all(root, (n) => n.attributes['data-role'] === 'loop-band-label')
-    expect(label).toHaveLength(1)
-    expect(label[0]!.textContent).toContain(flow.loopBand.label)
+    const titles = all(root, (n) => n.nodeName === 'title').map((n) => n.textContent)
+    expect(titles).toContain('How often the agent went back from fixing to testing.')
   })
 })

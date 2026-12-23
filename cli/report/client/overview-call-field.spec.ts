@@ -40,36 +40,28 @@ describe('OverviewCallField', () => {
     for (let i = 1; i < m.calls.length; i++) expect(m.calls[i].ts).toBeGreaterThanOrEqual(m.calls[i - 1].ts)
   })
 
-  test('one dot per call, coloured by result, with the counts in the legend', () => {
+  test('one dot per call, coloured by result, with the counts in the heading line', () => {
     const root = OverviewCallField.render(ctx()) as unknown as FakeNode
     const m = OverviewCallField.model(demo.events)
     expect(cls(root, 'tm-ocf-dot')).toHaveLength(m.calls.length)
     expect(cls(root, 'tm-ocf-dot').filter((d) => d.attributes.class.split(' ').includes('fail'))).toHaveLength(m.failed)
-    expect(root.textContent).toContain(`failed ${m.failed}`)
-    expect(root.textContent).toContain(`passed ${m.passed}`)
+    expect(root.textContent).toContain(`${m.total} calls in the order they ran · ${m.failed} failed`)
   })
 
-  test('"no result" is in the legend only when some call has no result', () => {
-    const root = OverviewCallField.render(ctx()) as unknown as FakeNode
+  test('"no result" is said only when some call has no result', () => {
     expect(OverviewCallField.model(demo.events).none).toBe(0)
-    expect(cls(root, 'tm-ocf-key')).toHaveLength(2)
-    expect(root.textContent).not.toContain('no result 0')
+    expect((OverviewCallField.render(ctx()) as unknown as FakeNode).textContent).not.toContain('no result')
+    const base = demo.events.find((e) => e.event_type === 'tool_call')!
+    const open = { ...base, id: 'open', outcome: { ...base.outcome, status: 'unknown' as const } }
+    expect((OverviewCallField.render(ctx([open])) as unknown as FakeNode).textContent).toContain('1 with no result')
   })
 
-  test('the callout opens on a failed call with test counts, and says which of the failures it is', () => {
-    const root = OverviewCallField.render(ctx()) as unknown as FakeNode
-    const callout = cls(root, 'tm-ocf-callout')[0]
-    expect(callout.textContent).toContain('failed: 4 of 7 tests')
-    expect(callout.textContent).toMatch(/1 of \d+ failed calls/)
-  })
-
-  test('hovering a dot shows that call; clicking it opens the step', () => {
+  test('each dot says its call on hover; clicking it opens the step', () => {
     const nav: string[] = []
     const root = OverviewCallField.render(ctx(demo.events, nav)) as unknown as FakeNode
-    const ok = cls(root, 'tm-ocf-dot').find((d) => d.attributes.class.includes('ok'))!
-    ok.dispatch('mouseenter')
-    expect(cls(root, 'tm-ocf-callout')[0].textContent).toContain('passed')
-    ok.dispatch('click')
+    const dots = cls(root, 'tm-ocf-dot')
+    expect(dots.map((d) => d.attributes.title).some((t) => /pytest: failed: 4 of 7 tests$/.test(t!))).toBe(true)
+    dots[0]!.dispatch('click')
     expect(nav[0]).toMatch(/^#work\/event\//)
   })
 
@@ -83,6 +75,6 @@ describe('OverviewCallField', () => {
     const many = Array.from({ length: OverviewCallField.MAX + 20 }, (_, i) => ({ ...base, id: `c${i}`, ts: base.ts + i }))
     const root = OverviewCallField.render(ctx(many)) as unknown as FakeNode
     expect(cls(root, 'tm-ocf-dot')).toHaveLength(OverviewCallField.MAX)
-    expect(root.textContent).toContain(`latest ${OverviewCallField.MAX} of ${OverviewCallField.MAX + 20}`)
+    expect(root.textContent).toContain(`latest ${OverviewCallField.MAX} of ${OverviewCallField.MAX + 20} calls`)
   })
 })

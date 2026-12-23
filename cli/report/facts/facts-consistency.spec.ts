@@ -22,12 +22,12 @@ const ROUTES = [
   '#overview', '#score/score', '#score/benchmarks', '#score/method', '#work/flow', '#work/tasks', '#work/paths', '#work/helpers',
   '#problems/causes', '#problems/evidence', '#problems/evidence?tag=rules', '#problems/files',
   '#compare/setups', '#compare/runs', '#compare/cost',
-  '#harness/growth', '#settings/judge', '#settings/thresholds', '#settings/privacy', '#settings/access',
+  '#harness/growth', '#overview?more=method', '#settings/judge', '#settings/thresholds', '#settings/privacy', '#settings/access',
 ]
 
 /** where each moved figure must show, as a fact span */
 const EXPECTED: Record<string, FactId[]> = {
-  '#overview': ['tasks.all', 'sessions.all', 'calls.failedPct', 'tokens.output', 'time.loopShare', 'findings.total'],
+  '#overview?more=method': ['tasks.all', 'sessions.all', 'calls.failedPct', 'tokens.output', 'time.loopShare', 'findings.total'],
   '#work/flow': ['time.loopShare', 'time.testsShare', 'tests.failed', 'tests.runs', 'tests.failedPct'],
   '#compare/cost': ['time.thinkingShare', 'time.waitingShare'],
   '#score/score': ['tasks.scored'],
@@ -150,7 +150,7 @@ describe('the same quantity has one number across pages', () => {
     const data = factFixture()
     const flow = WorkFlowModel.build(data.events, data.config)
     const backs = flow.edges.filter(WorkFlowModel.wentBack).length
-    const root = renderAt('#overview', data)
+    const root = renderAt('#overview?more=method', data)
     const arcs = all(root, (n) => (n.attributes.class ?? '').split(' ').includes('tm-ofs-arc')).length
     const text = root.textContent
     const hidden = backs - arcs
@@ -183,7 +183,7 @@ describe('the same quantity has one number across pages', () => {
     const facts = ReportFacts.byId(data.facts!.facts)
     const total = data.failureModes.reduce((sum, m) => sum + m.count, 0)
     expect(facts.get('findings.total')!.value).toBe(total)
-    const root = renderAt('#overview', data)
+    const root = renderAt('#overview?more=method', data)
     const link = all(root, (n) => (n.attributes.class ?? '').includes('tm-otp-all'))[0]
     expect(link.attributes.href).toBe('#problems/causes')
     expect(link.textContent).toBe(`See all ${total} ${total === 1 ? 'step' : 'steps'} with a problem ›`)
@@ -210,7 +210,7 @@ describe('the same quantity has one number across pages', () => {
     expect(agentMs).toBeLessThanOrEqual(flow.agentMs)
     expect(Math.round((tests.totalMs / flow.agentMs) * 100)).toBe(facts.get('time.testsShare')!.value!)
     // the Overview strip shows the same share for the same step
-    const overview = renderAt('#overview', data).textContent
+    const overview = renderAt('#overview?more=method', data).textContent
     expect(overview.replace(/\s+/g, ' ')).toMatch(new RegExp(`Runs tests ?${tests.count} ?\\S+ ?${facts.get('time.testsShare')!.value}%`))
   })
 

@@ -7,11 +7,15 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { DemoData } from '../../demo/demo-data'
 import { OldTabScan } from '../../evidence/old-tab-scan'
 import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
+import { TaskTags } from '../../../hooks/process/analysis/task-tags'
+import { Format } from '../../viewer/client/format'
+import { CostModel } from './cost-model'
+import { FinishedTasks } from './finished-tasks'
+import { OverviewModel } from './overview-model'
 import { makeReportFixture } from '../fixtures/report-fixture'
 import { DefaultPages } from './default-pages'
 import { OverviewPage } from './overview-page'
 import { ReportShell } from './report-shell'
-import { OVERVIEW_V1_WORDS } from './words/overview-v1-words'
 
 const g = globalThis as { document?: unknown; location?: unknown; localStorage?: unknown; window?: unknown }
 let saved: [unknown, unknown, unknown, unknown]
@@ -50,38 +54,92 @@ function renderOverview(data = makeReportFixture()): FakeNode {
   return root
 }
 
+const demo = DemoData.build()
+/** the two costliest demo patterns, with the steps the database would hold */
+const flagged = (tool: string, status: string, n: number): string[] => demo.events.filter((e) => e.raw_tool === tool && e.outcome.status === status).slice(0, n).map((e) => e.id)
+const mode = (id: string, name: string, count: number, lostMs: number, stepIds: string[]) => ({
+  ...makeReportFixture().failureModes[0]!, id, name, count, lostMs, tokens: 0, stepIds,
+})
+const MODES = [mode('loop', 'Repeated failing step (retries)', 47, 517_000, flagged('Bash', 'fail', 6)), mode('rework', 'Redone work (rework)', 125, 125_000, flagged('Edit', 'ok', 6))]
+const demoData = () => makeReportFixture({ events: demo.events, failureModes: MODES })
+const renderDemo = (): FakeNode => renderOverview(demoData())
+/** every flagged step once */
+function union(data: ReturnType<typeof demoData>): number {
+  const ids = new Set(data.failureModes.flatMap((m) => m.stepIds ?? []))
+  return data.events.filter((e) => ids.has(e.id)).reduce((sum, e) => sum + (e.duration_ms ?? 0), 0)
+}
+
 describe('OverviewPage', () => {
-  test('one screen: score and headline with actions, the top three problems with fixes, the strip and every tool call; zero old tab names', () => {
-    const root = renderOverview()
+  test('numbers row is score, time lost, tokens per finished task, finished of asked', () => {
+    const stats = cls(renderDemo(), 'tm-stat')
+    expect(stats.map((n) => cls(n, 'tm-num-label')[0].textContent)).toEqual([
+      'score out of 100, usual 66, early estimate', 'lost to repeated mistakes', 'tokens per finished task; lost tokens not measured', 'tasks finished, of those you asked for',
+    ])
+    const [score, lost, tokens, tasks] = stats.map((n) => cls(n, 'tm-num')[0])
+    expect(score.attributes.class).toContain('key')
+    expect(cls(score, 'tm-grade')).toHaveLength(1)
+    expect(lost.textContent).toBe(Format.duration(union(demoData())))
+    expect(lost.attributes.class).toContain('bad')
+    expect(tokens.textContent).toBe(Format.count(Math.round(CostModel.perFinishedTask(demo.events, demo.config)!.perTask)))
+    expect(tasks.textContent).toBe(`${FinishedTasks.count(demo.events, demo.config)} of ${new Set(demo.events.map(TaskTags.key)).size}`)
+    expect(stats[1].textContent).toContain('Time of every step that a mistake pattern flagged.')
+  })
 
-    expect(all(root, (n) => n.attributes['data-block-id'] === 'overview.headline')).toHaveLength(1)
-    // the score is the big number with its anchor; the h2 is the loop sentence beside it
-    expect(cls(root, 'tm-ov-big')[0].textContent).toBe('72')
-    expect(cls(root, 'tm-ov-anchor')[0].textContent).toContain('out of 100')
-    expect(all(root, (n) => n.nodeName === 'h2')[0].textContent).toBe("The agent's biggest loop is test, fix, test again, at 16% of the agent's step time." /* the agent's step time is all logged time except waiting for you (your prompts and your answers): the same base as Cost */)
-    expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Copy as text for an AI chat')).toHaveLength(1)
-    expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Download .md')).toHaveLength(1)
-    expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Steps as CSV')).toHaveLength(1)
-    expect(all(root, (n) => n.nodeName === 'button' && n.textContent === 'Steps for process-mining tools (XES)')).toHaveLength(1)
+  test('the answer says how it is doing against usual and how many things to fix', () => {
+    expect(all(renderDemo(), (n) => n.nodeName === 'h2')[0].textContent).toBe('Doing fairly, 6 points above your usual. Three things to fix first.')
+  })
 
-    const top = all(root, (n) => n.attributes['data-block-id'] === 'overview.attention')
-    expect(top).toHaveLength(1)
-    const rows = cls(top[0], 'tm-otp-row')
-    expect(rows.length).toBeGreaterThan(0)
-    expect(rows.length).toBeLessThanOrEqual(3)
-    // a pattern row links to its cause; a broken-rule row links to the rules
-    for (const r of rows) expect(all(r, (n) => n.nodeName === 'a')[0].attributes.href).toMatch(/^#problems\/(causes\/|rules)/)
-    expect(all(top[0], (n) => n.nodeName === 'a' && n.attributes.href === '#problems/causes')).toHaveLength(1)
+  test('nothing measured reads "not measured", never 0', () => {
+    const events = demo.events.map((e) => ({ ...e, duration_ms: 0, tokens: { ...e.tokens, output: 0 } }))
+    const root = renderOverview(makeReportFixture({ events, failureModes: MODES, score: null }))
+    expect(cls(root, 'tm-num').slice(0, 3).map((n) => n.textContent)).toEqual(['not measured', 'not measured', 'not measured'])
+  })
 
-    expect(cls(root, 'tm-ocf')).toHaveLength(1)
-    // what left the Overview to keep it to one screen: number tiles, sub-tabs, answer rows, radar, Go deeper
-    expect(cls(root, 'tm-kpi')).toHaveLength(0)
-    expect(all(root, (n) => n.attributes.role === 'tab' && (n.attributes['data-subtab'] ?? '') !== '')).toHaveLength(0)
-    expect(cls(root, 'tm-answers')).toHaveLength(0)
-    expect(all(root, (n) => n.attributes['data-block-id'] === 'overview.radar')).toHaveLength(0)
-    expect(all(root, (n) => n.attributes['data-block-id'] === 'overview.deeper')).toHaveLength(0)
+  test('must fix lists the top three, each with its figures and a fix to copy; the first is the button', () => {
+    const list = all(renderDemo(), (n) => n.attributes['data-block-id'] === 'overview.attention')[0]
+    const rows = cls(list, 'tm-otp-row')
+    expect(rows).toHaveLength(3)
+    expect(cls(rows[0], 'tm-otp-name')[0].textContent).toBe('Repeated failing step')
+    expect(cls(rows[0], 'tm-otp-stat')[0].textContent).toBe('8m 37s lost · 47 steps')
+    const buttons = all(list, (n) => n.nodeName === 'button')
+    expect(buttons.map((b) => b.textContent)).toEqual(['Copy the fix', 'Copy the fix ›', 'Copy the fix ›'])
+    expect(buttons[0].attributes.class).toContain('tm-btn-primary')
+  })
 
-    expect(OldTabScan.find(serialize(root))).toEqual([])
+  test('a broken built-in rule is named with its count of tasks', () => {
+    const drift = OverviewModel.drift(demoData())
+    expect(drift.brokenRule).toEqual({ name: 'Read a file before editing it', times: 5 })
+    expect(drift.asked).toBe(new Set(demo.events.map(TaskTags.key)).size)
+    expect(drift.finished).toBe(FinishedTasks.count(demo.events, demo.config))
+    expect(renderDemo().textContent).toContain('Rule broken: read a file before editing it')
+  })
+
+  test('no rule broken: no rule row', () => {
+    const reads = demo.events.filter((e) => e.raw_tool === 'Read')
+    expect(OverviewModel.drift(makeReportFixture({ events: reads })).brokenRule).toBeNull()
+    expect(renderOverview(makeReportFixture({ events: reads, failureModes: MODES })).textContent).not.toContain('Rule broken')
+  })
+
+  test('method and caveat text is only in the side panel', () => {
+    const page = renderDemo()
+    expect(cls(page, 'tm-side-panel')).toHaveLength(0)
+    for (const moved of ['Shares are of', 'Not listed: the test loop', 'Download .md', 'Show as a table']) expect(page.textContent).not.toContain(moved)
+    expect(all(page, (n) => n.nodeName === 'button' && n.textContent === 'How this is worked out ›')).toHaveLength(1)
+
+    g.location = { hash: '#overview?more=method' }
+    const panel = cls(renderDemo(), 'tm-side-panel-body')[0]
+    for (const moved of ['Shares are of', 'Not listed: the test loop', 'Show as a table', 'Open the full flow ›']) expect(panel.textContent).toContain(moved)
+    for (const action of ['Copy as text for an AI chat', 'Download .md', 'Steps as CSV', 'Steps for process-mining tools (XES)']) {
+      expect(all(panel, (n) => n.nodeName === 'button' && n.textContent === action)).toHaveLength(1)
+    }
+  })
+
+  test('the page is the numbers, must fix beside every call, then the flow, with no old tab names', () => {
+    const root = renderDemo()
+    const text = serialize(root)
+    const at = ['tm-stats', 'overview.attention', 'overview.calls', 'overview.flow'].map((k) => text.indexOf(k))
+    expect(at.every((x, i) => x > -1 && (i === 0 || x > at[i - 1]!))).toBe(true)
+    expect(OldTabScan.find(text)).toEqual([])
   })
 
   test('every block on the page says what it means (data-evidence-meaning)', () => {
@@ -128,80 +186,17 @@ describe('OverviewPage', () => {
     }
   })
 })
-describe('OverviewPage v1 rework', () => {
-  const demo = DemoData.build()
-  const withLoop = (): FakeNode => renderOverview(makeReportFixture({ events: demo.events }))
-
-  test('headline names the loop when the flow has a loop band, and the strip comes before the tool-call field', () => {
-    const root = withLoop()
-    const h2 = all(root, (n) => n.nodeName === 'h2')[0].textContent
-    expect(h2).toContain("The agent's biggest loop is test, fix, test again")
-    const text = serialize(root)
-    expect(text.indexOf('tm-ofs-svg')).toBeGreaterThan(-1)
-    expect(text.indexOf('tm-ofs-svg')).toBeLessThan(text.indexOf('tm-ocf'))
-  })
-
-  test('with no real loop the headline says where the time went, and the score still shows', () => {
-    const events = demo.events.map((e) => (e.outcome.status === 'fail' ? { ...e, outcome: { ...e.outcome, status: 'ok' as const } } : e))
-    const root = renderOverview(makeReportFixture({ events }))
-    const h2 = all(root, (n) => n.nodeName === 'h2')[0].textContent
-    expect(h2).toMatch(/^(Most of the agent's step time goes to|Its biggest share of the agent's step time goes to) \w+ing/)
-    expect(h2).not.toContain('loop')
-    expect(cls(root, 'tm-ov-big')[0].textContent).toBe('72')
-    expect(serialize(root)).not.toContain('The test loop')
-  })
-
-  test('a loop under half the time is named with its share, never as "most"', () => {
-    // requirement change (report facts): the share names its base, the agent's step time
-    const e = FactCatalogue.entry('time.loopShare')
-    const facts = new Map<FactId, Fact>([['time.loopShare', { id: 'time.loopShare', value: 31, unit: e.unit, base: e.base, n: 1, rule: e.rule, template: e.template }]])
-    expect(FactTemplate.plain(FactWords.loopBiggest('test, fix, test again'), facts)).toBe("The agent's biggest loop is test, fix, test again, at 31% of the agent's step time.")
-    expect(FactTemplate.plain(FactWords.loopBiggest('x'), facts)).not.toContain('Most')
-  })
-
-  test('without a loop band the old headline stays', () => {
+describe('OverviewPage: the flow and the other pages', () => {
+  test('one event kind only: no strip', () => {
     const reads = makeReportFixture().events.filter((e) => e.raw_tool === 'Read')
-    expect(reads.length).toBeGreaterThan(0)
-    const root = renderOverview(makeReportFixture({ events: reads }))
-    expect(all(root, (n) => n.nodeName === 'h2')[0].textContent).toContain('Your harness scores 72 out of 100, up 6.')
-    expect(serialize(root)).not.toContain('tm-ofs-svg')
+    expect(serialize(renderOverview(makeReportFixture({ events: reads })))).not.toContain('tm-ofs-svg')
   })
 
-  test('the harness curve and the AI check live on their own pages, not on the one-screen Overview', () => {
+  test('the harness curve and the AI check live on their own pages', () => {
     const judge = { ...makeReportFixture().judge, answers: { yes: 5, no: 2, unsure: 1 } }
     const root = renderOverview(makeReportFixture({ judge }))
     expect(cls(root, 'tm-dotfield')).toHaveLength(0)
     expect(cls(root, 'tm-answers-row')).toHaveLength(0)
-    // the top tabs still reach both
     expect(all(root, (n) => n.nodeName === 'a' && String(n.attributes.href ?? '').startsWith('#harness')).length).toBeGreaterThan(0)
   })
-
 })
-
-
-describe('OverviewPage: shares name their total and what the rest is', () => {
-  test('the strip says the total the shares are of, and what the remaining share is', () => {
-    const text = renderOverview().textContent
-    expect(text).toMatch(/Shares are of (\d+m )?\d+s, the agent's step time: all logged time except waiting for your prompt or your answer\./)
-    expect(text).toMatch(/The rest of that time: thinking and replies \d+%, calls not drawn \d+%(, moving between stages and helper agents \d+%)?\./)
-  })
-})
-
-describe('OverviewPage: the headline loop and the fix list are connected', () => {
-  test('with a test loop, "Fix these first" says how the loop relates to the rows', () => {
-    const text = renderOverview().textContent
-    // the fixes come first; one short line after them says the loop is not listed and why
-    // says why it is left out and when to care
-    expect(text).toMatch(/Not listed: the test loop \(\d+% of the agent's step time\)\. It is how work gets from a failing test to a passing one, so it is not a mistake to fix; look at it if its share grows\./)
-  })
-})
-
-describe('OverviewPage: a red dot says why it is red', () => {
-  test('every red step on the strip says it failed or went back, in words under it', () => {
-    const root = renderOverview()
-    const red = all(root, (n) => (n.attributes.class ?? '') === 'tm-ofs-node loop')
-    expect(red.length).toBeGreaterThan(0)
-    for (const g of red) expect(g.textContent).toMatch(/failed|went back/)
-  })
-})
-

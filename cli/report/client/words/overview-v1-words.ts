@@ -1,6 +1,49 @@
 /** Wording for the Overview v1 rework: question, loop headline, process strip, live AI check. */
 export const OVERVIEW_V1_WORDS = {
   question: 'How is my agent doing?',
+  /** score at or above these reads as well, or fairly */
+  answer(score: number, usual: number | null): string {
+    const lead = score >= 80 ? 'Doing well' : score >= 60 ? 'Doing fairly' : 'Not doing well'
+    if (usual === null) return `${lead}.`
+    const diff = score - usual
+    if (diff === 0) return `${lead}, level with your usual.`
+    return `${lead}, ${Math.abs(diff)} ${Math.abs(diff) === 1 ? 'point' : 'points'} ${diff > 0 ? 'above' : 'below'} your usual.`
+  },
+  /** how many rows the must-fix list shows */
+  toFix(n: number): string {
+    return n === 0 ? 'No repeated mistake to fix.' : `${['One thing', 'Two things', 'Three things'][n - 1]} to fix first.`
+  },
+  howTitle: 'How this is worked out',
+  numbers: {
+    score(usual: number | null, early: boolean, tasks: number | null, heldBy: string | null): string {
+      return ['score out of 100', usual === null ? '' : `usual ${usual}`, early ? 'early estimate' : '', tasks === null ? '' : `from ${tasks} ${tasks === 1 ? 'task' : 'tasks'} only`, heldBy === null ? '' : `grade held back by ${heldBy}`].filter(Boolean).join(', ')
+    },
+    scoreHint: 'How well your agent works, from six parts, out of 100.',
+    usualHint: 'The middle of your per-session scores in this project.',
+    lost: 'lost to repeated mistakes',
+    lostNewest: (steps: number): string => `lost to repeated mistakes, in the newest ${steps.toLocaleString('en-US')} steps`,
+    lostHint: 'Time of every step that a mistake pattern flagged.',
+    tokens: 'tokens per finished task; lost tokens not measured',
+    tokensHint: 'All output tokens, divided by the finished tasks. Tokens are logged per reply, not per step.',
+    tasks: 'tasks finished, of those you asked for',
+    tasksHint: 'Ended in a commit or passing test, with no correction from you.',
+  },
+  mustFix: {
+    title: 'Must fix',
+    copy: 'Copy the fix',
+    copied: 'Copied',
+    see: 'See the fix ›',
+    lost: (duration: string | null): string => (duration === null ? 'time lost not measured' : `${duration} lost`),
+    steps: (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'step' : 'steps'}`,
+    rule: (name: string): string => `Rule broken: ${name.charAt(0).toLowerCase()}${name.slice(1)}`,
+    ruleTasks: (broken: number, applies: number): string => `${broken} of ${applies} tasks`,
+  },
+  flowNote: 'Bigger dot: more often. Red arc: it went back.',
+  export: 'Take this page with you',
+  backHint(from: string, to: string): string {
+    return from === 'Fixes' && to === 'Runs tests' ? 'How often the agent went back from fixing to testing.' : `How often the agent went back from “${from}” to “${to}”.`
+  },
+  stepHint: 'The average time of one step of this kind.',
   meaning: {
     flow: 'The steps the agent takes in order, with arcs where it went back. Built from the recorded events.',
     live: 'The AI check answers so far, one dot per checked step, and whether it has been tested against your marks.',
@@ -13,35 +56,26 @@ export const OVERVIEW_V1_WORDS = {
   calls: {
     meaning: 'Every recorded tool call, one dot each in the order they ran, coloured by its recorded result.',
     title: 'Every tool call',
-    sub: 'One dot per call, in the order they ran.',
-    latest: (shown: number, total: number): string => `The latest ${shown} of ${total} calls, in the order they ran.`,
+    hint: 'One dot is one tool call. Red means it failed.',
+    sub(shown: number, total: number, failed: number, none: number): string {
+      const n = (x: number): string => x.toLocaleString('en-US')
+      const calls = shown < total ? `latest ${n(shown)} of ${n(total)} calls, in the order they ran · ${n(failed)} of all ${n(total)} failed` : `${n(total)} ${total === 1 ? 'call' : 'calls'} in the order they ran · ${n(failed)} failed`
+      return none > 0 ? `${calls} · ${n(none)} with no result` : calls
+    },
     aria: (ok: number, fail: number, none: number): string => `Tool calls: ${ok} passed, ${fail} failed, ${none} with no result`,
-    key: (r: 'ok' | 'fail' | 'none', n: number): string => `${r === 'ok' ? 'passed' : r === 'fail' ? 'failed' : 'no result'} ${n}`,
     line: (clock: string, tool: string, target: string): string => [clock, tool, target].filter(Boolean).join('   '),
     result(r: 'ok' | 'fail' | 'none', passed: number | null, failed: number | null): string {
       if (r === 'none') return 'no result recorded'
       if (passed !== null && failed !== null) return r === 'fail' ? `failed: ${failed} of ${passed + failed} tests` : `passed: ${passed} of ${passed + failed} tests`
       return r === 'fail' ? 'failed' : 'passed'
     },
-    whichFail: (n: number, of: number): string => `${n} of ${of} failed calls. Hover any dot to see its call.`,
-    hoverHint: 'Hover any dot to see its call. Click to open it.',
-    noFails: 'No failed calls. Hover any dot to see its call.',
-  },
-  bigOutOf: 'out of 100',
-  /** when the biggest loop takes under half the time, say so with its share instead of claiming "most" */
-  doing: { 'Reads code': 'reading code', Plans: 'planning', 'Edits code': 'editing code', 'Runs tests': 'running tests', Fixes: 'fixing after a failure', Commits: 'committing' } as Record<string, string>,
-  timeSentence(doing: string, pct: number): string {
-    return pct >= 50 ? `Most of the agent's step time goes to ${doing}.` : `Its biggest share of the agent's step time goes to ${doing}, at ${pct}%.`
-  },
-  loopSentence(loop: string): string {
-    return `Most of the agent's step time goes to one loop: ${loop}.`
   },
   /** the thin grey curve: a forward step that jumps over the steps between */
   skipNote(pairs: string[]): string {
     return `The thin grey curve goes forward: ${pairs.join(', ')}, skipping the steps between.`
   },
   stripTitle: 'What your agent actually does',
-  stripSub: 'Each dot is one kind of step, in the order work happens. Bigger means more often. The red arc is where it goes back. Shares are of the agent\'s step time: logged time without waiting for your prompt or your answer.',
+  stripSub: 'Each dot is one kind of step, in the order work happens.',
   stripAria: 'Process strip: the steps the agent takes, with arcs for going back',
   follows(step: string): string {
     return `usually after ${step}`
@@ -72,10 +106,7 @@ export const OVERVIEW_V1_WORDS = {
     return `${count} ${count === 1 ? 'time' : 'times'}, ${share}, ${failed} failed`
   },
   arcLabel(count: number): string {
-    return `↺ ${count} ${count === 1 ? 'time' : 'times'}`
-  },
-  arcLabelShort(count: number): string {
-    return `↺ ${count}`
+    return `${count} ${count === 1 ? 'time' : 'times'}`
   },
   openFlow: 'Open the full flow ›',
   /** go-backs too small to draw on the strip; Work draws every one */

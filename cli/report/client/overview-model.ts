@@ -1,6 +1,9 @@
 import { ActiveTime } from '../../../hooks/process/analysis/active-time'
 import { TaskTags } from '../../../hooks/process/analysis/task-tags'
-import { Conformance } from '../../../hooks/process/conformance/conformance'
+import { FailureEcho } from '../../../hooks/process/failure-echo'
+import { CliCommand } from './cli-command'
+import { OVERVIEW_V1_WORDS as V1 } from './words/overview-v1-words'
+import { Conformance, type RuleResult } from '../../../hooks/process/conformance/conformance'
 import type { ProcessEvent } from '../../../hooks/process/event'
 import { AXIS_IDS, AXIS_LABELS, type AxisId } from '../../score/axis-id'
 import { Format } from '../../viewer/client/format'
@@ -29,6 +32,22 @@ export interface OverviewKpi {
   href: string
 }
 
+export interface MustFixRow {
+  id: string
+  title: string
+  meta: string
+  href: string
+  /** the text to paste; null when there is no fix to install today */
+  copy: string | null
+}
+
+export interface LostTime {
+  /** null: not measured */
+  ms: number | null
+  /** the report kept only the newest steps and some flagged ones are not among them */
+  partial: boolean
+}
+
 export interface OverviewViewData {
   headline: string
   meta: string
@@ -42,6 +61,9 @@ export interface OverviewViewData {
 }
 
 const RULE_ROW_MIN = 3
+const MUST_FIX = 3
+/** spending a lot is not a repeated mistake: Troubleshoot lists it on its own too */
+const SPEND_ID = 'cost'
 /** the rule row's place: after the two costliest patterns, so it is among the three Overview shows */
 const RULE_ROW_AT = 2
 const TOP_ATTENTION = 6
@@ -50,6 +72,8 @@ const TOP_PATHS = 5
 
 /** View-model builder for the Overview landing page. Pure computation, no DOM or network access. */
 export class OverviewModel {
+  private static readonly broken = new WeakMap<ProcessEvent[], RuleResult | null>()
+
   static build(data: ReportData, events: ProcessEvent[], usualBaseline?: UsualBaseline): OverviewViewData {
     const sorted = [...events].sort((a, b) => a.ts - b.ts)
     // counts come from the report facts, so this page and every other say the same number
@@ -172,6 +196,72 @@ export class OverviewModel {
     return { headline, meta, kpis, needsAttention, totalFindings, timeByStage, whatToDoNext, taskPaths, radar }
   }
 
+  /** tasks you asked for, how many finished, and the built-in rule broken most */
+  static drift(data: ReportData, events: ProcessEvent[] = data.events): { asked: number; finished: number; brokenRule: { name: string; times: number } | null } {
+    const facts = FactsView.of({ data, events })
+    const top = OverviewModel.brokenRule(events, data)
+    return { asked: facts.get('tasks.all')!.value ?? 0, finished: facts.get('tasks.finished')!.value ?? 0, brokenRule: top === null ? null : { name: top.name, times: top.broken.length } }
+  }
+
+  /** the time of every step a mistake pattern flagged, each step once */
+  static lostToMistakes(data: ReportData, events: ProcessEvent[] = data.events): LostTime {
+    const modes = data.failureModes.filter((m) => m.id !== SPEND_ID)
+    const flagged = new Set(modes.flatMap((m) => (m.stepIds ?? []).map(FailureEcho.callId)))
+    const timed = events.some((e) => (e.duration_ms ?? 0) > 0)
+    // no database read, no timed step, or patterns that do not say which steps: nothing to add up
+    if (!timed || data.health?.dbUnreadable || (modes.length > 0 && flagged.size === 0)) return { ms: null, partial: false }
+    const found = events.filter((e) => flagged.has(e.id))
+    const ms = found.reduce((sum, e) => sum + (e.duration_ms ?? 0), 0)
+    const partial = data.truncated !== null && found.length < flagged.size
+    return { ms: ms === 0 && found.length > 0 ? null : ms, partial }
+  }
+
+  /** the three things to fix first: the costliest patterns and the most broken rule */
+  static mustFix(data: ReportData, events: ProcessEvent[] = data.events): MustFixRow[] {
+    const modes = data.failureModes.filter((m) => m.id !== SPEND_ID).sort((a, b) => b.lostMs - a.lostMs || b.count - a.count)
+    const rows: MustFixRow[] = modes.slice(0, MUST_FIX).map((m) => ({
+      id: m.id,
+      title: OverviewWords.modeName(m.id, m.name),
+      meta: `${V1.mustFix.lost(m.lostMs > 0 ? Format.duration(m.lostMs) : null)} · ${V1.mustFix.steps(m.count)}`,
+      href: ReportRouter.link('problems', 'causes', m.id),
+      copy: OverviewModel.fixText(m),
+    }))
+    const rule = OverviewModel.brokenRule(events, data)
+    if (rule !== null) {
+      // the line to paste, without the words that say where to paste it
+      const line = OverviewWords.RULE_FIX[rule.id]!.replace(/^add to CLAUDE\.md: /, '')
+      rows.splice(RULE_ROW_AT, 0, {
+        id: `rule:${rule.id}`,
+        title: V1.mustFix.rule(rule.name),
+        meta: V1.mustFix.ruleTasks(rule.broken.length, rule.applies),
+        href: rule.id === 'stop-after-two-failures' ? ReportRouter.link('problems', 'causes', 'loop') : ReportRouter.link('problems', 'rules'),
+        copy: `${line.charAt(0).toUpperCase()}${line.slice(1)}.`,
+      })
+    }
+    return rows.slice(0, MUST_FIX)
+  }
+
+  /** the first installable fix that has something to paste: a hook's command, else the line or command */
+  static fixText(mode: FailureModeSummary): string | null {
+    const option = (mode.fixOptions ?? []).filter((f) => !f.planned && (f.copy_text || f.config_text))
+      .sort((a, b) => OverviewModel.kindOrder(a.kind) - OverviewModel.kindOrder(b.kind) || a.rank - b.rank)[0]
+    if (option === undefined) return null
+    return option.kind === 'claude_md' ? option.copy_text : CliCommand.inText(option.copy_text || option.config_text)
+  }
+
+  /** the built-in rule broken in the most tasks, when that is RULE_ROW_MIN or more */
+  private static brokenRule(events: ProcessEvent[], data: ReportData): RuleResult | null {
+    if (events.length === 0) return null
+    // the page asks more than once, and checking every task is the costly part
+    const known = OverviewModel.broken.get(events)
+    if (known !== undefined) return known
+    const top = Conformance.of(events, data.config)
+      .filter((r) => r.builtIn && r.broken.length >= RULE_ROW_MIN && OverviewWords.RULE_FIX[r.id] !== undefined)
+      .sort((a, b) => b.broken.length - a.broken.length)[0] ?? null
+    OverviewModel.broken.set(events, top)
+    return top
+  }
+
   /** one real tool step it happened on, as "09:01 Bash pytest · failed"; null when the samples are only internal records */
   /** `used`: steps earlier rows already show; a row prefers another step, and says so when it has none */
   static example(mode: FailureModeSummary, used: ReadonlySet<string> = new Set(), events: readonly ProcessEvent[] = []): string | null {
@@ -205,11 +295,8 @@ export class OverviewModel {
 
   /** the built-in rule broken in the most tasks, when that is RULE_ROW_MIN or more; its fix is a CLAUDE.md line */
   private static ruleRow(events: ProcessEvent[], data: ReportData): OverviewViewData['needsAttention'][number] | null {
-    if (events.length === 0) return null
-    const top = Conformance.of(events, data.config)
-      .filter((r) => r.builtIn && r.broken.length >= RULE_ROW_MIN && OverviewWords.RULE_FIX[r.id] !== undefined)
-      .sort((a, b) => b.broken.length - a.broken.length)[0]
-    if (top === undefined) return null
+    const top = OverviewModel.brokenRule(events, data)
+    if (top === null) return null
     const first = top.broken[0]!
     return {
       id: `rule:${top.id}`,
