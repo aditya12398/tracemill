@@ -10,6 +10,7 @@ import { Format } from '../../viewer/client/format'
 import { EmptyState } from './ui/empty-state'
 import { AnswerHead } from './ui/templates/answer-head'
 import { BrowsePage } from './ui/templates/browse-page'
+import { ListMemory } from './ui/templates/list-memory'
 import { NumberRow } from './ui/templates/number-row'
 import type { AnswerSpec, StoryItem } from './ui/templates/template-types'
 import { TouchesStrip } from './ui/touches-strip'
@@ -21,18 +22,21 @@ const LOW_SHOWN = 5
 /** the strip width assumed where the page cannot measure one */
 const STRIP_WIDTH = 1000
 const RESIZE_WAIT_MS = 150
+const UNRANKED = 'unranked'
 const SIGNAL_KEYS = ['loops', 'rework', 'failedTests', 'toolErrors', 'corrections', 'reverts'] as const
 
 type SignalKey = (typeof SIGNAL_KEYS)[number]
 
 export class ProblemsFilesPage {
+  private static hints = 0
   private static onResize: (() => void) | null = null
 
   static render(host: HTMLElement, ctx: PageContext, filePath?: string): void {
     Dom.clear(host)
 
-    let activeWindow: HotspotWindow = ctx.route.query?.window === '30d' ? '30d' : 'all'
-    let showAllLow = false
+    const activeWindow: HotspotWindow = ctx.route.query?.window === '30d' ? '30d' : 'all'
+    // kept with the list's other "show more" choices, so picking a file does not fold it again
+    const limits = ListMemory.of(ListMemory.key()).limits
     const selectedPath = filePath ?? ctx.route.id ?? null
 
     const body = Dom.el('div', { class: 'tm-files-body tm-files-table' })
@@ -47,13 +51,12 @@ export class ProblemsFilesPage {
       const avg = ProblemsFilesPage.average(ranked)
       const answer = ProblemsFilesPage.answer(report, ranked, avg)
       const tools = ProblemsFilesPage.windowRow(activeWindow, (w) => {
-        activeWindow = w
-        showAllLow = false
-        draw()
+        limits.delete(UNRANKED)
+        ctx.navigate(ProblemsFilesPage.link(selectedPath ?? undefined, w))
       })
       const lowList = low.length > 0
-        ? ProblemsFilesPage.lowSection(low, showAllLow, () => {
-          showAllLow = true
+        ? ProblemsFilesPage.lowSection(low, limits.has(UNRANKED), () => {
+          limits.set(UNRANKED, low.length)
           draw()
         })
         : null
@@ -78,7 +81,7 @@ export class ProblemsFilesPage {
         Dom.el('span', { class: 'tm-files-strip' },
           ProblemsFilesPage.legend('bad', legendBad, W.problemsHint(ProblemsFilesPage.counted(report))),
           ProblemsFilesPage.legend('good', legendGood, W.touchHint)),
-        Dom.el('span', { title: W.averageHint }, W.colPerTouch))
+        ProblemsFilesPage.hinted(Dom.el('span', {}, W.colPerTouch), W.perTouchHint))
 
       const items: StoryItem[] = ranked.map((f) => ({ id: f.path, title: f.path, meta: '', tone: 'muted' }))
       BrowsePage.render(body, {
@@ -87,7 +90,7 @@ export class ProblemsFilesPage {
         groups: [{ tag: W.colFile, tone: 'muted', items }],
         selectedId: picked.path,
         renderDetail: (path) => ProblemsFilesPage.renderDetail(byPath.get(path)!, avg, ProblemsFilesPage.counted(report)),
-        linkFor: (path) => ReportRouter.link('problems', 'files', path, activeWindow === 'all' ? undefined : { window: activeWindow }),
+        linkFor: (path) => ProblemsFilesPage.link(path, activeWindow),
         table: {
           head,
           foot: lowList ?? undefined,
@@ -110,6 +113,28 @@ export class ProblemsFilesPage {
     }
 
     draw()
+  }
+
+  private static link(path: string | undefined, window: HotspotWindow): string {
+    return ReportRouter.link('problems', 'files', path, window === 'all' ? undefined : { window })
+  }
+
+  /** Gives `target` a one-line note on hover, keyboard focus and tap. */
+  private static hinted(target: HTMLElement, hint: string, base = ''): HTMLElement {
+    const id = `tm-files-hint-${++ProblemsFilesPage.hints}`
+    const tip = Dom.el('span', { id, class: 'tm-hint', role: 'tooltip', hidden: '' }, hint)
+    const show = (): void => { tip.removeAttribute('hidden') }
+    const hide = (): void => { tip.setAttribute('hidden', '') }
+    for (const type of ['mouseenter', 'focus', 'click']) target.addEventListener(type, show)
+    for (const type of ['mouseleave', 'blur']) target.addEventListener(type, hide)
+    target.addEventListener('keydown', (e: Event) => {
+      if ((e as KeyboardEvent | undefined)?.key === 'Escape') hide()
+    })
+    target.setAttribute('class', `${base} tm-files-hinted`.trim())
+    target.setAttribute('tabindex', '0')
+    target.setAttribute('aria-describedby', id)
+    target.appendChild(tip)
+    return target
   }
 
   /** How many touches one tick stands for, so that `touches` ticks fit in `slots`. */
@@ -151,8 +176,8 @@ export class ProblemsFilesPage {
   }
 
   private static legend(dot: 'bad' | 'good', text: HTMLElement, hint: string): HTMLElement {
-    return Dom.el('span', { title: hint, tabindex: '0' },
-      Dom.el('span', { class: `tm-files-dot ${dot}`, 'aria-hidden': 'true' }), text)
+    return ProblemsFilesPage.hinted(Dom.el('span', {},
+      Dom.el('span', { class: `tm-files-dot ${dot}`, 'aria-hidden': 'true' }), text), hint)
   }
 
   private static row(file: FileHotspot, selected: boolean, href: string, strip: TouchesStrip): HTMLElement {
@@ -164,7 +189,8 @@ export class ProblemsFilesPage {
     },
     Dom.el('span', { class: 'tm-files-path' }, file.path),
     strip.cell(file),
-    Dom.el('span', { class: 'tm-files-pt-num' }, file.perTouch.toFixed(2)))
+    // the row is a link, so its number has a plain hover; picking the row shows it large with the full note
+    Dom.el('span', { class: 'tm-files-pt-num', title: W.perTouchHint }, file.perTouch.toFixed(2)))
   }
 
   private static followResize(paint: () => void): void {
@@ -284,9 +310,9 @@ export class ProblemsFilesPage {
   private static meter(perTouch: number, avg: number): HTMLElement {
     const max = Math.max(1, perTouch, avg)
     const at = (n: number): string => `${Math.round((n / max) * 1000) / 10}%`
-    return Dom.el('div', { class: 'tm-files-meter', role: 'img', tabindex: '0', title: W.averageHint, 'aria-label': W.averageText(avg.toFixed(2)) },
+    return ProblemsFilesPage.hinted(Dom.el('div', { class: 'tm-files-meter', role: 'img', 'aria-label': W.averageText(avg.toFixed(2)) },
       Dom.el('span', { class: 'tm-files-meter-fill', style: `width:${at(perTouch)}` }),
-      Dom.el('span', { class: 'tm-files-meter-avg', style: `left:${at(avg)}` }))
+      Dom.el('span', { class: 'tm-files-meter-avg', style: `left:${at(avg)}` })), W.averageHint, 'tm-files-meter')
   }
 
   private static tag(label: string, count: number, dot: 'bad' | 'warn'): HTMLElement {

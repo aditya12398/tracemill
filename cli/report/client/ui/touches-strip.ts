@@ -1,4 +1,5 @@
 import { Dom } from '../../../viewer/client/dom'
+import { FILES_V093_WORDS as W } from '../words/files-v093-words'
 
 export interface StripCounts {
   path: string
@@ -20,7 +21,6 @@ interface Cell {
 export class TouchesStrip {
   /** 3px of tick and 2px of space */
   private static readonly PITCH = 5
-  private static readonly MIN_SLOTS = 40
   /** space between the two runs */
   private static readonly GAP = 30
   /** room for the legend over the red run */
@@ -43,7 +43,7 @@ export class TouchesStrip {
     const strip = Dom.el('span', {
       class: 'tm-files-strip',
       role: 'img',
-      'aria-label': `${counts.troubleEvents} problems, ${counts.touches} touches`,
+      'aria-label': W.stripLabel(counts.troubleEvents, counts.touches),
     }, bad, good)
     this.cells.push({ counts, strip, bad, good })
     return strip
@@ -54,16 +54,25 @@ export class TouchesStrip {
     return (this.cells[0]?.strip as { clientWidth?: number } | undefined)?.clientWidth ?? 0
   }
 
-  /** Draws every row for a strip `width` px wide and puts the tick sizes on `root`. Returns the touches per tick. */
+  /**
+   * Draws every row for a strip `width` px wide and puts the tick sizes on `root`. Returns the touches per tick.
+   * One tick stands for enough touches that both runs, the gap and the room for the red legend fit: no tick is cut.
+   */
   paint(root: HTMLElement, width: number): number {
-    const slots = Math.max(TouchesStrip.MIN_SLOTS, Math.floor(width / TouchesStrip.PITCH))
-    // one slot spare: each run rounds up on its own
-    const each = this.perTick(this.maxBad + this.maxTouches, slots - 1)
+    // a measured width is rounded, so leave a pixel; the last tick has no 2px of space after it
+    const room = width - 1 + 2 - TouchesStrip.GAP
+    const floor = Math.min(TouchesStrip.MIN_BAD, (width - 1) * 0.5)
+    const fits = (px: number): number => Math.max(1, Math.floor(px / TouchesStrip.PITCH))
+    const each = Math.max(
+      // one tick spare: each run rounds up on its own
+      this.perTick(this.maxBad + this.maxTouches, Math.max(1, fits(room) - 1)),
+      this.perTick(this.maxTouches, fits(room - floor)),
+    )
     const bad = Math.ceil(this.maxBad / each)
     const good = Math.max(1, Math.ceil(this.maxTouches / each))
-    const floor = Math.min(TouchesStrip.MIN_BAD, width * 0.5)
-    const pitch = Math.min((width - TouchesStrip.GAP) / (bad + good), (width - TouchesStrip.GAP - floor) / good)
-    const px = (n: number): string => `${Math.round(n * 100) / 100}px`
+    const pitch = Math.min(room / (bad + good), (room - floor) / good)
+    // rounded down, so that the sum never passes the width
+    const px = (n: number): string => `${Math.floor(n * 100) / 100}px`
     root.setAttribute('style', `--tick-w:${px(Math.max(1, pitch - 2))};--bad-col:${px(Math.max(bad * pitch, floor))}`)
     for (const cell of this.cells) {
       TouchesStrip.fill(cell.bad, Math.ceil(cell.counts.troubleEvents / each), 'bad')

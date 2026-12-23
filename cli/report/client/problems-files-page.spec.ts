@@ -6,6 +6,7 @@ import { makeReportFixture } from '../fixtures/report-fixture'
 import { DefaultPages } from './default-pages'
 import { ProblemsFilesPage } from './problems-files-page'
 import { ReportShell } from './report-shell'
+import { ListMemory } from './ui/templates/list-memory'
 import { FILES_STYLE } from './styles/files-style'
 import { TouchesStrip } from './ui/touches-strip'
 
@@ -26,6 +27,7 @@ const serialize = (n: FakeNode): string => {
 }
 
 beforeEach(() => {
+  ListMemory.clear()
   saved = [g.document, g.location, g.localStorage, g.window]
   store = new Map()
   const doc = new FakeDocument(['app'])
@@ -111,6 +113,84 @@ describe('ProblemsFilesPage', () => {
       if (problems > 0) expect(bad.length).toBeGreaterThan(0)
       expect(root.textContent).toContain('touches, one tick per ')
     }
+  })
+
+  test('no tick is ever cut: both runs, the gap and the room for the red legend fit the strip', () => {
+    const cases: Array<[number, number, number]> = [
+      [380, 5, 60], [380, 0, 20_000], [1600, 0, 20_000], [380, 20_000, 20_000], [1600, 7_000, 20_000],
+      [380, 20_000, 5], [200, 15, 23], [532, 15, 23], [380, 1, 1],
+    ]
+    for (const [width, troubleEvents, touches] of cases) {
+      const counts = { path: 'src/a.ts', troubleEvents, touches }
+      const strip = new TouchesStrip([counts], ProblemsFilesPage.touchesPerTick)
+      const cell = strip.cell(counts) as unknown as FakeNode
+      const root = new FakeNode('div')
+      strip.paint(root as unknown as HTMLElement, width)
+      const value = (name: string): number => Number(new RegExp(`${name}:([\\d.]+)px`).exec(root.attributes.style!)![1])
+      const [bad, good] = runs(cell)
+      const run = (n: number): number => (n === 0 ? 0 : n * (value('--tick-w') + 2) - 2)
+      const drawn = value('--bad-col') + 30 + run(good.length)
+      expect({ width, troubleEvents, touches, fits: drawn <= width && run(bad.length) <= value('--bad-col') })
+        .toEqual({ width, troubleEvents, touches, fits: true })
+      expect(value('--tick-w')).toBeGreaterThanOrEqual(3)
+      if (troubleEvents > 0) expect(bad.length).toBeGreaterThan(0)
+    }
+  })
+
+  test('every per-touch number has its hover line, and the head and bar show theirs on hover, focus and tap', () => {
+    const root = renderAt('#problems/files')
+    expect(cls(root, 'tm-files-pt-num')[0]!.attributes.title).toBe('Problems on this file divided by its touches.')
+    const lines = [
+      'Repeated failing steps, redone work, failed tests, tool errors and your corrections.',
+      'One logged step that names this file.',
+      'Problems on this file divided by its touches.',
+      'Problems per touch, over all ranked files.',
+    ]
+    const targets = cls(root, 'tm-files-hinted')
+    expect(targets.map((t) => cls(t, 'tm-hint')[0]!.textContent)).toEqual(lines)
+    for (const target of targets) {
+      const tip = cls(target, 'tm-hint')[0]!
+      expect(target.attributes.tabindex).toBe('0')
+      expect(target.attributes['aria-describedby']).toBe(tip.attributes.id)
+      for (const [on, off] of [['mouseenter', 'mouseleave'], ['focus', 'blur'], ['click', 'blur']] as const) {
+        target.dispatch(on)
+        expect(tip.attributes.hidden).toBeUndefined()
+        target.dispatch(off)
+        expect(tip.attributes.hidden).toBe('')
+      }
+    }
+  })
+
+  test('the window buttons write the address, so a redraw keeps the window that was picked', () => {
+    const root = renderAt('#problems/files/src%2Fcart%2Fcheckout.py?window=30d')
+    const press = (label: string): void => all(root, (n) => n.nodeName === 'button' && n.textContent === label)[0]!.dispatch('click')
+    const hash = (): string => (g.location as { hash: string }).hash
+    press('All history')
+    expect(hash()).toBe('#problems/files/src%2Fcart%2Fcheckout.py')
+    press('Last 30 days')
+    expect(hash()).toBe('#problems/files/src%2Fcart%2Fcheckout.py?window=30d')
+  })
+
+  test('the unranked list stays expanded after another file is picked', () => {
+    const base = makeReportFixture()
+    const low = Array.from({ length: 8 }, (_, i) => ({ ...base.hotspots.all.files[0]!, path: `low/f${i}.ts`, tasks: 1, lowConfidence: true, rank: null }))
+    const data = makeReportFixture({ hotspots: { all: { ...base.hotspots.all, files: [base.hotspots.all.files[0]!, ...low] }, d30: base.hotspots.d30 } })
+    const root = renderAt('#problems/files', data)
+    expect(cls(root, 'tm-files-low-row').length).toBe(5)
+    all(root, (n) => n.nodeName === 'button' && n.textContent === 'and 3 more files ›')[0]!.dispatch('click')
+    expect(cls(root, 'tm-files-low-row').length).toBe(8)
+    expect(cls(renderAt('#problems/files/src%2Fcart%2Fcheckout.py', data), 'tm-files-low-row').length).toBe(8)
+  })
+
+  test('the strip is described in whole words, singular for one', () => {
+    const counts = { path: 'src/a.ts', troubleEvents: 1, touches: 1 }
+    const cell = new TouchesStrip([counts], ProblemsFilesPage.touchesPerTick).cell(counts) as unknown as FakeNode
+    expect(cell.attributes['aria-label']).toBe('1 problem, 1 touch')
+  })
+
+  test('a narrow screen puts the strip on its own line, and What went wrong is a row-size heading', () => {
+    expect(FILES_STYLE).toMatch(/@media \(max-width: 700px\)[\s\S]*\.tm-file-row \.tm-files-strip \{ grid-column: 1 \/ -1/)
+    expect(FILES_STYLE).toContain('.tm-files-wrong > h4 { margin: 0; font-size: var(--fs-row); font-weight: 700; }')
   })
 
   test('the strip is measured again 150 ms after a resize', async () => {

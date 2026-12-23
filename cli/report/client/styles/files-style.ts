@@ -25,6 +25,11 @@ export const FILES_STYLE = `
 .tm-files-tick { flex: 0 0 var(--tick-w, 3px); height: 100%; }
 .tm-files-tick.bad { background: var(--bad); }
 .tm-files-tick.good { background: var(--good); }
+.tm-files-hinted { position: relative; cursor: help; }
+/* the head and its strip hide what overflows, so its notes are placed against the window */
+.tm-files-head .tm-hint { position: fixed; top: auto; left: auto; margin-top: 24px; }
+.tm-files-head .tm-files-strip { overflow: visible; }
+.tm-files-wrong > h4 { margin: 0; font-size: var(--fs-row); font-weight: 700; }
 .tm-files-pt-num { font-size: var(--fs-row); }
 .tm-files-detail { display: flex; flex-direction: column; gap: 16px; }
 .tm-files-detail-h { font-size: var(--fs-h2); margin: 0; overflow-wrap: anywhere; }
@@ -49,4 +54,11 @@ export const FILES_STYLE = `
 .tm-files-low-title { font-size: var(--fs-body); color: var(--muted); margin: 0 0 4px; font-weight: 500; }
 .tm-files-low-row { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-label); padding: 4px 0 4px 14px; }
 .tm-files-low-row .tm-files-path { color: var(--muted); padding: 0; }
+@media (max-width: 700px) {
+  .tm-files-head, .tm-file-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .tm-files-head .tm-files-strip { grid-column: 1 / -1; grid-row: 2; }
+  .tm-file-row .tm-files-strip { grid-column: 1 / -1; grid-row: 2; }
+  .tm-file-row .tm-files-strip { padding-bottom: 8px; }
+  .tm-files-head > :last-child, .tm-file-row > :last-child { grid-column: 2; grid-row: 1; }
+}
 `

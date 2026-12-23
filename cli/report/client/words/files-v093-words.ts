@@ -18,6 +18,9 @@ export const FILES_V093_WORDS = {
   legendBad: (each: number) => (each > 1 ? `problems, one tick per ${each}` : 'problems, one tick each'),
   legendTouches: (each: number) => (each > 1 ? `touches, one tick per ${each}` : 'touches, one tick each'),
   colPerTouch: 'Problems per touch',
+  perTouchHint: 'Problems on this file divided by its touches.',
+  stripLabel: (problems: number, touches: number) =>
+    `${problems} ${problems === 1 ? 'problem' : 'problems'}, ${touches} ${touches === 1 ? 'touch' : 'touches'}`,
   touchHint: 'One logged step that names this file.',
   problemsHint: (correctionsCounted: boolean): string =>
     correctionsCounted
