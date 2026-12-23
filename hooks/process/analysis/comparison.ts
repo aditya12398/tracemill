@@ -6,6 +6,7 @@ import type { Flag, FlagInput } from './flags'
 import { FlagFinder } from './flag-finder'
 import { LoopFlag } from './loop-flag'
 import { ReworkFlag } from './rework-flag'
+import { TaskTags } from './task-tags'
 import { TraceBuilder } from './trace-builder'
 
 export interface StageSummary { stage: string; ms: number; tokens: number; loops: number; rework: number; flags: number }
@@ -49,12 +50,14 @@ export class RunComparison {
       return fresh
     }
     const idleMs = i.config.thresholds.idleMs
-    sorted.forEach((e, k) => {
+    // time counts inside a task only: the gap from one task to the next belongs to neither
+    const lastTs = new Map<string, number>()
+    sorted.forEach((e) => {
       const s = acc(e.stage)
-      if (k > 0) {
-        const gap = e.ts - sorted[k - 1].ts
-        if (gap <= idleMs) s.ms += gap
-      }
+      const task = TaskTags.key(e)
+      const gap = e.ts - (lastTs.get(task) ?? e.ts)
+      if (gap <= idleMs) s.ms += gap
+      lastTs.set(task, e.ts)
       s.tokens += e.tokens.input + e.tokens.output + e.tokens.cache_write
     })
 

@@ -55,6 +55,18 @@ describe('BeforeAfterModel', () => {
     expect(rows.find((x) => x.id === 'steps')!.aRange).toBe('1.0 to 3.0')
   })
 
+  test('time per task counts only gaps inside a task, not the gap between two tasks', () => {
+    // 2s + 3s inside task a, 4s inside task b, and a 60s gap (shorter than idleMs) between them
+    const events = [call('a-1', 's1', 'a', 1_000), call('a-2', 's1', 'a', 3_000), call('a-3', 's1', 'a', 6_000), call('b-1', 's1', 'b', 66_000), call('b-2', 's1', 'b', 70_000)]
+    expect(BeforeAfterModel.figures(events).activeMsPerTask).toBe(4_500)
+  })
+
+  test('time per task keeps each task\'s own gaps when two sessions run at once', () => {
+    // the same task id in two sessions is two tasks: 10s each, interleaved
+    const events = [call('a-1', 's1', 't', 1_000), call('b-1', 's2', 't', 4_000), call('a-2', 's1', 't', 11_000), call('b-2', 's2', 't', 14_000)]
+    expect(BeforeAfterModel.figures(events).activeMsPerTask).toBe(10_000)
+  })
+
   test('time 73s to 47s is better and reads 36% faster', () => {
     const r = row(side({ activeMsPerTask: 73_000 }), side({ activeMsPerTask: 47_000 }), 'time')
     expect(r.verdict).toBe('better')
