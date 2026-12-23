@@ -99,34 +99,36 @@ afterEach(() => {
 })
 
 describe('CompareRunsPage', () => {
-  test('opens with the question and a headline, and keeps the stage table under Where the difference is', () => {
+  test('opens with the question and the rows, and keeps the stage table in the side panel', () => {
     const events = makeTwoRunEvents()
-    const root = renderAt('#compare/runs', {
+    const overrides = {
       events,
       config: { ...DEFAULT_CONFIG, stageOrder: ['Explore', 'Plan', 'Build', 'Test', 'Ship'] },
       sessionBranches: { s1: 'feature/checkout', s2: 'fix/rounding' },
-    })
+    }
+    const root = renderAt('#compare/runs', overrides)
     const text = root.textContent
     // two sessions with no recorded change between them: not asked as a before and after
     expect(text).toContain('How do these two stretches of work compare?')
     expect(text).not.toContain('Did this change make things better?')
-    expect(text).toContain('No change is recorded between these sides')
-    expect(text).toContain('Per task, so sides of different size compare fairly.')
     expect(text).toContain('Compare by')
-    expect(text).toContain('Where the difference is')
-    expect(text).toContain('Exact figures: time, output and repeated failing steps for A and B by stage')
+    expect(text).toContain('What each row means')
+    expect(text).not.toContain('Time A')
 
-    // stage table headers inside <details>
-    const tableHeaders = all(root, (n) => n.nodeName === 'th').map((h) => h.textContent)
+    const open = renderAt('#compare/runs?more=compare-rows', overrides)
+    expect(open.textContent).toContain('No change is recorded between these sides')
+    expect(open.textContent).toContain('Where the difference is')
+    expect(open.textContent).toContain('Exact figures: time, output and repeated failing steps for A and B by stage')
+    const tableHeaders = all(open, (n) => n.nodeName === 'th').map((h) => h.textContent)
     expect(tableHeaders).toContain('Stage')
     expect(tableHeaders).toContain('Time A')
     expect(tableHeaders).toContain('Time, A over B')
-    expect(OldTabScan.find(serialize(root))).toEqual([])
+    expect(OldTabScan.find(serialize(open))).toEqual([])
   })
 
   test('stage table shows a dash and never NaN for stages in only one run', () => {
     const events = makeTwoRunEvents()
-    const root = renderAt('#compare/runs', {
+    const root = renderAt('#compare/runs?more=compare-rows', {
       events,
       config: { ...DEFAULT_CONFIG, stageOrder: ['Explore', 'Plan', 'Build', 'Test', 'Ship'] },
       sessionBranches: { s1: 'feature/checkout', s2: 'fix/rounding' },
@@ -139,7 +141,7 @@ describe('CompareRunsPage', () => {
 
   test('a stage with no output tokens logged in it says not measured, not 0 (tokens are logged on replies, not on steps)', () => {
     const events = makeTwoRunEvents().map((e) => (e.stage === 'Test' ? { ...e, tokens: { input: 0, output: 0, cache_read: 0, cache_write: 0 } } : e))
-    const root = renderAt('#compare/runs', { events, config: { ...DEFAULT_CONFIG, stageOrder: ['Explore', 'Plan', 'Build', 'Test', 'Ship'] }, sessionBranches: { s1: 'a', s2: 'b' } })
+    const root = renderAt('#compare/runs?more=compare-rows', { events, config: { ...DEFAULT_CONFIG, stageOrder: ['Explore', 'Plan', 'Build', 'Test', 'Ship'] }, sessionBranches: { s1: 'a', s2: 'b' } })
     const row = all(root, (n) => n.nodeName === 'tr').find((r) => r.children[0]?.textContent === 'Test')!
     const cells = row.children.map((c) => c.textContent)
     expect(cells[4]).toBe('not measured')
@@ -196,33 +198,36 @@ describe('CompareRunsPage', () => {
       ev({ id: 'h1', ts: t0, run_id: 'r1', session_id: 's1', stage: hostile }),
       ev({ id: 'h2', ts: t0 + 10_000, run_id: 'r2', session_id: 's2', stage: hostile }),
     ]
-    const root = renderAt('#compare/runs', { events, sessionBranches: { s1: hostile, s2: 'safe' } })
+    const root = renderAt('#compare/runs?more=compare-rows', { events, sessionBranches: { s1: hostile, s2: 'safe' } })
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
     expect(all(root, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
     expect(root.textContent).toContain(hostile)
   })
 
-  test('with 6 and 6 tasks, one dumbbell row per measure renders', () => {
-    const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
-    const events = [...makeTasks('run-a', 's1', 6, t0), ...makeTasks('run-b', 's2', 6, t0 + 86_400_000)]
-    const root = renderAt('#compare/runs', { events, sessionBranches: {} })
-    const rows = all(root, (n) => hasClass(n, 'tm-db-row'))
-    expect(rows.length).toBeGreaterThan(0)
-    expect(root.textContent).not.toContain('Too early to call.')
-    // the rows measure different things, so they cannot share a scale: the page says each has its own
-    expect(root.textContent).toContain('Each row has its own scale, from 0 to a little past its larger value, so compare the two dots in a row, not lengths across rows.')
-  })
-
-  test('two stretches of work with no recorded change get no verdict: no better or worse, no green or red', () => {
+  test('with 6 and 6 tasks: nine rows in two groups, a headline count, and two tabs on the right', () => {
     const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
     const events = [...makeTasks('run-a', 's1', 6, t0), ...makeTasks('run-b', 's2', 6, t0 + 86_400_000)]
     const root = renderAt('#compare/runs', { events, sessionBranches: {}, other: undefined })
-    // the headline and every row's verdict cell stay neutral; "lower is better" under a measure only says which way is good
-    const headline = all(root, (n) => hasClass(n, 'tm-answer-h'))[0]!.textContent
-    expect(headline).not.toMatch(/\b(better|worse)\b/i)
-    expect(all(root, (n) => hasClass(n, 'tm-db-vword')).length).toBe(0)
-    expect(all(root, (n) => hasClass(n, 'better') || hasClass(n, 'worse')).length).toBe(0)
-    expect(root.textContent).not.toContain('Green: B is better')
+    expect(all(root, (n) => hasClass(n, 'tm-cmp-row')).length).toBe(9)
+    expect(all(root, (n) => hasClass(n, 'tm-cmp-group')).map((n) => n.textContent)).toEqual(['Should go down', 'Should go up'])
+    expect(all(root, (n) => hasClass(n, 'tm-cmp-tally'))[0]!.textContent).toMatch(/^\d+ better · \d+ worse · \d+ no clear change · \d+ not measured/)
+    expect(all(root, (n) => hasClass(n, 'tm-cmp-tab')).map((n) => n.textContent)).toEqual(['Per task', 'Score against tokens'])
+    expect(root.textContent).toContain('6 tasks against 6, and no change was recorded between them.')
+    expect(root.textContent).not.toContain('Too early to call.')
+    // the default row is tokens: one dot per task on each side
+    expect(all(root, (n) => n.nodeName === 'circle' && hasClass(n, 'tm-cmp-dot')).length).toBe(12)
+  })
+
+  test('picking a row redraws the right pane, and the score tab has one dot per scored session', () => {
+    const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
+    const events = [...makeTasks('run-a', 's1', 6, t0), ...makeTasks('run-b', 's2', 6, t0 + 86_400_000)]
+    const session = { composite: 90, axes: [] } as never
+    const root = renderAt('#compare/runs', { events, sessionBranches: {}, other: undefined, scoresByScope: { session: { s1: session, s2: session }, week: {} }, usualScore: null })
+    all(root, (n) => n.attributes['data-row'] === 'finish')[0]!.dispatch('click')
+    expect(root.textContent).toContain('so there is no value per task to plot.')
+    expect(all(root, (n) => n.nodeName === 'circle').length).toBe(0)
+    all(root, (n) => n.attributes['data-tab'] === 'score')[0]!.dispatch('click')
+    expect(all(root, (n) => n.nodeName === 'circle').length).toBe(2)
   })
 
   test('with 3 and 2 tasks, too early to call renders and no dumbbell row', () => {
@@ -231,7 +236,7 @@ describe('CompareRunsPage', () => {
     const root = renderAt('#compare/runs', { events, sessionBranches: {} })
     expect(root.textContent).toContain('Too early to call.')
     expect(root.textContent).toContain('A has 3 tasks and B has 2. Each side needs 5.')
-    expect(all(root, (n) => hasClass(n, 'tm-db-row')).length).toBe(0)
+    expect(all(root, (n) => hasClass(n, 'tm-cmp-row')).length).toBe(0)
   })
 
   test('links to the old setups page', () => {
@@ -282,6 +287,6 @@ describe('CompareRunsPage', () => {
     expect(root.textContent).not.toContain('Green: B is better')
     // with no recorded change there is never a verdict, so the page does not promise one later
     expect(root.textContent).not.toContain('Better and worse are marked')
-    expect(root.textContent).toContain('No change is recorded between these sides')
+    expect(root.textContent).toContain('no change was recorded between them')
   })
 })

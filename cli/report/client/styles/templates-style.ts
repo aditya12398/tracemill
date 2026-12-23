@@ -75,6 +75,10 @@ export const TEMPLATES_STYLE = `
 .tm-t4-side.first .tm-t4-dot { background: var(--muted); }
 .tm-t4-side .tm-stats { display: flex; flex-wrap: wrap; margin: 0; }
 .tm-t4-rows { min-width: 0; }
+.tm-t4-sub { margin: -4px 0 8px 22px; font-size: var(--fs-label); color: var(--muted); }
+.tm-t4-split { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 44px; align-items: start; }
+.tm-t4-main { min-width: 0; }
+@media (max-width: 1200px) { .tm-t4-split { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 1201px) and (min-height: 700px) {
   .tm-content:has(.tm-locked) { height: calc(100vh - var(--hdr-h)); display: flex; flex-direction: column; padding-bottom: 16px; }
   .tm-content:has(.tm-locked) > .tm-page-host, .tm-locked { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }

@@ -6,8 +6,6 @@ export const RUNS_V093_WORDS = {
   plainNote: 'No change is recorded between these sides, so a difference may come from the work itself, not from a change you made.',
   range: (low: string, high: string): string => `${low} to ${high}`,
   sub: 'Per task, so sides of different size compare fairly. Green: B is better. Red: B is worse. Changes under 10% stay grey.',
-  /** no recorded change: no colour key, because there is no verdict */
-  subPlain: 'Per task, so sides of different size compare fairly.',
   subEarly: 'Per task, so sides of different size compare fairly. Better and worse are marked once each side has enough tasks.',
   pickDifferent: 'Pick two different sides.',
   compareBy: 'Compare by',
@@ -39,14 +37,6 @@ export const RUNS_V093_WORDS = {
     fromZero: 'up from none',
   },
   headline: {
-    better: (phrases: string[]): string => `With B, ${phrases.join(' and ')}.`,
-    noneBetter: 'B is not better on any measure.',
-    worse: (phrase: string): string => `${phrase.charAt(0).toUpperCase()}${phrase.slice(1)}.`,
-    /** a measure that was 0 on A: say what it became */
-    fromNone: (label: string, b: string): string => `${label} went from none to ${b}`,
-    noChange: 'No measure changed by more than 10%.',
-    plainBiggest: (label: string, a: string, b: string): string => `The biggest difference is ${label}: ${a} on A and ${b} on B.`,
-    plainSame: 'The two sides are about the same on every measure.',
     notEnough: 'Not enough tasks on both sides to call it yet.',
   },
   tooEarly: {

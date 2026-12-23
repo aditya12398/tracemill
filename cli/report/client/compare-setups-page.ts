@@ -66,7 +66,7 @@ export class CompareSetupsPage {
     // no verdict on small samples: say so, and that the sides did different kinds of task
     const fair = CompareSetupsPage.verdictTypes(result.rows).has('all')
     // one short sentence leads; with too few tasks the per-side figures and why sit under it
-    root.appendChild(Dom.el('h2', { class: 'tm-page-h', style: 'font-size:17px;margin-top:16px;' }, fair ? summaryText : COMPARE_WORDS.setups.noVerdictHead))
+    root.appendChild(Dom.el('h2', { class: 'tm-page-h tm-h1', style: 'margin-top:16px;' }, fair ? summaryText : COMPARE_WORDS.setups.noVerdictHead))
     if (!fair) root.appendChild(Dom.el('p', { class: 'tm-page-sub' }, `${summaryText} ${COMPARE_WORDS.setups.noVerdict}`))
 
     const loopsOnly = result.rows.some((r) => r.loops_only)
@@ -259,7 +259,7 @@ export class CompareSetupsPage {
     }
 
     return Dom.el('div', { style: 'overflow-x:auto;' },
-      Dom.el('table', { class: 'tm-table' },
+      Dom.el('table', { class: 'tm-table tm-setups-table' },
         Dom.el('thead', {}, Dom.el('tr', {}, ...head.map((h) => Dom.el('th', {}, h)))),
         Dom.el('tbody', {}, ...bodyRows)))
   }

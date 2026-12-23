@@ -89,10 +89,18 @@ export interface BrowseTable {
 export interface CompareSide {
   name: string
   numbers: BigNumber[]
+  /** a picker shown after the name */
+  control?: HTMLElement
+  /** one small line under the name */
+  sub?: string
 }
 
 export interface CompareSpec {
   answer: AnswerSpec
   sides: CompareSide[]
   rows: HTMLElement[]
+  /** a control above the side names */
+  above?: HTMLElement
+  /** a second view, in a column on the right of the sides and rows */
+  aside?: HTMLElement
 }

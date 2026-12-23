@@ -49,8 +49,6 @@ export const COMPARE_WORDS = {
     },
   },
   runs: {
-    /** the measures differ in unit, so each dumbbell row is drawn on its own 0..max scale (BeforeAfterModel) */
-    ownScale: 'Each row has its own scale, from 0 to a little past its larger value, so compare the two dots in a row, not lengths across rows.',
     sideA: 'A',
     sideB: 'B',
     caption: 'Each pair is A over B; a shorter bar is better. Green: B is lower than A. Red: B is higher.',

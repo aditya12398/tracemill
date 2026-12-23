@@ -333,3 +333,9 @@ describe('CompareSetupsPage: bars under 20 tasks', () => {
     expect(root.textContent).toContain('Hollow bars: fewer than 20 tasks, a rough guide only.')
   })
 })
+
+test('the setups answer line and rows use the compare sizes (T4)', () => {
+  const root = renderAt('#compare/setups') as unknown as FakeNode
+  expect(cls(root, 'tm-setups-table').length).toBe(1)
+  expect(cls(root, 'tm-h1')[0]!.textContent).toBe('Too few tasks yet to say which is better.')
+})

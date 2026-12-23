@@ -365,6 +365,17 @@ test('BrowsePage opens the group that holds the selected item', () => {
   expect(byClass(h, 'tm-t3-detail')[0].textContent).toBe('detail c')
 })
 
+test('ComparePage takes a control above, a picker and line per side, and a right pane', () => {
+  const h = host()
+  ComparePage.render(asHost(h), {
+    answer: answer(), above: el('p', 'by'), aside: el('aside', 'pane'),
+    sides: [{ name: 'A', numbers: [], control: el('select', 'pick'), sub: '1 Dec, 6 tasks' }], rows: [el('div', 'row')],
+  })
+  const split = byClass(h, 'tm-t4-split')[0]
+  expect(split.children.map((c) => c.textContent)).toEqual(['byApick1 Dec, 6 tasksrow', 'pane'])
+  expect(byClass(h, 'tm-t4-sub')[0].textContent).toBe('1 Dec, 6 tasks')
+})
+
 test('ComparePage draws the side names and the page rows', () => {
   const h = host()
   ComparePage.render(asHost(h), { answer: answer(), sides: [{ name: 'Languages', numbers: [] }, { name: 'Cart', numbers: [num('tasks')] }], rows: [el('div', 'row one'), el('div', 'row two')] })

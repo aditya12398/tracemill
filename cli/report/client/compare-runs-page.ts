@@ -9,20 +9,28 @@ import { Format } from '../../viewer/client/format'
 import { SavedGroups } from '../../viewer/client/saved-groups'
 import { BeforeAfterModel, type MeasureRow, type SideFigures } from './before-after-model'
 import { AnswerHeader } from './ui/answer-header'
-import { DumbbellRow } from './ui/dumbbell-row'
 import { EmptyState } from './ui/empty-state'
 import { NextLink } from './ui/next-link'
 import { ReportRouter } from './report-router'
+import { ComparePage } from './ui/templates/compare-page'
+import { CompareRows, type CompareInput, type CompareRow, type Tally } from './compare/compare-rows'
+import { PerTaskPane, type PaneSide } from './compare/per-task-pane'
+import { ScoreTokensPane } from './compare/score-tokens-pane'
+import { COMPARE_BOARD_WORDS as B } from './words/compare-board-words'
 import type { PageContext } from './page-registry'
+import type { CompareSide } from './ui/templates/template-types'
 import { COMPARE_WORDS } from './words/compare-words'
 import { RUNS_V093_WORDS as W } from './words/runs-v093-words'
 
 type CompareBy = 'session' | 'week' | 'branch' | 'model'
+type PaneTab = 'perTask' | 'score'
 
 interface RunsState {
   a: string | null
   b: string | null
   by: CompareBy
+  row: CompareRow['id']
+  tab: PaneTab
 }
 
 interface Choice {
@@ -54,7 +62,7 @@ const COLOR_A = 'var(--bar-a, #cdbfa3)'
 const COLOR_B = 'var(--accent)'
 const COMPARE_BY: CompareBy[] = ['session', 'week', 'branch', 'model']
 
-/** Compare → Before and after (v0.9.3 board B1). Stage table kept from the old Runs page. */
+/** Compare → Before and after (board 5): rows where right is better, two views on the right. */
 export class CompareRunsPage {
   private static readonly states = new WeakMap<object, RunsState>()
 
@@ -99,7 +107,9 @@ export class CompareRunsPage {
 
     if (idA === idB) {
       root.appendChild(AnswerHeader.render({ question, headline: W.pickDifferent, sub: W.sub }))
-      root.appendChild(CompareRunsPage.picker(host, ctx, st, options, choices, combined, idA, idB))
+      root.appendChild(CompareRunsPage.byRow(host, ctx, st, options))
+      root.appendChild(Dom.el('div', { class: 'tm-t4-sides' }, ...CompareRunsPage.picker(host, ctx, st, choices, idA, idB, [CompareRunsPage.eventsFor(combined, choiceA), CompareRunsPage.eventsFor(combined, choiceB)])
+        .map((side) => side.control!)))
       return
     }
 
@@ -108,34 +118,50 @@ export class CompareRunsPage {
     const eventsB = CompareRunsPage.eventsFor(combined, choiceB)
     const figA = BeforeAfterModel.figures(eventsA, ctx.data.config)
     const figB = BeforeAfterModel.figures(eventsB, ctx.data.config)
-    const rows = BeforeAfterModel.withRanges(BeforeAfterModel.rows(figA, figB), BeforeAfterModel.ranges(eventsA, ctx.data.config), BeforeAfterModel.ranges(eventsB, ctx.data.config))
+    const ranged = BeforeAfterModel.withRanges(BeforeAfterModel.rows(figA, figB), BeforeAfterModel.ranges(eventsA, ctx.data.config), BeforeAfterModel.ranges(eventsB, ctx.data.config))
     const enough = BeforeAfterModel.enough(figA, figB)
     const sideA: Side = { summary: RunComparison.summarize(eventsA, choiceA.id, input), extras: RunComparison.extras(eventsA, choiceA.id, input) }
     const sideB: Side = { summary: RunComparison.summarize(eventsB, choiceB.id, input), extras: RunComparison.extras(eventsB, choiceB.id, input) }
+    const compared: [CompareInput, CompareInput] = [
+      { figures: figA, score: CompareRunsPage.scoreOf(ctx, choiceA) },
+      { figures: figB, score: CompareRunsPage.scoreOf(ctx, choiceB) },
+    ]
+    const rows = CompareRows.of(...compared)
 
-    root.appendChild(AnswerHeader.render({
-      question,
-      // with no recorded change between the sides there is no before and after, so no verdict either: only the differences
-      headline: !enough ? W.headline.notEnough : hasOther ? CompareRunsPage.headline(rows) : CompareRunsPage.plainHeadline(rows),
-      sub: hasOther ? (enough ? W.sub : W.subEarly) : `${W.subPlain} ${W.plainNote}`,
-    }))
-    root.appendChild(CompareRunsPage.picker(host, ctx, st, options, choices, combined, idA, idB))
+    const unitsA = CompareRunsPage.units(eventsA)
+    const unitsB = CompareRunsPage.units(eventsB)
+    const main: HTMLElement[] = []
+    const picks = CompareRunsPage.picker(host, ctx, st, choices, idA, idB, [eventsA, eventsB])
+
+    let pane: ((row: CompareRow['id']) => void) | null = null
+    const aside = CompareRunsPage.aside(ctx, st, rows, [
+      { name: choiceA.label, events: eventsA, session: CompareRunsPage.sessionOf(choiceA) },
+      { name: choiceB.label, events: eventsB, session: CompareRunsPage.sessionOf(choiceB) },
+    ], (show) => { pane = show })
+    aside.appendChild(Dom.el('div', { class: 'tm-cmp-care' },
+      Dom.el('h3', {}, B.care.title),
+      Dom.el('p', {}, (hasOther ? B.care.other : B.care.noChange)(unitsA.count, unitsB.count, unitsA.unit))))
 
     if (enough) {
-      root.appendChild(Dom.el('p', { class: 'tm-muted', style: 'font-size:12px;margin:8px 0 0;' }, COMPARE_WORDS.runs.ownScale))
-      root.appendChild(Dom.el('div', { class: 'tm-runs-rows' }, ...rows.map((r) => DumbbellRow.render(hasOther ? r : { ...r, verdict: 'same', neutral: true }))))
-      root.appendChild(CompareRunsPage.rowsTable(rows))
+      main.push(CompareRunsPage.tallyRow(CompareRows.tally(rows)))
+      main.push(CompareRunsPage.chart(rows, choiceA.label, st, (id) => pane?.(id)))
     } else {
-      root.appendChild(EmptyState.render({ title: W.tooEarly.title, body: W.tooEarly.body(figA.tasks, figB.tasks), hint: W.tooEarly.hint }))
-      root.appendChild(CompareRunsPage.plainTable(rows))
+      main.push(EmptyState.render({ title: W.tooEarly.title, body: W.tooEarly.body(figA.tasks, figB.tasks), hint: W.tooEarly.hint }))
+      main.push(CompareRunsPage.plainTable(ranged))
     }
 
-    root.appendChild(Dom.el('hr', { class: 'tm-divider' }))
-    root.appendChild(Dom.el('h3', { class: 'tm-runs-h' }, W.stagesHeading))
-    root.appendChild(Dom.el('details', { class: 'tm-details' },
-      Dom.el('summary', { class: 'tm-btn-link' }, COMPARE_WORDS.runs.exactSummary),
-      CompareRunsPage.exactStageTable(sideA, sideB, order),
-      Dom.el('p', { class: 'tm-muted', style: 'font-size:12px;margin:8px 0 0;' }, COMPARE_WORDS.runs.exactLegend)))
+    ComparePage.render(root, {
+      answer: {
+        question,
+        answer: enough ? CompareRows.answer(rows, choiceA.label, choiceB.label) : W.headline.notEnough,
+        numbers: [],
+        more: { id: 'compare-rows', title: B.rowsMeans, body: () => CompareRunsPage.method(rows, ranged, sideA, sideB, order, enough, hasOther) },
+      },
+      above: CompareRunsPage.byRow(host, ctx, st, options),
+      sides: picks,
+      rows: main,
+      aside,
+    })
 
     root.appendChild(Dom.el('p', { class: 'tm-runs-links' },
       Dom.el('a', { class: 'tm-runs-link', href: ReportRouter.link('compare', 'setups') }, `${W.setupsLink} ›`)))
@@ -144,10 +170,140 @@ export class CompareRunsPage {
       NextLink.render((hasOther ? W.nextCauses : W.nextCausesPlain).question, W.nextCauses.label, ReportRouter.link('problems', 'causes'))))
   }
 
+  /** the one session a side is, when it is one */
+  private static sessionOf(choice: Choice): string | null {
+    return choice.sessions?.size === 1 ? [...choice.sessions][0]! : null
+  }
+
+  /** the report scorer's result for a side; a group of sessions has none of its own */
+  private static scoreOf(ctx: PageContext, choice: Choice): CompareInput['score'] {
+    const session = CompareRunsPage.sessionOf(choice)
+    return session === null ? null : ctx.data.scoresByScope.session[session] ?? null
+  }
+
+  /** the side panel: what each row means, the ranges and the stage table */
+  private static method(rows: CompareRow[], ranged: MeasureRow[], a: Side, b: Side, order: string[], enough: boolean, hasOther: boolean): HTMLElement {
+    const body = Dom.el('div', {})
+    for (const r of rows) body.appendChild(Dom.el('p', {}, Dom.el('strong', {}, `${r.label}. `), r.hint))
+    body.appendChild(Dom.el('p', {}, B.thinHint))
+    if (!hasOther) body.appendChild(Dom.el('p', {}, W.plainNote))
+    if (enough) body.appendChild(CompareRunsPage.rowsTable(ranged))
+    body.appendChild(Dom.el('h3', { class: 'tm-runs-h' }, W.stagesHeading))
+    body.appendChild(Dom.el('details', { class: 'tm-details' },
+      Dom.el('summary', { class: 'tm-btn-link' }, COMPARE_WORDS.runs.exactSummary),
+      CompareRunsPage.exactStageTable(a, b, order),
+      Dom.el('p', { class: 'tm-muted tm-cmp-note' }, COMPARE_WORDS.runs.exactLegend)))
+    return body
+  }
+
+  private static tallyRow(tally: Tally): HTMLElement {
+    const item = (kind: 'better' | 'worse' | 'same' | 'missing'): HTMLElement =>
+      Dom.el('span', { class: `tm-cmp-count ${kind}`, title: B.tallyHint[kind] },
+        Dom.el('span', { class: 'tm-num' }, String(tally[kind])), ' ', Dom.el('span', {}, B[kind]))
+    const row = Dom.el('p', { class: 'tm-cmp-tally' }, item('better'), ' · ', item('worse'), ' · ', item('same'), ' · ', item('missing'))
+    if (tally.thin > 0) row.appendChild(Dom.el('span', { class: 'tm-cmp-thin-count', title: B.thinHint }, B.thin(tally.thin)))
+    return row
+  }
+
+  private static chart(rows: CompareRow[], nameA: string, st: RunsState, pick: (id: CompareRow['id']) => void): HTMLElement {
+    const root = Dom.el('div', { class: 'tm-cmp-chart' },
+      Dom.el('p', { class: 'tm-cmp-axis-title' }, B.axis(nameA)),
+      Dom.el('div', { class: 'tm-cmp-line tm-cmp-headings', 'aria-hidden': 'true' },
+        Dom.el('span', {}), Dom.el('span', { class: 'tm-cmp-a' }, W.sideAName), Dom.el('span', { class: 'tm-cmp-b' }, W.sideBName),
+        Dom.el('span', { class: 'tm-cmp-ends' }, Dom.el('span', { class: 'tm-bad' }, B.worse), Dom.el('span', { class: 'tm-good' }, B.better))))
+    const buttons: { button: HTMLElement; base: string }[] = []
+    for (const group of ['down', 'up'] as const) {
+      // a row of its own, so the axis runs on past the group's name
+      root.appendChild(Dom.el('div', { class: 'tm-cmp-line tm-cmp-group-line' },
+        Dom.el('h3', { class: 'tm-cmp-group' }, B[group]),
+        Dom.el('span', { class: 'tm-cmp-plot', 'aria-hidden': 'true' },
+          Dom.el('span', { class: 'tm-cmp-half worse' }), Dom.el('span', { class: 'tm-cmp-half better' }))))
+      for (const r of rows.filter((row) => row.group === group)) {
+        const base = ['tm-cmp-line tm-cmp-row', r.verdict, r.thin ? 'thin' : ''].filter(Boolean).join(' ')
+        const button = Dom.el('button', {
+          type: 'button',
+          class: r.id === st.row ? `${base} selected` : base,
+          'data-row': r.id,
+          'aria-pressed': String(r.id === st.row),
+          title: r.hint,
+        }, Dom.el('span', { class: 'tm-cmp-label' }, r.label))
+        if (r.aText === B.missing && r.bText === B.missing) {
+          button.appendChild(Dom.el('span', { class: 'tm-cmp-a tm-cmp-both' }, B.missing))
+        } else {
+          button.appendChild(Dom.el('span', { class: 'tm-cmp-a' }, r.aText))
+          button.appendChild(Dom.el('span', { class: 'tm-cmp-b' }, r.bText))
+        }
+        button.appendChild(CompareRunsPage.bar(r))
+        button.addEventListener('click', () => {
+          st.row = r.id
+          for (const other of buttons) {
+            const on = other.button === button
+            other.button.setAttribute('aria-pressed', String(on))
+            other.button.setAttribute('class', on ? `${other.base} selected` : other.base)
+          }
+          pick(r.id)
+        })
+        buttons.push({ button, base })
+        root.appendChild(button)
+      }
+    }
+    return root
+  }
+
+  /** the diverging bar: right of the axis is better, left is worse; no change and not measured are words only */
+  private static bar(r: CompareRow): HTMLElement {
+    const half = (side: 'worse' | 'better'): HTMLElement => Dom.el('span', { class: `tm-cmp-half ${side}` })
+    const worse = half('worse')
+    const better = half('better')
+    if (r.verdict === 'better' || r.verdict === 'worse') {
+      const bar = Dom.el('span', { class: `tm-cmp-bar ${r.verdict}`, style: `--size:${r.size.toFixed(3)}` })
+      const text = Dom.el('span', { class: 'tm-cmp-change' }, r.text)
+      if (r.verdict === 'better') { better.appendChild(bar); better.appendChild(text) } else { worse.appendChild(text); worse.appendChild(bar) }
+    } else {
+      better.appendChild(Dom.el('span', { class: 'tm-cmp-words' }, r.text))
+    }
+    return Dom.el('span', { class: 'tm-cmp-plot' }, worse, better)
+  }
+
+  /** the right pane and its two tabs; `bind` hands back how a picked row redraws it */
+  private static aside(
+    ctx: PageContext, st: RunsState, rows: CompareRow[],
+    sides: { name: string; events: ProcessEvent[]; session: string | null }[],
+    bind: (show: (row: CompareRow['id']) => void) => void,
+  ): HTMLElement {
+    const body = Dom.el('div', { role: 'tabpanel' })
+    const [a, b] = sides.map((s): PaneSide => ({ name: s.name, tasks: PerTaskPane.tasks(s.events, ctx.data.config) }))
+    const draw = (): void => {
+      Dom.clear(body)
+      if (st.tab === 'score') {
+        const data = ScoreTokensPane.data(ctx.data.events, ctx.data.config, ctx.data.scoresByScope.session, ctx.data.sessionNames ?? {}, ctx.data.usualScore)
+        body.appendChild(ScoreTokensPane.render(data, sides[0]!.session, sides[1]!.session))
+        return
+      }
+      const row = rows.find((r) => r.id === st.row) ?? rows[0]!
+      const format = row.id === 'time' ? Format.duration
+        : row.id === 'output' ? (n: number) => Format.count(Math.round(n))
+        : (n: number) => String(Math.round(n * 10) / 10)
+      body.appendChild(PerTaskPane.render(row, a!, b!, format))
+    }
+    const tabs = (['perTask', 'score'] as const).map((tab) => {
+      const button = Dom.el('button', { type: 'button', role: 'tab', class: 'tm-cmp-tab', 'data-tab': tab, 'aria-selected': String(st.tab === tab) }, B.tabs[tab])
+      button.addEventListener('click', () => {
+        st.tab = tab
+        for (const t of tabs) t.setAttribute('aria-selected', String(t === button))
+        draw()
+      })
+      return button
+    })
+    bind((row) => { st.row = row; draw() })
+    draw()
+    return Dom.el('aside', { class: 'tm-cmp-aside' }, Dom.el('div', { class: 'tm-cmp-tabs', role: 'tablist', 'aria-label': B.tabsLabel }, ...tabs), body)
+  }
+
   private static getState(key: object): RunsState {
     let st = CompareRunsPage.states.get(key)
     if (!st) {
-      st = { a: null, b: null, by: 'session' }
+      st = { a: null, b: null, by: 'session', row: 'output', tab: 'perTask' }
       CompareRunsPage.states.set(key, st)
     }
     return st
@@ -276,33 +432,26 @@ export class CompareRunsPage {
   }
 
   private static picker(
-    host: HTMLElement, ctx: PageContext, st: RunsState, options: CompareBy[], choices: Choice[], combined: ProcessEvent[], idA: string, idB: string,
-  ): HTMLElement {
+    host: HTMLElement, ctx: PageContext, st: RunsState, choices: Choice[], idA: string, idB: string, events: ProcessEvent[][],
+  ): CompareSide[] {
+    const combined = CompareRunsPage.combineEvents(ctx).combined
     const optionLabel = (c: Choice): string => {
       const { count, unit } = CompareRunsPage.units(CompareRunsPage.eventsFor(combined, c))
       return `${c.label} (${count} ${count === 1 ? unit.replace(/s$/, '') : unit})`
     }
-    const selA = CompareRunsPage.select('run-a', choices, idA, optionLabel)
-    selA.addEventListener('change', () => {
-      st.a = selA.value
-      CompareRunsPage.render(host, ctx)
+    return ([['a', idA, W.sideAName], ['b', idB, W.sideBName]] as const).map(([key, id, name], i) => {
+      const select = CompareRunsPage.select(`run-${key}`, choices, id, optionLabel)
+      select.setAttribute('aria-label', name)
+      select.addEventListener('change', () => {
+        st[key] = select.value
+        CompareRunsPage.render(host, ctx)
+      })
+      const list = events[i]!
+      const { count, unit } = CompareRunsPage.units(list)
+      const first = list.reduce((m, e) => Math.min(m, e.ts), Infinity)
+      const date = Format.dayTime(first).split(' ').slice(0, 2).join(' ')
+      return { name, numbers: [], control: select, sub: B.sideLine(date, count, unit) }
     })
-    const selB = CompareRunsPage.select('run-b', choices, idB, optionLabel)
-    selB.addEventListener('change', () => {
-      st.b = selB.value
-      CompareRunsPage.render(host, ctx)
-    })
-    return Dom.el('div', { class: 'tm-runs-picker' },
-      CompareRunsPage.byRow(host, ctx, st, options),
-      Dom.el('div', { class: 'tm-runs-sides' },
-        Dom.el('span', { class: 'tm-runs-side' },
-          Dom.el('span', { class: 'tm-runs-dot-a', 'aria-hidden': 'true' }),
-          Dom.el('strong', {}, W.sideAName),
-          selA),
-        Dom.el('span', { class: 'tm-runs-side' },
-          Dom.el('span', { class: 'tm-runs-dot-b', 'aria-hidden': 'true' }),
-          Dom.el('strong', {}, W.sideBName),
-          selB)))
   }
 
   private static byRow(host: HTMLElement, ctx: PageContext, st: RunsState, options: CompareBy[]): HTMLElement {
@@ -319,26 +468,6 @@ export class CompareRunsPage {
         })
         return btn
       }))
-  }
-
-  /** no recorded change: name the biggest difference, with both values, and no verdict */
-  private static plainHeadline(rows: MeasureRow[]): string {
-    const top = BeforeAfterModel.biggest(rows)
-    if (top === null) return W.headline.plainSame
-    return W.headline.plainBiggest(`${top.label.charAt(0).toLowerCase()}${top.label.slice(1)}`, top.aText, top.bText)
-  }
-
-  private static headline(rows: MeasureRow[]): string {
-    // same order as the chart's figures: a rise from zero has no relative size, so it sorts after any change with a base
-    const magnitude = (r: MeasureRow): number => (r.a === 0 ? (r.b === 0 ? 0 : -1) : Math.abs((r.b - r.a) / r.a))
-    const biggest = (x: MeasureRow, y: MeasureRow): number => magnitude(y) - magnitude(x)
-    const lower = (r: MeasureRow): string => `${r.label.charAt(0).toLowerCase()}${r.label.slice(1)}`
-    const phrase = (r: MeasureRow): string => (r.a === 0 && r.b !== 0 ? W.headline.fromNone(lower(r), r.bText) : `${lower(r)} ${r.verdictText}`)
-    const better = rows.filter((r) => r.verdict === 'better').sort(biggest).slice(0, 2)
-    const worse = rows.filter((r) => r.verdict === 'worse').sort(biggest)[0]
-    if (better.length === 0 && !worse) return W.headline.noChange
-    const lead = better.length > 0 ? W.headline.better(better.map(phrase)) : W.headline.noneBetter
-    return worse ? `${lead} ${W.headline.worse(phrase(worse))}` : lead
   }
 
   private static rowsTable(rows: MeasureRow[]): HTMLElement {
@@ -363,7 +492,7 @@ export class CompareRunsPage {
   private static select(control: string, choices: Choice[], value: string, optionLabel: (c: Choice) => string): HTMLSelectElement {
     const el = Dom.el('select', {
       'data-control': control,
-      style: 'font:inherit;font-size:13px;background:var(--page);color:var(--ink);border:1px solid var(--hairline);border-radius:6px;padding:3px 6px;',
+      class: 'tm-cmp-select',
     }) as HTMLSelectElement
     const groups = new Map<string, HTMLElement>()
     for (const c of choices) {
