@@ -10,6 +10,7 @@ import { ReportRouter } from './report-router'
 import { ReportState, type ReportPeriod } from './report-state'
 import { SidePanel } from './ui/side-panel'
 import { HEALTH_BANNER_WORDS } from './words/first-run-words'
+import { TROUBLESHOOT_WORDS } from './words/troubleshoot-words'
 
 const DEMO_DISMISSED_KEY = 'tm-demo-dismissed'
 
@@ -17,9 +18,8 @@ const TOP_TABS: Array<{ id: ReportTab; label: string; section?: string }> = [
   { id: 'overview', label: 'Overview' },
   { id: 'score', label: 'Score', section: 'score' },
   { id: 'work', label: 'Work', section: 'flow' },
-  { id: 'problems', label: 'Diagnostics', section: 'causes' },
+  { id: 'problems', label: TROUBLESHOOT_WORDS.tabLabel, section: 'mistakes' },
   { id: 'compare', label: 'Compare', section: 'runs' },
-  { id: 'harness', label: 'Harness', section: 'gaps' },
 ]
 
 const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>> = {
@@ -33,7 +33,9 @@ const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>>
     { id: 'helpers', label: 'Helpers' },
   ],
   problems: [
-    { id: 'causes', label: 'Causes and fixes' },
+    { id: 'mistakes', label: 'Mistakes' },
+    { id: 'growth', label: 'Growth' },
+    { id: 'process', label: 'How it works now' },
     { id: 'evidence', label: 'Evidence' },
     { id: 'files', label: 'Files' },
   ],
@@ -94,13 +96,13 @@ export class ReportShell {
     root.setAttribute('class', 'tm-app')
 
     // the stage view is full screen: no header, tabs or filters, one idea per screen
-    if (route.tab === 'harness' && route.section === 'stage' && registry) {
+    if ((route.tab === 'problems' || route.tab === 'harness') && route.section === 'stage' && registry) {
       root.setAttribute('class', 'tm-app tm-stage-app')
       const stageHost = Dom.el('main', { class: 'tm-stage-host' })
       root.appendChild(stageHost)
       SidePanel.attach(null)
       const stageCtx: PageContext = { data, events: data.events, route, state, navigate, rerender }
-      registry.get('harness', 'stage')?.(stageHost, stageCtx)
+      registry.get(route.tab, 'stage')?.(stageHost, stageCtx)
       return
     }
 
@@ -312,6 +314,7 @@ export class ReportShell {
     if (tab === 'work' && (section === 'agent')) return 'helpers'
     if (tab === 'score' && (section === 'method' || section === 'benchmarks')) return 'score'
     if (tab === 'problems' && (section === 'findings' || section === 'rules')) return 'evidence'
+    if (tab === 'problems' && section === 'causes') return 'mistakes'
     if (tab === 'compare' && section === 'setups') return 'runs'
     return section
   }

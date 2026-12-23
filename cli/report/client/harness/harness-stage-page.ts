@@ -48,7 +48,7 @@ export class HarnessStagePage {
     const live = Dom.el('p', { class: 'tm-stage-sr', role: 'status', 'aria-live': 'polite' }, label)
     host.appendChild(Dom.el('div', { class: 'tm-stage' }, slide, live))
 
-    const go = (to: number): void => ctx.navigate(ReportRouter.link('harness', 'stage', String(to), query))
+    const go = (to: number): void => ctx.navigate(ReportRouter.link('problems', 'stage', String(to), query))
     if (typeof window !== 'undefined') {
       window.onkeydown = (e: KeyboardEvent) => {
         const next = (): void => { if (index < SCREENS) go(index + 1) }
@@ -56,7 +56,7 @@ export class HarnessStagePage {
         if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault?.(); next() }
         else if (e.key === 'ArrowLeft') { e.preventDefault?.(); prev() }
         else if (e.key === 'Home') { e.preventDefault?.(); if (index !== 1) go(1) }
-        else if (e.key === 'Escape') ctx.navigate(ReportRouter.link('harness', 'growth', undefined, query))
+        else if (e.key === 'Escape') ctx.navigate(ReportRouter.link('problems', 'growth', undefined, query))
       }
     }
     if (screen.start) {

@@ -31,6 +31,15 @@ export interface StoryItem {
   tone: 'bad' | 'warn' | 'good' | 'muted' | 'node' | 'accent' | 'plain'
 }
 
+/** One tab above a T2 list that narrows it, for example "Not tested yet 7". */
+export interface ListFilter {
+  id: string
+  label: string
+  count: number
+  href: string
+  active: boolean
+}
+
 export interface ListStorySpec {
   scope: Scope
   answer: AnswerSpec
@@ -40,6 +49,8 @@ export interface ListStorySpec {
   selectedId: string | null
   renderDetail: (id: string, scope: Scope) => HTMLElement
   linkFor: (id: string) => string
+  /** tabs above the list; none draws the rail alone */
+  filters?: ListFilter[]
 }
 
 export interface BrowseGroup {

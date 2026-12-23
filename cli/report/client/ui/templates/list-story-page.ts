@@ -2,7 +2,7 @@ import { Dom } from '../../../../viewer/client/dom'
 import { AnswerHead } from './answer-head'
 import { CappedRows } from './capped-rows'
 import { ListMemory } from './list-memory'
-import type { ListStorySpec, StoryItem } from './template-types'
+import type { ListFilter, ListStorySpec, StoryItem } from './template-types'
 
 /** T2: a list on the left that scrolls on its own, the picked item's story on the right. */
 export class ListStoryPage {
@@ -25,8 +25,16 @@ export class ListStoryPage {
     if (next) detail.appendChild(next)
     host.appendChild(Dom.el('div', { class: 'tm-t2-page tm-locked' },
       ...AnswerHead.render(spec.answer),
-      Dom.el('div', { class: 'tm-t2' }, rail, detail)))
+      Dom.el('div', { class: 'tm-t2' }, ListStoryPage.left(rail, spec.filters), detail)))
     ListMemory.follow(key, rail, selectedRow)
+  }
+
+  /** with filters, the rail sits under them in one column; without, the rail is the column */
+  private static left(rail: HTMLElement, filters: ListFilter[] | undefined): HTMLElement {
+    if (!filters?.length) return rail
+    const tabs = Dom.el('nav', { class: 'tm-t2-filters', 'aria-label': 'Filters' }, ...filters.map((f) =>
+      Dom.el('a', { class: f.active ? 'tm-t2-filter active' : 'tm-t2-filter', href: f.href, 'aria-current': String(f.active) }, `${f.label} ${f.count}`)))
+    return Dom.el('div', { class: 'tm-t2-left' }, tabs, rail)
   }
 
   private static row(item: StoryItem, selected: boolean, href: string): HTMLElement {

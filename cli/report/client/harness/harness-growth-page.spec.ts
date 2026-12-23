@@ -73,8 +73,8 @@ describe('Harness · Growth', () => {
     expect(body.children.length).toBe(10)
     const link = byClass(root, 'tm-hgrow-stage')[0]
     expect(link.textContent).toBe('Show full screen ›')
-    expect(link.attributes.href).toBe('#harness/stage?sample=1')
-    expect(all(root, (n) => n.attributes.href === '#harness/gaps?sample=1').length).toBe(1)
+    expect(link.attributes.href).toBe('#problems/stage?sample=1')
+    expect(all(root, (n) => n.attributes.href === '#problems/mistakes?sample=1').length).toBe(1)
   })
 
   test('three strips: tokens, repeat rate, done by code', () => {

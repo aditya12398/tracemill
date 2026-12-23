@@ -22,6 +22,6 @@ export class HarnessSource {
   /** the same route with sample data switched on */
   static sampleLink(route: ReportRoute): string {
     const id = route.id ? `/${encodeURIComponent(route.id)}` : ''
-    return `#harness/${route.section}${id}?sample=1`
+    return `#${route.tab}/${route.section}${id}?sample=1`
   }
 }

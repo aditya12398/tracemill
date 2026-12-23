@@ -33,14 +33,14 @@ export class HarnessGrowthPage {
       // nothing added and tested yet: one plain line and the command to use now, said once
       host.appendChild(AnswerHeader.render({ question: W.question, headline: W.notInVersion, sub: W.forNow(CliCommand.project('gaps', ctx.data.caseName)) }))
       host.appendChild(HarnessFrame.sampleLink(ctx))
-      host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('harness', 'gaps', undefined, query))))
+      host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'mistakes', undefined, query))))
       return
     }
 
     // the full-screen view is offered only when there is a chart to show in it
     const head = Dom.el('div', { class: 'tm-hgrow-head' },
       AnswerHeader.render({ question: W.question, headline: HarnessGrowthPage.headline(d), sub: HarnessGrowthPage.sub(d) }),
-      ...(measured.length >= MIN_ROUNDS ? [Dom.el('a', { class: 'tm-hgrow-stage', href: ReportRouter.link('harness', 'stage', undefined, query) }, W.show)] : []))
+      ...(measured.length >= MIN_ROUNDS ? [Dom.el('a', { class: 'tm-hgrow-stage', href: ReportRouter.link('problems', 'stage', undefined, query) }, W.show)] : []))
     host.appendChild(head)
 
     if (measured.length < MIN_ROUNDS) {
@@ -51,7 +51,7 @@ export class HarnessGrowthPage {
       host.appendChild(HarnessGrowthPage.footnote(rounds))
       host.appendChild(HarnessGrowthPage.table(d, rounds))
     }
-    host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('harness', 'gaps', undefined, query))))
+    host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'mistakes', undefined, query))))
   }
 
   /** "Round 9: 61% of unseen tasks finished, up from 18% with the bare agent." Never shows a baseline that was not measured. */

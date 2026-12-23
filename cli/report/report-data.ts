@@ -15,6 +15,7 @@ import type { SpendItem } from '../spend/spend-item'
 import type { TaskMode } from '../score/task-mode'
 import type { FactSet } from './facts/fact'
 
+/** route keys of the top tabs; 'problems' is the Troubleshoot tab (Diagnostics and Harness merged), 'harness' stays only for old links */
 export type ReportTab = 'overview' | 'score' | 'work' | 'problems' | 'compare' | 'harness' | 'settings'
 
 export interface ReportRoute {

@@ -8,6 +8,7 @@ import { HarnessGapsPage } from './harness/harness-gaps-page'
 import { HarnessGrowthPage } from './harness/harness-growth-page'
 import { HarnessProcessPage } from './harness/harness-process-page'
 import { HarnessStagePage } from './harness/harness-stage-page'
+import { MistakesPage } from './mistakes/mistakes-page'
 import { OverviewPage } from './overview-page'
 import type { PageRegistry, PageRenderer } from './page-registry'
 import { ProblemsCausesPage } from './problems-causes-page'
@@ -54,6 +55,10 @@ export class DefaultPages implements PageRegistry {
       .register('work', 'paths', WorkPathsPage.render)
       .register('work', 'helpers', WorkHelpersPage.render)
       .register('work', 'agent', (host, ctx) => WorkHelpersPage.render(host, ctx, ctx.route.id))
+      .register('problems', 'mistakes', MistakesPage.render)
+      .register('problems', 'growth', HarnessGrowthPage.render)
+      .register('problems', 'process', HarnessProcessPage.render)
+      .register('problems', 'stage', HarnessStagePage.render)
       .register('problems', 'causes', ProblemsCausesPage.render)
       .register('problems', 'evidence', ProblemsEvidencePage.render)
       .register('problems', 'files', (host, ctx) => ProblemsFilesPage.render(host, ctx, ctx.route.id))

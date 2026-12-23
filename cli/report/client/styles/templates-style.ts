@@ -26,6 +26,13 @@ export const TEMPLATES_STYLE = `
 .tm-scroll-own { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .tm-t2 { display: grid; grid-template-columns: 280px 1fr; gap: 32px; align-items: start; }
 .tm-t2-rail { display: flex; flex-direction: column; border-top: 1px solid var(--hairline); }
+.tm-t2-left { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tm-t2-left > .tm-t2-rail { flex: 1 1 auto; min-height: 0; }
+.tm-t2-filters { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-bottom: 8px; }
+.tm-t2-filter { padding: 4px 0 6px; font-size: var(--fs-body); color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent; }
+.tm-t2-filter.active { color: var(--accent); font-weight: 700; border-bottom-color: var(--accent); }
+.tm-t2-filter:hover { color: var(--ink); }
+.tm-t2-filter:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tm-t2-cols { display: grid; grid-template-columns: minmax(190px, 0.8fr) minmax(460px, 1.8fr) minmax(260px, 1fr); gap: 28px; align-items: start; min-width: 0; }
 .tm-t2-detail { min-width: 0; }
 .tm-t2 .tm-t2-cols .tm-term-line { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -74,6 +81,7 @@ export const TEMPLATES_STYLE = `
   .tm-locked > .tm-t2 { grid-template-columns: clamp(280px, 20.6vw, 330px) minmax(0, 1fr); gap: clamp(32px, 2.9vw, 56px); }
   .tm-locked .tm-t2-detail, .tm-locked .tm-t3-detail { min-height: 0; overflow-y: auto; }
   .tm-locked .tm-t3-side > .tm-t3-list { flex: 1 1 0; }
+  .tm-locked > .tm-t2 > .tm-t2-left > .tm-t2-rail { flex: 1 1 0; }
 }
 /* a table keeps the width; its detail is a narrow column */
 @media (min-width: 1201px) {

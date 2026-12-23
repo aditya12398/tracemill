@@ -237,6 +237,7 @@ describe('OverviewPage: the flow and the other pages', () => {
     const root = renderOverview(makeReportFixture({ judge }))
     expect(cls(root, 'tm-dotfield')).toHaveLength(0)
     expect(cls(root, 'tm-answers-row')).toHaveLength(0)
-    expect(all(root, (n) => n.nodeName === 'a' && String(n.attributes.href ?? '').startsWith('#harness')).length).toBeGreaterThan(0)
+    // the top tabs still reach both: the curve is on Troubleshoot › Growth
+    expect(all(root, (n) => n.nodeName === 'a' && String(n.attributes.href ?? '').startsWith('#problems')).length).toBeGreaterThan(0)
   })
 })

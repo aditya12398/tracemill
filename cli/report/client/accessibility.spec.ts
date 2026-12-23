@@ -28,6 +28,9 @@ const ROUTES: Array<{ label: string; hash: string; tab: string; section: string 
   { label: 'work:paths', hash: '#work/paths', tab: 'work', section: 'paths' },
   { label: 'work:helpers', hash: '#work/helpers', tab: 'work', section: 'helpers' },
   { label: 'work:agent', hash: '#work/agent', tab: 'work', section: 'agent' },
+  { label: 'problems:mistakes', hash: '#problems/mistakes', tab: 'problems', section: 'mistakes' },
+  { label: 'problems:growth', hash: '#problems/growth?sample=1', tab: 'problems', section: 'growth' },
+  { label: 'problems:process', hash: '#problems/process?sample=1', tab: 'problems', section: 'process' },
   { label: 'problems:causes', hash: '#problems/causes', tab: 'problems', section: 'causes' },
   { label: 'problems:evidence', hash: '#problems/evidence', tab: 'problems', section: 'evidence' },
   { label: 'problems:files', hash: '#problems/files', tab: 'problems', section: 'files' },
@@ -100,16 +103,17 @@ describe('report accessibility audit', () => {
       expect(tablists.length).toBe(1)
 
       const tabs = all(tablists[0], (n) => n.attributes.role === 'tab')
-      expect(tabs.length).toBe(6)
+      expect(tabs.length).toBe(5)
 
       const selected = tabs.filter((t) => t.attributes['aria-selected'] === 'true')
       const unselected = tabs.filter((t) => t.attributes['aria-selected'] === 'false')
-      if (route.tab === 'settings') {
+      // old Harness routes have no top tab of their own until they redirect to Troubleshoot
+      if (route.tab === 'settings' || route.tab === 'harness') {
         expect(selected.length).toBe(0)
-        expect(unselected.length).toBe(6)
+        expect(unselected.length).toBe(5)
       } else {
         expect(selected.length).toBe(1)
-        expect(unselected.length).toBe(5)
+        expect(unselected.length).toBe(4)
       }
 
       // Every tooltip trigger rendered on the route links to an existing role="tooltip" node via aria-describedby.
@@ -129,7 +133,7 @@ describe('report accessibility audit', () => {
     const tablists = all(root, (n) => n.attributes.role === 'tablist' && hasClass(n, 'tm-tabs'))
     expect(tablists.length).toBe(1)
     const tabs = all(tablists[0], (n) => n.attributes.role === 'tab')
-    expect(tabs.length).toBe(6)
+    expect(tabs.length).toBe(5)
     expect(tabs.filter((t) => t.attributes['aria-selected'] === 'true').length).toBe(1)
   })
 

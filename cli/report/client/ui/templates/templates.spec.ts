@@ -413,3 +413,26 @@ test('BrowsePage as a table: fixed heads over flat rows the page draws, a foot a
   expect(list.children[list.children.length - 1]!.textContent).toBe('foot')
   expect(byClass(h, 'tm-page-top')[0]!.textContent).toContain('tools')
 })
+
+test('ListStoryPage draws list filters above the rail, the active one marked', () => {
+  const h = host()
+  ListStoryPage.render(asHost(h), story({
+    filters: [
+      { id: 'all', label: 'All', count: 2, href: '#x?state=all', active: true },
+      { id: 'tested', label: 'Tested', count: 0, href: '#x?state=tested', active: false },
+    ],
+  }))
+  const links = byClass(h, 'tm-t2-filter')
+  expect(links.map((l) => l.textContent)).toEqual(['All 2', 'Tested 0'])
+  expect(links.map((l) => l.attributes.href)).toEqual(['#x?state=all', '#x?state=tested'])
+  expect(links.map((l) => l.attributes['aria-current'])).toEqual(['true', 'false'])
+  const left = byClass(h, 'tm-t2-left')[0]
+  expect(left.children.map((c) => String(c.attributes.class))).toEqual(['tm-t2-filters', 'tm-t2-rail tm-scroll-own'])
+})
+
+test('ListStoryPage without filters keeps the rail as the first column', () => {
+  const h = host()
+  ListStoryPage.render(asHost(h), story())
+  expect(byClass(h, 'tm-t2-filters').length).toBe(0)
+  expect(byClass(h, 'tm-t2')[0].children[0].attributes.class).toBe('tm-t2-rail tm-scroll-own')
+})

@@ -74,11 +74,11 @@ function renderAt(hash: string, data = makeData()): FakeNode {
 }
 
 describe('ReportShell', () => {
-  test('renders exact header, project name, six tabs, and header controls at #overview', () => {
+  test('renders exact header, project name, five tabs, and header controls at #overview', () => {
     const root = renderAt('#overview')
     expect(all(root, (n) => n.nodeName === 'h1')[0].textContent).toBe('Tracemill Report')
     expect(cls(root, 'tm-subtitle')[0].textContent).toBe('demo-shop · last 30 days')
-    expect(cls(root, 'tm-tab').map((t) => t.textContent)).toEqual(['Overview', 'Score', 'Work', 'Diagnostics', 'Compare', 'Harness'])
+    expect(cls(root, 'tm-tab').map((t) => t.textContent)).toEqual(['Overview', 'Score', 'Work', 'Troubleshoot', 'Compare'])
     expect(cls(root, 'tm-tab')[0].attributes.class).toContain('active')
     expect(cls(root, 'tm-sections').length).toBe(0)
     expect(all(root, (n) => n.attributes['data-control'] === 'search').length).toBe(1)
@@ -90,7 +90,7 @@ describe('ReportShell', () => {
   test('renders exact sections for Score, Work, Problems, Compare, and Settings routes', () => {
     expect(cls(renderAt('#score/benchmarks'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Score'])
     expect(cls(renderAt('#work/flow'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Flow', 'Tasks', 'Paths', 'Helpers'])
-    expect(cls(renderAt('#problems/causes'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Causes and fixes', 'Evidence', 'Files'])
+    expect(cls(renderAt('#problems/causes'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Mistakes', 'Growth', 'How it works now', 'Evidence', 'Files'])
     expect(cls(renderAt('#compare/setups'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Before and after', 'Cost'])
     expect(cls(renderAt('#settings/judge'), 'tm-sections').length).toBe(0)
   })

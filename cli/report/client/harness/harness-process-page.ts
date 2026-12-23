@@ -38,7 +38,7 @@ export class HarnessProcessPage {
       HarnessProcessPage.column(W.beforeTitle, aligned.before, ctx, 'before'),
       HarnessProcessPage.column(last === null ? W.todayTitle : W.afterTitle(last), aligned.after, ctx, 'after', d.fixes, aligned)))
     page.appendChild(HarnessProcessPage.table(aligned))
-    page.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('harness', 'fixes', undefined, ctx.route.query))))
+    page.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'mistakes', undefined, ctx.route.query))))
     host.appendChild(page)
   }
 
