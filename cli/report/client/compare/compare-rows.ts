@@ -1,7 +1,7 @@
 import type { AxisId } from '../../../score/axis-id'
 import type { ScoreResult } from '../../../score/score-result'
 import { Format } from '../../../viewer/client/format'
-import { BeforeAfterModel, type SideFigures } from '../before-after-model'
+import { BeforeAfterModel, type Measured, type SideFigures } from '../before-after-model'
 import { COMPARE_BOARD_WORDS as W, type CompareRowId } from '../words/compare-board-words'
 import type { Signals } from './side-signals'
 
@@ -20,6 +20,8 @@ export interface CompareRow {
   aText: string
   bText: string
   verdict: 'better' | 'worse' | 'same' | 'missing'
+  /** on the three averages: how many tasks each side's figure is over */
+  over?: [string, string]
   /** a change resting on fewer than MIN_EVENTS events: drawn faint, not counted as better or worse */
   thin: boolean
   /** bar length, 0 to 1; 0 draws no bar */
@@ -38,6 +40,8 @@ interface Spec {
   /** how many logged things the figure counts on one side */
   events: (side: CompareInput) => number
   points?: boolean
+  /** an average over the tasks measured for it */
+  averaged?: keyof Measured
 }
 
 /** The nine rows of the board, judged: which way is good, how far, and on how much. */
@@ -45,11 +49,11 @@ export class CompareRows {
   static readonly MIN_EVENTS = 10
 
   private static readonly SPECS: Spec[] = [
-    { id: 'time', value: (s) => CompareRows.positive(s, s.figures.activeMsPerTask), format: Format.duration, events: (s) => CompareRows.calls(s) },
-    { id: 'output', value: (s) => CompareRows.positive(s, s.figures.outputPerTask), format: (n) => Format.count(Math.round(n)), events: (s) => CompareRows.calls(s) },
+    { id: 'time', averaged: 'time', value: (s) => CompareRows.positive(s, s.figures.activeMsPerTask), format: Format.duration, events: (s) => CompareRows.calls(s) },
+    { id: 'output', averaged: 'output', value: (s) => CompareRows.positive(s, s.figures.outputPerTask), format: (n) => Format.count(Math.round(n)), events: (s) => CompareRows.calls(s) },
     { id: 'loops', value: (s) => (s.figures.tasks ? s.figures.loopsPerTask : null), format: (n) => n.toFixed(1), events: (s) => Math.round(s.figures.loopsPerTask * s.figures.tasks) },
     { id: 'rework', value: (s) => (s.figures.tasks ? s.figures.reworkPerTask : null), format: (n) => n.toFixed(1), events: (s) => Math.round(s.figures.reworkPerTask * s.figures.tasks) },
-    { id: 'steps', value: (s) => CompareRows.positive(s, s.figures.stepsPerTask), format: (n) => n.toFixed(1), events: (s) => CompareRows.calls(s) },
+    { id: 'steps', averaged: 'steps', value: (s) => CompareRows.positive(s, s.figures.stepsPerTask), format: (n) => n.toFixed(1), events: (s) => CompareRows.calls(s) },
     { id: 'lost', value: () => null, format: String, events: () => 0 },
     { id: 'finish', up: true, points: true, value: (s) => (s.figures.finished === null || !s.figures.tasks ? null : s.figures.finished / s.figures.tasks), format: (n) => `${Math.round(n * 100)}%`, events: (s) => s.figures.tasks },
     { id: 'autonomy', up: true, value: (s) => CompareRows.axis(s, 'autonomy', 'raw'), format: (n) => String(Math.round(n)), events: (s) => s.stepIns },
@@ -82,6 +86,7 @@ export class CompareRows {
     const base = {
       id: spec.id, group: spec.up ? 'up' as const : 'down' as const, label: words.label, hint: words.hint,
       aText: a === null ? W.missing : spec.format(a), bText: b === null ? W.missing : spec.format(b),
+      ...(spec.averaged ? { over: [sideA, sideB].map((s) => W.over(s.figures.measured[spec.averaged!])) as [string, string] } : {}),
     }
     if (a === null || b === null) {
       return { ...base, verdict: 'missing', thin: false, size: 0, text: spec.id === 'lost' ? W.lostNote : W.missing }
@@ -108,7 +113,7 @@ export class CompareRows {
   }
 
   private static calls(side: CompareInput): number {
-    return Math.round(side.figures.stepsPerTask * side.figures.tasks)
+    return Math.round(side.figures.stepsPerTask * side.figures.measured.steps)
   }
 
   /** 0 here means nothing was logged (no time, tokens or calls), not a measurement of none */

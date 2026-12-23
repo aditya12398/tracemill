@@ -6,6 +6,7 @@ import type { ProcessEvent } from '../../../hooks/process/event'
 import { Format } from '../../viewer/client/format'
 import { TaskTags } from '../../../hooks/process/analysis/task-tags'
 import { FinishedTasks } from './finished-tasks'
+import { PAGE_WORDS } from './words/page-words'
 import { RUNS_V093_WORDS } from './words/runs-v093-words'
 
 /** One side of a before-and-after comparison, per task. */
@@ -19,6 +20,14 @@ export interface SideFigures {
   loopsPerTask: number
   reworkPerTask: number
   stepsPerTask: number
+  /** the tasks that logged anything for each of the three averages above that can go unlogged; each divides by these only */
+  measured: Measured
+}
+
+export interface Measured {
+  time: number
+  output: number
+  steps: number
 }
 
 export interface MeasureRow {
@@ -70,7 +79,7 @@ export class BeforeAfterModel {
   static figures(events: ProcessEvent[], config: ProcessConfig = DEFAULT_CONFIG): SideFigures {
     const tasks = BeforeAfterModel.taskCount(events)
     if (tasks === 0) {
-      return { tasks: 0, finished: null, activeMsPerTask: 0, outputPerTask: 0, loopsPerTask: 0, reworkPerTask: 0, stepsPerTask: 0 }
+      return { tasks: 0, finished: null, activeMsPerTask: 0, outputPerTask: 0, loopsPerTask: 0, reworkPerTask: 0, stepsPerTask: 0, measured: { time: 0, output: 0, steps: 0 } }
     }
     const run = events.map((e) => ({ ...e, run_id: SIDE_RUN }))
     const input: FlagInputBase = { mapper: ActivityMapper.shared(config.mapping), config }
@@ -78,15 +87,40 @@ export class BeforeAfterModel {
     const extras = RunComparison.extras(run, SIDE_RUN, input)
     const finished = FinishedTasks.count(events, config)
     const calls = events.filter((e) => e.event_type === 'tool_call').length
+    const measured = BeforeAfterModel.measured(events, config)
+    // 0 where no task logged it, which the rows read as not measured
+    const over = (total: number, units: number): number => (units > 0 ? total / units : 0)
     return {
       tasks,
       finished,
-      activeMsPerTask: summary.total.ms / tasks,
-      outputPerTask: extras.output / tasks,
+      measured,
+      activeMsPerTask: over(summary.total.ms, measured.time),
+      outputPerTask: over(extras.output, measured.output),
       loopsPerTask: summary.total.loops / tasks,
       reworkPerTask: extras.rework / tasks,
-      stepsPerTask: calls / tasks,
+      stepsPerTask: over(calls, measured.steps),
     }
+  }
+
+  /**
+   * Per unit (a task, or a session where no task ids were logged): whether it logged any active time, output tokens or tool calls.
+   * The recorder can split one request into several tasks, so active time between two events counts for the task on each side of it.
+   */
+  private static measured(events: ProcessEvent[], config: ProcessConfig): Measured {
+    const byTask = events.some((e) => e.task_id !== '')
+    const clock = new ActiveTime(config.thresholds.idleMs)
+    const before = new Map<string, string | null>()
+    const found = { time: new Set<string>(), output: new Set<string>(), steps: new Set<string>() }
+    for (const e of [...events].sort((a, b) => a.ts - b.ts)) {
+      const key = !byTask ? e.session_id : e.task_id === '' ? null : TaskTags.key(e)
+      const worked = clock.worked(e, clock.gap(e)) > 0
+      if (worked) for (const k of [before.get(e.session_id), key]) if (k) found.time.add(k)
+      before.set(e.session_id, key)
+      if (key === null) continue
+      if (e.tokens.output > 0) found.output.add(key)
+      if (e.event_type === 'tool_call') found.steps.add(key)
+    }
+    return { time: found.time.size, output: found.output.size, steps: found.steps.size }
   }
 
   static rows(a: SideFigures, b: SideFigures): MeasureRow[] {
@@ -112,11 +146,11 @@ export class BeforeAfterModel {
     }
     for (const list of BeforeAfterModel.requestGroups(events)) {
       const f = BeforeAfterModel.figures(list, config)
-      put('time', f.activeMsPerTask)
-      put('output', f.outputPerTask)
+      if (f.measured.time > 0) put('time', f.activeMsPerTask)
+      if (f.measured.output > 0) put('output', f.outputPerTask)
       put('loops', f.loopsPerTask)
       put('rework', f.reworkPerTask)
-      put('steps', f.stepsPerTask)
+      if (f.measured.steps > 0) put('steps', f.stepsPerTask)
     }
     return out
   }
@@ -200,6 +234,12 @@ export class BeforeAfterModel {
   }
 
   private static lowerRow(id: RowId, a: number, b: number, fmt: (n: number) => string): MeasureRow {
+    // time, tokens and steps are 0 only when nothing was logged; repeats and redone work can be a true 0
+    const unlogged = id === 'time' || id === 'output' || id === 'steps'
+    if (unlogged && (a === 0 || b === 0)) {
+      const text = (n: number): string => (n === 0 ? PAGE_WORDS.notMeasured : fmt(n))
+      return BeforeAfterModel.row(id, a, b, text(a), text(b), 'same', PAGE_WORDS.notMeasured)
+    }
     const j = BeforeAfterModel.judge(a, b, false)
     const pct = j.rel === null ? 0 : Math.round(Math.abs(j.rel) * 100)
     const v = RUNS_V093_WORDS.verdict

@@ -100,8 +100,9 @@ export class CompareRunsPage {
       return
     }
 
-    const idA = choices.some((c) => c.id === st.a) ? st.a! : choices[0]!.id
-    const idB = choices.some((c) => c.id === st.b) ? st.b! : choices[CompareRunsPage.defaultBIndex(choices)]!.id
+    const [firstA, firstB] = CompareRunsPage.defaultPair(choices)
+    const idA = choices.some((c) => c.id === st.a) ? st.a! : firstA
+    const idB = choices.some((c) => c.id === st.b) ? st.b! : firstB
     const choiceA = choices.find((c) => c.id === idA)!
     const choiceB = choices.find((c) => c.id === idB)!
     const order = StageInferrer.order(ctx.data.config)
@@ -231,8 +232,10 @@ export class CompareRunsPage {
         if (r.aText === B.missing && r.bText === B.missing) {
           button.appendChild(Dom.el('span', { class: 'tm-cmp-a tm-cmp-both' }, B.missing))
         } else {
-          button.appendChild(Dom.el('span', { class: 'tm-cmp-a' }, r.aText))
-          button.appendChild(Dom.el('span', { class: 'tm-cmp-b' }, r.bText))
+          const value = (side: 'a' | 'b', text: string, i: number): HTMLElement =>
+            Dom.el('span', { class: `tm-cmp-${side}`, ...(r.over ? { title: r.over[i]! } : {}) }, text)
+          button.appendChild(value('a', r.aText, 0))
+          button.appendChild(value('b', r.bText, 1))
         }
         button.appendChild(CompareRunsPage.bar(r))
         button.addEventListener('click', () => {
@@ -314,9 +317,16 @@ export class CompareRunsPage {
     return st
   }
 
-  private static defaultBIndex(choices: Choice[]): number {
-    const otherIdx = choices.findIndex((c, i) => i > 0 && c.fromOther)
-    return otherIdx > 0 ? otherIdx : 1
+  /**
+   * The previous session against the latest one (session choices are in start order). With a --compare run loaded,
+   * that run is B; other groupings start at their first two.
+   */
+  private static defaultPair(choices: Choice[]): [string, string] {
+    const other = choices.find((c, i) => i > 0 && c.fromOther)
+    if (other) return [choices[0]!.id, other.id]
+    const sessions = choices.filter((c) => c.id.startsWith('session:'))
+    const [a, b] = sessions.length >= 2 ? sessions.slice(-2) : choices
+    return [a!.id, b!.id]
   }
 
   private static combineEvents(ctx: PageContext): { combined: ProcessEvent[]; otherRunIds: Set<string> } {

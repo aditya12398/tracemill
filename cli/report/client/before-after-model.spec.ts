@@ -8,6 +8,7 @@ import { BeforeAfterModel, type SideFigures } from './before-after-model'
 
 function side(over: Partial<SideFigures> = {}): SideFigures {
   return {
+    measured: { time: 6, output: 6, steps: 6 },
     tasks: 6,
     finished: 4,
     activeMsPerTask: 0,
@@ -210,3 +211,29 @@ describe('BeforeAfterModel', () => {
     expect(BeforeAfterModel.enough(side({ tasks: 5 }), side({ tasks: 5 }))).toBe(true)
   })
 })
+
+describe('BeforeAfterModel: unmeasured tasks', () => {
+  const task = (id: string, ts: number, output: number, type = 'tool_call'): ProcessEvent => ({
+    v: 1, id: `${id}-${ts}`, ts, run_id: 'r', session_id: 's', task_id: id, case: 'c', stage: 'Build', event_type: type, raw_tool: 'Edit', command_head: '',
+    command_sub: '', file_paths: [], actor: { kind: 'main' }, intent: '', outcome: { status: 'ok' },
+    tokens: { input: 0, output, cache_read: 0, cache_write: 0 }, duration_ms: 0, commit_sha: '', source: 'live', approximate: false,
+  }) as ProcessEvent
+
+  test('each average divides by the tasks measured for it, not by all tasks', () => {
+    // t1: 2 calls 10s apart with tokens; t2: one reply only, so no time, no calls
+    const f = BeforeAfterModel.figures([task('t1', 0, 500), task('t1', 10_000, 500), task('t2', 2_000_000, 300, 'model_turn'), task('t3', 4_000_000, 0)])
+    expect(f.tasks).toBe(3)
+    expect(f.measured).toEqual({ time: 1, output: 2, steps: 2 })
+    expect([f.activeMsPerTask, f.outputPerTask, f.stepsPerTask]).toEqual([10_000, 650, 1.5])
+  })
+
+  test('a side with nothing measured reads not measured, and gives no range', () => {
+    const none = [task('t1', 0, 0, 'model_turn')]
+    const rows = BeforeAfterModel.rows(BeforeAfterModel.figures(none), BeforeAfterModel.figures([task('t1', 0, 900), task('t1', 5_000, 900)]))
+    for (const id of ['time', 'output', 'steps']) {
+      expect(rows.find((r) => r.id === id)).toMatchObject({ aText: 'not measured', verdict: 'same', verdictText: 'not measured' })
+    }
+    expect(BeforeAfterModel.ranges(none).output).toBeUndefined()
+  })
+})
+

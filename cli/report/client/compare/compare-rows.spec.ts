@@ -6,7 +6,8 @@ import { COMPARE_BOARD_WORDS } from '../words/compare-board-words'
 import { CompareRows, type CompareInput } from './compare-rows'
 
 const figures = (over: Partial<SideFigures> = {}): SideFigures => ({
-  tasks: 6, finished: 6, activeMsPerTask: 60_300, outputPerTask: 1500, loopsPerTask: 2, reworkPerTask: 2, stepsPerTask: 5, ...over,
+  tasks: 6, finished: 6, activeMsPerTask: 60_300, outputPerTask: 1500, loopsPerTask: 2, reworkPerTask: 2, stepsPerTask: 5,
+  measured: { time: over.tasks ?? 6, output: over.tasks ?? 6, steps: over.tasks ?? 6 }, ...over,
 })
 const score = (autonomy: number, quality: number): ScoreResult => ({
   axes: [{ axis: 'autonomy', raw: autonomy, score: 50 }, { axis: 'quality', raw: 1, score: quality }],

@@ -239,6 +239,29 @@ describe('CompareRunsPage', () => {
     expect(RUNS_STYLE).toContain('.tm-cmp-row.thin .tm-cmp-bar { opacity:')
   })
 
+  test('the default pair is the previous session against the latest one', () => {
+    const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
+    const events = [...makeTasks('r1', 's-old', 6, t0), ...makeTasks('r2', 's-prev', 6, t0 + 86_400_000), ...makeTasks('r3', 's-last', 6, t0 + 2 * 86_400_000)]
+    const root = renderAt('#compare/runs', { events, sessionBranches: {}, other: undefined })
+    const picked = (control: string): string => all(root, (n) => n.attributes['data-control'] === control)[0]!.value
+    expect([picked('run-a'), picked('run-b')]).toEqual(['session:s-prev', 'session:s-last'])
+  })
+
+  test('a side’s average is over its measured tasks only, and the value says how many', () => {
+    const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
+    // one of B's six tasks logged no output tokens
+    const events = [
+      ...makeTasks('r1', 's1', 6, t0),
+      ...makeTasks('r2', 's2', 6, t0 + 86_400_000).map((e) => (e.task_id === 'r2-task-0' ? { ...e, tokens: { ...e.tokens, output: 0 } } : e)),
+    ]
+    const root = renderAt('#compare/runs', { events, sessionBranches: {}, other: undefined })
+    const output = all(root, (n) => n.attributes['data-row'] === 'output')[0]!
+    const a = all(output, (n) => hasClass(n, 'tm-cmp-a'))[0]!
+    const b = all(output, (n) => hasClass(n, 'tm-cmp-b'))[0]!
+    expect([a.textContent, b.textContent]).toEqual(['2,000', '2,000'])
+    expect([a.attributes.title, b.attributes.title]).toEqual(['over 6 measured tasks', 'over 5 measured tasks'])
+  })
+
   test('picking a row redraws the right pane, and the score tab has one dot per scored session', () => {
     const t0 = Date.UTC(2026, 11, 10, 9, 0, 0)
     const events = [...makeTasks('run-a', 's1', 6, t0), ...makeTasks('run-b', 's2', 6, t0 + 86_400_000)]

@@ -23,6 +23,7 @@ export const COMPARE_BOARD_WORDS = {
     autonomy: { label: 'Autonomy', hint: 'Steps for each time you stepped in.' },
     quality: { label: 'Quality', hint: 'How clean the result was, from the score: corrections, reverts and failing final tests. Higher is better.' },
   } as Record<CompareRowId, { label: string; hint: string }>,
+  over: (n: number): string => `over ${n.toLocaleString('en-US')} measured ${n === 1 ? 'task' : 'tasks'}`,
   down: 'Should go down',
   up: 'Should go up',
   better: 'better',
