@@ -36,20 +36,24 @@ export class TrajectoryRebuild {
       }
       // every log from the top: an earlier version may have left steps behind, also where the counts agree
       store.deleteCursors()
-      let report = await run.ingestAll(progress)
+      const report = await run.ingestAll(progress)
       if (report.malformed > 0) env.out(`malformed: ${report.malformed}`)
       const { config } = await ConfigFile.load(env.files, `${env.pipelineDir}/process-config.json`)
       const checker = new CountChecker(env.files, env.eventsRoot, config)
       let c = await checker.check(store)
       // a session that is open adds lines between the import and the count: read what is new and count again
       for (let i = 0; i < RECOUNTS && !c.ok && c.sourceEvents > c.dbSteps; i++) {
-        report = await run.ingestAll()
+        const before = checker.logged
+        await run.ingestAll()
         c = await checker.check(store)
-      }
-      if (!c.ok && c.sourceEvents > c.dbSteps && report.steps > 0) {
-        // each pass found new lines: the logs are ahead because they grow, and the next ingest takes the rest
-        env.out(`a session is writing now: ${c.sourceEvents - c.dbSteps} newest steps come with the next ingest`)
-        c = { ...c, ok: true }
+        if (c.ok) break
+        // what the logs held before this pass must be in the database now; only what came during it may wait
+        const stored = new Set(store.stepIds())
+        if (![...before].every((id) => stored.has(id)) || ![...stored].every((id) => checker.logged.has(id))) break
+        if (i === RECOUNTS - 1) {
+          env.out(`a session is writing now: ${c.sourceEvents - c.dbSteps} newest steps come with the next ingest`)
+          c = { ...c, ok: true }
+        }
       }
       env.out(`counts: source ${c.sourceEvents} events in ${c.sourceSessions} sessions, database ${c.dbSteps} steps in ${c.dbSessions} sessions`)
       if (!c.ok) {

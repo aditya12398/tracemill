@@ -7,6 +7,9 @@ export interface CountCheck { sourceEvents: number; sourceSessions: number; dbSt
 
 /** compares what the logs hold with what the database holds, both counted from lines that parse */
 export class CountChecker {
+  /** the ids the logs held at the last check */
+  logged: ReadonlySet<string> = new Set()
+
   constructor(
     private readonly files: FileStore,
     private readonly root: string,
@@ -24,6 +27,7 @@ export class CountChecker {
         sessions.add(e.session_id)
       }
     }
+    this.logged = ids
     const dbSteps = store.countSteps()
     const dbSessions = store.countSessions()
     return {

@@ -16,6 +16,7 @@ import { CountChecker } from '../trajectory/count-checker'
 import { ForwardMigrator } from '../trajectory/forward-migrator'
 import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
 import { CliArgs } from './cli-args'
+import { RestoreCommand } from './restore-command'
 import type { CliEnv } from './cli-env'
 
 export type DoctorStatus = 'ok' | 'fail' | 'skip'
@@ -107,7 +108,7 @@ export class DoctorCommand {
       await DoctorCommand.checkVersion(deps),
       DoctorCommand.checkBun(deps),
       await DoctorCommand.checkPlugin(env, deps),
-      DoctorCommand.checkRecentEvents(scan),
+      DoctorCommand.checkRecentEvents(scan, env.eventsRoot),
       db.check,
       counts,
       judge,
@@ -251,7 +252,10 @@ export class DoctorCommand {
     return { recentEvents: recentIds.size, newestTs, malformedLines, unreadableFiles }
   }
 
-  private static checkRecentEvents(scan: EventScan): DoctorCheck {
+  private static checkRecentEvents(scan: EventScan, eventsRoot: string): DoctorCheck {
+    if (RestoreCommand.stopped(eventsRoot)) {
+      return { id: 'events-7d', label: 'Recorder events (last 7 days)', status: 'fail', detail: 'a restore was stopped half way: your logs are set aside, not lost', fix: 'run restore, which puts them back' }
+    }
     if (scan.recentEvents > 0) {
       return {
         id: 'events-7d',

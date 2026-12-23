@@ -9,6 +9,7 @@ import type { CliEnv } from '../commands/cli-env'
 import { NodeFileStore } from '../node-file-store'
 import type { AssignReport } from '../failure-modes/assign-report'
 import { FailureModeAssigner } from '../failure-modes/failure-mode-assigner'
+import { IngestorFactory } from './ingestor-factory'
 import { MigrateFixture } from './migrate-fixture'
 import { SqliteTrajectoryStore } from './sqlite-trajectory-store'
 import { TrajectoryRebuild } from './trajectory-rebuild'
@@ -166,4 +167,27 @@ test('a session that writes during the import is not a mismatch', async () => {
     clearInterval(grow)
   }
   expect(n).toBeGreaterThan(0)
+})
+
+test('steps missing from the database are a mismatch, also while a session writes', async () => {
+  const fx = await MigrateFixture.create()
+  const log = join(fx.eventsRoot, 'case-0', 'live.jsonl')
+  let n = 0
+  const line = (): void => { n += 1; appendFileSync(log, `${JSON.stringify({ v: 1, id: `live:${n}`, ts: 1_700_000_000_000 + n, session_id: 'live', event_type: 'tool_call', raw_tool: 'Read', case: 'case-0' })}\n`) }
+  line()
+  const env = fx.env()
+  const db = new SqliteTrajectoryStore()
+  db.open(fx.dbPath)
+  const real = IngestorFactory.create(env, db)
+  let passes = 0
+  // an import that loses 50 steps the first time, beside a session that never stops writing
+  const lossy = { ingestAll: async () => {
+    const r = await real.ingestAll()
+    if (passes++ === 0) db.deleteSteps(db.stepIds().filter((id) => !id.startsWith('live')).slice(0, 50))
+    line()
+    return r
+  } }
+  expect(await TrajectoryRebuild.run(env, lossy as never)).toBe(1)
+  expect(fx.out.join('\n')).toContain('MISMATCH')
+  db.close()
 })

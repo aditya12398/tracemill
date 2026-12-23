@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
-import { cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { cp, lstat, mkdir, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 import { MigrateFixture } from '../trajectory/migrate-fixture'
 import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
+import { DoctorCommand } from './doctor-command'
 import { MigrateCommand } from './migrate-command'
 import { RestoreCommand } from './restore-command'
 
@@ -94,4 +95,28 @@ test('--logs refuses the event folder itself, a folder inside it, one that is no
     expect([from, await RestoreCommand.run(['--logs', from, '--force'], fx.env())]).toEqual([from, 2])
   }
   expect((await readdir(fx.eventsRoot, { recursive: true })).sort()).toEqual(before)
+})
+
+test('a restore stopped in the middle of its swap is put right by the next one; a linked event folder is copied, not the link', async () => {
+  const fx = await MigrateFixture.create()
+  await cp(fx.eventsRoot, `${fx.eventsRoot}.restore`, { recursive: true })
+  await rename(fx.eventsRoot, `${fx.eventsRoot}.before-restore`)
+  // a session goes on writing before anyone runs restore again
+  await mkdir(join(fx.eventsRoot, 'case-0'), { recursive: true })
+  await writeFile(join(fx.eventsRoot, 'case-0', 'live.jsonl'), `${JSON.stringify({ v: 1, id: 'live:1', ts: 1_700_000_000_000, session_id: 'live', event_type: 'tool_call', raw_tool: 'Read', case: 'case-0' })}\n`)
+  await DoctorCommand.run([], fx.env())
+  expect(fx.out.join('\n')).toContain('a restore was stopped half way')
+  expect(await RestoreCommand.run([], fx.env())).toBe(0)
+  expect(fx.out.join('\n')).toContain('the logs it had moved are back')
+  expect(ids(fx.dbPath).length).toBe(201)
+  const real = join(fx.pipelineDir, 'elsewhere')
+  await rename(fx.eventsRoot, real)
+  await symlink(real, fx.eventsRoot)
+  expect(await MigrateCommand.run([], fx.env())).toBe(0)
+  const [name] = await readdir(fx.backups)
+  expect((await lstat(join(fx.backups, name!))).isSymbolicLink()).toBe(false)
+  fx.clock += 60_000
+  expect(await RestoreCommand.run(['--logs', join(fx.backups, name!), '--force'], fx.env())).toBe(0)
+  expect((await lstat(fx.eventsRoot)).isSymbolicLink()).toBe(true)
+  expect(ids(fx.dbPath).length).toBe(201)
 })

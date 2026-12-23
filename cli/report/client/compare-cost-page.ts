@@ -166,6 +166,9 @@ export class CompareCostPage {
   private static listSection(shares: ActivityShare[], measure: Measure, by: By, omittedCalls: number, noNamedModel: boolean): HTMLElement {
     const value = (s: ActivityShare): number => (measure === 'time' ? s.ms : measure === 'output' ? s.output : s.calls)
     const text = (s: ActivityShare): string => (measure === 'time' ? Format.duration(s.ms) : measure === 'output' ? Format.count(s.output) : Format.thousands(s.calls))
+    if (measure === 'output' && shares.every((s) => s.output === 0)) {
+      return Dom.el('section', {}, Dom.el('h3', { class: 'tm-cost-h' }, W.listHeading(W.measureNoun[measure], W.byNoun[by])), Dom.el('p', { class: 'tm-cost-note' }, W.notMeasured))
+    }
     const top = shares.length > 0 ? value(shares[0]) : 0
     const rows = shares.map((s, i) => Dom.el('div', { class: i === 0 ? 'tm-cost-row tm-cost-top' : 'tm-cost-row' },
       Dom.el('span', { class: 'tm-cost-name' }, CompareCostPage.label(s.name, by)),

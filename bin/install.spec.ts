@@ -57,6 +57,10 @@ test('uninstall says removed only when claude took the plugin out', () => {
   expect(failed.stderr).toContain('settings are read-only')
   expect(failed.stdout).not.toContain('removed.')
   expect(existsSync(plugin)).toBe(true)
+  for (const said of ['/usr/bin/env: node: not found', 'settings file not found']) {
+    claude(`[ "$1" = "--version" ] && exit 0; echo "${said}" >&2; exit 127`)
+    expect([said, npx('uninstall').status, existsSync(plugin)]).toEqual([said, 1, true])
+  }
   claude('[ "$1" = "--version" ] && exit 0; echo "Plugin not found in installed plugins" >&2; exit 1')
   expect(npx('uninstall').stdout).toContain('removed.')
   expect(existsSync(plugin)).toBe(false)

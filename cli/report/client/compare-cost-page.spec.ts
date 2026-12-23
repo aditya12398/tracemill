@@ -239,6 +239,13 @@ describe('CompareCostPage', () => {
     expect(renderAt('#compare/cost', { events: tasks(10) }).textContent).toContain('Finished here means a commit, a passing test, or 3 steps or more.')
   })
 
+  test('output by activity is not measured when no tokens were logged', () => {
+    const root = renderAt('#compare/cost', { events: [ev({ id: 'z', ts: at(1) })] })
+    all(root, (n) => n.attributes['data-control'] === 'cost-measure:output')[0].dispatch('click')
+    expect(all(root, (n) => n.attributes.class === 'tm-cost-num')).toHaveLength(0)
+    expect(root.textContent.split('Not measured: the logs hold no token counts for this period.').length).toBeGreaterThan(2)
+  })
+
   test('a day is a UTC day, as on the other pages', () => {
     const root = renderAt('#compare/cost', { events: [ev({ id: 'u', ts: Date.UTC(2026, 11, 2, 23, 30), duration_ms: 4000 })] })
     expect(root.textContent).toContain('2 Dec')

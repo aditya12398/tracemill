@@ -9,8 +9,7 @@ import { AgentRunReader } from '../hooks/process/agent-run-reader'
 import { AgentLinker } from '../hooks/process/agent-linker'
 import type { ProcessConfig } from '../hooks/process/config'
 import { EventEnricher } from '../hooks/process/event-enricher'
-import type { ReadEvent } from '../hooks/process/event'
-import { EventStore } from '../hooks/process/event-store'
+import { EventLine, type ProcessEvent, type ReadEvent } from '../hooks/process/event'
 import { PromptTagger } from '../hooks/process/prompt-tagger'
 import { StageTimeline } from '../hooks/process/stage-timeline'
 import { TranscriptReader } from '../hooks/process/transcript-reader'
@@ -69,10 +68,14 @@ export class Backfill {
       bySession.set(s.sessionId, read.events.filter(keep))
     }
 
-    const ranges = this.ranges(bySession)
+    const earlier = await this.earlier(files, dir)
+    const kept = new Map([...bySession].filter(([, now]) => now.length > 0).map(([id, now]) => [id, Backfill.onlyBefore(earlier.get(id) ?? [], now)]))
+    const ranges = this.ranges(new Map([...bySession].map(([id, now]) => [id, [...now, ...(kept.get(id) ?? [])]])))
+    // moves and quiet commits that an import kept from before holds already
+    const held = new Set([...earlier].filter(([id]) => !ranges.some((r) => r.id === id)).flatMap(([, events]) => events.map(Backfill.fact)))
     const timeline = StageTimeline.fromPipelineRecord(await this.pipelineRecord(files, `${o.pipelineDir}/${basename(o.projectFolder)}.json`))
     const gitIds = new Set<string>()
-    const recorded = [...bySession.values()].flat().filter((e) => e.event_type === 'commit')
+    const recorded = [...bySession.values(), ...kept.values()].flat().filter((e) => e.event_type === 'commit')
     const known = new Set(recorded.map((e) => e.commit_sha.slice(0, 7)))
     for (const c of GitLog.commits(o.projectFolder)) {
       if (c.ts > until || known.has(c.sha.slice(0, 7))) continue
@@ -85,6 +88,7 @@ export class Backfill {
       const sid = ranges.find((r) => r.start <= c.ts && c.ts <= r.end + COMMIT_SLACK_MS)?.id
       if (sid === undefined) continue
       const e = commitEvent(sid, c.ts, c.sha, c.subject)
+      if (held.has(Backfill.fact(e))) continue
       gitIds.add(e.id)
       this.add(bySession, sid, e)
     }
@@ -92,7 +96,8 @@ export class Backfill {
       if (m.ts > until) continue
       const sid = this.attach(m.ts, ranges)
       if (sid === null) continue
-      this.add(bySession, sid, StageTimeline.moveEvent(m, sid))
+      const e = StageTimeline.moveEvent(m, sid)
+      if (!held.has(Backfill.fact(e))) this.add(bySession, sid, e)
     }
 
     const manifest = await files.read(`${o.projectFolder}/PROJECT_MANIFEST.md`)
@@ -101,23 +106,45 @@ export class Backfill {
       return { sessions: 0, events: 0, agentRuns, gaps }
     }
     const enricher = new EventEnricher({ caseName: name, manifest, stages: timeline, source: 'backfill', approximate: false })
-    const store = new EventStore({ files, root: o.eventsRoot, config: o.config, warn: (m) => console.error(m) })
-    const fresh = new Set(ranges.map((r) => r.id).filter((id) => (bySession.get(id) ?? []).length > 0))
-    for (const old of await files.list(dir)) {
-      // only what is written anew below: Claude Code deletes old transcripts, and then the import is the only copy left
-      if (old.endsWith(BACKFILL_SUFFIX) && fresh.has(old.slice(0, -BACKFILL_SUFFIX.length))) await files.remove(join(dir, old))
-    }
     let events = 0
     for (const r of ranges) {
       const batch = bySession.get(r.id) ?? []
       const done = enricher.completeAll(batch).map((e) => (gitIds.has(e.id) || e.event_type === 'stage_move' ? { ...e, approximate: true } : e))
-      await store.append(name, r.id, done, true)
-      events += done.length
+      const all = [...done, ...(kept.get(r.id) ?? [])].sort((a, b) => a.ts - b.ts)
+      // swapped in whole: what is kept from before stands nowhere else
+      await files.write(join(dir, `${r.id}${BACKFILL_SUFFIX}`), all.map((e) => `${EventLine.serialize(e, o.config.intentMax)}\n`).join(''))
+      events += all.length
     }
 
     const report: BackfillReport = { sessions: sessions.length, events, agentRuns, gaps }
     await files.write(join(dir, REPORT), JSON.stringify(report, null, 2) + '\n')
     return report
+  }
+
+  /** what earlier imports hold, by session */
+  private async earlier(files: NodeFileStore, dir: string): Promise<Map<string, ProcessEvent[]>> {
+    const out = new Map<string, ProcessEvent[]>()
+    for (const name of await files.list(dir)) {
+      if (!name.endsWith(BACKFILL_SUFFIX)) continue
+      const events = ((await files.read(join(dir, name))) ?? '').split('\n').map((l) => EventLine.parse(l)).filter((e): e is ProcessEvent => e !== null)
+      out.set(name.slice(0, -BACKFILL_SUFFIX.length), events)
+    }
+    return out
+  }
+
+  private static fact(e: Pick<ProcessEvent, 'event_type' | 'ts' | 'commit_sha'>): string {
+    return e.event_type === 'commit' ? `commit ${e.commit_sha.slice(0, 7)}` : `${e.event_type} ${e.ts}`
+  }
+
+  /**
+   * steps of an earlier import that the files no longer give: a transcript was cut, or a subagent's was removed.
+   * Not kept: what is worked out anew each time (moves, quiet commits), and the same step under an id of an older version.
+   */
+  private static onlyBefore(earlier: ProcessEvent[], now: ReadEvent[]): ProcessEvent[] {
+    const ids = new Set(now.map((e) => e.id))
+    const same = (e: Pick<ProcessEvent, 'event_type' | 'ts' | 'raw_tool'>): string => `${e.event_type} ${e.ts} ${e.raw_tool}`
+    const seen = new Set(now.map(same))
+    return earlier.filter((e) => !e.approximate && !ids.has(e.id) && !ids.has(e.id.slice(0, e.id.lastIndexOf(':'))) && !seen.has(same(e)))
   }
 
   private async readSession(s: SessionEntry, config: ProcessConfig): Promise<{ events: ReadEvent[]; gaps: Gap[]; runs: number }> {

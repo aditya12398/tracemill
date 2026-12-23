@@ -87,3 +87,19 @@ describe('event fields', () => {
     expect(line).not.toContain(BODY)
   })
 })
+
+describe('ordinary text stays', () => {
+  test('names that only look like a secret', () => {
+    for (const text of ['CACHE_KEY=user-list', 'MAX_TOKEN=4096', 'OLD_PWD=/home/a/b', 'bun test --pass with-no-tests', 'ssh --no-password host', 'token: "Unexpected token"']) expect(Redactor.text(text)).toBe(text)
+  })
+
+  test('a password is never taken for an ordinary word', () => {
+    for (const text of ['DB_PASSWORD=sunshine', '--password hunter-two', 'APP_SECRET=blue-sky', 'API_KEY=123456', 'DB_PWD=123456', '--api-key plain-words']) expect([text, Redactor.text(text).includes('[redacted]')]).toEqual([text, true])
+  })
+
+  test('long hostile text does not hold up the recorder', () => {
+    const began = performance.now()
+    for (const text of [`--${'a-'.repeat(50_000)}key`, `${'A_'.repeat(50_000)}KEY`, `${'token '.repeat(20_000)}`, `--${'pass-'.repeat(20_000)}`]) Redactor.text(text)
+    expect(performance.now() - began).toBeLessThan(1500)
+  })
+})

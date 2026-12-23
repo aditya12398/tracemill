@@ -1,4 +1,4 @@
-import { chmod, cp, mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
+import { chmod, cp, mkdir, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 
 export interface BackupResult { path: string; files: number; bytes: number }
 
@@ -20,7 +20,9 @@ export class BackupCopier {
     private readonly copyTree: TreeCopy = (from, to) => cp(from, to, { recursive: true }),
   ) {}
 
-  async copy(eventsRoot: string, backupsDir: string): Promise<BackupResult> {
+  async copy(root: string, backupsDir: string): Promise<BackupResult> {
+    // a linked event folder: copy what is in it, not the link
+    const eventsRoot = await realpath(root).catch(() => root)
     const source = await BackupCopier.measure(eventsRoot)
     if (source.files === 0) return { path: '', files: 0, bytes: 0 }
     await mkdir(backupsDir, { recursive: true, mode: DIR_MODE })
