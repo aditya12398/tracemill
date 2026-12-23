@@ -46,7 +46,7 @@ describe('Harness · Gaps', () => {
     const rows = byClass(root, 'tm-gaps-row')
     expect(rows.length).toBe(5)
     const observed = rows.find((r) => r.textContent.includes('Did not read the file'))!
-    expect(observed.textContent).toContain('seen in 11')
+    expect(observed.textContent).toContain('seen in 11 tasks')
     expect(observed.textContent).not.toContain('lost')
     const last = rows[rows.length - 1]
     expect(last.textContent).toContain('model limit')

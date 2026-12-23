@@ -11,7 +11,7 @@ export const HARNESS_GAPS_WORDS = {
   columns: { failure: 'Failure', missing: 'Likely missing', tasks: 'Tasks', proof: 'Proof', how: 'How we know' },
   parts: { tool: 'a tool', check: 'a check', guard: 'a guard', context: 'context', 'model-limit': 'model limit', unknown: 'not clear yet' } as Record<string, string>,
   lost: (n: number): string => `lost ${n}`,
-  seenIn: (n: number): string => `seen in ${n}`,
+  seenIn: (n: number): string => `seen in ${n} ${n === 1 ? 'task' : 'tasks'}`,
   runsCount: (n: number): string => `${n} runs`,
   noReplay: 'not run again yet',
   basis: { replay: 'run again with it', 'switch-off': 'run again without it', observed: 'seen in logs' } as Record<string, string>,

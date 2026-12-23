@@ -23,7 +23,7 @@ export const COST_STYLE = `
 .tm-cost-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; }
 @media (max-width: 760px) { .tm-cost-cols { grid-template-columns: 1fr; } }
 .tm-cost-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(80px, 2fr) 84px 48px; gap: 10px; align-items: center; padding: 5px 0; font-size: 13px; }
-.tm-cost-name { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-cost-name { color: var(--ink); overflow-wrap: anywhere; }
 .tm-cost-row.tm-cost-top .tm-cost-name { font-weight: 700; color: var(--accent); }
 .tm-cost-track { height: 10px; background: var(--track); border-radius: 2px; }
 .tm-cost-bar { display: block; height: 10px; border-radius: 2px; background: var(--node-outline); }

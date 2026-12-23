@@ -85,6 +85,7 @@ That is two builds against one: a reason to test it properly, not a result. Reus
 
 | | |
 |---|---|
+| Look first, on made-up data | `npx tracemill@beta demo --out demo.html` (needs bun, installs nothing) |
 | Install or update | `npx tracemill@beta` or `npx tracemill@beta update` |
 | Open your report | `/process-view` in Claude Code |
 | Change a setting | `/tracemill <setting> <value>` |

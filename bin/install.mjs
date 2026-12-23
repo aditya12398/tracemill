@@ -62,9 +62,11 @@ if (cmd === 'uninstall') {
   if (cmd === 'install' && bun) await new HistoryOffer(exec, say, (q) => question.yes(q)).offer(home);
   else if (cmd === 'install') say(`To import past sessions later: bun ${join(home, 'cli', 'main.ts')} backfill --recent 30`);
 } else {
-  const program = join(home, 'cli', 'main.ts');
+  const installed = join(home, 'cli', 'main.ts');
+  // the demo uses made-up data and no part of Claude Code, so it runs from this package before anything is installed
+  const program = cmd === 'demo' && !existsSync(installed) ? join(pkg, 'cli', 'main.ts') : installed;
   const help = cmd === 'help' || cmd === '--help' || cmd === '-h';
-  if (help) console.log('usage: npx tracemill@beta [install|update|uninstall], or any command of the installed program\n');
+  if (help) console.log('usage: npx tracemill@beta [install|update|uninstall], or any command of the installed program\n       npx tracemill@beta demo works before installing: a report on made-up data\n');
   if (!existsSync(program)) {
     if (!help) console.error(`tracemill: ${cmd} needs the installed program. Run first: npx tracemill@beta install`);
     process.exit(help ? 0 : 1);

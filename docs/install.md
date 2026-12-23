@@ -45,7 +45,7 @@ At the start and end of a session, Tracemill builds one HTML file at `~/.claude/
 
 The **Copy for an LLM** button, and the `.md` file beside the page, give the same report as plain text. Read it before you share it, because it includes your prompts.
 
-To see it with made-up data, run `bun cli/main.ts demo` from a clone.
+To see it with made-up data first, run `npx tracemill@beta demo --out demo.html` and open the file. It needs bun, but not Claude Code, and installs nothing.
 
 ## The AI check
 

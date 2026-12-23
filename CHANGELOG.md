@@ -4,7 +4,9 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 
 ## 1.0.0-beta.1
 
-- **The demo shows a month of work:** 20 sessions on two made-up models, so Setups reaches a verdict, and an AI check that is on, with sample answers. `demo --help` no longer rebuilds the demo.
+- **The demo shows a month of work:** 20 sessions on two made-up models, so Setups reaches a verdict, and an AI check that is on, with sample answers. `npx tracemill@beta demo` works before anything is installed, refuses options it does not know, and names every file it writes.
+- **Settings no longer claims an import that did not happen.** "Imported from 0.8.0: Yes, with a backup taken first" showed for everyone. It now says yes only when the backup is on disk.
+- On Overview, the fix for "Stop after two failures" opens the page with the line to copy. In a narrow window the fixes sit under the score instead of squeezing their text, and Cost shows its labels whole.
 - Settings, AI check shows the tokens it used and how many of your marks it got right. It used to say 0 and "not tested" whatever happened.
 - Reports with the AI check on are built faster: its answers are read once, not once per task. Scoring also reads what holds for a whole project once, not once per task. The demo with 110 tasks took 13 seconds and now takes about 2.
 - "Why it happens" counts every failed run. It used to stop at 20.

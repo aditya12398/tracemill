@@ -11,7 +11,7 @@ export const HARNESS_GAPS_STYLE = `
 .tm-gaps-part { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .tm-gaps-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; }
 .tm-gaps-dot.part { background: var(--accent); } .tm-gaps-dot.limit { background: var(--node-outline); }
-.tm-gaps-bar-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 11ch; align-items: center; gap: 10px; min-width: 0; }
+.tm-gaps-bar-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 17ch; align-items: center; gap: 10px; min-width: 0; }
 .tm-gaps-track { position: relative; display: block; height: 8px; min-width: 0; overflow: hidden; border-radius: 2px; }
 .tm-gaps-bar { display: block; height: 100%; min-width: 4px; max-width: 100%; border-radius: 2px; }
 .tm-gaps-bar.lost { background: var(--bad); } .tm-gaps-bar.seen { background: var(--muted); } .tm-gaps-bar.limit { background: var(--node-outline); }

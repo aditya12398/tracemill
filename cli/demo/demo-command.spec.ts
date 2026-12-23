@@ -34,6 +34,21 @@ describe('demo command', () => {
     expect(files).toEqual({})
   })
 
+  test('a misspelled option is refused, and nothing is written', async () => {
+    const files: Record<string, string> = {}
+    const err: string[] = []
+    for (const args of [['--outt', 'z.html'], ['--out'], ['extra']]) expect(await DemoCommand.run(args, { ...env(files, []), err: (s) => void err.push(s) })).toBe(2)
+    expect(err[0]).toBe('demo does not know --outt. usage: demo [--out <file>]')
+    expect(files).toEqual({})
+  })
+
+  test('says every file it wrote', async () => {
+    const files: Record<string, string> = {}
+    const out: string[] = []
+    await DemoCommand.run(['--out', '/x/d.html'], env(files, out))
+    for (const path of Object.keys(files)) expect(out.join('\n')).toContain(path)
+  })
+
   test('shows a verdict between two setups and an AI check that is on, both marked as made up', async () => {
     const files: Record<string, string> = {}
     await DemoCommand.run(['--out', '/x/d.html'], env(files, []))

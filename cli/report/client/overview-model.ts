@@ -215,7 +215,8 @@ export class OverviewModel {
       title: top.name,
       detail: first.why,
       stat: `broken in ${top.broken.length} of ${top.applies} tasks`,
-      href: ReportRouter.link('problems', 'rules'),
+      // stopping after two failures prevents repeated failing steps: that page has the line to copy
+      href: top.id === 'stop-after-two-failures' ? ReportRouter.link('problems', 'causes', 'loop') : ReportRouter.link('problems', 'rules'),
       example: `${Format.dayTime(first.ts)} “${first.prompt}”: ${first.why}`,
       fix: OverviewWords.RULE_FIX[top.id]!,
       // a rule break is not timed or priced on its own

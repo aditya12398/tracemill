@@ -258,6 +258,8 @@ describe('OverviewModel: "Fix these first" includes the clearest rule break', ()
     const rule = view.needsAttention.slice(0, 3).find((r) => r.id.startsWith('rule:'))
     expect(rule).toBeDefined()
     expect(rule!.stat).toMatch(/^broken in \d+ of \d+ tasks$/)
+    // stop after two failures has its line to copy on the page of the pattern it prevents
+    if (rule!.id === 'rule:stop-after-two-failures') expect(rule!.href).toBe('#problems/causes/loop')
     expect(rule!.fix).toMatch(/CLAUDE\.md/)
   })
 })

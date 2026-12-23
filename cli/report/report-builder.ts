@@ -37,6 +37,7 @@ import { SqliteGoalCheckSource } from '../score/sqlite-goal-check-source'
 import { SqliteMeasureSource } from '../score/sqlite-measure-source'
 import { TASK_MODES, type TaskMode } from '../score/task-mode'
 import { WeekKey } from '../score/week-key'
+import { ImportBackup } from '../trajectory/import-backup'
 import type { StepRow } from '../trajectory/step-row'
 import { EventCodec, type Packed } from '../viewer/client/event-codec'
 import { Format } from '../viewer/client/format'
@@ -218,7 +219,7 @@ export class ReportBuilder {
             steps: stepRow.c,
             tasks: distinctTaskRow.c,
             sessions: sessRow.c,
-            migratedFrom080: stepRow.c > 0,
+            migratedFrom080: ImportBackup.exists(input.pipelineDir),
           }
 
           const refStmt = db.query('SELECT src_file, src_offset FROM step WHERE id = ? LIMIT 1')

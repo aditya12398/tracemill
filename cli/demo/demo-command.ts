@@ -1,3 +1,4 @@
+import { FactsFile } from '../report/facts/facts-file'
 import { ReportDate } from '../report/facts/report-date'
 import { ReportExporter } from '../report/report-exporter'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -18,12 +19,19 @@ import { ReportFile } from '../viewer/report-file'
 import { DemoHistory } from './demo-history'
 import { DemoJudge } from './demo-judge'
 
+const USAGE = 'usage: demo [--out <file>]'
+
 /** Builds the v0.9 report and Markdown export from made-up data, offline and with zero stray files. */
 export class DemoCommand {
   static async run(args: string[], env: CliEnv): Promise<number> {
     if (args.includes('--help') || args.includes('-h')) {
-      env.out('usage: demo [--out <file>]')
+      env.out(USAGE)
       return 0
+    }
+    const wrong = args[0] !== '--out' ? args[0] : args.length === 1 ? '--out without a file' : args[2]
+    if (wrong !== undefined) {
+      env.err(`demo does not know ${wrong}. ${USAGE}`)
+      return 2
     }
     const demo = DemoHistory.build()
     const path = new CliArgs(args).flag('--out') ?? `${env.pipelineDir}/viewer/${demo.caseName}.html`
@@ -84,6 +92,7 @@ export class DemoCommand {
       env.out(`wrote ${path}`)
       env.out(`${demo.events.length} events, all made up`)
       env.out(`report ${mdPath}`)
+      env.out(`figures ${FactsFile.path(path)}`)
       return 0
     } finally {
       rmSync(tmpDir, { recursive: true, force: true })

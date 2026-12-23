@@ -12,6 +12,8 @@ const env = { ...process.env, HOME: home, USERPROFILE: home, CLAUDE_BIN: '', CLA
 const run = (cmd: string, args: string[]) => spawnSync(cmd, args, { encoding: 'utf8', env, cwd: root, input: '', timeout: 60_000 })
 const cli = (...args: string[]) => run(process.execPath, [join(plugin, 'cli', 'main.ts'), ...args])
 
+const npx = (...args: string[]) => run('node', [join(REPO, 'bin', 'install.mjs'), ...args])
+
 beforeAll(() => {
   mkdirSync(join(root, 'bin'), { recursive: true })
   mkdirSync(home)
@@ -19,6 +21,17 @@ beforeAll(() => {
   chmodSync(join(root, 'bin', 'claude'), 0o755)
 })
 afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+test('demo works before anything is installed, so a person can look first', () => {
+  const out = join(root, 'first.html')
+  const done = npx('demo', '--out', out)
+  expect(done.stderr).toBe('')
+  expect(done.status).toBe(0)
+  expect(existsSync(out)).toBe(true)
+  expect(existsSync(plugin)).toBe(false)
+  const other = npx('score')
+  expect([other.status, other.stderr]).toEqual([1, 'tracemill: score needs the installed program. Run first: npx tracemill@beta install\n'])
+}, 60_000)
 
 for (const step of ['install', 'update']) {
   test(`after ${step} the commands run from the installed folder alone`, () => {
@@ -35,7 +48,6 @@ for (const step of ['install', 'update']) {
   }, 60_000)
 }
 
-const npx = (...args: string[]) => run('node', [join(REPO, 'bin', 'install.mjs'), ...args])
 const claude = (body: string): void => {
   writeFileSync(join(root, 'bin', 'claude'), `#!/bin/sh\n${body}\n`)
   chmodSync(join(root, 'bin', 'claude'), 0o755)

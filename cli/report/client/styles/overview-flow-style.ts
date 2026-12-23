@@ -112,6 +112,8 @@ export const OVERVIEW_FLOW_STYLE = `
 .tm-otp-fix { grid-column: 2; grid-row: 2; justify-self: end; text-align: right; font-size: 13px; max-width: 34ch; }
 .tm-otp-saves { grid-column: 2; justify-self: end; text-align: right; font-size: 12px; max-width: 34ch; }
 .tm-otp-all { display: inline-block; margin-top: 10px; font-size: 13px; }
+@media (max-width: 1000px) { .tm-ov-onescreen .tm-ov-hero { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .tm-otp-row { grid-template-columns: minmax(0, 1fr); } .tm-otp-row > * { grid-column: 1; grid-row: auto; justify-self: start; text-align: left; } }
 @media (prefers-reduced-motion: reduce) { .tm-otp-row { animation: none; } }
 @media (max-width: 1000px) { .tm-ov-onescreen .tm-ocf { grid-template-columns: minmax(0, 1fr); } .tm-ov-onescreen .tm-ocf > .tm-ocf-callout { grid-column: 1; grid-row: auto; margin-top: 12px; } }
 .tm-ocf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
