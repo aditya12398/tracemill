@@ -21,12 +21,50 @@ test('the report style includes the layout tokens and classes', () => {
   expect(rule(LAYOUT_STYLE, '.tm-num-label')).toContain('font-size: var(--fs-label)')
 })
 
-test('the content column is capped at the page width token', () => {
-  expect(rule(REPORT_STYLE, '.tm-content')).toContain('max-width: var(--w-page)')
+const token = (name: string): string => {
+  const m = LAYOUT_STYLE.match(new RegExp(`${name}: ([^;]+);`))
+  if (!m) throw new Error(`token ${name} missing`)
+  return m[1]
+}
+
+// Margin at a viewport width, from the token's clamp(min, vw, max).
+const margin = (vw: number): number => {
+  const [, lo, mid, hi] = token('--w-margin').match(/clamp\((\d+)px, ([\d.]+)vw, (\d+)px\)/)!
+  return Math.min(Number(hi), Math.max(Number(lo), (Number(mid) * vw) / 100))
+}
+
+// Inner content width (inside the padding) at a viewport width, from the rule's real max-width,
+// with border-box sizing as the report sets it globally.
+const contentWidth = (vw: number): number => {
+  const expr = rule(REPORT_STYLE, '.tm-content').match(/max-width: ([^;]+);/)![1]
+    .replace(/var\(--w-page\)/g, token('--w-page').replace('px', ''))
+    .replace(/var\(--w-margin\)/g, String(margin(vw)))
+    .replace(/calc\(|\)/g, '')
+    .replace(/px/g, '')
+  const cap = Function(`return (${expr})`)() as number
+  return Math.min(vw, cap) - 2 * margin(vw)
+}
+
+test('the content column is 1600 wide at 1920 and 1360 at 1440, as board 1 shows', () => {
+  expect(margin(1440)).toBe(40)
+  expect(contentWidth(1920)).toBe(1600)
+  expect(contentWidth(1440)).toBe(1360)
 })
 
-test('no UI style rule sets a font size below 12px', () => {
+test('no UI style rule sets a font size below 13px', () => {
   const sizes = [...UI_STYLE.matchAll(/font(?:-size)?:[^;}]*?(\d+(?:\.\d+)?)px/g)].map((m) => Number(m[1]))
   expect(sizes.length).toBeGreaterThan(0)
-  for (const size of sizes) expect(size).toBeGreaterThanOrEqual(12)
+  for (const size of sizes) expect(size).toBeGreaterThanOrEqual(13)
+})
+
+test('no number class sets weight 600 or more', () => {
+  const css = LAYOUT_STYLE + UI_STYLE
+  const blocks = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+  for (const sel of ['.tm-num', '.tm-meter-value', '.tm-db-val']) {
+    const own = blocks.filter((b) => new RegExp(`\\${sel}(?![\\w-])`).test(b[1]))
+    expect(own.length).toBeGreaterThan(0)
+    for (const b of own) {
+      for (const w of b[2].matchAll(/font(?:-weight)?:\s*(\d{3})/g)) expect(Number(w[1])).toBeLessThan(600)
+    }
+  }
 })
