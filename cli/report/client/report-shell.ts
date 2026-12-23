@@ -107,7 +107,7 @@ export class ReportShell {
 
     const subtitleText = [data.caseName, days === undefined ? data.periodLabel : `last ${days} days`].filter(Boolean).join(' · ')
     const brand = Dom.el('div', { class: 'tm-brand' },
-      Dom.el('h1', {}, 'Tracemill Report and Eval'),
+      Dom.el('h1', {}, 'Tracemill Report'),
       Dom.el('span', { class: 'tm-subtitle', title: subtitleText }, subtitleText))
 
     const tabsNav = Dom.el('nav', { class: 'tm-tabs', role: 'tablist', 'aria-label': 'Report tabs' })

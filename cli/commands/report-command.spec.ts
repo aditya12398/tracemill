@@ -30,7 +30,7 @@ describe('ReportCommand', () => {
     expect(out.some((l) => l.includes('wrote /tmp/r.html'))).toBe(true)
     const html = await files.read('/tmp/r.html')
     expect(html).not.toBeNull()
-    expect(html!).toContain('Tracemill Report and Eval')
+    expect(html!).toContain('Tracemill Report')
   })
 
   test('--demo writes facts.json beside the page, the same bytes on a second run at another clock time', async () => {

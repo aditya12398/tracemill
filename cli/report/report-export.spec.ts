@@ -33,7 +33,7 @@ describe('Report export', () => {
       const md = readFileSync(mdPath, 'utf8')
 
       expect(html.length).toBeLessThan(3_000_000)
-      expect(html).toContain('<title>Tracemill Report and Eval</title>')
+      expect(html).toContain('<title>Tracemill Report</title>')
       expect(html).toMatch(/default-src 'none'; script-src 'sha256-[^']+'/)
       expect(html).not.toMatch(/<script\b[^>]*\bsrc=/i)
       expect(html).not.toMatch(/<link\b[^>]*\brel=["']stylesheet["']/i)

@@ -76,7 +76,7 @@ function renderAt(hash: string, data = makeData()): FakeNode {
 describe('ReportShell', () => {
   test('renders exact header, project name, six tabs, and header controls at #overview', () => {
     const root = renderAt('#overview')
-    expect(all(root, (n) => n.nodeName === 'h1')[0].textContent).toBe('Tracemill Report and Eval')
+    expect(all(root, (n) => n.nodeName === 'h1')[0].textContent).toBe('Tracemill Report')
     expect(cls(root, 'tm-subtitle')[0].textContent).toBe('demo-shop · last 30 days')
     expect(cls(root, 'tm-tab').map((t) => t.textContent)).toEqual(['Overview', 'Score', 'Work', 'Diagnostics', 'Compare', 'Harness'])
     expect(cls(root, 'tm-tab')[0].attributes.class).toContain('active')

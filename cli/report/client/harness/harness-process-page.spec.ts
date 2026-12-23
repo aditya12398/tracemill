@@ -48,12 +48,12 @@ describe('HarnessProcessPage', () => {
   test('empty state when processAfter is missing', () => {
     const data = { ...HarnessSample.data(), processAfter: undefined }
     const root = renderAt('#harness/process', { harness: data } as Partial<ReportData>)
-    expect(root.textContent).toContain('Not in this version yet.')
+    expect(root.textContent).toContain('Coming soon.')
     expect(all(root, (n) => n.attributes['data-evidence-meaning'] === 'flow-diagram').length).toBe(0)
   })
 
   test('no data and no sample: the frame empty state', () => {
     const root = renderAt('#harness/process')
-    expect(root.textContent).toContain('Not in this version yet.')
+    expect(root.textContent).toContain('Coming soon.')
   })
 })

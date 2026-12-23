@@ -89,10 +89,10 @@ describe('Harness · Fixes', () => {
     expect(byClass(root, 'tm-empty-state').length).toBe(1)
     const data = { ...HarnessSample.data(), fixes: [] }
     const none = renderAt('#harness/fixes', { harness: data } as Partial<ReportData>)
-    expect(none.textContent).toContain('This page will list each fix made from a repeated mistake, and how it tested. Not in this version yet. See Gaps for now.')
+    expect(none.textContent).toContain('Coming soon: this page will list each fix made from a repeated mistake, and how it tested. See Gaps for now.')
     expect(none.textContent).toMatch(/npx tracemill@beta gaps \S+/)
     expect(none.textContent).not.toContain('This version does not do that yet')
-    expect(none.textContent.split('Not in this version yet').length).toBe(2)
+    expect(none.textContent.split('Coming soon').length).toBe(2)
     // each command sits in the copy box the other pages use, not inline in the sentence
     const codes = byClass(none, 'tm-cmd-code').map((c) => c.textContent)
     expect(codes.some((c) => /^npx tracemill@beta gaps \S+$/.test(c))).toBe(true)

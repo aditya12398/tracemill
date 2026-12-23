@@ -3,7 +3,7 @@ export const HARNESS_FIXES_WORDS = {
   question: 'Did this lesson earn its place?',
   emptyTitle: 'Fixes made from repeated mistakes',
   /** gapsCmd, guardsCmd: full commands */
-  emptyBody: 'This page will list each fix made from a repeated mistake, and how it tested. Not in this version yet. See Gaps for now.',
+  emptyBody: 'Coming soon: this page will list each fix made from a repeated mistake, and how it tested. See Gaps for now.',
   gapsLead: 'To list the mistakes that keep coming back, run:',
   guardsLead: 'For the guards that fit them, run:',
   railLabel: 'Fixes, in the order they were added',

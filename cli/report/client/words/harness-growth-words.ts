@@ -3,9 +3,9 @@ export const HARNESS_GROWTH_WORDS = {
   question: 'Is my harness getting better?',
   show: 'Show full screen ›',
   tooEarlyTitle: 'Too early for a curve.',
-  notInVersionTitle: 'Not in this version yet.',
+  notInVersionTitle: 'Coming soon.',
   /** the whole page when nothing has been added and tested: what it will show, then where to go now */
-  notInVersion: 'This page will show how much your agent improves as fixes are added and tested. Not in this version yet. See Gaps for now.',
+  notInVersion: 'Coming soon: this page will show how much your agent improves as fixes are added and tested. See Gaps for now.',
   forNow: (gapsCmd: string): string => `Run ${gapsCmd} to list the mistakes that keep coming back.`,
   tooEarlyHint: 'The curve needs a run of your agent with no fixes added, then three rounds in which a fix is added and tested.',
   /** gapsCmd: the full command that lists repeated mistakes */

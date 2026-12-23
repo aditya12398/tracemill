@@ -153,12 +153,12 @@ describe('Harness · Growth', () => {
     const d = { ...HarnessSample.data(), source: 'recorded' as const, rounds: [], baseline: null, fixes: [] }
     const root = renderAt('#harness/growth', d)
     // one plain line on what it will show, then where to go now; nothing said twice
-    expect(root.textContent).toContain('This page will show how much your agent improves as fixes are added and tested. Not in this version yet. See Gaps for now.')
+    expect(root.textContent).toContain('Coming soon: this page will show how much your agent improves as fixes are added and tested. See Gaps for now.')
     expect(root.textContent).toMatch(/npx tracemill@beta gaps \S+/)
     expect(root.textContent).not.toContain('Not measured yet')
     expect(root.textContent).not.toContain('No run of the agent without fixes')
     expect(root.textContent).not.toContain('The curve needs')
-    expect(root.textContent.split('Not in this version yet').length).toBe(2)
+    expect(root.textContent.split('Coming soon').length).toBe(2)
   })
 
   test('with nothing to plot, it offers no full-screen view and points to Gaps', () => {

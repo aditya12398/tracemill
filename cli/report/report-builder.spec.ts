@@ -50,7 +50,7 @@ describe('ReportBuilder', () => {
         pipelineDir: dir,
         demo: true,
       })
-      expect(html).toContain('<title>Tracemill Report and Eval</title>')
+      expect(html).toContain('<title>Tracemill Report</title>')
       expect(html).toMatch(/default-src 'none'; script-src 'sha256-[^']+'/)
       expect(html).not.toContain('</script><script>alert(1)</script>')
       expect(html).toContain('\\u003c/script>')

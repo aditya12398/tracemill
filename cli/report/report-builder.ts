@@ -130,7 +130,7 @@ export class ReportBuilder {
       '<meta charset="utf-8">',
       `<meta http-equiv="Content-Security-Policy" content="${ReportBuilder.policy(client)}">`,
       '<meta name="viewport" content="width=device-width, initial-scale=1">',
-      '<title>Tracemill Report and Eval</title>',
+      '<title>Tracemill Report</title>',
       `<style>${STYLE}\n${REPORT_STYLE}\n${Theme.css()}</style>`,
       '</head>',
       '<body>',

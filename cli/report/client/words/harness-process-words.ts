@@ -2,7 +2,7 @@
 export const HARNESS_PROCESS_WORDS = {
   question: 'What changed in how it works?',
   fallbackHeadline: 'Here is the same work, before and after.',
-  emptyTitle: 'Not in this version yet.',
+  emptyTitle: 'Coming soon.',
   emptyBody: "This page will compare a run of your agent with no fixes added against today's harness. This version does not make those runs yet.",
   bareAgent: 'the agent with no fixes',
   beforeTitle: 'Agent with no fixes',
