@@ -51,6 +51,11 @@ function render(data: ReportData = makeReportFixture()): FakeNode {
 }
 
 describe('SettingsPrivacyPage', () => {
+  test('what a judge is sent names whole tasks, and every company it can go to', () => {
+    const text = render().textContent
+    for (const said of ['Each finished task is also sent once as a whole', 'the first 80 characters of your request', 'whether the last test passed', 'whether a commit was made', 'Google through your own agy', 'TypeSafe']) expect(text).toContain(said)
+  })
+
   test('the export row promises only what its command writes', () => {
     const text = render().textContent
     expect(text).not.toContain('Export everything (CSV, XES, Markdown)')
