@@ -32,8 +32,8 @@ export class MistakesPage {
     const mistakes = MistakeStory.build(ctx.data, harness)
     const state = MistakesPage.state(ctx.route.query?.state)
     const shown = mistakes.filter((m) => MistakesPage.keeps(state, m))
-    // one rounding rule, as the Causes page had: each row is shown in whole seconds, and the total is the sum of the rows as shown
-    const lost = mistakes.map((m) => m.lostMs).filter((ms) => ms !== null).map((ms) => Math.round(ms / 1000) * 1000)
+    // the time as logged, rounded once when shown: the same total Overview gives
+    const lost = mistakes.map((m) => m.lostMs).filter((ms) => ms !== null)
     const totalLostMs = lost.length ? lost.reduce((a, b) => a + b, 0) : null
     const sample = mistakes.some((m) => m.source === 'sample')
     const causes = new Map(ctx.data.failureModes.map((c) => [c.id, c]))

@@ -399,6 +399,13 @@ describe('Troubleshoot · what the old Causes, Gaps and Fixes pages checked', ()
     expect(text(byClass(root, 'tm-mistake-nums')[0]!, 'tm-num')[0]).toBe('1m 10s')
   })
 
+  test('the total adds the time as logged and rounds once, as Overview does, not row by row', () => {
+    const [a, b] = makeReportFixture().failureModes
+    const root = renderAt('#problems/mistakes', { failureModes: [{ ...a!, lostMs: 64_600 }, { ...b!, lostMs: 60_500 }] })
+    // 125.1 s; the rows rounded first would add up to 126
+    expect(byClass(root, 'tm-answer-h')[0]!.textContent).toContain('of the 2m 5s lost')
+  })
+
   test('a gap seen only in the logs says how often it was seen, never that tasks were lost', () => {
     const root = renderAt('#problems/mistakes', gapOnly({ occurrences: 19, tasksHit: 11, tokensSpent: 940 }))
     expect(byClass(root, 'tm-fixstory-row')[0]!.textContent).toContain('Seen 19 times in 11 tasks.')
