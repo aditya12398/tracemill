@@ -64,6 +64,16 @@ Every area carries a trust word:
 - **Checked**: a rule that passed a hand-check on 30 of your own cases (29 or more right). `npx tracemill handcheck status` lists which rules have passed; until one has, its area says Counted.
 - **AI-judged**: an AI reads the step and answers. The active judge and its tested result appear under AI-judged areas.
 
+#### Who decides whether a task was done
+
+Success needs to know, for each task, whether it was done. The first of these that has an answer decides:
+
+1. **Your own mark** (`npx tracemill@beta judge mark --tasks`).
+2. **The logs**: tests, commits and your corrections.
+3. **The judge**, only for tasks the logs cannot settle, and only after it got 27 of 30 of your marked tasks right.
+
+A task nobody can settle is left out of the score. When the judge disagrees with your mark or with the logs, the page lists it and the score stays as it was.
+
 If you have fewer than 20 finished tasks (ended in a commit or passing tests) across your projects, the page shows **Early estimate**: a steady score needs 20 finished tasks. A scope with fewer than 5 tasks shows **Small sample**. Click any area to filter the findings behind it.
 
 ### Benchmarks
@@ -110,7 +120,7 @@ Grades are fixed rules, not ranked against other people:
 | D | 40 or more |
 | E | under 40 |
 
-**Self-preference note**: Claude judging Claude carries a self-preference risk, because a model family can rate its own work more kindly. Next to each judge you see its tested result on 30 steps you marked (`tracemill judge mark` and `tracemill judge test`), and you can switch to a local open model or another judge in Settings.
+**Self-preference note**: Claude judging Claude carries a self-preference risk, because a model family can rate its own work more kindly. Next to each judge you see its tested result on steps and tasks you marked, and you can switch to a local open model or another company's judge on the Judge page.
 
 Use **Copy the method for an LLM** to paste the full rules, weights and active judge into any model. For the statistical terms behind the curves and checks, see [Reading the page in detail](#reading-the-page-in-detail).
 
@@ -352,15 +362,37 @@ The record is `~/.claude/pipeline/proofs/<case>.jsonl`.
 
 ## Settings
 
-What this tells you: which AI check judge is active, your thresholds, what is recorded and sent, and where your trajectory database lives.
+What this tells you: which judge is active, your thresholds, what is recorded and sent, and where your trajectory database lives.
 
 Every Settings page is read-only. To change a value, copy the shown command (`tracemill config <key> <value>` in a terminal, or `/tracemill <key> <value>` inside Claude Code). See [configuration.md](configuration.md) for every key.
 
-### AI check judge
+### Judge
 
-Shows the judge in use: **Your Claude** (Haiku, headless `claude -p`; off until you say yes), **Your agy CLI** (Gemini Hydrogen, headless `agy -p`), a **Local open model** (Ollama or LM Studio, offered when found and never switched silently), a **Hosted decision judge** (including one-line `gemini` and `deepseek` presets), or **Your own endpoint**.
+The judge is an AI that reads recorded steps and says whether they helped. It is off until you say yes. Its page is **Score → Judge**; Settings links to it.
 
-Each row shows its licence, where it runs, rough cost, and tested result on 30 steps you marked (`npx tracemill@beta judge mark`, then `judge test`). Hosted judges and your own endpoint are opt-in and only run from a terminal with `--confirm-send-data`. API keys come from a named environment variable and are never stored.
+The page shows who settled each task, whether the judge can be trusted, and the judges you can pick:
+
+| Judge | Where it runs |
+|---|---|
+| Claude Haiku (the default for Claude Code) | Your Claude plan, through `claude -p` |
+| Gemini Hydrogen (the default for `agy`) | Your `agy` account, through `agy -p` |
+| Local open model | Your machine, with Ollama or LM Studio. Offered when found, never switched to silently |
+| Jev | TypeSafe's decision service, with your key. It picks an answer and says how sure it is; under 0.7 counts as unsure |
+| Gemini Flash or DeepSeek | Their API, with your key |
+| Your own address | Any OpenAI-compatible server |
+
+**Test it before you trust it.** The judge answers two kinds of question, and each has its own test:
+
+| Question | You mark | Then run | It counts from |
+|---|---|---|---|
+| Did this step help? (Quality) | `judge mark` | `judge test` | 29 of 30 right |
+| Was this task done? (Success) | `judge mark --tasks` | `judge test --tasks` | 27 of 30 right |
+
+Until it passes, its answers are shown and do not change the score. With 30 marks the result is still rough: 27 of 30 right means somewhere between 74% and 97%. More marks narrow it.
+
+The judge sees the first 80 characters of your request and the last steps, not your code. For a task it must point to the step that shows its answer, or the answer counts as unsure.
+
+Judges that leave your machine through an API run only after a terminal command with `--confirm-send-data`. API keys come from an environment variable you name and are never stored.
 
 ### Thresholds
 

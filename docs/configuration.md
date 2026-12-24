@@ -24,9 +24,9 @@ The first 15 keys can be updated with `tracemill config <key> <value>` or `/trac
 
 | Key | Default | Effect |
 |---|---|---|
-| `judge` | off until you answer | Judge backend: `off`, `claude`, `agy`, `gemini`, `deepseek`, `local`, `hosted`, or `endpoint`. Off-machine options (`agy`, `gemini`, `deepseek`, `hosted`, `endpoint`) are terminal-only with `--confirm-send-data`. |
-| `judge.budgetTokens` | `100000` | Most tokens the AI check judge may use per build (whole number, 0 to 10,000,000). |
-| `judge.keyEnv` | none | Name of the environment variable holding the judge API key (capitals, digits and `_`, starting with a capital). Key value is never stored. |
+| `judge` | off until you answer | Judge backend: `off`, `claude`, `agy`, `gemini`, `deepseek`, `jev`, `local`, `hosted`, or `endpoint`. Off-machine options (`agy`, `gemini`, `deepseek`, `jev`, `hosted`, `endpoint`) are terminal-only with `--confirm-send-data`. |
+| `judge.budgetTokens` | `100000` | Most tokens the judge may use per build (whole number, 0 to 10,000,000). |
+| `judge.keyEnv` | none | Name of the environment variable holding the judge API key (capitals, digits and `_`, starting with a capital). Key value is never stored. Set it with `--key-env` when you choose the judge: choosing `endpoint` or `jev` without it clears the name, so one judge's key never goes to another. |
 | `judge.model` | none | Optional judge model name (letters, digits and `. _ : / -`). |
 | `judge.allow` | none | Let the judge read steps recorded by your other coding agents too, not only by its own company's agent: `claude`, `agy` or `none`. Needs `--confirm-send-data` in a terminal. |
 | `judge.url` | none | Judge endpoint URL (`https://...`, or `http://` for localhost only). Non-local URLs require `--confirm-send-data`. |
@@ -56,9 +56,9 @@ The first 15 keys can be updated with `tracemill config <key> <value>` or `/trac
 | `tagger` | built in | Regex patterns for `approval` and `correction` prompts. |
 | `intentMax` | `200` | Maximum characters kept for prompt and intent text fields. |
 
-Four settings send data off this machine: `judge hosted` (including `gemini` and `deepseek` presets), `judge endpoint`, a `judge.url` that is not localhost, and `judge.allow`. They print what is sent and where, and apply only in a terminal with `--confirm-send-data`.
+These settings send data off this machine: `judge agy`, `judge jev`, `judge hosted` (including `gemini` and `deepseek` presets), `judge endpoint`, a `judge.url` that is not localhost, and `judge.allow`. They print what is sent and where, and apply only in a terminal with `--confirm-send-data`.
 
-Default fast models per harness/provider: `claude` uses `haiku` (`claude -p`), `agy` uses `gemini-4-hydrogen-low` (`agy -p`), `gemini` uses `gemini-2.5-flash` (`GEMINI_API_KEY`), `deepseek` uses `deepseek-chat` (`DEEPSEEK_API_KEY`; override with `--model deepseek-flash`), and `local` uses an allowlisted Apache-2.0 model on Ollama or LM Studio.
+Default fast models per harness/provider: `claude` uses `haiku` (`claude -p`), `agy` uses `gemini-4-hydrogen-low` (`agy -p`), `gemini` uses `gemini-2.5-flash` (`GEMINI_API_KEY`), `deepseek` uses `deepseek-chat` (`DEEPSEEK_API_KEY`; override with `--model deepseek-flash`), `jev` uses `jev-1.14.0` (`TYPESAFE_API_KEY`), and `local` uses an allowlisted Apache-2.0 model on Ollama or LM Studio.
 
 ## Commands
 
@@ -70,12 +70,13 @@ Registered inside Claude Code by `hooks/register.tsx`:
 | `/process-view <project>` | Same, for another project. |
 | `/tracemill` | Print help and list every writable setting. |
 | `/tracemill <setting> <value>` | Change one allowed setting (same rules as `config`). |
-| `/tracemill judge off` | Turn the AI check off. |
+| `/tracemill judge off` | Turn the judge off. |
 | `/tracemill judge claude` | Use your own Claude (Haiku, headless `claude -p`). |
 | `config judge agy --confirm-send-data` | Terminal only. Use your own Antigravity CLI (`gemini-4-hydrogen-low`); steps go to Google. |
 | `/tracemill judge local` | Use a local open model (Ollama or LM Studio; optional `--model NAME`). |
 | `/tracemill judge gemini` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
 | `/tracemill judge deepseek` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
+| `/tracemill judge jev` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
 | `/tracemill judge hosted` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
 | `/tracemill judge endpoint` | Refused in chat: prints the terminal command with `--confirm-send-data`. |
 
@@ -127,6 +128,8 @@ bun cli/main.ts statuscache <case> [--root <eventsRoot>] [--db <path>]          
 bun cli/main.ts baselines [--root <eventsRoot>]                                          # store claim baselines
 bun cli/main.ts judge mark                                                               # mark 30 steps for testing judges
 bun cli/main.ts judge test                                                               # test the active judge on marked steps
+bun cli/main.ts judge mark --tasks [task id]                                             # mark tasks as done or not done, or change one mark
+bun cli/main.ts judge test --tasks                                                       # test the active judge on marked tasks
 bun cli/main.ts judge show                                                               # show active judge and tested scores
 bun cli/main.ts query score|failures|hotspots|steps [--project P] [--session S] [--file F] [--mode M] [--scope session|project|week] [--window all|30d] [--limit N] [--json] [--refresh] [--root <eventsRoot>]  # read-only database queries
 bun cli/main.ts doctor [--root <eventsRoot>] [--json]                                    # check hooks, bun, database and permissions

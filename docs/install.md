@@ -47,9 +47,9 @@ The **Copy for an LLM** button, and the `.md` file beside the page, give the sam
 
 To see it with made-up data first, run `npx tracemill@beta demo --out demo.html` and open the file. It needs bun, but not Claude Code, and installs nothing.
 
-## The AI check
+## The judge
 
-It is off until you say yes. It reads up to 8 recent steps from each task and sends each one, redacted, to a model: tool, command name, file paths, result and the start of your request. About 1,200 tokens a step, at most 100,000 per report. Turn it off with `config judge off`. Pick where it runs:
+It is off until you say yes. It reads up to 8 recent steps from each task, and each finished task as a whole. What it sends is redacted: tool, command name, file paths, result, the first 80 characters of your request, and for a task also its type, how many steps it had, whether the last test passed and whether there was a commit. About 1,200 tokens an answer, at most 100,000 per report. Turn it off with `config judge off`. Pick where it runs:
 
 | Harness / Provider | Command | Default fast model | Where it runs |
 | --- | --- | --- | --- |
@@ -57,9 +57,10 @@ It is off until you say yes. It reads up to 8 recent steps from each task and se
 | Antigravity (`agy` CLI) | `config judge agy --confirm-send-data` | `gemini-4-hydrogen-low` | Your `agy` (`agy -p`) |
 | Gemini API | `config judge gemini --confirm-send-data` | `gemini-2.5-flash` | Off-machine (`GEMINI_API_KEY`) |
 | DeepSeek API | `config judge deepseek --confirm-send-data` | `deepseek-chat` (`--model deepseek-flash`) | Off-machine (`DEEPSEEK_API_KEY`) |
+| Jev (TypeSafe) | `config judge jev --confirm-send-data` | `jev-1.14.0` | Off-machine (`TYPESAFE_API_KEY`) |
 | Local open model | `config judge local` | Selene Mini 8B / Flow Judge 3.8B | This machine (Ollama / LM Studio) |
 
-`--model <name>` picks another model. `config judge hosted` or `endpoint` takes any OpenAI-compatible server. Options that leave your machine always need `--confirm-send-data` in a terminal.
+`--model <name>` picks another model. `config judge hosted` or `endpoint` takes any OpenAI-compatible server. Options that leave your machine always need `--confirm-send-data` in a terminal. A judge changes your score only after it passes a test on [your own marks](guide.md#judge).
 
 ## Update
 

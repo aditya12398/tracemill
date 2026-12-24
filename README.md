@@ -72,7 +72,7 @@ Changed a rule, a model or a branch? **Before and after** puts the two side by s
 
 - **Local.** Logs are plain files in `~/.claude/pipeline`. No account, no upload.
 - **0 tokens.** Recording and viewing call no model.
-- **You decide.** The AI check is off until you say yes. [What is recorded, and what can call a model](docs/privacy.md)
+- **You decide.** The judge (an AI that checks steps and tasks) is off until you say yes. [What is recorded, and what can call a model](docs/privacy.md)
 - **Nothing is guessed.** What was not measured says "not measured". A small sample is marked as one.
 
 ## Get going
@@ -144,7 +144,7 @@ That is two builds against one: a reason to test it properly, not a result. Reus
 </tr>
 <tr>
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/setups-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/setups-dark.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/setups-light.png" alt="Setups" width="100%"></picture></a><br><b>Setups</b><br>Which model or branch takes fewer detours, on which kind of work.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/judge-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/judge-dark.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/judge-light.png" alt="AI check" width="100%"></picture></a><br><b>AI check</b><br>Off until you turn it on. Shown with sample answers.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/judge-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/judge-dark.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/judge-light.png" alt="Judge" width="100%"></picture></a><br><b>Judge</b><br>Who decided whether each task was done. Shown with sample answers.</td>
 </tr>
 <tr>
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/agent-access-light.png"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/agent-access-dark.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/agent-access-light.png" alt="Agent access" width="100%"></picture></a><br><b>Agent access</b><br>A local database your agent can query, read-only.</td>
@@ -166,7 +166,7 @@ Run them as `npx tracemill@beta <command>`, or `bun cli/main.ts <command>` from 
 - `migrate`, `restore`, `ingest`: back up logs, build or rebuild the trajectory database, and run background import.
 - `recover commits`: find commits that older versions failed to record. It shows them first and changes nothing until you add `--apply`.
 - `forget`: preview and delete one project's logs, database rows and reports (`--yes` to confirm).
-- `judge`: mark 30 steps (`mark`), test the active judge (`test`), or print judge status (`show`).
+- `judge`: mark 30 steps or tasks (`mark`, `mark --tasks`), test the active judge on them (`test`, `test --tasks`), or print judge status (`show`).
 - `doctor`: check recorder health, bun, database and permissions.
 - `flags`, `proposals`, `apply`, `hotspots`, `fix`: list findings, inspect or apply rule proposals, rank trouble files, and record fix outcomes.
 - `gaps`: list mistakes that come back, work you repeat, and what goes with failed tasks.
@@ -193,7 +193,7 @@ Run them as `npx tracemill@beta <command>`, or `bun cli/main.ts <command>` from 
 | Whether a new rule in `CLAUDE.md` helped | Not measured | Counts before and after, for rules drafted from findings |
 | Which model does better on bugfixes | No | Side by side, with small samples marked |
 | A log for an audit or a process-mining tool | No | CSV and XES export |
-| Cost in tokens | Uses them | 0 to record or view (optional AI check budget shown on Score) |
+| Cost in tokens | Uses them | 0 to record or view (optional judge, with its budget shown) |
 
 </details>
 

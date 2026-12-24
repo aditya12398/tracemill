@@ -36,7 +36,8 @@ Everything under `~/.claude/pipeline/` stays untouched until you choose to delet
 - `~/.claude/pipeline/backups/` — backups taken by `migrate` and `restore`
 - `~/.claude/pipeline/viewer/` — generated HTML/Markdown reports
 - `~/.claude/pipeline/process-config.json` — your settings
-- `~/.claude/pipeline/judge-samples.json` — marked steps for testing the AI check
+- `~/.claude/pipeline/judge-samples.json` — marked steps for testing the judge
+- `~/.claude/pipeline/task-marks.json` (and `.bak`) — marked tasks for testing the judge
 - `~/.claude/pipeline/signal-probe/` — probe files written by the recorder
 
 Saved session groups in the viewer live in your browser's local storage; clear site/browser data to remove them.

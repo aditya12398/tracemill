@@ -1,10 +1,14 @@
 # Privacy
 
-Your logs stay on your machine. The only network calls Tracemill can make are the AI check, if you turn it on, and one optional setup call on first use.
+Your logs stay on your machine. The only network calls Tracemill can make are the judge, if you turn it on, and one optional setup call on first use.
 
-## AI check
+## Judge
 
-The AI check is off until you say yes. Tracemill asks once in your first session; closing the question means no. If you agree, each report build sends a short description of steps not checked yet (stage, tool, command head, file paths, outcome, the start of your request) to your own Claude.
+The judge is off until you say yes. Tracemill asks once in your first session; closing the question means no. If you agree, each report build sends a short description of steps not checked yet (stage, tool, command head, file paths, outcome, the start of your request) to your own Claude.
+
+From 1.0.0-beta.2 it also asks once about each finished task as a whole: the first 80 characters of your request, the task type, how many steps it had and how many failed, up to 8 last steps with the same fields as above, whether the last test passed and whether a commit was made.
+
+A yes you gave before covers this too, since the last two are worked out from steps it already covered. The first report after the update says so.
 
 Turn it off with `config judge off`. Nothing goes to Google through agy unless you run `config judge agy --confirm-send-data`.
 
@@ -12,7 +16,7 @@ Steps go only to the company whose agent recorded them. Your Claude reads only s
 
 To let the judge read them too, run `config judge.allow claude --confirm-send-data` (or `agy`) in a terminal, then `judge run <project>` to check the held steps now; `config judge.allow none` takes the yes back.
 
-A hosted judge or an endpoint off this machine reads steps only with the yes you gave for its exact address: change the address and the yes no longer covers it. A local judge reads everything, since nothing leaves your machine.
+Jev, a hosted judge or an endpoint off this machine reads steps only with the yes you gave for its exact address: change the address and the yes no longer covers it. A local judge reads everything, since nothing leaves your machine.
 
 ## The one setup call
 
@@ -52,29 +56,32 @@ Tracemill keeps a derived index of your event logs at `~/.claude/pipeline/trajec
 - Size: roughly 66 MB per million steps.
 - Rebuildable: delete it and run `npx tracemill@beta restore` to rebuild it from the event logs.
 
-## The AI check
+## What a judge is sent
 
-The AI check asks a judge whether a step served the task's goal. It reads up to 8 recent steps from each task, whether or not a rule flagged them, and each step once. Each field is cut to 200 characters and redacted before it leaves.
+The judge says whether a step served the task's goal, and whether a finished task was done. It reads up to 8 recent steps from each task, whether or not a rule flagged them, and each step once. Each field is cut to 200 characters and redacted before it leaves.
 
 | Judge | What is sent | Where it goes | When |
 |---|---|---|---|
 | Your Claude (Haiku) | Redacted step text (200 chars), tool/command head, outcome, stage, up to 10 paths, task goal (the start of your request), fixed rubric | Anthropic via your local `claude -p` on your Claude plan | Only after you say yes, or run `config judge claude` |
 | Your `agy` CLI (Gemini Hydrogen) | Same redacted fields and rubric | Google / Antigravity via your local `agy -p` on your account | Only when you select `judge agy` |
 | Local open model | Same redacted fields and rubric | A server on your own machine (Ollama or LM Studio) | Only when you select `judge local` (never switched silently) |
+| Jev (TypeSafe) | Same redacted fields and rubric | `https://api.typesafe.ai`, with your key. On the pages we read, TypeSafe says it does not train on customer data and does not say how long it keeps it | Only after `config judge jev --confirm-send-data` in a terminal |
 | Hosted judge (incl. `gemini` / `deepseek` presets) | Same redacted fields and rubric | The vendor HTTPS address you configure | Only after terminal setup with `--confirm-send-data` |
 | Your own endpoint | Same redacted fields and rubric | The address you configure | Only after terminal setup with `--confirm-send-data` |
 
 API keys for hosted judges or custom endpoints are read from the environment variable you name (`config judge.keyEnv`). Keys are never written to `process-config.json`, logs, or reports.
 
-Results (yes, no or unsure, plus a short reason) are cached in `trajectories.db` per step and judge version. A token budget applies per build (default 100,000; `config judge.budgetTokens`) and is shown on the Score page. With no working judge, the AI-judged parts are left out.
+Results (yes, no or unsure, plus a short reason) are cached in `trajectories.db` per step or task and judge version. A token budget applies per build (default 100,000; `config judge.budgetTokens`) shared by both questions, and is shown on the Judge page. With no working judge, the AI-judged parts are left out.
 
 ## Errors and notices
 
-When an import or AI check fails, Tracemill appends one redacted line to `~/.claude/pipeline/errors.log` (mode 0600, rotated to `errors.log.1` at 1 MB) and updates `~/.claude/pipeline/notice.json`. A short notice appears on the report page and in the status line. Nothing in `errors.log` is sent anywhere.
+When an import or the judge fails, Tracemill appends one redacted line to `~/.claude/pipeline/errors.log` (mode 0600, rotated to `errors.log.1` at 1 MB) and updates `~/.claude/pipeline/notice.json`. A short notice appears on the report page and in the status line. Nothing in `errors.log` is sent anywhere.
 
-## Marked steps
+## Marked steps and tasks
 
-`npx tracemill@beta judge mark` stores up to 30 marked steps once, globally, in `~/.claude/pipeline/judge-samples.json`. Each entry holds the project title and the start of the task prompt and goal (cut to 200 characters and redacted). Marked steps are not deleted by `forget`.
+`npx tracemill@beta judge mark` stores up to 30 marked steps once, globally, in `~/.claude/pipeline/judge-samples.json`. Each entry holds the project title and the start of the task prompt and goal (cut to 200 characters and redacted).
+
+`judge mark --tasks` stores marked tasks the same way in `task-marks.json`, with their last steps. Neither file is deleted by `forget`. `judge test` sends the marked steps or tasks to the judge you chose, under the same rules as above.
 
 ## Secrets
 
@@ -127,7 +134,7 @@ The event log is append-only for the agent: Tracemill refuses agent edits, write
 Run `npx tracemill@beta forget <case>` to preview what will be deleted (event folder, database rows and reports). Add `--yes` to delete them.
 
 - Backups in `~/.claude/pipeline/backups/` are separate copies and stay until you delete them by hand.
-- Marked steps in `judge-samples.json` are kept for testing judges across projects.
+- Marked steps in `judge-samples.json` and marked tasks in `task-marks.json` are kept for testing judges across projects.
 - Guards you switched on (`guards/<case>.json`) and their test results (`proofs/<case>.jsonl`) stay. The preview names them.
 - Claude Code keeps its own transcripts. A later `backfill` in that folder reads them again.
 - Browser local storage (saved groups, theme choice) stays in your browser.

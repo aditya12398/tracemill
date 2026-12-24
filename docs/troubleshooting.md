@@ -26,22 +26,23 @@ npx tracemill@beta doctor --json
 | Commands say database is from a newer Tracemill | `[fail] database: from a newer Tracemill (...)` | Do not delete the database. Update Tracemill with `npx tracemill@latest update` (or marketplace update) so the CLI matches the schema version. |
 | SQLite errors or corrupted database | `[fail] database: damaged or unreadable` | Rebuild the database from your append-only event logs: `npx tracemill@beta restore`. |
 | Numbers in `query` or report do not match logs | `[fail] counts: mismatch (...)` | Re-ingest logs with `npx tracemill@beta migrate`. If it still mismatches, rebuild cleanly with `npx tracemill@beta restore`. |
-| AI check fails with missing model | `[fail] judge: ... (missing model)` | Set a model: `npx tracemill@beta config judge.model <model>`. |
-| AI check fails with missing API key variable | `[fail] judge: ... (missing keyEnv)` | Set the **name** of the environment variable holding your key (never the key itself): `npx tracemill@beta config judge.keyEnv <ENV_VAR_NAME>`. |
-| AI check rejects endpoint URL | `[fail] judge: ... (missing or invalid url)` or `(invalid url)` | Use `https://...` (or `http://localhost` / `http://127.0.0.1` for local servers) with no embedded password, query string, or fragment: `npx tracemill@beta config judge.url <url>`. |
+| The judge fails with missing model | `[fail] judge: ... (missing model)` | Set a model: `npx tracemill@beta config judge.model <model>`. |
+| The judge fails with missing API key variable | `[fail] judge: ... (missing keyEnv)` | Set the **name** of the environment variable holding your key (never the key itself): `npx tracemill@beta config judge.keyEnv <ENV_VAR_NAME>`. |
+| The judge rejects endpoint URL | `[fail] judge: ... (missing or invalid url)` or `(invalid url)` | Use `https://...` (or `http://localhost` / `http://127.0.0.1` for local servers) with no embedded password, query string, or fragment: `npx tracemill@beta config judge.url <url>`. |
 | Permission warning on local logs or DB | `[fail] modes: too open: ...` | Lock down the folder and files to owner-only: `chmod 700 ~/.claude/pipeline` and `chmod 600` on files inside it (and `0700` on subdirectories). |
 | Writes fail with `ENOSPC` / disk full | `[fail] disk: low (... free)` | Free at least 100 MB on the filesystem holding `~/.claude/pipeline`, then re-run the command that failed. Old rotated logs live under `~/.claude/pipeline/events/` and backups under `~/.claude/pipeline/backups/`. |
 | No events ever recorded | `[fail] newest-event: none` | Start a Claude Code session in any project, or import history with `npx tracemill@beta backfill --recent 30`. |
 | Config ignored / fallback to defaults | `[fail] warnings: process-config.json is invalid (using defaults)` | Fix the JSON syntax in `~/.claude/pipeline/process-config.json` (or inspect with `npx tracemill@beta config`). |
 | `judge test` fails to load marked samples | `[fail] warnings: judge-samples.json is invalid` | Fix or delete `~/.claude/pipeline/judge-samples.json`, then re-mark steps with `npx tracemill@beta judge mark`. |
+| Marked tasks cannot be read | `[fail] warnings: task-marks.json is invalid` | Fix or delete `~/.claude/pipeline/task-marks.json` (the last good copy is `task-marks.json.bak`), then mark again with `npx tracemill@beta judge mark --tasks`. |
 | Logs contain truncated/corrupt lines | `[fail] warnings: N malformed event line(s) skipped` | Malformed lines are safely skipped when reading and never printed by `doctor`. If caused by a sudden crash or full disk, free disk space and run `npx tracemill@beta restore`. |
 | Event files cannot be opened | `[fail] warnings: N unreadable event file(s)` | Check file ownership and permissions under `~/.claude/pipeline/events/` and verify the disk is healthy. |
 
-## An import or AI check failed in the background
+## An import or the judge failed in the background
 
-An import (`ingest`) or the background AI check (`judge run`) runs with no terminal to show its errors, so it leaves a short notice instead.
+An import (`ingest`) or a background judge run (`judge run`) runs with no terminal to show its errors, so it leaves a short notice instead.
 The status line names it from the next refresh, `doctor` shows it as a `[fail] notice:` line, and the full error is in `~/.claude/pipeline/errors.log`.
-The notice goes away after the next good run of that check: an import that finishes, or an AI check that judges at least one step. Choosing another judge, or turning it off, clears the AI check's notice too.
+The notice goes away after the next good run of that check: an import that finishes, or a judge run that answers at least once. Choosing another judge, or turning it off, clears the judge's notice too.
 
 ## Recover commits that older versions missed
 

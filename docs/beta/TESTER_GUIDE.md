@@ -29,7 +29,7 @@ Work as usual. If you want to go further:
 
 - `guards <project>` shows checks that fit your mistakes. `--watch <guard>` only counts and changes nothing.
 - `undo` lists what you installed; `undo <id>` takes one back.
-- The AI check is off. It sends step data to a model only after you say yes.
+- The judge is off. It sends step data to a model only after you say yes.
 
 ## 4. Tell us
 

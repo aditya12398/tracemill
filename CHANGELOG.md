@@ -2,6 +2,21 @@
 
 All notable changes to Tracemill are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## 1.0.0-beta.2
+
+- **You can see who decided each task.** Score has a new Judge page. Your own mark comes first, then tests, commits and corrections, then the judge, and only for tasks the logs cannot settle. Tasks nobody can settle are left out. Where the judge disagrees, the page lists it and the score does not move.
+- **A judge has to earn its say.** Mark 30 tasks with `judge mark --tasks` and run `judge test --tasks`: its answers on tasks count from 27 of 30 right. Its answers on steps still need 29 of 30. The result shows its range, because 30 is a small number.
+- **Jev is a new judge you can pick**, next to Claude Haiku, Gemini Hydrogen, local models, Gemini Flash, DeepSeek and your own address: `config judge jev --confirm-send-data`, with your key in `TYPESAFE_API_KEY`. It has been tested against made-up replies and not yet against the live service.
+- **The judge now also reads finished tasks as a whole.** If it was already on, this starts with your next report, inside the same token budget. It sends the first 80 characters of your request, the last steps, the last test result and whether there was a commit. Turn it off with `config judge off`.
+- **Privacy fix:** `judge test` could send marked steps recorded by another company's agent without the separate yes that a normal run asks for. It now holds them back too.
+- Choosing `endpoint` without `--key-env` no longer keeps the key variable of the judge you had before. That key went to the new address.
+- What was called the AI check is now called the judge everywhere.
+- **Work, Flow** shows its main findings as big numbers beside the diagram. Every note that stood under it is in **How to read this ›**, and each step's detail in **More about this step ›**.
+- **Work, Tasks** groups tasks by session, with the picked task and its events on the right. A task's failed count no longer counts one failure twice, so it agrees with the Failures tab.
+- **Growth and How it works now** say "Coming soon", with a link to see them with sample data. The sample fits on one screen.
+- **Benchmarks shows results we checked at the source** (SWE-bench Verified and METR time horizons) in place of made-up ones, with published ranges. tau-bench and Terminal-Bench say there is no current result we could check. "The model" names the models that did your work, not the judge.
+- Forgetting a project removes only its own task answers. README pictures follow your light or dark theme.
+
 ## 1.0.0-beta.1
 
 - **A cleaner report.** Every page opens with one question, one answer and up to four numbers. Methods, caveats and full lists moved to a side panel you open when you want it. Pages use more of the window and the text is larger.
