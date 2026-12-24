@@ -31,7 +31,7 @@ jobs:
           node-version: 20
           registry-url: 'https://registry.npmjs.org'
       - run: bun test cli/security/supply-chain.spec.ts
-      - run: bun test cli
+      - run: bun run test
       - name: Verify tarball contents
         run: npm pack --dry-run
       - name: Publish to npm with provenance

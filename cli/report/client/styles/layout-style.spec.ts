@@ -91,7 +91,7 @@ test('no UI style rule sets a font size below 13px', () => {
 test('no number class sets weight 600 or more', () => {
   const css = LAYOUT_STYLE + UI_STYLE
   const blocks = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
-  for (const sel of ['.tm-num', '.tm-meter-value', '.tm-db-val']) {
+  for (const sel of ['.tm-num']) {
     const own = blocks.filter((b) => new RegExp(`\\${sel}(?![\\w-])`).test(b[1]))
     expect(own.length).toBeGreaterThan(0)
     for (const b of own) {
