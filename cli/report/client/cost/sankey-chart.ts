@@ -203,7 +203,7 @@ export class SankeyChart {
   private static nodeHover(pick: CostPick, n: LaidNode): string {
     const { set } = pick
     const { value, tasks } = pick.node(n.col, n.id)
-    if (n.col === 0) return W.hover.activity(set.view, n.label, F.amount(set.view, value), F.pct(value, pick.total))
+    if (n.col === 0) return W.hover.activity(set.view, n.label, F.amount(set.view, value), F.pct(value, pick.total), W.hover.base(pick.any))
     if (n.id === 'ok') return W.hover.ok(tasks)
     if (n.id === 'loop') return W.hover.loop(tasks, set.loopRuns, set.loopFails)
     return n.id === 'fin' ? W.hover.fin(set.view) : W.hover.not(set.view)

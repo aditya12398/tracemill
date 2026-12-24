@@ -1,6 +1,7 @@
 import type { BigNumber } from '../ui/templates/template-types'
 import { COST_WORDS as W } from '../words/cost-words'
 import { CostFormat as F } from './cost-format'
+import type { FlowTask } from './cost-flows'
 import type { CostPick } from './cost-pick'
 
 export interface CostSummaryText {
@@ -46,7 +47,7 @@ export class CostSummary {
         finished > 0
           ? { value: F.tokens(total / finished), label: W.numbers.perFinished, hint: W.numbers.perFinishedHint }
           : { value: '', missing: true, label: W.numbers.perFinishedNone, hint: W.numbers.perFinishedHint },
-        { value: F.tokens(F.median(set.tasks.map((t) => t.total))), label: W.numbers.median, hint: W.numbers.medianHint },
+        CostSummary.median(CostSummary.typical(set.tasks), F.tokens, W.numbers.median, W.numbers.medianHint),
       ],
     }
   }
@@ -66,7 +67,7 @@ export class CostSummary {
         { value: F.tokens(pick.total), label: W.numbers.pickedTokens(scope), hint: W.numbers.pickedTokensHint },
         { value: F.pct(pick.total, set.total), label: W.numbers.ofAllTokens, hint: W.numbers.ofAllTokensHint },
         { value: W.numbers.countOf(tasks.length, set.tasks.length), label: W.tasksLabel('tokens', pick.picks, activity), hint: W.numbers.countHint },
-        CostSummary.median(tasks.length, () => F.tokens(F.median(tasks.map((t) => t.task.total))), W.numbers.pickedMedian, W.numbers.pickedMedianHint),
+        CostSummary.median(CostSummary.typical(tasks.map((t) => t.task)), F.tokens, W.numbers.pickedMedian, W.numbers.pickedMedianHint),
       ],
     }
   }
@@ -96,11 +97,11 @@ export class CostSummary {
     const tasks = pick.tasks()
     const picked = new Set(tasks.map((t) => t.task.key))
     const others = set.tasks.filter((t) => !picked.has(t.key))
-    const mine = F.median(tasks.map((t) => t.task.total))
-    const theirs = others.length ? F.median(others.map((t) => t.total)) : 0
+    const mine = CostSummary.typical(tasks.map((t) => t.task))
+    const theirs = CostSummary.typical(others)
     const answer = pick.total <= 0
       ? W.pickedNothing('time')
-      : theirs > 0 && mine > 0
+      : theirs !== null && mine !== null
         ? W.typicalRatio(mine / theirs, (s) => F.pct(s, 1))
         : W.shareOfActive(F.pct(pick.total, set.total), scope)
     return {
@@ -109,14 +110,19 @@ export class CostSummary {
         { value: F.duration(pick.total), label: W.numbers.pickedTime(scope), hint: W.numbers.pickedTimeHint },
         { value: F.pct(pick.total, set.total), label: W.numbers.ofAllActive, hint: W.numbers.ofAllActiveHint },
         { value: W.numbers.countOf(tasks.length, set.tasks.length), label: W.tasksLabel('time', pick.picks, activity), hint: W.numbers.countHint },
-        CostSummary.median(tasks.length, () => F.duration(mine), W.numbers.typical(others.length ? F.duration(theirs) : null), W.numbers.typicalHint),
+        CostSummary.median(mine, F.duration, W.numbers.typical(theirs === null ? null : F.duration(theirs)), W.numbers.typicalHint),
       ],
     }
   }
 
-  /** a median of no tasks was not measured, so it is not 0 */
-  private static median(tasks: number, value: () => string, label: string, hint: string): BigNumber {
-    return tasks > 0 ? { value: value(), label, hint } : { value: '', missing: true, label, hint }
+  /** the median over the tasks that logged anything; a task with nothing logged is not a 0 */
+  private static typical(tasks: FlowTask[]): number | null {
+    const logged = tasks.map((t) => t.total).filter((v) => v > 0)
+    return logged.length ? F.median(logged) : null
+  }
+
+  private static median(value: number | null, format: (v: number) => string, label: string, hint: string): BigNumber {
+    return value === null ? { value: '', missing: true, label, hint } : { value: format(value), label, hint }
   }
 
   private static note(pick: CostPick): { text: string; named: boolean } {

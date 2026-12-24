@@ -132,19 +132,19 @@ export const COST_WORDS = {
     perFinishedNone: 'tokens per finished task; no task was finished',
     perFinishedHint: 'All output tokens divided by finished tasks. Lost tokens are not measured.',
     median: 'tokens in the middle task (the median)',
-    medianHint: 'The middle task, when all are sorted by tokens.',
+    medianHint: 'The middle task, when all that logged tokens are sorted by them.',
 
     pickedTokens: (scope: string): string => `output tokens ${scope}`,
     pickedTokensHint: 'Output tokens that pass through every name you picked.',
     ofAllTokens: 'of all output tokens; lost tokens not measured',
     ofAllTokensHint: 'These tokens as a share of all output tokens in this range.',
     countOf: (k: number, n: number): string => `${k.toLocaleString('en-US')} of ${n.toLocaleString('en-US')}`,
-    countHint: 'Tasks with any of these tokens or time, out of all tasks in this range.',
+    countHint: 'Tasks that went this way, out of all tasks in this range.',
     pickedMedian: 'tokens in the middle one (the median)',
-    pickedMedianHint: 'The middle of these tasks, when sorted by all their output tokens.',
+    pickedMedianHint: 'The middle of these tasks, when those that logged tokens are sorted by them.',
 
     activeAll: (days: number): string => `active time, on ${plural(days, 'day', 'days')}`,
-    activeAllHint: (idleMin: number): string => `Time from your request to the next one, pauses over ${idleMin} minutes left out. Same count as Overview.`,
+    activeAllHint: (idleMin: number): string => `Time from your request to the next one, pauses over ${idleMin} minutes left out. Same count as Compare.`,
     agent: (pct: string): string => `the agent working, ${pct} of active time`,
     agentHint: 'Active time while the agent’s own step was the last thing logged.',
     you: (pct: string): string => `with you, ${pct} of active time`,
@@ -168,11 +168,12 @@ export const COST_WORDS = {
 
   /** hover lines, from the board's hover-lines.md */
   hover: {
-    activity: (view: CostView, name: string, amount: string, pct: string): string => view === 'tokens'
-      ? `Output tokens written while the agent was ${name}: ${amount}, ${pct} of all.`
+    base: (picked: boolean): string => (picked ? 'what you picked' : 'all'),
+    activity: (view: CostView, name: string, amount: string, pct: string, base: string): string => view === 'tokens'
+      ? `Output tokens written while the agent was ${name}: ${amount}, ${pct} of ${base}.`
       : name === 'with you'
-        ? `Active time from a message or answer of yours to the agent’s next step: ${amount}, ${pct} of all.`
-        : `Active time while the last agent step was ${name}: ${amount}, ${pct} of all.`,
+        ? `Active time from a message or answer of yours to the agent’s next step: ${amount}, ${pct} of ${base}.`
+        : `Active time while the last agent step was ${name}: ${amount}, ${pct} of ${base}.`,
     toOk: (name: string, amount: string, pct: string): string => `${cap(name)}, in tasks where no step kept failing: ${amount}, ${pct}.`,
     toLoop: (name: string, amount: string, pct: string): string => `${cap(name)}, in tasks where a step kept failing: ${amount}, ${pct}. Not all of it was lost.`,
     ok: (n: number): string => `${plural(n, 'task', 'tasks')} where no step failed and was tried again and again.`,
@@ -183,10 +184,25 @@ export const COST_WORDS = {
     loopNot: (amount: string, pct: string): string => `A step kept failing and the task was not finished: ${amount}, ${pct}.`,
     fin: (view: CostView): string => view === 'time'
       ? 'Ended in a commit or passing test, with no correction from you.'
-      : 'The task ended in a commit, or a passing test after the last failure.',
+      : 'The task ended in a commit, or a passing test after the last failure, with no correction from you.',
     not: (view: CostView): string => view === 'time'
       ? 'Did not end in a commit or passing test, or you corrected it.'
-      : 'No commit or passing test after the last failure. It does not mean wasted.',
+      : 'No commit or passing test after the last failure, or you corrected it. It does not mean wasted.',
+  },
+
+  /** the side panel */
+  breakdown: {
+    title: 'By agent and model',
+    agents: 'By agent',
+    models: 'By model',
+    mainAgent: 'Main agent',
+    unrecorded: 'Not recorded',
+    headers: (title: string): string[] => [title === 'By agent' ? 'Agent' : 'Model', 'Output tokens', 'Share of all output tokens'],
+    notMeasured: 'Not measured: the logs hold no output tokens for this range.',
+    costly: 'Costly steps',
+    output: (n: string): string => `${n} output tokens`,
+    tokensMissing: 'output tokens not measured',
+    openStory: 'See this pattern in Troubleshoot ›',
   },
 
   table: {

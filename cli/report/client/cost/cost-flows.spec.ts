@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { TaskProfiler } from '../../../../hooks/process/analysis/task-profiler'
 import { DEFAULT_CONFIG } from '../../../../hooks/process/config'
 import { makeReportFixture } from '../../fixtures/report-fixture'
-import { OverviewModel } from '../overview-model'
+import { BeforeAfterModel } from '../before-after-model'
 import { CostFixture } from './cost-fixture'
 import { CostFlows, type CostFlowSet } from './cost-flows'
 
@@ -54,11 +54,11 @@ describe('CostFlows', () => {
     expect(CostFlows.tokens(events, DEFAULT_CONFIG).columns[0].map((n) => n.label)).toEqual(['building', 'testing', 'exploring and planning'])
   })
 
-  test('time flows sum to ActiveTime, the same total Overview shows', () => {
+  test('time flows sum to ActiveTime, the same total Compare uses', () => {
     const data = makeReportFixture()
     const set = CostFlows.time(data.events, data.config)
-    const overview = OverviewModel.build(data, data.events).timeByStage.reduce((a, s) => a + s.ms, 0)
-    expect(set.total).toBe(overview)
+    const side = BeforeAfterModel.figures(data.events, data.config)
+    expect(set.total).toBe(Math.round(side.activeMsPerTask * side.measured.time))
     expect(set.total).toBeGreaterThan(0)
     for (const sum of columnSums(set)) expect(Math.round(sum)).toBe(set.total)
     expect(set.columns[0].some((n) => n.id === 'you')).toBe(true)

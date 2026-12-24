@@ -76,8 +76,8 @@ describe('Work › Cost, review fixes', () => {
     expect(title(time, '2:fin')).toBe('Ended in a commit or passing test, with no correction from you.')
     expect(title(time, '2:not')).toBe('Did not end in a commit or passing test, or you corrected it.')
     const tokens = withEvents(CostFixture.events(TASKS))
-    expect(title(tokens, '2:fin')).toBe('The task ended in a commit, or a passing test after the last failure.')
-    expect(title(tokens, '2:not')).toBe('No commit or passing test after the last failure. It does not mean wasted.')
+    expect(title(tokens, '2:fin')).toBe('The task ended in a commit, or a passing test after the last failure, with no correction from you.')
+    expect(title(tokens, '2:not')).toBe('No commit or passing test after the last failure, or you corrected it. It does not mean wasted.')
   })
 
   test('a finished task that wrote no tokens is still counted in the node task counts', () => {
@@ -151,12 +151,52 @@ describe('Work › Cost, review fixes', () => {
     }
   })
 
+  test('a task that logged no tokens is left out of the median, not counted as 0', () => {
+    const silent = ['x', 'y', 'z'].map((id): CostTaskSpec => ({ id, name: `quiet ${id}`, stages: {}, finished: true, failing: false }))
+    const plain = withEvents(CostFixture.events(TASKS))
+    const mixed = withEvents(CostFixture.events([...TASKS, ...silent]))
+    expect(nums(mixed)[3]).toBe(nums(plain)[3])
+    for (const root of [plain, mixed]) node(root, '2:fin').dispatch('click')
+    expect(nums(mixed)[3]).toBe(nums(plain)[3])
+  })
+
+  test('the side panel splits the tokens by agent and by model, each share naming its base', () => {
+    const tokens = (output: number) => ({ input: 0, output, cache_read: 0, cache_write: 0 })
+    const events = [
+      CostFixture.ev({ id: 'a', ts: 1000, tokens: tokens(600), actor: { kind: 'main', model: 'model-a' } }),
+      CostFixture.ev({ id: 'b', ts: 2000, tokens: tokens(300), actor: { kind: 'agent', agent_id: 'x', agent_type: 'reviewer', model: 'model-b' } }),
+      CostFixture.ev({ id: 'c', ts: 3000, tokens: tokens(100), actor: { kind: 'main' } }),
+      CostFixture.ev({ id: 'd', ts: 4000, actor: { kind: 'agent', agent_id: 'y', agent_type: 'silent', model: 'model-c' } }),
+    ]
+    for (const view of ['tokens', 'time']) {
+      const panel = byClass(withEvents(events, `#work/cost?view=${view}&more=breakdown`), 'tm-side-panel')[0]!
+      const rows = byClass(panel, 'tm-cost-split-row').map((r) => r.children.map((c) => c.textContent))
+      expect(rows).toEqual([
+        ['Main agent', '700', '70%'], ['reviewer', '300', '30%'],
+        ['model-a', '600', '60%'], ['model-b', '300', '30%'], ['Not recorded', '100', '10%'],
+      ])
+      expect(panel.textContent).toContain('Share of all output tokens')
+      expect(panel.textContent).not.toContain('Costly steps')
+    }
+  })
+
+  test('the side panel lists the costly steps where the report found that pattern, with a link to its story', () => {
+    const base = makeReportFixture()
+    const step = base.events.find((e) => e.event_type === 'tool_call')!
+    const mode = { ...base.failureModes[0]!, id: 'cost', sampleEvents: [{ ...base.failureModes[0]!.sampleEvents[0]!, id: step.id, target: 'src/big.ts' }] }
+    const root = renderAt('#work/cost?more=breakdown', { failureModes: [mode] })
+    const panel = byClass(root, 'tm-side-panel')[0]!
+    expect(panel.textContent).toContain('Costly steps')
+    expect(panel.textContent).toContain('src/big.ts')
+    expect(all(panel, (n) => n.attributes.href === '#problems/mistakes/cost').length).toBe(1)
+  })
+
   test('hover figures follow the pick', () => {
     const root = withEvents(CostFixture.events(TASKS))
     node(root, '2:not').dispatch('click')
     expect(title(root, '1:loop')).toStartWith('1 task where')
     expect(title(root, '1:ok')).toStartWith('1 task where')
-    expect(title(root, '0:Test')).toBe('Output tokens written while the agent was testing: 1,000 tokens, 100% of all.')
+    expect(title(root, '0:Test')).toBe('Output tokens written while the agent was testing: 1,000 tokens, 100% of what you picked.')
     const bandTitles = all(root, (n) => n.nodeName === 'title').map((n) => n.textContent)
     expect(bandTitles).toContain('A step kept failing and the task was not finished: 900 tokens, 90%.')
     expect(bandTitles).toContain('A step kept failing, but the task was finished: 0 tokens, 0%.')

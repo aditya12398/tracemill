@@ -4,6 +4,7 @@ import { ReportRouter } from '../report-router'
 import { EmptyState } from '../ui/empty-state'
 import { AnswerHead } from '../ui/templates/answer-head'
 import { COST_WORDS as W, type CostPicks, type CostView } from '../words/cost-words'
+import { CostBreakdown } from './cost-breakdown'
 import { CostFlows, type CostFlowSet } from './cost-flows'
 import { CostPick } from './cost-pick'
 import { CostSummary } from './cost-summary'
@@ -45,7 +46,8 @@ export class CostPage {
     const note = Dom.el('p', { class: 'tm-cost-note' },
       Dom.el('span', { class: `tm-tone-dot ${text.note.named ? 'bad' : 'muted'}`, 'aria-hidden': 'true' }),
       Dom.el('span', { class: 'tm-wrap' }, text.note.text))
-    const parts = AnswerHead.render({ question: text.question, answer: text.answer, numbers: text.numbers, hero: Dom.el('div', {}, chart, note) })
+    const parts = AnswerHead.render({ question: text.question, answer: text.answer, numbers: text.numbers, hero: Dom.el('div', {}, chart, note),
+      more: { id: 'breakdown', title: W.breakdown.title, body: () => CostBreakdown.render(ctx) } })
     parts[0]!.appendChild(CostPage.viewSwitch(view))
     for (const part of parts) root.appendChild(part)
     if (focus !== undefined) buttons.get(focus)?.focus?.()
