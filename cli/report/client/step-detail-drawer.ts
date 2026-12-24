@@ -189,7 +189,7 @@ export class StepDetailDrawer {
       type: 'button',
       'data-section-toggle': key,
       'aria-expanded': String(expanded),
-      style: 'appearance: none; background: transparent; border: 0; padding: 4px 0; width: 100%; text-align: left; color: var(--accent); font-size: 13px; font-weight: 600; cursor: pointer;',
+      style: 'appearance: none; background: transparent; border: 0; padding: 4px 0; width: 100%; text-align: left; color: var(--accent); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer;',
     }, `${glyph} ${title}`)
     btn.addEventListener('click', onToggle)
 
