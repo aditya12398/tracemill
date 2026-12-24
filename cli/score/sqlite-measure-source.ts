@@ -100,7 +100,7 @@ export class SqliteMeasureSource implements MeasureSource {
     const rows = this.db.query(
       `SELECT t.id, t.session_id, t.task_id, s.project, t.type_tag, t.mode, t.outcome, t.started, t.ended, t.finished, t.step_count, t.failed_steps,
         t.tokens_in, t.tokens_out, t.active_ms, t.corrections,
-        EXISTS (SELECT 1 FROM step p WHERE p.session_id = t.session_id AND p.event_type = 'user_prompt') AS signals
+        t.session_id IN (SELECT p.session_id FROM step p WHERE p.event_type = 'user_prompt') AS signals
        FROM task t JOIN session s ON s.id = t.session_id WHERE ${where} ORDER BY t.started, t.id`,
     ).all(...params) as TaskRow[]
     if (rows.length === 0) return []

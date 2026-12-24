@@ -173,3 +173,22 @@ test('scoring task by task stays fast: what holds for a whole project is read on
   expect([ids.length, performance.now() - t0 < 1000]).toEqual([300, true])
   s.close()
 })
+
+test('one long session with many tasks is read in time: prompts are looked up once, not once per task', () => {
+  m.db.transaction(() => {
+    for (let t = 0; t < 1000; t++) {
+      m.task({ session: 'long', task: `T-${t}`, project: 'long', started: 1000 + t, ended: 2000 + t })
+      for (let i = 0; i < 20; i++) m.step({ id: `l${t}-${i}`, session: 'long', task: `T-${t}`, ts: t * 100 + i })
+    }
+  })()
+  const s = new SqliteMeasureSource(m.path)
+  try {
+    const start = performance.now()
+    const tasks = s.tasksInScope({ kind: 'project', id: 'long' })
+    expect(performance.now() - start).toBeLessThan(1500)
+    expect(tasks).toHaveLength(1000)
+    expect(tasks.every((t) => t.signalsRecorded === false)).toBe(true)
+  } finally {
+    s.close()
+  }
+})
