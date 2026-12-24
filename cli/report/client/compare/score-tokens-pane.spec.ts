@@ -40,7 +40,7 @@ describe('ScoreTokensPane', () => {
     const dots = circles(pane)
     expect(dots.length).toBe(3)
     expect(dots.filter((x) => x.attributes.class!.includes('open')).map((x) => x.textContent))
-      .toEqual(['small: score 91, 16,000 output tokens a task, 4 tasks. Under 5 tasks, so its score can swing a lot.'])
+      .toEqual(['Session small: score 91, 16,000 output tokens a task, 4 tasks. Under 5 tasks, so its score can swing a lot.'])
     expect(all(pane, (x) => x.nodeName === 'rect' || x.nodeName === 'polygon').length).toBe(0)
     expect(pane.textContent).toContain('above your usual score, 87')
   })

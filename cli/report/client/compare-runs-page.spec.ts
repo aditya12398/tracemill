@@ -316,7 +316,7 @@ describe('CompareRunsPage', () => {
     expect(root.textContent).toContain('Week')
   })
 
-  test('Compare by Session lists sessions by name, or id when unnamed; branches only under Branch', () => {
+  test('Compare by Session lists sessions by name, or by the start of its id when unnamed; branches only under Branch', () => {
     const root = renderAt('#compare/runs', {
       events: makeTwoRunEvents(),
       sessionBranches: { s1: 'feature/checkout', s2: 'fix/rounding' },
@@ -324,8 +324,13 @@ describe('CompareRunsPage', () => {
     })
     const selA = all(root, (n) => n.attributes['data-control'] === 'run-a')[0]
     const options = all(selA, (n) => n.nodeName.toLowerCase() === 'option').map((o) => o.textContent)
-    expect(options).toEqual(['Add checkout (1 task)', 's2 (1 task)'])
+    expect(options).toEqual(['Add checkout (1 task)', 'Session s2 (1 task)'])
     expect(selA.textContent).not.toContain('feature/checkout')
+  })
+
+  test('a picker cuts a long name with an ellipsis and keeps it off the arrow', () => {
+    const rule = /\.tm-cmp-select \{([^}]*)\}/.exec(RUNS_STYLE)![1]!
+    for (const part of ['overflow: hidden', 'text-overflow: ellipsis', 'white-space: nowrap', 'padding: 0 22px 0 0']) expect(rule).toContain(part)
   })
 
   test('picking the same side for A and B shows Pick two different sides.', () => {

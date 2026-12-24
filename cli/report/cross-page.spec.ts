@@ -91,6 +91,21 @@ describe('every page tells the same story', () => {
     for (const part of ['275 → 75', '12 tasks before, 12 after', 'Fewer steps since the rule.', 'That does not show the rule caused it.']) expect(score).toContain(part)
   })
 
+  test('a session with no name reads "Session" and the start of its id on Compare and Score, never the whole id', () => {
+    const ids = [...new Set(data.events.map((e) => e.session_id))]
+    // the fixture's ids differ in their 7th character, so 8 are enough
+    const short = (id: string): string => `Session ${id.slice(0, 8)}`
+    const compare = page('#compare/runs')
+    expect(compare.textContent).toContain(short(ids[0]!))
+    const tab = all(compare, (n) => n.attributes['data-tab'] === 'score')[0]!
+    tab.dispatch('click')
+    const score = page('#score?more=method')
+    all(score, (n) => n.attributes['data-scope'] === 'session')[0]!.dispatch('click')
+    expect(all(score, (n) => n.attributes['data-control'] === 'session-pick')[0]!.textContent).toContain(short(ids[0]!))
+    expect(score.textContent).toContain('Showing one session: Session cross-')
+    for (const root of [compare, score]) for (const id of ids) expect(root.textContent).not.toContain(id)
+  })
+
   test('the harness gap whose calls are all repeated steps is named in that mistake, with its count, and not listed again', () => {
     expect(data.harness!.gaps.length).toBe(1)
     const root = page('#problems/mistakes/loop?more=mistake')

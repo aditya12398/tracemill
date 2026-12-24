@@ -4,6 +4,7 @@ import type { ScoreResult } from '../../../score/score-result'
 import { Dom } from '../../../viewer/client/dom'
 import { Format } from '../../../viewer/client/format'
 import { BeforeAfterModel } from '../before-after-model'
+import { SessionName } from '../session-name'
 import { COMPARE_BOARD_WORDS as W } from '../words/compare-board-words'
 
 export interface SessionPoint {
@@ -45,12 +46,13 @@ export class ScoreTokensPane {
       else bySession.set(e.session_id, [e])
     }
     const points: SessionPoint[] = []
+    const labels = SessionName.of(bySession.keys(), names)
     for (const [id, list] of bySession) {
       const score = scores[id]?.composite
       if (score === null || score === undefined) continue
       const figures = BeforeAfterModel.figures(list, config)
       if (figures.outputPerTask <= 0) continue
-      points.push({ id, name: names[id] || id, score, tokens: figures.outputPerTask, tasks: figures.tasks })
+      points.push({ id, name: labels.get(id)!, score, tokens: figures.outputPerTask, tasks: figures.tasks })
     }
     return { points, left: bySession.size - points.length, usual }
   }

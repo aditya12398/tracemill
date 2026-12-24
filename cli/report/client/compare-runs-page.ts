@@ -12,6 +12,7 @@ import { AnswerHeader } from './ui/answer-header'
 import { EmptyState } from './ui/empty-state'
 import { NextLink } from './ui/next-link'
 import { ReportRouter } from './report-router'
+import { SessionName } from './session-name'
 import { ComparePage } from './ui/templates/compare-page'
 import { CompareRows, type CompareInput, type CompareRow, type Tally } from './compare/compare-rows'
 import { PerTaskPane, type PaneSide } from './compare/per-task-pane'
@@ -424,12 +425,12 @@ export class CompareRunsPage {
       const sessions = new Set(ids.filter((id) => present.has(id)))
       return sessions.size === 0 ? [] : [{ id: `group:${name}`, label: name, sessions, heading: 'Saved groups' }]
     })
-    const names = ctx.data.sessionNames ?? {}
+    const names = SessionName.of(present, ctx.data.sessionNames)
     const otherRuns: Choice[] = CompareView.runs(otherEvents).map((r) => ({ id: r.id, label: r.label, fromOther: true }))
     const grouped = savedGroups.length > 0 || otherRuns.length > 0
     const sessionChoices: Choice[] = [...CompareRunsPage.firstEvent(own)]
       .sort(([a, x], [b, y]) => x - y || (a < b ? -1 : a > b ? 1 : 0))
-      .map(([sid]) => ({ id: `session:${sid}`, label: names[sid] || sid, sessions: new Set([sid]), heading: grouped ? 'Sessions' : undefined }))
+      .map(([sid]) => ({ id: `session:${sid}`, label: names.get(sid)!, sessions: new Set([sid]), heading: grouped ? 'Sessions' : undefined }))
     const runs = otherRuns.map((r) => ({ ...r, heading: grouped ? 'Runs' : undefined }))
 
     if (present.size < 2 && runs.length === 0) return sessionChoices.slice(0, 1)

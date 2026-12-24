@@ -6,7 +6,7 @@ export const RUNS_STYLE = `
 .tm-runs-by-on { font-weight: 700; color: var(--accent); }
 .tm-compare-runs .tm-t4-sides { margin-bottom: 8px; }
 .tm-compare-runs .tm-t4-side { min-width: 260px; }
-.tm-cmp-select { max-width: 320px; min-width: 0; font: 600 var(--fs-row) "IBM Plex Sans", system-ui, sans-serif; background: var(--page); color: inherit; border: 0; padding: 0; cursor: pointer; field-sizing: content; }
+.tm-cmp-select { max-width: min(420px, 100%); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--fs-row) "IBM Plex Sans", system-ui, sans-serif; background: var(--page); color: inherit; border: 0; padding: 0 22px 0 0; cursor: pointer; field-sizing: content; }
 .tm-cmp-tally { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin: 0 0 8px; color: var(--muted); }
 .tm-cmp-count { color: var(--ink); }
 .tm-cmp-count .tm-num { font-size: var(--fs-num); margin-right: 4px; }

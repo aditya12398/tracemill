@@ -16,6 +16,7 @@ import { ScoreRule } from './score/score-rule'
 import { ScoreWaterfall, type Waterfall, type WaterfallPart } from './score/score-waterfall'
 import { ScoreWaterfallView } from './score/score-waterfall-view'
 import { ScoreWeeks } from './score/score-weeks'
+import { SessionName } from './session-name'
 import { SuccessEvidence } from './success-evidence'
 import { AnswerHeader } from './ui/answer-header'
 import { EmptyState } from './ui/empty-state'
@@ -110,7 +111,7 @@ export class ScorePage {
     if (mode !== null) say(SCORE_PAGE_WORDS.shownMode(MODE_LABELS[mode]))
     if (view.scope === 'session') {
       const id = ScorePage.pickedSession(ctx, view) ?? ''
-      say(SCORE_PAGE_WORDS.shownSession(ctx.data.sessionNames?.[id] ?? id))
+      say(SCORE_PAGE_WORDS.shownSession(SessionName.of(ScorePage.sessionOrder(ctx), ctx.data.sessionNames).get(id) ?? id))
     }
     if (view.scope === 'week') {
       const key = ScorePage.pickedWeek(ctx, view) ?? ''
@@ -278,10 +279,11 @@ export class ScorePage {
       if (order.length === 0) return null
       const current = ScorePage.pickedSession(ctx, view)
       const picker = Dom.el('select', { class: 'tm-score-mode-select', 'aria-label': 'Session', 'data-control': 'session-pick' })
+      const names = SessionName.of(order, ctx.data.sessionNames)
       for (const id of order) {
         const attrs: Record<string, string> = { value: id }
         if (id === current) attrs.selected = 'selected'
-        picker.appendChild(Dom.el('option', attrs, ctx.data.sessionNames?.[id] ?? id))
+        picker.appendChild(Dom.el('option', attrs, names.get(id)!))
       }
       picker.addEventListener('change', () => {
         view.selectedSessionId = (picker as HTMLSelectElement).value
