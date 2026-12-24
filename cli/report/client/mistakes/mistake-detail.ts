@@ -32,7 +32,8 @@ export interface MistakeContext {
   /** all lost time over every mistake; null when none was measured */
   totalLostMs: number | null
   /** all tasks the shown mistakes come from: the project's for real data, none for the sample */
-  scopeTasks: number | null
+  /** all tasks of the report, the base of the tasks hit */
+  loggedTasks: number | null
   eventsById: Map<string, ProcessEvent>
   caseName: string
   /** a step can count under more than one mistake */
@@ -199,7 +200,7 @@ export class MistakeDetail {
     const nums: BigNumber[] = [
       m.tasksHit === null
         ? { value: '', label: W.tasksLabel, hint: W.tasksHint, missing: true }
-        : { value: ctx.scopeTasks ? W.tasksOf(m.tasksHit, ctx.scopeTasks) : Format.count(m.tasksHit), label: W.tasksLabel, hint: W.tasksHint },
+        : { value: ctx.loggedTasks ? W.tasksOf(m.tasksHit, ctx.loggedTasks) : Format.count(m.tasksHit), label: W.tasksLabel, hint: W.tasksHint },
       m.sessions === null
         ? { value: '', label: W.sessionsLabel, hint: W.sessionsHint, missing: true }
         : { value: Format.count(m.sessions), label: W.sessionsLabel, hint: W.sessionsHint },

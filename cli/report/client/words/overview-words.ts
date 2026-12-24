@@ -68,7 +68,7 @@ export class OverviewWords {
   static readonly DEEPER_LINKS: Array<{ title: string; subtitle: string; href: string }> = [
     { title: 'Score ›', subtitle: 'How well it went, by area', href: '#score' },
     { title: 'Evidence ›', subtitle: 'Every problem step, with proof', href: '#problems/evidence' },
-    { title: 'Causes and fixes ›', subtitle: 'Fixes to try, with the reason', href: '#problems/mistakes' },
+    { title: 'Mistakes ›', subtitle: 'Fixes to try, with the reason', href: '#problems/mistakes' },
     { title: 'Files ›', subtitle: 'Files that cause the most trouble', href: '#problems/files' },
     { title: 'Tasks ›', subtitle: 'Every step, in order', href: '#work/tasks' },
   ]
@@ -81,7 +81,7 @@ export class OverviewWords {
     'overview.next': 'Lists the highest-ranked practical fixes drawn from your recorded failure modes.',
     'overview.paths': 'Highlights the most common stage paths tasks took across the selected sessions.',
     'overview.radar': 'Compares your score across six areas, showing which areas are strongest and weakest.',
-    'overview.deeper': 'Links directly to the detailed Score, Findings, Causes and fixes, Files, and Tasks views.',
+    'overview.deeper': 'Links directly to the detailed Score, Evidence, Mistakes, Files and Tasks pages.',
   }
 
   static modeName(id: string, fallback: string): string {

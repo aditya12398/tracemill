@@ -192,7 +192,7 @@ describe('Work › Cost, review fixes', () => {
       CostFixture.ev({ id: 'big', ts: 2000, tokens: out(600), file_paths: ['src/big.ts'] }),
       CostFixture.ev({ id: 'reply', ts: 3000, event_type: 'model_turn', raw_tool: '', tokens: out(200) }),
       CostFixture.ev({ id: 'ask', ts: 3500, event_type: 'user_prompt', raw_tool: '' }),
-      CostFixture.ev({ id: 'cheap-task', ts: 4000, tokens: out(5000), file_paths: ['src/other.ts'] }),
+      CostFixture.ev({ id: 'cheap-task', task_id: 't2', ts: 4000, tokens: out(5000), file_paths: ['src/other.ts'] }),
     ]
     const panel = byClass(renderAt('#work/cost?more=breakdown', { events, spend: spendOf(['small', 'ask', 'reply', 'big', 'not-in-range']) }), 'tm-side-panel')[0]!
     const rows = all(panel, (n) => n.nodeName === 'li')
@@ -204,8 +204,17 @@ describe('Work › Cost, review fixes', () => {
     expect(all(panel, (n) => (n.attributes.href ?? '').startsWith('#problems/mistakes')).length).toBe(0)
   })
 
+  test('the costliest step is listed even when the task was flagged for its time, by its first steps only', () => {
+    const events = [
+      CostFixture.ev({ id: 'first', ts: 1000, tokens: out(100), file_paths: ['src/first.ts'] }),
+      CostFixture.ev({ id: 'late', ts: 2000, event_type: 'model_turn', raw_tool: '', tokens: out(600_000) }),
+    ]
+    const panel = byClass(renderAt('#work/cost?more=breakdown', { events, spend: spendOf(['first']) }), 'tm-side-panel')[0]!
+    expect(all(panel, (n) => n.nodeName === 'li').map((n) => n.textContent)[0]).toBe('1 Jan 00:00, a reply: 600k output tokens')
+  })
+
   test('a costly step with no logged tokens reads not measured, never 0', () => {
-    const events = [CostFixture.ev({ id: 'a', ts: 1000, tokens: out(100) }), CostFixture.ev({ id: 'slow', ts: 2000, file_paths: ['src/slow.ts'] })]
+    const events = [CostFixture.ev({ id: 'a', task_id: 't2', ts: 1000, tokens: out(100) }), CostFixture.ev({ id: 'slow', ts: 2000, file_paths: ['src/slow.ts'] })]
     const panel = byClass(renderAt('#work/cost?more=breakdown', { events, spend: spendOf(['slow']) }), 'tm-side-panel')[0]!
     expect(all(panel, (n) => n.nodeName === 'li').map((n) => n.textContent)).toEqual(['1 Jan 00:00, src/slow.ts: output tokens not measured'])
   })

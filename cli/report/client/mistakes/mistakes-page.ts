@@ -41,7 +41,7 @@ export class MistakesPage {
       harness,
       totalLostMs,
       // the sample's figures are its own: the project's task count never sits beside them
-      scopeTasks: sample ? null : ctx.data.scopeTasks ?? null,
+      loggedTasks: sample ? null : ctx.data.loggedTasks ?? null,
       eventsById: new Map(ctx.data.events.map((e) => [e.id, e])),
       caseName: ctx.data.caseName,
       overlaps: !sample && ProblemSteps.overlaps(ctx.data.failureModes),

@@ -270,8 +270,8 @@ describe('Troubleshoot · fix round 1', () => {
   }
 
   test('I1: the sample view shows sample figures only, none of the real report', () => {
-    const real = makeReportFixture({ scopeTasks: 110 } as Partial<ReportData>)
-    const root = renderAt('#problems/mistakes?sample=1', { scopeTasks: 110 } as Partial<ReportData>)
+    const real = makeReportFixture({ loggedTasks: 110 } as Partial<ReportData>)
+    const root = renderAt('#problems/mistakes?sample=1', { loggedTasks: 110 } as Partial<ReportData>)
     const page = byClass(root, 'tm-page-host')[0].textContent
     expect(page).not.toContain('110')
     for (const c of real.failureModes) expect(page).not.toContain(c.name)

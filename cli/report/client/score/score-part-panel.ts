@@ -7,7 +7,7 @@ import { ReportRouter } from '../report-router'
 import { ScoreUsual } from '../score-usual'
 import { SCORE_PAGE_WORDS, SCORE_WORDS } from '../words/score-words'
 import { SCORE_V093_WORDS as W } from '../words/score-v093-words'
-import type { ScoreBehind } from './score-behind'
+import type { BehindPiece, ScoreBehind } from './score-behind'
 import { ScorePartTrend } from './score-part-trend'
 import type { WaterfallPart } from './score-waterfall'
 
@@ -83,7 +83,7 @@ export class ScorePartPanel {
     else {
       // the same count, in the same words, as the part's row on the page
       const row = behind?.of(part.axis, part.source) ?? null
-      if (row !== null) found = [row.title, ...row.detail.map((d) => d.text)].map((t) => `${t.charAt(0).toUpperCase()}${t.slice(1)}.`).join(' ')
+      if (row !== null) found = [{ text: row.title }, ...row.detail].map((p: BehindPiece) => `${p.command ? p.text : `${p.text.charAt(0).toUpperCase()}${p.text.slice(1)}`}.`).join(' ')
       // older data does not say which steps, so there is no row to repeat; its counts are the project's
       else if (part.axis === 'focus' && behind !== null && score.scope.kind === 'project') found = W.focusPulls(count('loop'), count('rework'))
     }

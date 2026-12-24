@@ -331,6 +331,7 @@ export class ReportBuilder {
       evidenceAudit,
       evidenceRefs: [...evidenceRefs],
       contentOn: input.config.signals?.content === true,
+      loggedTasks: new Set(input.events.map(TaskTags.key)).size,
       scopeTasks: score === null ? undefined : projectTaskCount,
       harness: ObservedHarness.of(input.events),
       guards: input.guards,

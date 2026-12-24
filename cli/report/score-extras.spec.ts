@@ -19,6 +19,14 @@ describe('ScoreExtras', () => {
     expect(out.rules).toEqual([{ id: 'r1', before: { score: 88.4, tasks: 1 }, after: { score: 89.9, tasks: 1 } }])
   })
 
+  test('a task that is not finished is in neither count', () => {
+    const open = task({ taskId: 's/3', started: 300, finished: false, outcome: 'corrected' })
+    const out = ScoreExtras.of([...tasks, open], [rule], () => 70)
+    expect(out.unsuccessful).toEqual(['s/2'])
+    expect(out.rules[0]!.after).toEqual({ score: 70, tasks: 1 })
+    expect(ScoreExtras.of([open], [rule], () => 70).rules[0]!.after).toBeNull()
+  })
+
   test('a side with no tasks has no score', () => {
     expect(ScoreExtras.of(tasks, [{ ...rule, ts: 5 }], () => 70).rules[0]!.before).toBeNull()
   })

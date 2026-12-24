@@ -35,8 +35,8 @@ export class CrossPageFixture {
       const files = new NodeFileStore()
       const logs = new Map<string, ProcessEvent[]>()
       for (const e of events) {
-        // one file a session, in the folder it began in, as the logs are written
-        const path = join(root, 'shop', `${e.session_id}.jsonl`)
+        // one file a session in each folder it worked in, as the logs are written
+        const path = join(root, e.case, `${e.session_id}.jsonl`)
         logs.set(path, [...(logs.get(path) ?? []), e])
       }
       for (const [path, list] of logs) await files.write(path, `${list.map((e) => JSON.stringify(e)).join('\n')}\n`)
@@ -88,7 +88,9 @@ export class CrossPageFixture {
       list.push(call, { ...call, id: `${call.id}:err`, event_type: 'friction', friction_kind: 'tool_error', duration_ms: 0 } as ProcessEvent)
     }
     list.push(next('reply', { event_type: 'model_turn', raw_tool: '', command_head: '', command_sub: '', tokens: { input: 10, output: 500, cache_read: 0, cache_write: 0 } }))
-    list.push(next('pass', {}), next('commit', { event_type: 'commit', raw_tool: '', command_head: '', command_sub: '', commit_sha: `sha${s}${t}`, stage: 'Ship' }))
+    list.push(next('pass', {}))
+    // one task passes its test and is never committed: finished, and not a success
+    if (s !== 5 || t !== 2) list.push(next('commit', { event_type: 'commit', raw_tool: '', command_head: '', command_sub: '', commit_sha: `sha${s}${t}`, stage: 'Ship' }))
     return list
   }
 }

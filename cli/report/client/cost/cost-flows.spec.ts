@@ -54,6 +54,16 @@ describe('CostFlows', () => {
     expect(CostFlows.tokens(events, DEFAULT_CONFIG).columns[0].map((n) => n.label)).toEqual(['building', 'testing', 'exploring and planning'])
   })
 
+  test('a long gap inside a request is a pause; the wait before a new request is not', () => {
+    const idle = DEFAULT_CONFIG.thresholds.idleMs
+    const ask = (id: string, ts: number) => CostFixture.ev({ id, ts, event_type: 'user_prompt', raw_tool: '', prompt_tag: 'new_request', intent: 'add a page' })
+    const step = (id: string, ts: number) => CostFixture.ev({ id, ts })
+    const paused = [ask('p1', 1000), step('a', 2000), step('b', 2000 + idle * 2)]
+    expect(CostFlows.time(paused, DEFAULT_CONFIG).time).toMatchObject({ pausesN: 1, pausesMs: idle * 2 })
+    const waited = [ask('p1', 1000), step('a', 2000), ask('p2', 2000 + idle * 2)]
+    expect(CostFlows.time(waited, DEFAULT_CONFIG).time).toMatchObject({ pausesN: 0, pausesMs: 0 })
+  })
+
   test('time flows sum to ActiveTime, the same total Compare uses', () => {
     const data = makeReportFixture()
     const set = CostFlows.time(data.events, data.config)

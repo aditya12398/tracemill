@@ -81,6 +81,16 @@ describe('every page tells the same story', () => {
     expect(cls(page('#score?more=part-focus'), 'tm-side-panel')[0]!.textContent).toContain('42 steps redone or failing again, in 6 of 6 sessions. A step that kept failing 42.')
   })
 
+  test('the tasks a mistake hit are counted out of the same tasks, those of a session that moved folder included', () => {
+    expect(data.scopeTasks).toBe(22)
+    expect(story('loop')).toContain('14 of 24')
+  })
+
+  test('the scorer names the finished task with no commit, and scores the tasks before and after a rule apart', () => {
+    expect(data.scoreExtras!.unsuccessful).toEqual(['cross-5-session/t2'])
+    expect(data.scoreExtras!.rules.map((r) => [r.id, r.before?.tasks, r.after?.tasks])).toEqual([['r1', 10, 12]])
+  })
+
   test('the time lost is the same on Overview and Mistakes', () => {
     expect(mustFix('loop')).toContain('7m 0s lost')
     expect(cls(page('#overview'), 'tm-stat').map((s) => s.textContent).join(' ')).toContain('7m 0s')

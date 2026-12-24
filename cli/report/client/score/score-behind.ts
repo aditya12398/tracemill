@@ -10,6 +10,8 @@ import { SCORE_PAGE_WORDS as W } from '../words/score-words'
 export interface BehindPiece {
   text: string
   hint?: string
+  /** the text opens with a command, which keeps its own spelling at the start of a sentence */
+  command?: true
 }
 
 export interface Behind {
@@ -96,7 +98,7 @@ export class ScoreBehind {
       ...ScoreBehind.group(bad.filter((b) => this.modes(b.event).length === 0), (b) => `${b.failed ? 'failed' : 'repeated'} ${b.event.command_head || b.event.raw_tool}`)
         .map(([, list]) => {
           const { event, failed } = list[0]!
-          return { piece: { text: W.unflagged(event.command_head || event.raw_tool, failed, list.length), hint: W.unflaggedHint(failed) }, steps: list.map((b) => b.event) }
+          return { piece: { text: W.unflagged(event.command_head || event.raw_tool, failed, list.length), hint: W.unflaggedHint(failed), command: true as const }, steps: list.map((b) => b.event) }
         }),
     ].sort((a, b) => b.steps.length - a.steps.length)
     const named = groups.slice(0, ScoreBehind.NAMED)

@@ -162,6 +162,8 @@ export interface ReportData {
   evidenceAudit: { shown: number; total: number; missing: string[] }
   evidenceRefs?: string[]
   contentOn: boolean
+  /** every task with a step in the report, those of a session that moved to another folder included: the base of a mistake's tasks hit */
+  loggedTasks?: number
   /** all tasks of the project, finished or not */
   scopeTasks?: number
   /** the guards switched on for this project; absent when nobody looked */
