@@ -66,7 +66,7 @@ export const BENCHMARK_GUIDE_STEPS: Array<{ num: string; title: string; body: st
   {
     num: '2',
     title: 'Compare against the model baseline',
-    body: 'Demo placeholder rows here are not real Haiku/Sonnet results. Once real published scores are filled in, a gap on your tasks usually points to your harness (CLAUDE.md, hooks, tests, or prompts).',
+    body: 'The SWE-bench rows ran every model with the same simple agent, so they differ by model, not by harness. They cannot tell you what your own harness adds: that needs the same tasks run with and without it.',
   },
   {
     num: '3',
@@ -90,6 +90,8 @@ export const BENCHMARK_SHORT_INTERPRET: Record<string, string> = {
 }
 
 export const SCORE_WORDS = {
+  modelNotRecorded: 'Model not recorded',
+  noCheckedResult: 'No current result we could check',
   earlyEstimateTitle: 'Early estimate',
   smallSampleTitle: 'Small sample',
   judgeOffNote: 'The AI check is off, so the parts it would judge are left out.',

@@ -55,7 +55,7 @@ afterEach(() => {
 })
 
 describe('ScoreBenchmarksPage', () => {
-  test('renders all 4 benchmarks with metric, date, demo values notice, caveats, and passes OldTabScan', () => {
+  test('renders all 4 benchmarks with metric, date, checked results, caveats, and passes OldTabScan', () => {
     const root = renderAt('#score/benchmarks')
     const text = root.textContent
     expect(text).toContain('How you compare with public benchmarks')
@@ -67,14 +67,27 @@ describe('ScoreBenchmarksPage', () => {
     expect(text).toContain('Terminal-Bench 2.0')
     expect(text).toContain('METR time horizon')
     expect(text).toContain('resolved, percent')
-    expect(text).toContain('2026-12-20')
-    expect(text).toContain('demo values')
+    expect(text).toContain('2026-02-17')
+    expect(text).toContain('Claude Haiku 4.5, high effort: 66.6%')
+    expect(text).not.toContain('demo values')
+    expect(text.split('No current result we could check').length - 1).toBe(2)
     expect(text).toContain('Read with care')
     expect(text).toContain('Nothing is fetched while you work.')
     expect(text).toContain('How the AI check is tested')
     expect(text).toContain('Copy the method for an LLM')
     expect(all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#score').length).toBeGreaterThan(0)
     expect(OldTabScan.find(serialize(root))).toEqual([])
+  })
+
+  test('names the models that did the work, never the judge, and still marks made-up rows', () => {
+    const base = makeReportFixture()
+    const models = [...new Set(base.events.map((e) => e.actor.model).filter(Boolean))]
+    const demo = { ...base.benchmarks!, points: base.benchmarks!.points.map((p, i) => (i === 0 ? { ...p, demo: true } : p)) }
+    const root = renderAt('#score/benchmarks', makeReportFixture({ benchmarks: demo }))
+    const model = all(root, (n) => n.nodeName === 'section' && n.textContent.startsWith('The model'))[0]!
+    expect(model.textContent).toContain(models[0] ?? 'Model not recorded')
+    expect(model.textContent).not.toContain('(your Claude)')
+    expect(root.textContent).toContain('demo values')
   })
 
   test('renders clean missing-file notice when benchmarks is null while keeping summary and caveats', () => {

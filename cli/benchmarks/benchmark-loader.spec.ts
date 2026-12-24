@@ -49,16 +49,18 @@ function loadJson(obj: unknown) {
   return new BenchmarkLoader(write(JSON.stringify(obj))).load()
 }
 
-test('shipped benchmarks.json loads with 4 benchmarks and 8 demo points', () => {
+test('shipped benchmarks.json loads with 4 benchmarks and only checked results, each with its source', () => {
   const r = new BenchmarkLoader().load()
   expect(r.errors).toEqual([])
   expect(r.file).not.toBeNull()
   expect(r.file!.benchmarks.map((b) => b.id).sort()).toEqual(
     ['metr-time-horizon', 'swe-bench-verified', 'tau-bench', 'terminal-bench-2'],
   )
-  expect(r.points.length).toBe(8)
+  expect(new Set(r.points.map((p) => p.benchmark))).toEqual(new Set(['swe-bench-verified', 'metr-time-horizon']))
   for (const p of r.points) {
-    expect(p.demo).toBe(true)
+    expect(p.demo).toBe(false)
+    expect(p.verified_on).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(p.note!.length).toBeGreaterThan(0)
     expect(p.source_url.startsWith('https://')).toBe(true)
     expect(p.date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
     expect(p.metric.length).toBeGreaterThan(0)

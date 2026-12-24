@@ -30,7 +30,7 @@ export class ScoreBenchmarksPage {
           Dom.el('span', {},
             Dom.el('span', { class: 'tm-dot warn', 'aria-hidden': 'true' }),
             Dom.el('strong', {}, 'Demo placeholder numbers: '),
-            '“Demo point A” and “Demo point B” are made-up layout examples, not real vendor benchmark results.')))
+            'the rows marked “demo values” are made-up examples, not real results.')))
       }
       host.appendChild(ScoreBenchmarksPage.buildTable(ctx.data.benchmarks.benchmarks, ctx.data.benchmarks.points, ctx))
       if (ctx.data.benchmarks.points.some((p) => p.demo)) {
@@ -81,7 +81,7 @@ export class ScoreBenchmarksPage {
     return Dom.el('div', { class: 'tm-grid-3' },
       Dom.el('section', {},
         Dom.el('h3', { class: 'tm-pop-title' }, 'The model'),
-        Dom.el('p', {}, ctx.data.judge.activeLabel || 'Model under test'),
+        Dom.el('p', {}, ScoreBenchmarksPage.models(ctx)),
         Dom.el('p', { class: 'tm-muted' }, 'What public tests say it can do.'),
         Dom.el('p', {}, Dom.el('a', { href: ReportRouter.link('score', 'benchmarks'), class: 'tm-btn-link' }, 'See public results ›'))),
       Dom.el('section', {},
@@ -96,12 +96,34 @@ export class ScoreBenchmarksPage {
         Dom.el('p', {}, Dom.el('a', { href: ReportRouter.link('work', 'tasks'), class: 'tm-btn-link' }, 'Open the tasks ›'))))
   }
 
+  /** the models that did the recorded work, most calls first; the judge is not one of them */
+  private static models(ctx: PageContext): string {
+    const calls = new Map<string, number>()
+    for (const e of ctx.events) if (e.actor.model) calls.set(e.actor.model, (calls.get(e.actor.model) ?? 0) + 1)
+    return calls.size === 0 ? SCORE_WORDS.modelNotRecorded : [...calls].sort((a, b) => b[1] - a[1]).map(([m]) => m).join(', ')
+  }
+
+  /** a benchmark we could not read a current result for says so; it never gets a made-up number */
+  private static unpublishedRow(info: BenchmarkInfo, area: string, ctx: PageContext): HTMLElement {
+    const url = SCORE_WORDS.safeHttpsUrl(info.source_url)
+    const mine = BenchmarkMetrics.forBenchmark(info.id, ctx.events, ctx.data.config)
+    return Dom.el('tr', {},
+      Dom.el('td', {}, area),
+      Dom.el('td', {}, url ? Dom.el('a', { href: url, class: 'tm-btn-link', rel: 'noopener noreferrer' }, info.name) : Dom.el('span', {}, info.name)),
+      Dom.el('td', {}, Dom.el('div', {}, info.description), Dom.el('div', { class: 'tm-muted' }, info.metric)),
+      Dom.el('td', { class: 'tm-muted' }, SCORE_WORDS.noCheckedResult),
+      Dom.el('td', {},
+        Dom.el('div', { class: 'tm-mono', style: 'font-weight: 600; color: var(--accent);' }, mine.headline),
+        Dom.el('div', { class: 'tm-score-note' }, mine.detail)),
+      Dom.el('td', { class: 'tm-muted', style: 'font-size: 12.5px; max-width: 240px;' }, BENCHMARK_INTERPRET[info.id] ?? ''))
+  }
+
   private static buildTable(benchmarks: BenchmarkInfo[], points: BenchmarkPoint[], ctx: PageContext): HTMLElement {
     const tbody = Dom.el('tbody')
     for (const info of benchmarks) {
       const matching = points.filter((p) => p.benchmark === info.id)
-      if (matching.length === 0) continue
       const area = BENCHMARK_AREA[info.id] ?? 'Other'
+      if (matching.length === 0) tbody.appendChild(ScoreBenchmarksPage.unpublishedRow(info, area, ctx))
       for (const point of matching) {
         const valueStr = point.kind === 'minutes' ? `${point.value} min` : `${point.value}%`
         const safeUrl = SCORE_WORDS.safeHttpsUrl(point.source_url)
