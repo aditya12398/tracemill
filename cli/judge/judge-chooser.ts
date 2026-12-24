@@ -1,4 +1,5 @@
 import { JudgeSettingsReader, type JudgeSettings } from '../../hooks/process/settings/judge-settings'
+import { UrlPolicy } from '../../hooks/process/settings/url-policy'
 import { AgyCaller } from './agy-caller'
 import { AgyJudge } from './agy-judge'
 import { ClaudeCaller, type SpawnFn } from './claude-caller'
@@ -82,12 +83,14 @@ export class JudgeChooser {
 
   private async local(s: JudgeSettings): Promise<{ judge: JudgeAdapter | null; reason: string }> {
     let model = s.model
-    let url = s.url ?? JudgeSettingsReader.DEFAULT_LOCAL_URL
+    // an address off this machine was set for another judge; the local judge never uses it
+    const own = s.url !== null && UrlPolicy.isLoopback(UrlPolicy.parse(s.url)) ? s.url : null
+    let url = own ?? JudgeSettingsReader.DEFAULT_LOCAL_URL
     if (model === null) {
       const found = await this.finder.find()
       if (found === null) return { judge: null, reason: 'no Apache-2.0 judge model found on a local server (Ollama or LM Studio)' }
       model = found.model
-      url = s.url ?? found.url
+      url = own ?? found.url
     }
     const judge = new LocalOpenAiJudge({ url, model, fetch: this.fetchFn })
     return { judge, reason: `configured: ${judge.name}` }

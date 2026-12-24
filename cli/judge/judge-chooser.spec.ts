@@ -12,6 +12,7 @@ import { JudgeChooser } from './judge-chooser'
 import { LocalModelFinder, type FoundModel } from './local-model-finder'
 import type { FetchFn } from './openai-caller'
 import { SqliteJudgeStore } from './sqlite-judge-store'
+import { taskInput } from './task-judge.fixture'
 
 const SELENE: FoundModel = { url: 'http://127.0.0.1:11434/v1', model: 'Selene-1-Mini-Llama-3.1-8B', display: 'Selene Mini 8B' }
 const settings = (over: Record<string, unknown> = {}): JudgeSettings => JudgeSettingsReader.from(over)
@@ -124,4 +125,16 @@ test('33: C-04 / X-07 canary key reaches only the server', async () => {
   await expect(dead.judge!.judge(jobs[0].step, 'g')).rejects.toThrow()
   const err = await dead.judge!.judge(jobs[0].step, 'g').catch((e: Error) => e.message)
   expect(String(err)).not.toContain(CANARY)
+})
+
+test('local: an address off this machine, left by another judge, is not used; one on this machine is', async () => {
+  const at = async (url: string) => {
+    const asked: string[] = []
+    const fetch = async (u: string) => { asked.push(u); return new Response(JSON.stringify({ choices: [{ message: { content: 'no' } }] })) }
+    const c = await new JudgeChooser({ fetch, finder: new FakeFinder(SELENE) }).choose(settings({ kind: 'local', url }))
+    await c.judge!.judgeTask(taskInput()).catch(() => null)
+    return asked[0]!
+  }
+  expect(await at('https://api.deepseek.com/v1')).toStartWith(SELENE.url)
+  expect(await at('http://localhost:9999/v1')).toStartWith('http://localhost:9999/v1')
 })

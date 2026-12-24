@@ -18,11 +18,13 @@ export class JudgeUrlKey implements ConfigKey {
   plan(args: string[]): ConfigPlan {
     if (args.length !== 1) throw new ConfigError(`${this.name} takes one value`)
     const u = UrlPolicy.parse(args[0])
+    // the key variable was named for the address before this one: it is cleared, so no key goes to an address it was not named for
+    const sets = [{ path: ['judge', 'url'], value: u.text }, { path: ['judge', 'keyEnv'], value: '' }]
     return {
       // an address off this machine is applied only with --confirm-send-data, so that yes covers this address
-      sets: UrlPolicy.isLoopback(u) ? [{ path: ['judge', 'url'], value: u.text }] : [{ path: ['judge', 'url'], value: u.text }, { path: ['judge', 'sendConsentUrl'], value: u.text }],
+      sets: UrlPolicy.isLoopback(u) ? sets : [...sets, { path: ['judge', 'sendConsentUrl'], value: u.text }],
       send: UrlPolicy.isLoopback(u) ? null : JudgeUrlKey.sendNotice(u.text, null),
-      summary: `${this.name} = ${u.text}`,
+      summary: `${this.name} = ${u.text}. No key is sent to it; if it needs one, name its variable: config judge.keyEnv NAME`,
     }
   }
 }

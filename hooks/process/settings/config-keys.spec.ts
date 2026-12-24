@@ -82,6 +82,20 @@ test('judge plans and what leaves the machine', () => {
   expect(() => plan('judge.model', ['a b'])).toThrow()
 })
 
+test('no key, address or model of one judge is carried to the next', () => {
+  const saved = (...plans: ReturnType<typeof plan>[]) => {
+    const judge: Record<string, unknown> = {}
+    for (const p of plans) for (const s of p.sets) judge[s.path[1]!] = s.value
+    return JudgeSettingsReader.from(judge)
+  }
+  const deepseek = plan('judge', ['deepseek'])
+  // a new address, on or off this machine, gets no key until one is named for it
+  for (const url of [URL1, 'http://localhost:1/v1']) expect(saved(deepseek, plan('judge.url', [url]))).toMatchObject({ url, keyEnv: null })
+  expect(saved(deepseek, plan('judge.url', [URL1]), plan('judge.keyEnv', ['X_KEY'])).keyEnv).toBe('X_KEY')
+  expect(saved(deepseek, plan('judge', ['agy'])).model).toBeNull()
+  expect(saved(deepseek, plan('judge', ['local'])).model).toBeNull()
+})
+
 test('key variable names: a name only, never a key', () => {
   expect(plan('judge.keyEnv', ['MY_KEY']).sets[0].value).toBe('MY_KEY')
   const secret = 'sk-ant-api03-xxxxxxxxxxxxxxxxxxxx'

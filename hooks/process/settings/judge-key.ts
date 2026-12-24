@@ -26,10 +26,8 @@ export class JudgeKey implements ConfigKey {
       case 'agy': {
         if (args.length !== 1) throw new ConfigError('judge agy takes no values')
         if (options.keyEnv !== undefined) throw new ConfigError('judge agy takes only --model')
-        const sets: ConfigSet[] = []
-        if (options.model !== undefined) {
-          sets.push({ path: ['judge', 'model'], value: JudgeModelKey.check(options.model) })
-        }
+        // '' = agy's own default, so no model named for another judge is asked for
+        const sets: ConfigSet[] = [{ path: ['judge', 'model'], value: options.model === undefined ? '' : JudgeModelKey.check(options.model) }]
         return {
           sets: [{ path: ['judge', 'kind'], value: 'agy' }, { path: ['judge', 'sendConsent'], value: 'agy' }, ...sets],
           send: { what: `Of every coding agent you record: ${JudgeSentData.text()}`, where: 'Google, through your own agy' },
@@ -72,7 +70,8 @@ export class JudgeKey implements ConfigKey {
       case 'local': {
         if (args.length !== 1) throw new ConfigError('judge local takes no address; use judge endpoint for that')
         if (options.keyEnv !== undefined) throw new ConfigError('judge local takes only --model')
-        const sets: ConfigSet[] = []
+        // '' = the model found on this machine, so no model named for another judge is asked for
+        const sets: ConfigSet[] = options.model === undefined ? [{ path: ['judge', 'model'], value: '' }] : []
         if (options.model !== undefined) {
           const model = JudgeModelKey.check(options.model)
           if (LocalModelAllowlist.match(model) === null) {
