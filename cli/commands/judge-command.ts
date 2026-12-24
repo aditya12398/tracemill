@@ -5,6 +5,7 @@ import { JudgeLock } from '../judge/judge-lock'
 import type { CandidateSource } from '../judge/candidate-source'
 import { FileJudgeSampleStore } from '../judge/file-judge-sample-store'
 import { JudgeChooser, type JudgeChoice } from '../judge/judge-chooser'
+import { JudgeGate } from '../judge/judge-gate'
 import { JudgeMarker } from '../judge/judge-marker'
 import { JudgeRubric } from '../judge/judge-rubric'
 import { JudgeStanding } from '../judge/judge-standing'
@@ -18,6 +19,7 @@ import { JudgeText } from '../judge/judge-text'
 import { JudgeUnavailable } from '../judge/judge-unavailable'
 import { FailureReporter } from '../monitoring/failure-reporter'
 import { SqliteCandidateSource } from '../judge/sqlite-candidate-source'
+import { SqliteStepHarness } from '../judge/sqlite-step-harness'
 import { SqliteJudgeStore } from '../judge/sqlite-judge-store'
 import type { CliEnv } from './cli-env'
 import { JudgeTaskTest } from './judge-task-test'
@@ -148,9 +150,16 @@ export class JudgeCommand {
       return 1
     }
     try {
+      // a marked step is recorded work, so the same gate as every judge run decides what may be sent; the marks file does not say who recorded it
+      const gate = JudgeGate.split(new SqliteStepHarness(dbPath).of(list), settings)
+      if (gate.held.length > 0) env.out(JudgeGate.heldMarksNotice(gate.held.length, 'step', settings))
+      if (gate.send.length === 0) {
+        env.err('No marked step may be sent to this judge. Nothing was tested.')
+        return 1
+      }
       let report
       try {
-        report = await new JudgeTester(judge).run(list)
+        report = await new JudgeTester(judge).run(gate.send)
       } catch (e) {
         if (!(e instanceof JudgeUnavailable)) throw e
         env.err(`The judge could not be reached: ${message(e)}. Nothing was stored.`)
@@ -159,7 +168,8 @@ export class JudgeCommand {
       store.saveJudge({ id: judge.id, kind: judge.kind, name: judge.name, licence: judge.licence, runs_where: judge.runsWhere, rubric_version: JudgeRubric.VERSION })
       store.recordTest(judge.id, JudgeRubric.VERSION, report.right, report.of)
       let line = `Judge ${judge.name}: ${report.right} of ${report.of} right on the steps you marked (rubric v${JudgeRubric.VERSION}). Tokens used: ${report.tokens}.`
-      if (report.of < SAMPLE_TARGET) line += ` Only ${report.of} of 30 are marked; mark the rest for a full test.`
+      if (gate.held.length > 0 && report.of < SAMPLE_TARGET) line += ` Only ${report.of} of ${SAMPLE_TARGET} could be used; a full test needs ${SAMPLE_TARGET}.`
+      else if (report.of < SAMPLE_TARGET) line += ` Only ${report.of} of 30 are marked; mark the rest for a full test.`
       if (report.failed > 0) line += ` ${report.failed} steps could not be judged and count as wrong.`
       env.out(line)
       const standing = JudgeStanding.of({ id: judge.id, kind: judge.kind, name: judge.name, licence: judge.licence, runs_where: judge.runsWhere, rubric_version: JudgeRubric.VERSION, tested_right: report.right, tested_of: report.of })

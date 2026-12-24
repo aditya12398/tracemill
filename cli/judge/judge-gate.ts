@@ -25,6 +25,13 @@ export class JudgeGate {
     return { send, held, heldBy }
   }
 
+  /** what a judge test prints about the marked steps or tasks it may not send */
+  static heldMarksNotice(held: number, what: 'step' | 'task', settings: JudgeSettings): string {
+    const head = `${held} marked ${held === 1 ? `${what} was` : `${what}s were`} not sent: recorded by another company's agent, or by one not known yet.`
+    const allow = JudgeGate.allowCommand(settings)
+    return allow === null ? head : `${head} To test on them too: tracemill ${allow}`
+  }
+
   /** the command that lets the chosen judge read the held steps too, or null where no such yes exists */
   static allowCommand(settings: JudgeSettings): string | null {
     if (settings.kind === 'claude' || settings.kind === 'agy') return `config judge.allow ${settings.kind} --confirm-send-data`

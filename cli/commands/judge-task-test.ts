@@ -42,7 +42,7 @@ export class JudgeTaskTest {
     }
     // the marks hold recorded work, so the same gate as every judge run decides what may be sent
     const gate = JudgeGate.split(marks, settings)
-    if (gate.held.length > 0) env.out(JudgeTaskTest.heldNotice(gate.held.length, settings))
+    if (gate.held.length > 0) env.out(JudgeGate.heldMarksNotice(gate.held.length, 'task', settings))
     if (gate.send.length === 0) {
       env.err('No marked task may be sent to this judge. Nothing was tested.')
       return 1
@@ -81,11 +81,5 @@ export class JudgeTaskTest {
     else env.out(`Only ${r.of} of ${TASK_MARK_TARGET} tasks could be used; a full test needs ${TASK_MARK_TARGET}.`)
     for (const w of r.wrong) env.out(`wrong: ${w.id} you said ${w.expected}, judge said ${w.got}: ${w.reason}`)
     return 0
-  }
-
-  private static heldNotice(held: number, settings: JudgeSettings): string {
-    const head = `${held} marked ${held === 1 ? 'task was' : 'tasks were'} not sent: recorded by another company's agent, or by one not known yet.`
-    const allow = JudgeGate.allowCommand(settings)
-    return allow === null ? head : `${head} To test on them too: tracemill ${allow}`
   }
 }

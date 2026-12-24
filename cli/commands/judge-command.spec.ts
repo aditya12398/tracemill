@@ -22,8 +22,10 @@ import { JudgeCommand } from './judge-command'
 class FakeJudge implements JudgeAdapter {
   readonly kind = 'claude' as const; readonly licence = 'Test licence'; readonly runsWhere = 'your Claude' as const
   calls = 0
+  readonly seen: string[] = []
   constructor(readonly id: string, readonly name: string, private readonly script: (i: number) => JudgeResult | Error) {}
-  async judge(_s: JudgeStep, _g: string): Promise<JudgeResult> {
+  async judge(s: JudgeStep, _g: string): Promise<JudgeResult> {
+    this.seen.push(s.id)
     const r = this.script(this.calls++)
     if (r instanceof Error) throw r
     return r
@@ -52,9 +54,26 @@ function migrate(): void {
   t.open(join(dir, 'trajectories.db'))
   t.close()
 }
-async function mark(n: number): Promise<void> {
+const allowClaude = (extra: object = {}) => mem.write(join(dir, 'process-config.json'), JSON.stringify({ judge: { kind: 'claude', ...extra } }))
+/** puts steps in the database as recorded by one harness */
+function recorded(ids: string[], harness: string): void {
+  const d = new Database(join(dir, 'trajectories.db'))
+  const session = `rec-${harness}`
+  d.run("INSERT OR IGNORE INTO session (id, case_name, project, started, ended, branch, title, harness) VALUES (?, 'p', 'p', 0, 1, '', '', ?)", [session, harness])
+  for (const id of ids) {
+    d.run(
+      "INSERT INTO step (id, case_name, session_id, task_id, ts, stage, event_type, tool, cmd_head, cmd_sub, outcome, tokens_in, tokens_out, cache_read, cache_write, duration_ms, actor_kind, agent_type, model, friction_kind, failure_mode_id, commit_sha, src_file, src_offset) VALUES (?, 'p', ?, '1', 1, 'b', 'tool_call', 'Bash', '', '', 'ok', 0, 0, 0, 0, 0, 'main', '', '', '', '', '', 'f', 0)",
+      [id, session],
+    )
+  }
+  d.close()
+}
+/** n marked steps, recorded by `harness` (null: the database does not know the step) */
+async function mark(n: number, harness: string | null = 'claude-code', from = 0): Promise<void> {
   const s = new FileJudgeSampleStore(mem, join(dir, 'judge-samples.json'))
-  for (let i = 0; i < n; i++) {
+  if (harness !== null) recorded(Array.from({ length: n }, (_, i) => `id${from + i}`), harness)
+  if ((await mem.read(join(dir, 'process-config.json'))) === null) await allowClaude()
+  for (let i = from; i < from + n; i++) {
     await s.add({
       id: `id${i}`, project: 'p', prompt_head: '', stage: 'b', goal: 'g', expected: 'yes', marked_at: 1,
       step: { id: `id${i}`, stage: 'b', tool: 'Bash', cmd_head: '', cmd_sub: '', outcome: 'ok', files: [] },
@@ -155,6 +174,62 @@ test('19: no samples, no judge, unavailable, no database', async () => {
   err.length = 0
   expect(await JudgeCommand.run(['test'], env(), { chooser: chooserOf(new FakeJudge('a', 'A', right(3))) })).toBe(1)
   expect(err.join('\n')).toContain('needs migration')
+})
+
+test('judge test: marked steps of another harness, or of none on record, are not sent without a yes', async () => {
+  migrate()
+  await mark(3)
+  await mark(2, 'codex', 3)
+  await mark(1, '', 5)
+  await mark(1, null, 6)
+  const judge = new FakeJudge('fj', 'Fake Judge', right(9))
+  expect(await JudgeCommand.run(['test'], env(), { chooser: chooserOf(judge) })).toBe(0)
+  expect(judge.seen).toEqual(['id0', 'id1', 'id2'])
+  expect(text()).toContain('4 marked steps were not sent: recorded by another company\'s agent, or by one not known yet.')
+  expect(text()).toContain('To test on them too: tracemill config judge.allow claude --confirm-send-data')
+  expect(text()).toContain('Only 3 of 30 could be used; a full test needs 30.')
+  expect(row('fj')).toMatchObject({ tested_right: 3, tested_of: 3 })
+  // the saved yes for this judge covers them
+  await allowClaude({ sendConsent: 'claude' })
+  const allowed = new FakeJudge('fj', 'Fake Judge', right(9))
+  await JudgeCommand.run(['test'], env(), { chooser: chooserOf(allowed) })
+  expect(allowed.seen.length).toBe(7)
+})
+
+test('judge test: a yes for another judge or another address covers nothing, and nothing is stored', async () => {
+  migrate()
+  await mark(2, 'codex')
+  for (const extra of [{ sendConsent: 'agy' }, { kind: 'jev' }, { kind: 'hosted', url: 'https://b.example/v1', sendConsent: 'hosted', sendConsentUrl: 'https://a.example/v1' }, { kind: 'off' }]) {
+    await allowClaude(extra)
+    const judge = new FakeJudge('fj', 'Fake Judge', right(9))
+    expect(await JudgeCommand.run(['test'], env(), { chooser: chooserOf(judge) })).toBe(1)
+    expect(judge.seen).toEqual([])
+    expect(err.join('\n')).toContain('No marked step may be sent to this judge. Nothing was tested.')
+    expect(row('fj')).toBeNull()
+  }
+})
+
+test('judge test: a judge on this machine reads every marked step', async () => {
+  migrate()
+  await mark(1, 'codex')
+  await mark(1, null, 1)
+  await allowClaude({ kind: 'local' })
+  const judge = new FakeJudge('fj', 'Fake Judge', right(9))
+  await JudgeCommand.run(['test'], env(), { chooser: chooserOf(judge) })
+  expect(judge.seen).toEqual(['id0', 'id1'])
+  expect(text()).not.toContain('not sent')
+})
+
+test('judge test: a database that does not record harnesses holds every step', async () => {
+  migrate()
+  await mark(2)
+  const d = new Database(join(dir, 'trajectories.db'))
+  d.run('ALTER TABLE session DROP COLUMN harness')
+  d.run('PRAGMA user_version = 9')
+  d.close()
+  const judge = new FakeJudge('fj', 'Fake Judge', right(9))
+  expect(await JudgeCommand.run(['test'], env(), { chooser: chooserOf(judge) })).toBe(1)
+  expect(judge.seen).toEqual([])
 })
 
 class FakeSource implements CandidateSource {
@@ -286,7 +361,6 @@ async function markTasks(n: number, over: { mark?: TaskVerdict; harness?: string
   for (let i = from; i < from + n; i++) await s.set({ project: 'p', harness: over.harness ?? 'claude-code', input: taskInput({ taskId: `T-${i}` }), mark: over.mark ?? 'done', marked_at: 1 })
 }
 const taskJudge = (right: number) => new ScriptedJudge((_i, n) => ({ verdict: n < right ? 'done' : 'not_done', evidenceStepId: 'a', reason: 'r', tokens: 5 }))
-const allowClaude = (extra: object = {}) => mem.write(join(dir, 'process-config.json'), JSON.stringify({ judge: { kind: 'claude', ...extra } }))
 
 test('judge test --tasks: 27 of 30 passes, unsure marks are left out, and show prints both tests', async () => {
   migrate()
