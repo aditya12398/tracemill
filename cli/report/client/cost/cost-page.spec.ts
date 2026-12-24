@@ -191,9 +191,10 @@ describe('Work › Cost, review fixes', () => {
       CostFixture.ev({ id: 'small', ts: 1000, tokens: out(100), file_paths: ['src/small.ts'] }),
       CostFixture.ev({ id: 'big', ts: 2000, tokens: out(600), file_paths: ['src/big.ts'] }),
       CostFixture.ev({ id: 'reply', ts: 3000, event_type: 'model_turn', raw_tool: '', tokens: out(200) }),
+      CostFixture.ev({ id: 'ask', ts: 3500, event_type: 'user_prompt', raw_tool: '' }),
       CostFixture.ev({ id: 'cheap-task', ts: 4000, tokens: out(5000), file_paths: ['src/other.ts'] }),
     ]
-    const panel = byClass(renderAt('#work/cost?more=breakdown', { events, spend: spendOf(['small', 'reply', 'big', 'not-in-range']) }), 'tm-side-panel')[0]!
+    const panel = byClass(renderAt('#work/cost?more=breakdown', { events, spend: spendOf(['small', 'ask', 'reply', 'big', 'not-in-range']) }), 'tm-side-panel')[0]!
     const rows = all(panel, (n) => n.nodeName === 'li')
     expect(rows.map((r) => r.textContent)).toEqual([
       '1 Jan 00:00, src/big.ts: 600 output tokens', '1 Jan 00:00, a reply: 200 output tokens', '1 Jan 00:00, src/small.ts: 100 output tokens',
@@ -207,6 +208,12 @@ describe('Work › Cost, review fixes', () => {
     const events = [CostFixture.ev({ id: 'a', ts: 1000, tokens: out(100) }), CostFixture.ev({ id: 'slow', ts: 2000, file_paths: ['src/slow.ts'] })]
     const panel = byClass(renderAt('#work/cost?more=breakdown', { events, spend: spendOf(['slow']) }), 'tm-side-panel')[0]!
     expect(all(panel, (n) => n.nodeName === 'li').map((n) => n.textContent)).toEqual(['1 Jan 00:00, src/slow.ts: output tokens not measured'])
+  })
+
+  test('a step with no logged tokens is not listed beside measured ones', () => {
+    const events = [CostFixture.ev({ id: 'a', ts: 1000, tokens: out(100), file_paths: ['src/a.ts'] }), CostFixture.ev({ id: 'slow', ts: 2000, file_paths: ['src/slow.ts'] })]
+    const panel = byClass(renderAt('#work/cost?more=breakdown', { events, spend: spendOf(['a', 'slow']) }), 'tm-side-panel')[0]!
+    expect(all(panel, (n) => n.nodeName === 'li').map((n) => n.textContent)).toEqual(['1 Jan 00:00, src/a.ts: 100 output tokens'])
   })
 
   test('tokens logged under "unknown" or "<synthetic>" show as Not recorded, and a model with none is not listed', () => {

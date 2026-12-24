@@ -38,7 +38,10 @@ export class CostBreakdown {
   /** the costliest steps of the tasks the report lists as expensive, only those in the range shown */
   private static costly(ctx: PageContext): HTMLElement[] {
     const listed = new Set(ctx.data.spend?.items.flatMap((i) => i.evidence))
-    const steps = ctx.events.filter((e) => listed.has(e.id)).sort((a, b) => b.tokens.output - a.tokens.output || b.duration_ms - a.duration_ms).slice(0, TOP_STEPS)
+    const here = ctx.events.filter((e) => listed.has(e.id) && (e.event_type === 'tool_call' || e.event_type === 'model_turn'))
+    const measured = here.filter((e) => e.tokens.output > 0)
+    // tokens say what a step cost; only a task with none logged falls back to its longest steps
+    const steps = (measured.length > 0 ? measured : here).sort((a, b) => b.tokens.output - a.tokens.output || b.duration_ms - a.duration_ms).slice(0, TOP_STEPS)
     if (steps.length === 0) return []
     return [
       Dom.el('h3', {}, W.costly),
