@@ -23,6 +23,17 @@ const VALID_SECTIONS: Record<ReportTab, Set<string>> = {
 
 export class ReportRouter {
   static parse(hash: string): ReportRoute {
+    return RouteRedirects.apply(ReportRouter.read(hash))
+  }
+
+  /** the address an old link moved to, with its id and query; null when the hash is no old link */
+  static moved(hash: string): string | null {
+    const old = ReportRouter.read(hash)
+    const now = RouteRedirects.apply(old)
+    return now === old ? null : ReportRouter.link(now.tab, now.section, now.id, now.query)
+  }
+
+  private static read(hash: string): ReportRoute {
     const raw = hash.replace(/^#/, '')
     const qIdx = raw.indexOf('?')
     const pathPart = qIdx < 0 ? raw : raw.slice(0, qIdx)
@@ -41,7 +52,7 @@ export class ReportRouter {
     const route: ReportRoute = { tab, section }
     if (id !== undefined) route.id = id
     if (query && Object.keys(query).length > 0) route.query = query
-    return RouteRedirects.apply(route)
+    return route
   }
 
   static link(tab: ReportTab, section?: string, id?: string, query?: Record<string, string>): string {

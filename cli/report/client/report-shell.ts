@@ -58,8 +58,17 @@ const PERIOD_DAYS: Partial<Record<ReportPeriod, number>> = { '7d': 7, '30d': 30 
 export class ReportShell {
   private static readonly states = new WeakMap<object, ReportState>()
 
+  /** the hash of the page; an old link is replaced by its new address first, so closing a panel or going back never lands on the old one */
+  private static address(): string {
+    if (typeof location === 'undefined') return ''
+    const moved = ReportRouter.moved(location.hash)
+    if (moved === null) return location.hash
+    if (typeof history !== 'undefined') history.replaceState(history.state, '', moved)
+    return moved
+  }
+
   static render(root: HTMLElement, data: ReportData, registry?: PageRegistry): void {
-    const fullHash = typeof location === 'undefined' ? '' : location.hash
+    const fullHash = ReportShell.address()
     const route = DemoRoute.apply(ReportRouter.parse(fullHash), data)
     // the side panel's `more=` is not another page: history and the back link ignore it
     const hash = SidePanel.baseHash(fullHash)

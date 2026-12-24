@@ -330,6 +330,39 @@ describe('SidePanel', () => {
     expect((cls('tm-side-panel')[0] as unknown as { scrollTop: number }).scrollTop).toBe(120)
   })
 
+  const story: PageRegistry = {
+    get: () => (host) => { host.appendChild(SidePanel.trigger('method', undefined, () => ({ title: 'How', body: body('the method') }))) },
+  }
+
+  test('an old address is replaced by its new one on load, with its id and query', () => {
+    start('#problems/causes/loop?state=tested', story)
+    expect(entries).toEqual(['#problems/mistakes/loop?state=tested'])
+    start('#problems/findings?kind=loop', story)
+    expect(entries).toEqual(['#problems/evidence?tag=loop'])
+    start('#problems/mistakes/loop', story)
+    expect(entries).toEqual(['#problems/mistakes/loop'])
+  })
+
+  test('an old address that opens a panel: closing it keeps it closed, also after a redraw', () => {
+    start('#score/method', story)
+    expect(SidePanel.isOpen()).toBe(true)
+    control('close-side-panel').dispatch('click')
+    expect(SidePanel.isOpen()).toBe(false)
+    expect(entries).toEqual(['#score/score'])
+    ReportShell.render(root as unknown as HTMLElement, data, story)
+    expect(SidePanel.isOpen()).toBe(false)
+  })
+
+  test('Back from an old link goes to the page it was followed from', () => {
+    start('#overview', story)
+    follow('#score/method')
+    expect(entries).toEqual(['#overview', '#score/score', '#score/score?more=method'])
+    back()
+    expect(SidePanel.isOpen()).toBe(false)
+    back()
+    expect(hash()).toBe('#overview')
+  })
+
   test('the first heading of a body has no gap above, and only that one', () => {
     expect(SIDE_PANEL_STYLE).toContain('.tm-side-panel-body > h3:first-child')
     expect(SIDE_PANEL_STYLE).not.toContain('.tm-side-panel-body h3:first-child')
