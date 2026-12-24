@@ -21,21 +21,22 @@ const NEW_REQUIRED_HEADINGS = [
   'Overview',
   'Score',
   'Benchmarks',
-  'Method',
+  'How the score is worked out',
   'Work',
   'Flow',
   'Tasks',
   'Paths',
   'Helpers',
-  'Diagnostics',
-  'Causes and fixes',
-  'All findings',
-  'Files',
-  'Rules',
-  'Compare',
-  'Setups',
-  'Runs',
   'Cost',
+  'Troubleshoot',
+  'Mistakes',
+  'Growth',
+  'How it works now',
+  'Evidence',
+  'Files',
+  'Compare',
+  'Before and after',
+  'Compare setups',
 ]
 const FORBIDDEN_PLAIN_WORDS = ['percentile', 'Wilson', 'state-space', 'state graph', 'reference curve', 'precision']
 const LONG_WORD_ALLOW = new Set([
@@ -193,7 +194,7 @@ describe('docs scan (Task 36)', () => {
     expect(missing).toEqual([])
   })
 
-  test('4. no old tab name used as link/heading/tab outside 0.8.0 table; all new tabs and sections exist as headings in guide.md', () => {
+  test('4. no old tab name used as link/heading/tab outside the moved-tabs table; all new tabs and sections exist as headings in guide.md', () => {
     const docs = [
       { name: 'README.md', text: read(README_PATH) },
       { name: 'docs/guide.md', text: read(GUIDE_PATH) },
@@ -218,7 +219,7 @@ describe('docs scan (Task 36)', () => {
         problems.push(`${doc.name}: old tab heading "${m[0].trim()}"`)
       }
       const checkText = doc.name === 'docs/guide.md'
-        ? stripSection(doc.text, /^If you used 0\.8\.0$/i).outside
+        ? stripSection(doc.text, /^If a tab moved$/i).outside
         : doc.text
       for (const m of checkText.matchAll(oldTabPhraseRe)) {
         problems.push(`${doc.name}: old tab phrase "${m[0]}"`)
@@ -227,7 +228,7 @@ describe('docs scan (Task 36)', () => {
 
     const guideHeadings = [...read(GUIDE_PATH).matchAll(/^#{2,4}\s+(.+)$/gm)].map((m) => m[1].trim())
     for (const required of NEW_REQUIRED_HEADINGS) {
-      const found = guideHeadings.some((h) => h === required || h.startsWith(`${required}:`) || h.startsWith(`${required} `))
+      const found = guideHeadings.some((h) => h === required || h.startsWith(`${required}:`) || h.startsWith(`${required} `) || h.endsWith(` and ${required}`))
       if (!found) problems.push(`docs/guide.md: missing heading for "${required}"`)
     }
 

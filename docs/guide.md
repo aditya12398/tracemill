@@ -128,7 +128,7 @@ A shaded **loop band** shows how much time went from a failed test run to the ne
 
 - **Main path**: the clean forward route.
 - **With go-backs**: adds the return arrows and failure counts.
-- **Full state graph**: every observed state and transition, including helper-agent handoffs (see [Reading the page in detail](#reading-the-page-in-detail)).
+- **Full view** (on the page: the full graph of states): every observed state and transition, including helper-agent handoffs (see [Reading the page in detail](#reading-the-page-in-detail)).
 
 Click any box to open its step detail panel with four sections:
 
