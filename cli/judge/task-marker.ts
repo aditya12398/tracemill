@@ -83,9 +83,11 @@ export class TaskMarker {
   }
 
   private async next(): Promise<string> {
-    const few = TaskMarker.few(await this.store.load())
-    if (few >= JudgeStanding.EACH) return 'Run: tracemill judge test --tasks'
-    return `Only ${few} have the rarer answer; the test needs at least ${JudgeStanding.EACH} done and ${JudgeStanding.EACH} not done. Run judge mark --tasks again to add some.`
+    const sure = TaskMarker.sure(await this.store.load())
+    const few = TaskMarker.few(sure)
+    const each = JudgeStanding.each(sure.length)
+    if (few >= each) return 'Run: tracemill judge test --tasks'
+    return `Only ${few} have the rarer answer; the test needs at least ${each} done and ${each} not done. Run judge mark --tasks again to add some.`
   }
 
   private count(sure: number): string {

@@ -5,14 +5,14 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 ## 1.0.0-beta.2
 
 - **You can see who decided each task.** Score has a new Judge page. Your own mark comes first, then tests, commits and corrections, then the judge, and only for tasks the logs cannot settle. Tasks nobody can settle are left out. Where the judge disagrees, the page lists it and the score does not move.
-- **A judge has to earn its say.** Mark 30 tasks with `judge mark --tasks` and run `judge test --tasks`: its answers on tasks count from 27 of 30 right, with at least 6 of the 30 marked done and 6 not done (or a judge that always says "done" could pass). Its answers on steps still need 29 of 30. The result shows its range, because 30 is a small number.
+- **A judge has to earn its say.** Mark 30 tasks with `judge mark --tasks` and run `judge test --tasks`: its answers on tasks count from 27 of 30 right, with at least one in five of your marks done and one in five not done (or a judge that always says "done" could pass). Its answers on steps still need 29 of 30. The result shows its range, because 30 is a small number.
 - **Score fix for projects with no commits recorded:** a task that ended on passing tests counted as failed there, against the rule on the page. It now counts as done, so Success and the score go up in those projects. Projects that record commits keep their numbers, unless you mark tasks or a judge passes its test.
 - If a task goes on after the judge answered, that answer stops counting and the judge is asked again.
 - **Jev is a new judge you can pick**, next to Claude Haiku, Gemini Hydrogen, local models, Gemini Flash, DeepSeek and your own address: `config judge jev --confirm-send-data`, with your key in `TYPESAFE_API_KEY`. It has been tested against made-up replies and not yet against the live service.
 - **The judge now also reads finished tasks as a whole.** If it was already on, this starts with your next report, inside the same token budget. It sends the first 80 characters of your request, the last steps, the last test result and whether there was a commit. Turn it off with `config judge off`.
 - **Privacy fix:** `judge test` could send marked steps recorded by another company's agent without the separate yes that a normal run asks for. It now holds them back too.
 - **Key fix:** choosing `endpoint` without `--key-env`, or setting a new `judge.url`, no longer keeps the key variable of the judge you had before. In beta.1 that key was sent to the new address. If you did this with a key you care about, replace that key.
-- `judge local` and `judge agy` no longer keep the address or model of the judge you had before.
+- `judge local` and `judge agy` no longer keep the model of the judge you had before, and `judge local` ignores an address that is not on this machine.
 - What was called the AI check is now called the judge everywhere.
 - **Work, Flow** shows its main findings as big numbers beside the diagram. Every note that stood under it is in **How to read this ›**, and each step's detail in **More about this step ›**.
 - **Work, Tasks** groups tasks by session, with the picked task and its events on the right. A task's failed count no longer counts one failure twice, so it agrees with the Failures tab.

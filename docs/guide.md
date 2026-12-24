@@ -386,7 +386,7 @@ The page shows who settled each task, whether the judge can be trusted, and the 
 | Question | You mark | Then run | It counts from |
 |---|---|---|---|
 | Did this step help? (Quality) | `judge mark` | `judge test` | 29 of 30 right |
-| Was this task done? (Success) | `judge mark --tasks` | `judge test --tasks` | 27 of 30 right, with at least 6 of the 30 done and 6 not done |
+| Was this task done? (Success) | `judge mark --tasks` | `judge test --tasks` | 27 of 30 right, with at least one in five of your marks done and one in five not done |
 
 Until it passes, its answers are shown and do not change the score. With 30 marks the result is still rough: 27 of 30 right means somewhere between 74% and 97%. More marks narrow it.
 

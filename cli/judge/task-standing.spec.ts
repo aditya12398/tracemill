@@ -15,7 +15,8 @@ test('the task test passes at 27 of 30, the same share for more, never on fewer 
 
 test('a test with fewer than 6 done or 6 not done of 30 does not count: a judge that always says the same would pass it', () => {
   const few = (r: number, n: number, k: number) => JudgeStanding.ofTasks(row(r, n, TaskRubric.VERSION, k))
-  expect([few(30, 30, 0), few(28, 30, 5), few(28, 30, 6), few(60, 60, 11), few(60, 60, 12), few(20, 30, 6)]).toEqual(['untested', 'untested', 'passed', 'untested', 'passed', 'failed'])
+  expect([few(30, 30, 0), few(28, 30, 5), few(28, 30, 6), few(60, 60, 11), few(60, 60, 12), few(29, 31, 6), few(29, 31, 7), few(20, 30, 6)]).toEqual(['untested', 'untested', 'passed', 'untested', 'passed', 'untested', 'passed', 'failed'])
+  expect([30, 31, 40, 100].map((n) => JudgeStanding.each(n))).toEqual([6, 7, 8, 20])
 })
 
 test('no test, another rubric or an old database is untested, whatever the step test says', () => {

@@ -24,7 +24,7 @@ export class SettlingMarkdown {
       const test = s.test === null
         ? 'not tested on tasks you marked'
         : `${s.test.right} of ${s.test.of} right on tasks you marked, ${Math.round(s.test.low * 100)}% to ${Math.round(s.test.high * 100)}% right at 95% confidence`
-      const word = { passed: 'passed, so it decides where neither you nor the logs do', failed: 'not passed, so it decides nothing', untested: 'no full test yet (30 marked tasks, at least 6 done and 6 not done), so it decides nothing' }[s.standing]
+      const word = { passed: 'passed, so it decides where neither you nor the logs do', failed: 'not passed, so it decides nothing', untested: 'no full test yet (30 marked tasks, at least one in five done and one in five not done), so it decides nothing' }[s.standing]
       out.push(`- The judge on whole tasks: ${tasks(s.judged)} answered; ${test}: ${word}`)
     }
     return out
