@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { ConfigLoader } from '../../hooks/process/config'
 import type { FileStore } from '../../hooks/process/file-store'
 import { NodeFileStore } from '../node-file-store'
+import { JudgeSentData } from '../../hooks/process/settings/judge-sent-data'
 import { AtomicConfigWriter } from './atomic-config-writer'
 import type { ConfigRequest } from './config-writer'
 
@@ -174,7 +175,13 @@ test('show lists defaults, set values and unset judge keys', async () => {
   await writer.apply(req('thresholds.loopCount', ['4']))
   await writer.apply(req('judge', ['claude']))
   expect(await writer.show('thresholds.loopCount')).toEqual(['thresholds.loopCount 4 (set)'])
-  expect(await writer.show('judge')).toEqual(['judge claude (set)'])
+  const judge = await writer.show('judge')
+  expect([judge.length, judge[0]]).toEqual([2, 'judge claude (set)'])
+  // what a judge that is on reads, about steps and about whole tasks
+  expect(judge[1]).toContain(JudgeSentData.text())
+  expect(judge[1]).toContain('config judge off')
+  await writer.apply(req('judge', ['off']))
+  expect(await writer.show('judge')).toEqual(['judge off (set)'])
   expect((await writer.show('mapping'))[0]).toContain('unknown setting mapping')
   writeFileSync(path, '{bad')
   const bad = await writer.show(null)

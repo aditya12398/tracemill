@@ -8,7 +8,7 @@ export interface GateSplit<T> {
   heldBy: Record<string, number>
 }
 
-/** the one place that decides which steps and tasks the AI check may read; every judge run goes through it */
+/** the one place that decides which steps and tasks the judge may read; every judge run goes through it */
 export class JudgeGate {
   static split<T extends { harness?: string }>(jobs: T[], settings: JudgeSettings): GateSplit<T> {
     const send: T[] = []

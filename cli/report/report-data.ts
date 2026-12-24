@@ -53,7 +53,7 @@ export interface FailureModeSummary {
 }
 
 export interface JudgeDisplayRow {
-  id: 'local' | 'claude' | 'jev' | 'hosted' | 'endpoint'
+  id: 'local' | 'claude' | 'agy' | 'jev' | 'hosted' | 'endpoint'
   name: string
   subtitle: string
   licence: string
@@ -64,13 +64,13 @@ export interface JudgeDisplayRow {
 }
 
 export interface JudgeStatusSnapshot {
-  /** the id of the judge in use; '' when the AI check is off */
+  /** the id of the judge in use; '' when the judge is off */
   active: string
   activeLabel: string
   localFound: string | null
   rows: JudgeDisplayRow[]
   tokensUsed: number
-  /** why the AI check is off or incomplete; null when it ran fully */
+  /** why the judge is off or incomplete; null when it ran fully */
   notice?: string | null
   answers?: { yes: number; no: number; unsure: number }
   /** steps the privacy gate kept back (not checked, never 0); absent when the check did not run */
@@ -104,7 +104,7 @@ export interface ReportDbStats {
 }
 
 export interface ReportBuildInput {
-  /** runs the AI check before scoring; absent in tests and the demo, which never call a model */
+  /** runs the judge before scoring; absent in tests and the demo, which never call a model */
   judgeRun?: (dbPath: string, caseName: string) => Promise<ReportJudgeOutcome>
   /** the user's own marks on whole tasks; when absent the file in pipelineDir, and none in a demo */
   taskMarks?: Pick<TaskMarkStore, 'load'>

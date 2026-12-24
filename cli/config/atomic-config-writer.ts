@@ -6,6 +6,7 @@ import { Redactor } from '../../hooks/process/redactor'
 import { ConfigError } from '../../hooks/process/settings/config-error'
 import type { ConfigSet } from '../../hooks/process/settings/config-key'
 import { ConfigKeys } from '../../hooks/process/settings/config-keys'
+import { JudgeSentData } from '../../hooks/process/settings/judge-sent-data'
 import { JudgeSettingsReader } from '../../hooks/process/settings/judge-settings'
 import { SendRefusal } from '../../hooks/process/settings/send-refusal'
 import type { ConfigRequest, ConfigResult, ConfigWriter } from './config-writer'
@@ -55,6 +56,10 @@ export class AtomicConfigWriter implements ConfigWriter {
     const data = read === 'invalid' ? {} : read.data
     const lines = read === 'invalid' ? ['config file is not valid JSON; showing defaults'] : []
     for (const name of names) lines.push(AtomicConfigWriter.line(name, data))
+    if (key === 'judge') {
+      const kind = JudgeSettingsReader.from(data.judge).kind
+      if (kind !== null && kind !== 'off') lines.push(`What it reads${kind === 'local' ? ', on this machine' : ''}: ${JudgeSentData.text()} Turn it off: ${this.cliCommand} config judge off`)
+    }
     return lines
   }
 

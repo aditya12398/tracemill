@@ -3,13 +3,14 @@ import { ConfigError } from './config-error'
 import { JudgeKeyEnvKey } from './judge-key-env-key'
 import { JudgeModelKey } from './judge-model-key'
 import { AGY_DEFAULT_MODEL, HOSTED_JUDGE_PRESETS, JEV_JUDGE } from './judge-presets'
+import { JudgeSentData } from './judge-sent-data'
 import { JudgeUrlKey } from './judge-url-key'
 import { LocalModelAllowlist } from './local-model-allowlist'
 import { UrlPolicy } from './url-policy'
 
 export class JudgeKey implements ConfigKey {
   readonly name = 'judge'
-  readonly help = 'who judges steps: off | claude | agy [--model NAME] | gemini [--model NAME] [--key-env NAME] | deepseek [--model NAME] [--key-env NAME] | jev [--model NAME] [--key-env NAME] | local [--model NAME] | hosted <https address> --key-env NAME | endpoint <address> [--key-env NAME] [--model NAME]'
+  readonly help = 'who judges steps and tasks: off | claude | agy [--model NAME] | gemini [--model NAME] [--key-env NAME] | deepseek [--model NAME] [--key-env NAME] | jev [--model NAME] [--key-env NAME] | local [--model NAME] | hosted <https address> --key-env NAME | endpoint <address> [--key-env NAME] [--model NAME]'
 
   plan(args: string[], options: ConfigOptions): ConfigPlan {
     const kind = args[0]
@@ -21,7 +22,7 @@ export class JudgeKey implements ConfigKey {
       case 'claude':
         if (args.length !== 1) throw new ConfigError('judge claude takes no values')
         if (options.keyEnv !== undefined || options.model !== undefined) throw new ConfigError('judge claude takes no options')
-        return { ...JudgeKey.done(kind, []), summary: 'judge = claude. When a report is built, up to 8 recent steps of each task (tool, command, file paths) and the start of your request go to Anthropic through your own Claude. To stop: config judge off' }
+        return { ...JudgeKey.done(kind, []), summary: 'judge = claude. When a report is built, this goes to Anthropic through your own Claude, of the work Claude Code recorded: ' + JudgeSentData.text() + ' To stop: config judge off' }
       case 'agy': {
         if (args.length !== 1) throw new ConfigError('judge agy takes no values')
         if (options.keyEnv !== undefined) throw new ConfigError('judge agy takes only --model')
@@ -31,7 +32,7 @@ export class JudgeKey implements ConfigKey {
         }
         return {
           sets: [{ path: ['judge', 'kind'], value: 'agy' }, { path: ['judge', 'sendConsent'], value: 'agy' }, ...sets],
-          send: { what: 'up to 8 recent steps of each task (tool, command, file paths), with the start of your request', where: 'Google, through your own agy' },
+          send: { what: `Of every coding agent you record: ${JudgeSentData.text()}`, where: 'Google, through your own agy' },
           summary: `judge = agy (${options.model ?? AGY_DEFAULT_MODEL})`,
         }
       }
@@ -106,7 +107,7 @@ export class JudgeKey implements ConfigKey {
 
   private static jevNotice(keyEnv: string): { what: string; where: string } {
     return {
-      what: `Of every coding agent you record: up to 8 recent steps of each task (tool, first words of the command, stage, outcome, up to 10 file paths), the start of your request, the task's type, its step and failure counts, whether its last test passed and whether it was committed; each text cut to 200 characters with secrets replaced. No file contents and no logs. At most your token budget per build.`,
+      what: `Of every coding agent you record: ${JudgeSentData.text()} At most your token budget per build.`,
       where: `TypeSafe (${JEV_JUDGE.url}). Key: read from the environment variable ${keyEnv} when used; never written to disk.`,
     }
   }

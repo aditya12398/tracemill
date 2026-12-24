@@ -30,7 +30,7 @@ describe('ReportBuilder', () => {
     }
   })
 
-  test('the AI check row carries its test result and the tokens it used, the other rows do not', async () => {
+  test('the judge row carries its test result and the tokens it used, the other rows do not', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'tm-rb-'))
     try {
       const demo = DemoData.build()
@@ -89,7 +89,7 @@ describe('ReportBuilder', () => {
     }
   })
 
-  test('with no judge running the report says the AI check is off, not that Claude is in use', async () => {
+  test('with no judge running the report says the judge is off, not that Claude is in use', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'tm-rb-'))
     try {
       const demo = DemoData.build()
@@ -99,6 +99,9 @@ describe('ReportBuilder', () => {
         maxEvents: demo.config.scale.maxEvents, cliPath: '/tmp/cli/main.ts', eventsRoot: dir, pipelineDir: dir, demo: false,
       })
       expect([data.judge.active, data.judge.activeLabel]).toEqual(['', 'Off'])
+      // every judge that can be chosen has a row
+      expect(data.judge.rows.map((r) => r.id)).toEqual(['local', 'claude', 'agy', 'jev', 'hosted', 'endpoint'])
+      expect(data.judge.rows.map((r) => r.name).join()).not.toContain('AI check')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

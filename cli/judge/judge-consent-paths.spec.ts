@@ -48,7 +48,7 @@ test('with no yes on file, no report build starts the judge and nothing is spawn
     expect(started).toEqual([])
     expect(m.spawned).toEqual([])
     expect(r.judgeId).toBeNull()
-    expect(r.notice).toContain('AI check is off')
+    expect(r.notice).toContain('The judge is off')
   }
 })
 

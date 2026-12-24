@@ -9,9 +9,9 @@ import { SqliteJudgeStore } from '../judge/sqlite-judge-store'
 
 interface Answer { verdict: JudgeVerdict; reason: string; tokens: number }
 
-/** Fills the demo database with made-up AI check answers, then reads them back through the real ReportJudge. No model is called. */
+/** Fills the demo database with made-up judge answers, then reads them back through the real ReportJudge. No model is called. */
 export class DemoJudge {
-  static readonly NAME = 'The sample AI check'
+  static readonly NAME = 'The sample judge'
   static readonly NOTICE = 'Sample answers for a made-up project. No model was called.'
   private static readonly ID = 'demo-judge'
 

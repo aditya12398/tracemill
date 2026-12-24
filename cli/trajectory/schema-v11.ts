@@ -1,6 +1,6 @@
 import type { Database } from 'bun:sqlite'
 
-/** version 11: the AI check's answer per task, and each judge's test on the tasks the user marked.
+/** version 11: the judge's answer per task, and each judge's test on the tasks the user marked.
     Only adds: every row there was stays as it was. Safe to run on a file that already has it. */
 export class SchemaV11 {
   static apply(db: Database): void {

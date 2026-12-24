@@ -29,7 +29,7 @@ function judgments(dbPath: string): { step_id: string; verdict: string; reason: 
 }
 
 describe('demo judge', () => {
-  test('the report reads a passed, consented, made-up AI check with no held steps', async () => {
+  test('the report reads a passed, consented, made-up judge with no held steps', async () => {
     const out = await DemoJudge.run(await buildDb('a'), CASE)
     expect([out.judgeId, out.kind, out.tested, out.consent, out.notice]).toEqual(['demo-judge', 'claude', 'passed', 'yes', DemoJudge.NOTICE])
     expect(out.held ?? 0).toBe(0)

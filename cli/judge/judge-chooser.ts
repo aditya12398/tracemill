@@ -14,11 +14,11 @@ import type { FetchFn } from './openai-caller'
 
 export interface JudgeChoice { judge: JudgeAdapter | null; reason: string; offer: FoundModel | null }
 
-const NO_CLAUDE = 'Claude is not available on this machine (the claude command was not found), so the AI check is off (agy users can allow it with: config judge agy --confirm-send-data)'
-const NOT_ASKED = 'nobody has turned it on. It sends steps to your own Claude; to allow it run: config judge claude'
+const NO_CLAUDE = 'Claude is not available on this machine (the claude command was not found), so the judge is off (agy users can allow it with: config judge agy --confirm-send-data)'
+const NOT_ASKED = 'nobody has turned it on. It sends steps and finished tasks to your own Claude; to allow it run: config judge claude'
 const TURNED_OFF = 'you turned it off. To turn it on run: config judge claude'
-const JEV_NOT_ALLOWED = 'jev sends your steps to TypeSafe; to allow it run: config judge jev --confirm-send-data'
-const NO_AGY = 'agy is not available on this machine (the agy command was not found), so the AI check is off'
+const JEV_NOT_ALLOWED = 'jev sends your steps and tasks to TypeSafe; to allow it run: config judge jev --confirm-send-data'
+const NO_AGY = 'agy is not available on this machine (the agy command was not found), so the judge is off'
 
 /** Picks the judge from the settings. Checks only that one can be built; the first real call may still be unavailable. No silent fall-back to another judge. */
 export class JudgeChooser {
@@ -55,7 +55,7 @@ export class JudgeChooser {
       return { judge: new ClaudeJudge({ spawn: this.spawn }), reason: 'configured: your Claude (Haiku)' }
     }
     if (s.kind === 'agy') {
-      if (s.agyConsent !== true) return { judge: null, reason: 'agy sends your steps to Google; to allow it run: config judge agy --confirm-send-data' }
+      if (s.agyConsent !== true) return { judge: null, reason: 'agy sends your steps and tasks to Google; to allow it run: config judge agy --confirm-send-data' }
       if (!(await this.agyAvailable())) return { judge: null, reason: NO_AGY }
       const judge = new AgyJudge({ model: s.model ?? undefined, spawn: this.spawn })
       return { judge, reason: `configured: ${judge.name}` }

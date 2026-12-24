@@ -87,6 +87,8 @@ const USAGE = [
   '  bun cli/main.ts baselines [--root <eventsRoot>]',
   '  bun cli/main.ts judge mark',
   '  bun cli/main.ts judge test',
+  '  bun cli/main.ts judge mark --tasks [<task id>]',
+  '  bun cli/main.ts judge test --tasks',
   '  bun cli/main.ts judge show',
   '  bun cli/main.ts query score|failures|hotspots|steps [--project P] [--session S] [--file F] [--mode M] [--scope session|project|week] [--window all|30d] [--limit N] [--json] [--refresh] [--root <eventsRoot>]',
   '  bun cli/main.ts doctor [--root <eventsRoot>] [--json]',

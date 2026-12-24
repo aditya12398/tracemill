@@ -44,8 +44,11 @@ export interface ReportJudgeDeps {
   start?: (caseName: string) => void
 }
 
-/** what the report reads of the AI check: the cached answers. Judging itself runs in the background so a build never waits for it. */
+/** what the report reads of the judge: the cached answers. Judging itself runs in the background so a build never waits for it. */
 export class ReportJudge implements ReportJudging {
+  /** said on the report that sends whole tasks to a judge for the first time: a yes from before covered the same kinds of data, but spoke of steps only */
+  static readonly WHOLE_TASKS = 'The judge now also checks each finished task as a whole, not only its steps. To turn the judge off: tracemill config judge off.'
+
   constructor(private readonly deps: ReportJudgeDeps = {}) {}
 
   async run(dbPath: string, caseName: string, settings: JudgeSettings): Promise<ReportJudgeOutcome> {
@@ -56,11 +59,12 @@ export class ReportJudge implements ReportJudging {
     try {
       const choice = await (this.deps.chooser ?? new JudgeChooser()).choose(settings)
       const judge = choice.judge
-      if (judge === null) return off(`AI check is off: ${choice.reason}. The rest of the report is unchanged.`)
+      if (judge === null) return off(`The judge is off: ${choice.reason}. The rest of the report is unchanged.`)
       const store = this.deps.openStore?.(dbPath) ?? ReportJudge.open(dbPath)
       const answers = { yes: 0, no: 0, unsure: 0 }
       let pending = 0
       let pendingTasks = 0
+      let firstTasks = false
       let held = 0
       let tested: JudgeTested = 'untested'
       let testedRight: number | null = null
@@ -88,19 +92,21 @@ export class ReportJudge implements ReportJudging {
           tokensUsed += tasks.tokensUsed(judge.id, TaskRubric.VERSION)
           pendingTasks = JudgeGate.split(new ProjectTaskJobs(dbPath).refs(caseName), settings).send
             .filter((t) => tasks.get(t, judge.id, TaskRubric.VERSION) === null).length
+          firstTasks = pendingTasks > 0 && !tasks.answered(judge.id)
         }
       } finally {
         store.close()
       }
       if (pending + pendingTasks > 0) this.deps.start?.(caseName)
       const parts: string[] = []
+      if (firstTasks) parts.push(ReportJudge.WHOLE_TASKS)
       const left = [pendingTasks > 0 ? `${pendingTasks} more ${pendingTasks === 1 ? 'task' : 'tasks'}` : '', pending > 0 ? `${pending} more steps` : ''].filter(Boolean)
-      if (left.length > 0) parts.push(`AI check is working in the background on ${left.join(' and ')}. The next report includes them.`)
+      if (left.length > 0) parts.push(`The judge is working in the background on ${left.join(' and ')}. The next report includes them.`)
       if (held > 0) parts.push(ReportJudge.heldNotice(held, settings, caseName))
       const notice = parts.length > 0 ? parts.join(' ') : null
       return { judgeId: judge.id, kind: judge.kind, name: judge.name, tokensUsed, answers, notice, held, consent, tested, testedRight, testedOf }
     } catch (e) {
-      return off(`AI check is off: ${e instanceof Error ? e.message : String(e)}. The rest of the report is unchanged.`)
+      return off(`The judge is off: ${e instanceof Error ? e.message : String(e)}. The rest of the report is unchanged.`)
     }
   }
 

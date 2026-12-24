@@ -19,7 +19,7 @@ const STEPS: Array<string[] | ((db: Database) => void)> = [SCHEMA_V1, SCHEMA_V2,
   SCHEMA_BASELINES, // version 8: claim baselines
   SCHEMA_V9, // version 9: cost is spend, not a mode
   (db: Database) => SchemaV10.apply(db), // version 10: harness per session, for the privacy gate
-  (db: Database) => SchemaV11.apply(db)] // version 11: the AI check's answer per task
+  (db: Database) => SchemaV11.apply(db)] // version 11: the judge's answer per task
 
 /** applies the versions above the database's user_version, forward only */
 export class ForwardMigrator implements SchemaMigrator {

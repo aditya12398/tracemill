@@ -17,6 +17,6 @@ export interface CliEnv {
   readLine?: () => Promise<string | null>
   /** keeps two commands from changing one file at once; absent means nothing else runs */
   lock?: Lock
-  /** the AI check run on every report build */
+  /** the judge run on every report build */
   judgeRun?: (dbPath: string, caseName: string) => Promise<ReportJudgeOutcome>
 }

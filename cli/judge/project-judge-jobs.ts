@@ -8,7 +8,7 @@ const PER_TASK = 8
 
 interface Row { harness: string; type_tag: string; n: number; bad: number; id: string; session_id: string; task_id: string; stage: string; tool: string; cmd_head: string; cmd_sub: string; outcome: string }
 
-/** the steps the AI check reads for a report: the newest few of each task, newest tasks first */
+/** the steps the judge reads for a report: the newest few of each task, newest tasks first */
 export class ProjectJudgeJobs {
   constructor(private readonly dbPath: string) {}
 

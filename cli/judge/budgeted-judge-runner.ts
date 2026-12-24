@@ -46,10 +46,10 @@ export class BudgetedJudgeRunner implements JudgeRunner {
   }
 
   private notice(r: JudgeRunReport, unavailable: string): string | null {
-    if (r.stopped === 'unavailable') return `AI check is off: ${unavailable}. The rest of the report is unchanged.`
-    if (r.stopped === 'time') return `AI check ran out of time for this build: ${r.skipped} steps are left for the next build.`
+    if (r.stopped === 'unavailable') return `The judge is off: ${unavailable}. The rest of the report is unchanged.`
+    if (r.stopped === 'time') return `The judge ran out of time for this build: ${r.skipped} steps are left for the next build.`
     if (r.stopped === 'budget') {
-      return `AI check stopped: this build's budget of ${r.budget} tokens is used up. ${r.skipped} steps were not judged, so the AI-judged parts of the score leave them out. Raise it with: config judge.budgetTokens <number>.`
+      return `The judge stopped: this build's budget of ${r.budget} tokens is used up. ${r.skipped} steps were not judged, so the AI-judged parts of the score leave them out. Raise it with: config judge.budgetTokens <number>.`
     }
     return null
   }

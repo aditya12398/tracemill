@@ -1,17 +1,20 @@
 import { FirstUseConfig, type FirstUseFiles } from './first-use-config'
+import { JudgeSentData } from './process/settings/judge-sent-data'
 import { JudgeSettingsReader } from './process/settings/judge-settings'
 
 const QUESTION =
-  'Let your own Claude (Haiku) check whether your recorded steps made sense? For up to 8 recent steps of each task it sends the tool, command name, file paths, result and the start of your request to Anthropic. It uses about 1,200 tokens a step, at most 100,000 per report. It stays off unless you say yes. Change it any time: /tracemill judge claude or /tracemill judge off.'
+  'Let your own Claude (Haiku) be the judge: check whether your recorded steps made sense, and whether each finished task was done? ' +
+  `Of the work Claude Code records, it sends this to Anthropic. ${JudgeSentData.text()} ` +
+  'It uses about 1,200 tokens a step, and at most 100,000 per report for steps and tasks together. It stays off unless you say yes. Change it any time: /tracemill judge claude or /tracemill judge off.'
 
 export interface ConsentHost extends FirstUseFiles {
   write(path: string, data: string): Promise<unknown>
   ask(question: string, options: string[]): Promise<string>
 }
 
-/** Asks once whether the AI check may run. Anything but a yes saves `off`; a judge already chosen is never questioned. */
+/** Asks once whether the judge may run. Anything but a yes saves `off`; a judge already chosen is never questioned. */
 export class JudgeConsent {
-  static readonly YES = 'Yes, check my steps'
+  static readonly YES = 'Yes, check my steps and tasks'
   static readonly NO = 'No, keep it off'
   private readonly config: FirstUseConfig
 

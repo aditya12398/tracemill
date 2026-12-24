@@ -1,6 +1,6 @@
 import type { Database } from 'bun:sqlite'
 
-/** version 10: which harness recorded each session, so the AI check can tell whose company already holds a step.
+/** version 10: which harness recorded each session, so the judge can tell whose company already holds a step.
     Existing sessions start unknown ('') and are marked for a rewrite by the current task rules, which fills it in;
     until then their steps are held back by the privacy gate. Safe to run on a table that already has the column. */
 export class SchemaV10 {

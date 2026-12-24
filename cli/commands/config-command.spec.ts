@@ -29,7 +29,9 @@ test('sets, shows one, lists all', async () => {
   expect(out.join('\n')).toContain('Set judge = claude')
   out = []
   expect(await ConfigCommand.run(['judge'], env())).toBe(0)
-  expect(out).toEqual(['judge claude (set)'])
+  expect(out[0]).toBe('judge claude (set)')
+  expect(out[1]).toContain('for each finished task as a whole')
+  expect(out.length).toBe(2)
   out = []
   expect(await ConfigCommand.run([], env())).toBe(0)
   expect(out.length).toBe(16) // judge.allow added by the privacy gate

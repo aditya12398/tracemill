@@ -89,7 +89,7 @@ test('27: J-08 unavailable stops without throwing', async () => {
   const j = new FakeJudge(() => new JudgeUnavailable('the claude command was not found on this machine'))
   const r = await new BudgetedJudgeRunner(j, store, 1000).run(jobs(5))
   expect([r.stopped, r.skipped, r.judged, j.calls]).toEqual(['unavailable', 5, 0, 1])
-  expect(r.notice?.startsWith('AI check is off')).toBe(true)
+  expect(r.notice?.startsWith('The judge is off')).toBe(true)
   expect(r.notice).toContain('not found')
 })
 test('27: three plain errors in a row stop; one between successes does not', async () => {

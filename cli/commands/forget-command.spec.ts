@@ -6,6 +6,8 @@ import { join } from 'node:path'
 
 import type { CliEnv } from './cli-env'
 import { ForgetCommand } from './forget-command'
+import { FileTaskMarkStore } from '../judge/file-task-mark-store'
+import { taskInput } from '../judge/task-judge.fixture'
 import { NodeFileStore } from '../node-file-store'
 import { ForwardMigrator } from '../trajectory/forward-migrator'
 
@@ -233,4 +235,25 @@ test('forget takes the file ranks of the status line too, and says so when the d
     expect(bad.err.at(-1)).toContain('restore')
   }
   expect(existsSync(join(bad.eventsRoot, 'demo-shop', 's1.jsonl'))).toBe(true)
+})
+
+test('says that task-marks.json and its backup keep text of a forgotten project, and only then', async () => {
+  const w = makeWorld()
+  const path = join(w.pipelineDir, 'task-marks.json')
+  const store = new FileTaskMarkStore(new NodeFileStore(), path)
+  const mark = (project: string, taskId: string) => store.set({ project, harness: '', input: taskInput({ taskId }), mark: 'done', marked_at: 1 })
+  await mark('other', 'T-1')
+  await ForgetCommand.run(['demo-shop'], w.env)
+  expect(w.out.join('\n')).not.toContain('task-marks.json')
+  await mark('demo-shop', 'T-2')
+  await mark('demo-shop', 'T-3')
+  w.out.length = 0
+  await ForgetCommand.run(['demo-shop'], w.env)
+  expect(w.out.join('\n')).toContain(`kept: 2 marked tasks in ${path}. It still holds text of this project`)
+  expect(w.out.join('\n')).toContain(`kept: 1 marked task in ${path}.bak.`)
+  writeFileSync(path, '{')
+  w.out.length = 0
+  await ForgetCommand.run(['demo-shop', '--yes'], w.env)
+  expect(w.out.join('\n')).toContain(`${path} (your marks on tasks; it cannot be read`)
+  expect(existsSync(path)).toBe(true)
 })

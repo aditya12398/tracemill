@@ -49,7 +49,7 @@ describe('demo command', () => {
     for (const path of Object.keys(files)) expect(out.join('\n')).toContain(path)
   })
 
-  test('shows a verdict between two setups and an AI check that is on, both marked as made up', async () => {
+  test('shows a verdict between two setups and a judge that is on, both marked as made up', async () => {
     const files: Record<string, string> = {}
     await DemoCommand.run(['--out', '/x/d.html'], env(files, []))
     const data = JSON.parse(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(files['/x/d.html']!)![1]!)

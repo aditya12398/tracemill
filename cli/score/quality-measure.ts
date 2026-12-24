@@ -5,7 +5,7 @@ import type { Trust } from './trust'
 
 const MIN_VERDICTS = 3
 
-/** how clean the result was: corrections, reverts, failing final tests, and the AI check when it has enough answers */
+/** how clean the result was: corrections, reverts, failing final tests, and the judge when it has enough answers */
 export class QualityMeasure extends BaseMeasure {
   readonly axis = 'quality' as const
 

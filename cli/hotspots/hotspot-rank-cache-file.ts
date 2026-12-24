@@ -9,7 +9,7 @@ export interface RankCacheJson {
   built: number
   ranked: number
   files: Record<string, { rank: number | null; low: boolean }>
-  /** status line suffix for failed imports or AI checks; absent when none */
+  /** status line suffix for failed imports or judge runs; absent when none */
   notice?: string
 }
 

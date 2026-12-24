@@ -324,11 +324,11 @@ test('judge run: one step judged clears the judge notice', async () => {
   expect(text()).toContain('Judged 2 steps')
 })
 
-test('judge run: an AI check that is off is not a failure', async () => {
+test('judge run: a judge that is off is not a failure', async () => {
   stepsDb(2)
-  const code = await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(null, 'AI check is off') })
+  const code = await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(null, 'the judge is off') })
   expect(code).toBe(0)
-  expect(text()).toContain('Nothing judged: AI check is off.')
+  expect(text()).toContain('Nothing judged: the judge is off.')
   expect(await judgeNotices()).toEqual([])
 })
 

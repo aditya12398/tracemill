@@ -21,6 +21,10 @@ export class TaskJudgmentSql implements TaskJudgmentStore {
     ).run(j.session_id, j.task_id, j.judge_id, j.rubric_version, j.verdict, j.evidence_step_id, j.reason, j.tokens, Date.now())
   }
 
+  answered(judgeId: string): boolean {
+    return this.db.query('SELECT 1 FROM task_judgment WHERE judge_id = ? LIMIT 1').get(judgeId) !== null
+  }
+
   recordTest(judgeId: string, rubricVersion: number, right: number, of: number): void {
     const r = this.db.query('UPDATE judge SET task_tested_right = ?, task_tested_of = ?, task_rubric_version = ? WHERE id = ?').run(right, of, rubricVersion, judgeId)
     if (r.changes === 0) throw new Error('the judge is not in the database')

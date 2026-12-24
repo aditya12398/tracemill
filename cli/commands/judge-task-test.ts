@@ -76,7 +76,7 @@ export class JudgeTaskTest {
     env.out(`Judge ${judge.name}: ${r.right} of ${r.of} right on the tasks you marked (task rubric v${TaskRubric.VERSION}), ${WilsonRange.text(r.right, r.of)} right at 95% confidence. Tokens used: ${r.tokens}.`)
     if (r.failed > 0) env.out(`${r.failed} tasks could not be judged and count as wrong.`)
     const standing = JudgeStanding.ofTasks(this.store.judgeRow(judge.id))
-    if (standing === 'passed') env.out('It passed.')
+    if (standing === 'passed') env.out('It passed, so its answers now count toward Success, for tasks that neither your marks nor the logs settle.')
     else if (standing === 'failed') env.out(`It needs ${JudgeStanding.TASK_PASS} of ${TASK_MARK_TARGET} (or the same share of more) to pass.`)
     else env.out(`Only ${r.of} of ${TASK_MARK_TARGET} tasks could be used; a full test needs ${TASK_MARK_TARGET}.`)
     for (const w of r.wrong) env.out(`wrong: ${w.id} you said ${w.expected}, judge said ${w.got}: ${w.reason}`)

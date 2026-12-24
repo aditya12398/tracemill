@@ -9,7 +9,7 @@ WHERE j.judge_id = ? AND j.rubric_version = ? GROUP BY s.session_id, s.task_id, 
 
 interface Verdicts { yes: number; no: number; unsure: number }
 
-/** the AI check's cached answers per task, read from the trajectory database (read-only); a judge that has not passed its test gives none */
+/** the judge's cached answers per task, read from the trajectory database (read-only); a judge that has not passed its test gives none */
 export class SqliteGoalCheckSource implements GoalCheckSource {
   private readonly db: Database
   private readonly ready: boolean

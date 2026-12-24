@@ -3,6 +3,9 @@ import { existsSync } from 'node:fs'
 import { lstat, readdir, readFile, realpath, rm } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
 
+import { FileTaskMarkStore } from '../judge/file-task-mark-store'
+import { JudgeText } from '../judge/judge-text'
+import { NodeFileStore } from '../node-file-store'
 import { CaseEraser } from '../trajectory/case-eraser'
 import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
@@ -15,6 +18,8 @@ export interface ForgetPlan {
   counts: Record<string, number>
   reports: string[]
   keptMarks: number
+  /** files with the user's marks on whole tasks that keep text of this project */
+  taskMarks: { path: string; marks: number | null }[]
   backups: string[]
   settings: string[]
 }
@@ -99,6 +104,7 @@ export class ForgetCommand {
       counts,
       reports,
       keptMarks: fileMarks + dbMarks,
+      taskMarks: await ForgetCommand.taskMarks(env.pipelineDir, caseName, folderName),
       backups,
       settings: [join(env.pipelineDir, 'guards', `${folderName}.json`), join(env.pipelineDir, 'proofs', `${folderName}.jsonl`)].filter((p) => existsSync(p)),
     }
@@ -158,6 +164,11 @@ export class ForgetCommand {
       ? 'reports: none'
       : `reports: ${plan.reports.join(', ')}`)
     env.out(`kept: ${plan.keptMarks} marked steps (yours, reused across projects)`)
+    for (const f of plan.taskMarks) {
+      env.out(f.marks === null
+        ? `kept: ${f.path} (your marks on tasks; it cannot be read, so it may still hold text of this project)`
+        : `kept: ${f.marks} marked ${f.marks === 1 ? 'task' : 'tasks'} in ${f.path}. It still holds text of this project: the start of your requests, commands and file paths. Delete it by hand if you want that gone; this deletes your marks of every project`)
+    }
     if (plan.backups.length > 0) {
       env.out(`backups that still hold this project: ${plan.backups.join(', ')}`)
       env.out('backups are not changed; delete them by hand if you want them gone')
@@ -246,6 +257,22 @@ export class ForgetCommand {
       if (existsSync(target)) found.push(join(backupsDir, name))
     }
     return found
+  }
+
+  /** task-marks.json and its backup, each only when it holds this project or cannot be read */
+  private static async taskMarks(pipelineDir: string, caseName: string, folderName: string): Promise<ForgetPlan['taskMarks']> {
+    const names = new Set([caseName, folderName, JudgeText.clean(caseName)])
+    const out: ForgetPlan['taskMarks'] = []
+    for (const path of [FileTaskMarkStore.pathFor(pipelineDir), `${FileTaskMarkStore.pathFor(pipelineDir)}.bak`]) {
+      if (!existsSync(path)) continue
+      try {
+        const marks = (await new FileTaskMarkStore(new NodeFileStore(), path).load()).filter((m) => names.has(m.project)).length
+        if (marks > 0) out.push({ path, marks })
+      } catch {
+        out.push({ path, marks: null })
+      }
+    }
+    return out
   }
 
   private static async countFileMarks(pipelineDir: string, caseName: string, folderName: string): Promise<number> {

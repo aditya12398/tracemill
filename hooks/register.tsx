@@ -165,13 +165,13 @@ async function setUpStages($: EngineInterface, home: string, cwd: string): Promi
   await new StageSetup(host, home, cwd).run()
 }
 
-/** Asks once whether the AI check may send steps to the user's own Claude (see JudgeConsent). Nothing is judged before a yes. */
+/** Asks once whether the judge may send steps and tasks to the user's own Claude (see JudgeConsent). Nothing is judged before a yes. */
 async function askForJudge($: EngineInterface, home: string): Promise<void> {
   const host = {
     read: (path: string) => $.fs.read(path),
     write: (path: string, data: string) => $.fs.write(path, data),
     list: async (dir: string) => (await $.fs.list(dir)).map((e) => e.name),
-    ask: (question: string, options: string[]) => $.ui.ask(question, { options, header: 'AI check' }),
+    ask: (question: string, options: string[]) => $.ui.ask(question, { options, header: 'Judge' }),
   }
   await new JudgeConsent(host, home).run()
 }

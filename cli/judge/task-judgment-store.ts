@@ -8,10 +8,12 @@ export interface TaskJudgment {
   reason: string; tokens: number
 }
 
-/** the AI check's answers about whole tasks, from database version 11 on */
+/** the judge's answers about whole tasks, from database version 11 on */
 export interface TaskJudgmentStore {
   get(task: TaskKey, judgeId: string, rubricVersion: number): TaskJudgment | null
   put(j: TaskJudgment): void
+  /** whether this judge ever answered about a task, on any rubric */
+  answered(judgeId: string): boolean
   /** throws when the judge was never saved */
   recordTest(judgeId: string, rubricVersion: number, right: number, of: number): void
   /** sum of the tokens of these answers */

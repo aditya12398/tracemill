@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 
+import { JudgeSentData } from './process/settings/judge-sent-data'
 import { JudgeSettingsReader } from './process/settings/judge-settings'
 import { JudgeConsent, type ConsentHost } from './judge-consent'
 
@@ -40,10 +41,10 @@ test('no, a dismissed question, or any other answer leaves it off, and it is not
   }
 })
 
-test('the question says what is sent, where it goes and what it costs', async () => {
+test('the question says what is sent about steps and about whole tasks, where it goes and what it costs', async () => {
   const w = world(null, no)
   await w.run()
-  for (const part of ['start of your request', 'file paths', 'Anthropic', '8 recent steps', 'tokens', 'off']) expect(w.asked[0]).toContain(part)
+  for (const part of ['first 80 characters of your request', 'file paths', 'Anthropic', '8 recent steps', 'tokens', 'off', 'whether each finished task was done', JudgeSentData.text()]) expect(w.asked[0]).toContain(part)
 })
 
 test('someone who chose a judge by command is never asked', async () => {

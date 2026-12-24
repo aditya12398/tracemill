@@ -141,7 +141,7 @@ describe('NoticeText', () => {
     expect(NoticeText.line({ source: 'ingest', at: 1, message: 'disk full' }))
       .toBe('The last import failed: disk full. Details: ~/.claude/pipeline/errors.log')
     expect(NoticeText.line({ source: 'judge', at: 2, message: 'timeout' }))
-      .toBe('The last AI check failed: timeout. Details: ~/.claude/pipeline/errors.log')
+      .toBe('The last judge run failed: timeout. Details: ~/.claude/pipeline/errors.log')
   })
 
   test('formats status line suffixes without errors', () => {
@@ -149,10 +149,10 @@ describe('NoticeText', () => {
     expect(NoticeText.statusSuffix([{ source: 'ingest', at: 1, message: 'x' }]))
       .toBe(' · import failed, see errors.log')
     expect(NoticeText.statusSuffix([{ source: 'judge', at: 1, message: 'x' }]))
-      .toBe(' · AI check failed, see errors.log')
+      .toBe(' · judge run failed, see errors.log')
     expect(NoticeText.statusSuffix([
       { source: 'ingest', at: 1, message: 'x' },
       { source: 'judge', at: 2, message: 'y' },
-    ])).toBe(' · import failed, see errors.log · AI check failed, see errors.log')
+    ])).toBe(' · import failed, see errors.log · judge run failed, see errors.log')
   })
 })
