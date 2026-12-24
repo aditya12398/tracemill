@@ -212,7 +212,7 @@ export const PAGES: CapturePage[] = [
     name: 'method',
     state: 'default',
     fixture: 'demo',
-    route: '#score/method',
+    route: '#score/score?more=method',
     steps: [],
     themes: BOTH,
     pin: true,
@@ -287,13 +287,13 @@ export const PAGES: CapturePage[] = [
     rows: ['L-02'],
   },
 
-  // 13-18 Problems tab sections
+  // 13-18 Troubleshoot tab sections
   {
     board: 13,
     name: 'causes',
     state: 'default',
     fixture: 'demo',
-    route: '#problems/causes',
+    route: '#problems/mistakes',
     steps: [],
     themes: BOTH,
     pin: true,
@@ -315,7 +315,7 @@ export const PAGES: CapturePage[] = [
     name: 'findings',
     state: 'default',
     fixture: 'demo',
-    route: '#problems/findings',
+    route: '#problems/evidence',
     steps: [],
     themes: BOTH,
     pin: true,
@@ -326,7 +326,7 @@ export const PAGES: CapturePage[] = [
     name: 'rules',
     state: 'default',
     fixture: 'demo',
-    route: '#problems/rules',
+    route: '#problems/evidence?tag=rules',
     steps: [],
     themes: BOTH,
     pin: true,
@@ -361,7 +361,7 @@ export const PAGES: CapturePage[] = [
     name: 'cost',
     state: 'default',
     fixture: 'demo',
-    route: '#compare/cost',
+    route: '#work/cost',
     steps: [],
     themes: BOTH,
     pin: true,
@@ -424,13 +424,13 @@ export const PAGES: CapturePage[] = [
     pin: true,
     rows: ['Q-05'],
   },
-  // 30 Harness (labelled sample data until 1.0 records rounds)
+  // 30 Growth (labelled sample data until 1.0 records rounds)
   {
     board: 30,
     name: 'harness_growth',
     state: 'sample',
     fixture: 'demo',
-    route: '#harness/growth?sample=1',
+    route: '#problems/growth?sample=1',
     steps: [],
     themes: BOTH,
     pin: false,

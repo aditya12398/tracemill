@@ -41,7 +41,7 @@ Tracemill groups repeated failures, shows the steps behind them and drafts a fix
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/causes-dark.png">
-<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/causes-light.png" alt="The pattern Repeated failing step: pytest runs that failed again and again, why that happens, and a line for CLAUDE.md to copy" width="620">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/causes-light.png" alt="The mistake Repeated failing step: its story from seen to kept, a line for CLAUDE.md to copy, and what it costs" width="620">
 </picture>
 </p>
 
@@ -49,12 +49,12 @@ Want something firmer than a line in `CLAUDE.md`? A **guard** checks steps while
 
 ## Know where the time goes
 
-Time and tokens by day, by step and by model, with what each finished task cost.
+Follow your tokens and time from what the agent was doing to whether the task was finished.
 
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-dark.png">
-<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-light.png" alt="Time by day, split into thinking, waiting for you and other work, with the headline: waiting for you took 37% of logged time, and each finished task cost 3,464 output tokens" width="760">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-light.png" alt="Output tokens flowing from what the agent was doing to finished and unfinished tasks, with the headline: one in five tokens went into tasks that were not finished" width="760">
 </picture>
 </p>
 
@@ -101,15 +101,15 @@ You need Claude Code and Node 18 or newer. The page also needs [bun](https://bun
 <table>
 <tr>
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/overview.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/overview.png" alt="Overview" width="100%"></a><br><b>Overview</b><br>The score, what to fix first, the steps and every call.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/score.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/score.png" alt="Score" width="100%"></a><br><b>Score</b><br>Six areas, each against your usual.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/score.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/score.png" alt="Score" width="100%"></a><br><b>Score</b><br>What stands between you and 100.</td>
 </tr>
 <tr>
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/flow.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/flow.png" alt="Flow" width="100%"></a><br><b>Flow</b><br>Your steps from start to end, and where it goes back.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/causes.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/causes.png" alt="Causes and fixes" width="100%"></a><br><b>Causes and fixes</b><br>Patterns ranked by time lost, with a fix to copy.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/causes.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/causes.png" alt="Mistakes" width="100%"></a><br><b>Mistakes</b><br>One story per repeated mistake, with a fix to copy.</td>
 </tr>
 <tr>
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/files.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/files.png" alt="Files" width="100%"></a><br><b>Files</b><br>The files that cause the most trouble per touch.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/cost.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/cost.png" alt="Cost" width="100%"></a><br><b>Cost</b><br>Time and tokens by day and by activity.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/cost.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/cost.png" alt="Cost" width="100%"></a><br><b>Cost</b><br>Where tokens and time went, and what came of them.</td>
 </tr>
 <tr>
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/setups.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/setups.png" alt="Setups" width="100%"></a><br><b>Setups</b><br>Which model or branch takes fewer detours, on which kind of work.</td>

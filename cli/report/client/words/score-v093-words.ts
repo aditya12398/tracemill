@@ -41,11 +41,11 @@ export const SCORE_V093_WORDS = {
   },
   reliabilityPulls(failed: number, repeated: number): string | null {
     const parts = [failed > 0 ? `${failed} failed ${failed === 1 ? 'step' : 'steps'}` : '', repeated > 0 ? `${repeated} repeated after a failure` : ''].filter(Boolean)
-    return parts.length === 0 ? null : `${parts.join(', ')}. See Diagnostics for the causes.`
+    return parts.length === 0 ? null : `${parts.join(', ')}. See Troubleshoot for the causes.`
   },
   focusPulls(loops: number, redone: number): string | null {
     if (loops === 0 && redone === 0) return null
-    return `${loops} repeated failing ${loops === 1 ? 'step' : 'steps'}, ${redone} redone. See Diagnostics for the causes.`
+    return `${loops} repeated failing ${loops === 1 ? 'step' : 'steps'}, ${redone} redone. See Troubleshoot for the causes.`
   },
   /** what made you step in, and one thing to do about the largest */
   /** raw: all steps over all step-ins in the scored tasks (at least one), capped at 100; n: those tasks */

@@ -29,8 +29,8 @@ export const FIRST_RUN_WORDS = {
     'Overview: your score and what to fix first',
     'Score: how it is worked out',
     'Work: the flow of a task, step by step',
-    'Diagnostics: causes, findings and rules',
-    'Compare: setups and runs',
+    'Troubleshoot: repeated mistakes, their fixes and the evidence',
+    'Compare: before and after, and setups',
   ],
   footer:
     'Your steps are kept in a local database of trajectories, so you can look for patterns later.',

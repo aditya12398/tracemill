@@ -2,6 +2,15 @@
 
 All notable changes to Tracemill are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+- **A cleaner report.** Every page opens with one question, one answer and up to four numbers. Methods, caveats and full lists moved to a side panel you open when you want it. Pages use more of the window and the text is larger.
+- **Diagnostics and Harness are one tab, Troubleshoot.** Mistakes tells one story per repeated mistake: seen, why, fix, tested, kept. All findings and Rules are now Evidence. Old links open the page that took over.
+- **Cost moved to Work** and shows where output tokens and active time went, and whether those tasks were finished. Click a name to follow it. Output tokens by agent and by model, and the costliest steps, are in the side panel. The charts by day, by stage and against the period before are gone.
+- **Compare opens on Before and after:** the change from A on every row, and a dot for each task. It starts with your two latest sessions that have at least 5 tasks. Setups is linked from there.
+- Averages on Compare and the middle task on Cost leave out what was not measured. Before, an unmeasured task could count as 0.
+- Score shows how many points each area takes off. The letter grade is on Overview only.
+
 ## 1.0.0-beta.1
 
 - **Active time no longer counts the wait before your next request.** It runs from one request to the next, long pauses left out, and is the same on Compare, on Overview, in the session picker and in `compare`. Compare could show "71% faster" for two sides whose tasks took equally long.

@@ -4,39 +4,40 @@ Each tab answers one question. To follow along, build the demo (a month of work 
 
 The header shows the report title, your project, the time period, the **Search**, **Export** and **Settings** menus, and the **Dark** switch. The page only shows things: it never edits your config or calls a model. Whenever a setting or check needs a command, the page shows it with a copy button.
 
-## If you used 0.8.0
+Every page opens with one question, one answer and up to four numbers. Hover a number to see what it counts and what its percentage is a share of. Links such as **How this is worked out ›** open a side panel with the method and the full lists; **Esc** or a click outside closes it.
 
-Nothing was dropped. Old tabs moved under the five new tabs:
+## If a tab moved
 
-| 0.8.0 name | Where it is now |
+Old links still work and open the page that took over.
+
+| Before | Where it is now |
 |---|---|
 | Overview | Overview |
 | Graph | Work → Flow |
 | Timeline | Work → Tasks |
 | Variants | Work → Paths |
 | Agent runs | Work → Helpers |
-| Flags | Diagnostics → All findings |
-| Checks | Diagnostics → Rules |
-| Proposals | Diagnostics → Causes and fixes |
-| Compare | Compare → Setups and Compare → Runs |
-| Usage | Compare → Cost |
+| Flags, All findings | Troubleshoot → Evidence |
+| Checks, Rules | Troubleshoot → Evidence, under **Rules, what each one checks** |
+| Proposals, Causes and fixes | Troubleshoot → Mistakes |
+| Harness → Gaps, Harness → Fixes | Troubleshoot → Mistakes |
+| Harness → Growth, How it works now | Troubleshoot → Growth, How it works now |
+| Compare → Runs | Compare → Before and after |
+| Compare → Setups | Compare → Before and after → **Compare setups ›** |
+| Usage, Compare → Cost | Work → Cost |
+| Score → Method | Score → **How this is worked out ›** |
 
 ## Overview: what happened, and what next?
 
 What this tells you: your overall score, the main issue holding it back, and where to look next.
 
-The page opens with one headline sentence and your score out of 100. Five numbers sit below it; click any underlined number to open the steps behind it.
+The page opens with one headline sentence and four numbers: your score out of 100 with its grade, the time lost to repeated mistakes, output tokens per finished task, and how many of the tasks you asked for were finished.
 
-Below the numbers, the left column has four tabs:
+Below them:
 
-- **Needs attention**: top recurring failure modes ordered by lost time.
-- **Time by stage**: how active time split across stages, leaving out long idle gaps.
-- **What to do next**: highest-ranked fixes drawn from your recorded failures.
-- **Task paths**: the most common stage paths tasks took.
-
-On the right, the small **Score by area** radar shows your six areas side by side. At the bottom, **Go deeper** links directly to Score, All findings, Causes and fixes, Files and Tasks.
-
-**Are mistakes going down?** Where history allows, the older half of your tasks is set against the newer half: corrections, loops and rework per task (rework is left out when no stages were recorded). It says up or down only when the counts differ by 3 or more, and needs 5 tasks in each half. It is a hint from a small sample, not proof.
+- **Must fix**: the three things to fix first, each with **Copy the fix**.
+- **Every tool call**: one dot per call, in the order they ran. Red ones failed.
+- **What your agent actually does**: the usual steps from your request to the commit. A bigger dot means more often; a red arc means it went back.
 
 **Copy for an LLM** and **Download .md** give the report as plain text. **CSV** and **XES** export the raw events. Paste the text report into a model to ask where work was done twice, what you had to correct, or what rule would help. It includes your prompt text and file names.
 
@@ -46,7 +47,7 @@ What this tells you: how well your sessions went across six areas, how the score
 
 ### Score
 
-Shows your composite score from 0 to 100, a grade from A to E on a horizontal grade scale, and which area pulls it down most. Switch between **Project**, **Path**, **Session**, **Week**, and **Task** scopes to see where work went well or slipped. Six areas make up the score:
+Shows your score from 0 to 100 and how many points each area takes off, the largest loss first, with the steps behind it. Under it: the score week by week, and what changed after a rule you added. The letter grade is on Overview only. **How this is worked out ›** lets you switch between **Project**, **Path**, **Session**, **Week** and **Task**. Six areas make up the score:
 
 - **Success**: share of tasks finished cleanly and verified by checks or tests.
 - **Reliability**: how often tool calls and repeated runs succeed without surprises.
@@ -73,9 +74,9 @@ Shows figures such as SWE-bench Verified, tau-bench, Terminal-Bench 2.0 and METR
 
 A public score depends on the harness around the model, so a vendor's number is not yours. Treat these as rough signposts, not predictions.
 
-### Method
+### How the score is worked out
 
-What this tells you: how the score is put together, in plain steps.
+What this tells you: how the score is put together, in plain steps. On the page it is in the side panel **How this is worked out ›**.
 
 The same way Google Lighthouse scores a web page:
 
@@ -115,7 +116,7 @@ Use **Copy the method for an LLM** to paste the full rules, weights and active j
 
 ## Work
 
-What this tells you: what happened in your sessions, how steps connected, which paths tasks took, and what helper agents did.
+What this tells you: what happened in your sessions, how steps connected, which paths tasks took, what helper agents did, and where the tokens and time went.
 
 ### Flow
 
@@ -126,8 +127,8 @@ The top headline names the main pattern (for example, a test, fix, test loop). B
 A shaded **loop band** shows how much time went from a failed test run to the next runs, until one passed. It appears only when tests failed and were run again. Numbered callouts point to the biggest losses. Switch between:
 
 - **Main path**: the clean forward route.
-- **With loops**: adds the return arrows and failure counts.
-- **Detailed view**: every observed state and transition, including helper-agent handoffs (see [Reading the page in detail](#reading-the-page-in-detail)).
+- **With go-backs**: adds the return arrows and failure counts.
+- **Full state graph**: every observed state and transition, including helper-agent handoffs (see [Reading the page in detail](#reading-the-page-in-detail)).
 
 Click any box to open its step detail panel with four sections:
 
@@ -160,23 +161,38 @@ What this tells you: what subagents ran, what they cost, and what they returned.
 
 Lists each helper agent run with its task, type, model, span, call count, output tokens, new input tokens and cache read tokens. Top counts show total runs, agent output tokens, share of all output, summed time and the heaviest agent type. Open a run to jump to its events.
 
-## Diagnostics
+### Cost
 
-What this tells you: why failures repeat, every finding and its proof, which files give trouble, and whether work followed your rules. (Formerly called **Problems**; links under `#problems/` continue to work.)
+What this tells you: where your output tokens and your active time went, and whether those tasks were finished.
 
-### Causes and fixes
+Switch between **Tokens** and **Time**. The chart reads left to right: what the agent was doing, whether a step kept failing in that task, and whether the task was finished. Click a name to follow only its tokens or time; the headline and the numbers follow your pick. **See these tasks ›** opens them in Tasks.
 
-What this tells you: each repeated failure mode, a short chain explaining why, and ranked fixes you can try.
+- Not finished does not mean wasted.
+- The middle task (the median) leaves out tasks that logged no tokens or time.
+- **By agent and model ›** splits the output tokens by agent and by model, and lists the costliest steps when the report found any. Tokens logged without a model name show as **Not recorded**.
 
-Pick a failure mode on the left rail to see what happened, sample events, and a five-step why chain (what broke, direct cause, root cause, why it repeats, what would stop it). Writing the chain uses a rule template and costs 0 tokens.
+## Troubleshoot
 
-Fixes are ranked most reliable first:
+What this tells you: what keeps going wrong, how to fix it, the proof behind each finding, and which files give trouble. (Formerly **Diagnostics** and **Harness**; links under `#problems/` and `#harness/` still work.)
 
-1. **Tool or hook**: always runs, no model call.
-2. **Guard**: strict live check that stops the step; off until you switch it on.
-3. **A `CLAUDE.md` line**: works only when Claude remembers it.
+### Mistakes
 
-You can accept, edit or reject a fix with `tracemill fix`. Rejecting is recorded so Tracemill stops suggesting it. Nothing is written to `CLAUDE.md` or skills until you approve.
+What this tells you: one story per repeated mistake, from the first time it was seen to a fix that stayed.
+
+Pick a mistake on the left. **All**, **Not tested yet** and **Tested** narrow the list. For the one you picked:
+
+- **Its story**: seen, why, fix, tested, kept. A hollow dot is a step not reached yet.
+- **The fix**: the text to add, and what it costs in tokens. **More on this mistake ›** has the full chain of reasons and the other fixes.
+- **How early it catches the mistake**: a prompt line depends on the model remembering it. A guardrail, a tool or a hook works every time.
+- **What it costs**: time lost, tasks and sessions hit, and what the fix could save. Tokens lost read "not measured", because tokens are logged per reply and not per mistake.
+
+The page changes nothing. **Copy the command** gives you a `tracemill fix` command to accept a fix; **Edit it first** and **Reject** do the same for the other choices. A rejected fix is not suggested again. Nothing is written to `CLAUDE.md` or skills until you approve.
+
+### Growth and How it works now
+
+These two pages are not built yet and say "Coming soon". **See this page with sample data ›** shows what they will look like, labelled as made up.
+
+### Drafted rules
 
 When a `CLAUDE.md` line is drafted automatically:
 
@@ -190,11 +206,11 @@ When a `CLAUDE.md` line is drafted automatically:
 
 Once a rule drafted from a finding is applied, the page compares how often that finding turned up before and since, per 100 tasks, when both sides have at least 10 tasks. Other things change too, so read it as a hint.
 
-### All findings
+### Evidence
 
-What this tells you: every finding detected by a rule, with the recorded events behind it.
+What this tells you: exactly what was flagged, grouped by kind, with the recorded step behind it.
 
-Each row names the session, time, prompt, tool, command and why it was flagged. Use the category buttons to filter by one kind.
+The bar shows how the findings split. Open a group and pick a finding to see the rule that caught it and what was recorded. **More about this finding ›** shows how it was computed and the events behind it.
 
 | Finding | Meaning |
 |---|---|
@@ -211,7 +227,15 @@ Each row names the session, time, prompt, tool, command and why it was flagged. 
 | Hook block | A configured hook stopped a call before it ran. |
 | Tool error | A tool ran and returned an error. |
 
-Click any row to open **Why is this here?**, which shows what it is, how it was computed, and the events behind it.
+#### Rules, what each one checks
+
+The last group on Evidence says whether work followed your own rules.
+
+Three rules are built in: test before commit, read a file before editing it, and stop after two failures. Each shows how often it held and which tasks broke it. Switch them off or add your own under `rules` in `~/.claude/pipeline/process-config.json`.
+
+While you work, a notice appears when a step fails twice running or keeps going round. Only you see it: nothing is sent to the model, so it costs 0 tokens. Set `"warnings": false` to turn it off.
+
+**How the rules work ›** also lists planned live checks (guards). The ones that work today are in [Guards](#guards-rules-tried-on-past-sessions), from the terminal.
 
 ### Files
 
@@ -219,23 +243,27 @@ What this tells you: which files show up in trouble most often per touch.
 
 Switch between **All history** and **Last 30 days**. Files are ranked by trouble events per touch, built from six signals: loops, reworked edits, failed tests, tool errors, your corrections naming the file, and reverts.
 
-Each signal counts equally for now. A file with fewer than 3 sessions or 5 touches is marked **Low confidence** and shown without a rank. Click any number to open the events behind it. Files reads paths from tool events; it never reads your source code.
-
-### Rules
-
-What this tells you: whether work followed your own rules, and the status of live guards.
-
-Three rules are built in: test before commit, read a file before editing it, and stop after two failures. Each shows how often it held and which tasks broke it. Switch them off or add your own under `rules` in `~/.claude/pipeline/process-config.json`.
-
-While you work, a notice appears when a step fails twice running or keeps going round. Only you see it: nothing is sent to the model, so it costs 0 tokens. Set `"warnings": false` to turn it off.
-
-The **Guards** section lists planned live checks. The ones that work today are in [Guards](#guards-rules-tried-on-past-sessions), from the terminal.
+Each signal counts equally for now. A file with fewer than 3 sessions or 5 touches is marked **Low confidence** and shown without a rank. Pick a file to see its problems per touch against the project average, what went wrong, and a link to its steps. Files reads paths from tool events; it never reads your source code.
 
 ## Compare
 
-What this tells you: which setup did better by type of work, how two runs differ by stage, and where calls, tokens and time went.
+What this tells you: how two stretches of work differ, and which setup did better by type of work.
 
-### Setups
+### Before and after
+
+What this tells you: what changed between two stretches of work, **A** and **B**.
+
+Compare by **Session**, **Week**, **Branch** or **Model**. It opens on your two latest sessions with at least 5 tasks each, or the two latest when there are none. Each row shows A, B and the change from A, sorted into better, worse and no clear change. A change resting on too few events is drawn pale and gives no verdict. Averages divide by the tasks that were measured; hover one to see how many.
+
+On the right, **Per task** shows every task as a dot, so you can see when one task pulls the average. **Read with care** says how many tasks each side has and whether a change was recorded between them.
+
+Command line:
+
+```
+npx tracemill@beta view <case> --compare <case2>
+```
+
+### Compare setups
 
 What this tells you: how two models, harnesses, branches, saved groups or runs compare on the same kinds of work.
 
@@ -252,24 +280,6 @@ Command line:
 ```
 npx tracemill@beta compare <case> --by model [--sides a,b] [--only branch=main] [--format md|csv|json]
 ```
-
-### Runs
-
-What this tells you: side-by-side active time (from your request to the next one, long pauses left out), output tokens, loops and rework by stage for two runs.
-
-Pick side A and side B from the same project or compare two projects. Each pair shows A over B, with a shorter bar for lower cost or loops. Open **Exact figures** for the full table.
-
-Command line:
-
-```
-npx tracemill@beta view <case> --compare <case2>
-```
-
-### Cost
-
-What this tells you: where calls, tokens and time went across the chosen sessions.
-
-View one breakdown at a time: **By activity**, **By stage**, **By agent type**, or **By model**, ordered longest first. In **By model**, events without a recorded model name are hidden when a named model exists (with a count note below the table), or labelled **Not recorded** when they have real time/output or no model names were recorded.
 
 ## Gaps: repeated mistakes and repeated work
 
@@ -422,8 +432,8 @@ npx tracemill@beta import <file> --case <name>   # log from another tool
 
 1. After updating from 0.8.0, run `npx tracemill@beta migrate` once so logs are backed up and the trajectory database is built.
 2. Work normally for a few days.
-3. Open the report. Read the **Overview** headline and **Needs attention**.
-4. Open **Diagnostics → Causes and fixes**. Check the events behind each finding and accept, edit or reject the fixes.
+3. Open the report. Read the **Overview** headline and **Must fix**.
+4. Open **Troubleshoot → Mistakes**. Check the steps behind each mistake and accept, edit or reject its fix.
 5. A week later, check **Score** and **Compare** to see if the change helped.
 
 To bring in history from before you installed:
@@ -441,7 +451,7 @@ npx tracemill@beta import <file> --case <name>
 
 ## Reading the page in detail
 
-This section explains the statistical and graph terms used under the hood and in **For nerds and LLMs** on the Method page:
+This section explains the statistical and graph terms used under the hood and in **How this is worked out ›** on Score:
 
 - **Reference curve**: maps each raw measurement to 0–100 on a fixed scale of shipped anchor points (p10, p50, p90 percentiles). The grade always uses this scale. Your own history only feeds "vs your usual", which needs 20 finished tasks.
 - **Percentile**: the value below which a given share of your past tasks fall (for example, p50 is your median).

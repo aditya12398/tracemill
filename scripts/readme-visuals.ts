@@ -13,8 +13,8 @@ const FPS = 15
 const HERO: Clip = { x: 16, y: 176, width: 1408, height: 760 }
 const STILLS: { name: string; route: string; clip: Clip; window?: number }[] = [
   { name: 'flow', route: '#work/flow', clip: { x: 20, y: 276, width: 720, height: 528 } },
-  { name: 'causes', route: '#problems/causes/loop', clip: { x: 328, y: 312, width: 790, height: 744 }, window: 1130 },
-  { name: 'cost', route: '#compare/cost', clip: { x: 16, y: 176, width: 1000, height: 378 }, window: 1032 },
+  { name: 'causes', route: '#problems/mistakes/loop', clip: { x: 16, y: 176, width: 1408, height: 690 } },
+  { name: 'cost', route: '#work/cost', clip: { x: 16, y: 176, width: 1408, height: 680 } },
 ]
 
 /** Makes every picture the README shows, in light and dark. */
