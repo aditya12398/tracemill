@@ -68,11 +68,11 @@ If you have fewer than 20 finished tasks (ended in a commit or passing tests) ac
 
 ### Benchmarks
 
-What this tells you: public figures from shared evals beside your own areas.
+What this tells you: public results for the models you can use, beside your own areas.
 
-Shows figures such as SWE-bench Verified, tau-bench, Terminal-Bench 2.0 and METR time horizon with their source, metric, date, and a short three-step guide on how to read them beside your own work. Placeholder rows are labelled as demo until checked against the source. Nothing is fetched while you work; the data ships with each release.
+SWE-bench Verified and METR's time horizons show results we checked at the source, each with its date and, where published, its range. tau-bench and Terminal-Bench say "No current result we could check" instead of showing an old one. The page also names the models that did your work. Nothing is fetched while you work; the data ships with each release.
 
-A public score depends on the harness around the model, so a vendor's number is not yours. Treat these as rough signposts, not predictions.
+A public score depends on the harness around the model, so it is not your score. Read it as a rough signpost, not a prediction.
 
 ### How the score is worked out
 
@@ -120,32 +120,27 @@ What this tells you: what happened in your sessions, how steps connected, which 
 
 ### Flow
 
-What this tells you: where your time goes from Start to End, and where work loops back.
+What this tells you: where your agent's time goes from start to end, and where work goes back.
 
-The top headline names the main pattern (for example, a test, fix, test loop). Boxes are steps such as Reads code, Edits code, Runs tests and Commits, read from top down. Solid lines show what came next (thicker means more often); dashed red lines show where Claude went back.
+The headline names the main pattern (for example, a test, fix, test loop). The boxes are steps such as Reads code, Edits code, Runs tests and Commits, read from the top down. Solid lines show what came next (thicker means more often). Dashed red lines show where the agent went back. A shaded **test loop** band appears only when tests failed and were run again.
 
-A shaded **loop band** shows how much time went from a failed test run to the next runs, until one passed. It appears only when tests failed and were run again. Numbered callouts point to the biggest losses. Switch between:
+The right side holds the biggest findings, each as one number with its base. Switch between:
 
-- **Main path**: the clean forward route.
+- **Main path**: the way forward only.
 - **With go-backs**: adds the return arrows and failure counts.
-- **Full view** (on the page: the full graph of states): every observed state and transition, including helper-agent handoffs (see [Reading the page in detail](#reading-the-page-in-detail)).
+- **Full view** (the third choice, the full graph of states): every state and move, including work handed to helper agents (see [Reading the page in detail](#reading-the-page-in-detail)).
 
-Click any box to open its step detail panel with four sections:
+Click a box and its numbers appear on the right. **More about this step ›** opens the side panel: what it was trying to do, what failed or was repeated, the paths through it, and its findings.
 
-1. **What it was trying to do**: intent descriptions recorded for that step.
-2. **Failed or repeated**: failures and loops tied to that step.
-3. **Paths through this step**: incoming and outgoing transitions.
-4. **Findings**: findings linked to this step.
-
-Click another box to switch, or click the background to return to the summary.
+**How to read this ›** explains what each box counts, what the shares are of, and which calls are not drawn.
 
 ### Tasks
 
-What this tells you: every task and every event in order.
+What this tells you: what happened in each task.
 
-One line per task shows its prompt, what happened in it, and how many events it holds. Filter pills narrow to Prompts, Corrections, Failures, Commits, Decisions, Agents or Context loss. Search covers prompts, files and commands.
+Tasks are grouped by session, newest first. Open a session for its tasks and pick one: the right side shows how long it took, how many events it holds, how many failed, and every event in order. Open an event for every recorded field: when and where, who, what, why, result and cost.
 
-Open a task for its events, and open an event for every recorded field: when and where, who, what, why, result and cost. Context loss events show as a visible break in the trace. Times are UTC.
+Tabs narrow the list to Prompts, Corrections, Failures, Commits, Decisions, Agents or Context loss. Search covers prompts, files and commands. Time runs from your prompt to the next one, pauses included. A task with one event reads "not measured". Clock times are UTC.
 
 ### Paths
 
@@ -457,4 +452,4 @@ This section explains the statistical and graph terms used under the hood and in
 - **Percentile**: the value below which a given share of your past tasks fall (for example, p50 is your median).
 - **Wilson 95% lower bound**: a conservative lower bound on a rule's pass rate. A rule scoring 29/30 right has a Wilson 95% lower bound of 83%.
 - **Precision**: among items a rule or judge flagged, the share that were actually right on your 30 hand-checked samples.
-- **Full state graph**: the third toggle on Work → Flow. It shows every observed state-space node and transition, including helper-agent handoffs.
+- **Full state graph**: the third choice on Work → Flow. It shows every observed state and move, including work handed to helper agents.
