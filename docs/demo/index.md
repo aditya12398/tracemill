@@ -34,8 +34,8 @@ On 4 tasks the judge says otherwise than your mark or the logs. This never chang
 
 | Task | Request | Decided by | It was | The judge says | Step it points to |
 | --- | --- | --- | --- | --- | --- |
-| `demo-f/t2` | add a review form | the logs | done | not done | `demo-f:20` |
-| `demo-i/t4` | add an email when a refund is done | your mark | done | not done | `demo-i:61` |
+| `demo-e/t5` | fix the count not updated after a refund | the logs | done | not done | `demo-e:73` |
+| `demo-1/t2` | add a cart page and a checkout button | your mark | done | not done | `demo-1:35` |
 | `demo-m/t3` | fix a card used twice at once | the logs | done | not done | `demo-m:37` |
 | `demo-5/t2` | add coupon input field to cart page | your mark | done | not done | `demo-5:27` |
 
