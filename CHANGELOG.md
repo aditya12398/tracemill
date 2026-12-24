@@ -13,6 +13,8 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - Overview no longer has the area radar, "Time by stage", "Task paths", or an example step and possible saving on each thing to fix.
 - **The Sessions list works when you tick a box.** Before, only a click on the session's name counted, and with nothing ticked the button showed every session.
 - A session that moved between projects or worktrees keeps the tasks of all of them, each scored with the project it was done in. Before, only the last folder read was kept, and a project could end up with no score.
+- When you pick sessions, the pages that still show the whole project say so. A session with no name reads "Session" and the start of its id. "Copied" shows only when the text reached the clipboard.
+- The costliest steps on Cost come from the output tokens in your logs. Tokens lost to a mistake read "not measured", because tokens are logged per reply and not per step.
 - Long sessions are scored faster: a project with 10,000 steps took 1.2 s and takes 0.3 s.
 - The tests run in 76 seconds instead of 214: `bun run test` runs the files side by side. Unused code left the package: the database score store and the evidence audit tools.
 - **Active time no longer counts the wait before your next request.** It runs from one request to the next, long pauses left out, and is the same on Compare, on Overview, in the session picker and in `compare`. Compare could show "71% faster" for two sides whose tasks took equally long.

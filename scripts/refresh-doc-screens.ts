@@ -13,6 +13,8 @@ export const SCREEN_MAP: readonly ScreenEntry[] = [
   { dest: 'flow.png', source: '07-flow-default-light.png' },
   { dest: 'causes.png', source: '13-causes-default-light.png' },
   { dest: 'files.png', source: '15-files-default-light.png' },
+  { dest: 'evidence.png', source: '17-findings-default-light.png' },
+  { dest: 'before-after.png', source: '20-runs-default-light.png' },
   { dest: 'setups.png', source: '19-setups-default-light.png' },
   { dest: 'judge.png', source: '22-settings_judge-default-light.png' },
   { dest: 'agent-access.png', source: '29-settings_access-default-light.png' },

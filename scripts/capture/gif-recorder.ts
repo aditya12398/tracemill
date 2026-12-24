@@ -58,9 +58,21 @@ export class GifRecorder {
   async finish(): Promise<void> { for (let i = 0; i < 80; i++) await this.tick(100) }
 
   async hover(selector: string): Promise<void> {
+    await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...await this.middle(selector) }, this.sid)
+  }
+
+  async click(selector: string): Promise<void> {
+    const at = { ...await this.middle(selector), button: 'left', clickCount: 1 }
+    await this.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at }, this.sid)
+    await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at }, this.sid)
+    // the page draws itself again on the browser's own time
+    await Bun.sleep(150)
+  }
+
+  private async middle(selector: string): Promise<{ x: number; y: number }> {
     const at = await this.run<{ x: number; y: number } | null>(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 } })()`)
     if (at === null) throw new Error(`nothing on the page fits ${selector}`)
-    await this.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...at }, this.sid)
+    return at
   }
 
   async picture(): Promise<Uint8Array> {

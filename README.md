@@ -11,7 +11,7 @@
 <a href="https://ytann.github.io/tracemill/demo/"><picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/overview-dark.gif">
 <img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/overview-light.gif"
-alt="The Tracemill overview of a made-up project: a score of 90, the three things to fix first, and the steps the agent takes with a red loop between running tests and fixing" width="100%">
+alt="The Tracemill overview of a made-up project: a score of 90, the things to fix first, and the steps the agent takes with a red loop between running tests and fixing" width="100%">
 </picture></a>
 </p>
 
@@ -21,7 +21,7 @@ alt="The Tracemill overview of a made-up project: a score of 90, the three thing
 npx tracemill@beta
 ```
 
-It records your Claude Code sessions and turns them into one page you can open offline. Say yes when it offers to read your past sessions, and you have a report right away. Your logs stay on your machine.
+Tracemill records your Claude Code sessions and turns them into one page you can open offline. Say yes when it offers to read your past sessions, and you have a report right away. Your logs stay on your machine.
 
 ## See where it goes round in loops
 
@@ -30,35 +30,41 @@ Every prompt, edit and test run becomes a map of how your agent works. Red shows
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/flow-dark.png">
-<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/flow-light.png" alt="A map of the steps from start to end. The test loop is marked in red: tests failed 79 times, and the agent went from Fixes back to Runs tests 77 times" width="620">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/flow-light.png" alt="A map of the steps from start to end. The test loop is marked in red: the agent runs the tests, they fail, it fixes and runs them again" width="620">
 </picture>
 </p>
 
 ## Fix what keeps coming back
 
-Tracemill groups repeated failures, shows the steps behind them and drafts a fix. You accept it, change it or turn it down.
+Each repeated mistake gets one story: when it was seen, why it happens, the fix, and whether the fix helped. Copy the fix, change it, or turn it down.
 
 <p align="center">
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/causes-dark.png">
-<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/causes-light.png" alt="The mistake Repeated failing step: its story from seen to kept, a line for CLAUDE.md to copy, and what it costs" width="620">
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/mistakes-dark.gif">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/mistakes-light.gif" alt="Two repeated mistakes, one after the other: the story of each from seen to kept, a line for CLAUDE.md to copy, and the time it cost" width="100%">
 </picture>
 </p>
 
-Want something firmer than a line in `CLAUDE.md`? A **guard** checks steps while the agent works. Tracemill first tries it on your past sessions, and `undo` takes it back.
+Want something firmer than a line in `CLAUDE.md`? A **guard** checks steps while the agent works. Tracemill tries it on your past sessions first, `prove` tests it on tasks with and without it, and `undo` takes it back.
 
-## Know where the time goes
+## Follow the tokens
 
-Follow your tokens and time from what the agent was doing to whether the task was finished.
+See what the agent was doing, where a step kept failing, and which tasks were finished in the end. Click a name to follow only its tokens, or switch to time.
 
 <p align="center">
 <picture>
-<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-dark.png">
-<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-light.png" alt="Output tokens flowing from what the agent was doing to finished and unfinished tasks, with the headline: one in five tokens went into tasks that were not finished" width="760">
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-dark.gif">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/cost-light.gif" alt="Output tokens flowing from what the agent was doing to finished and unfinished tasks. Then only the tasks where a step kept failing are followed" width="100%">
 </picture>
 </p>
 
-Changed a rule, a model or a branch? **Before and after** puts the two side by side, and says when there are too few tasks to tell.
+## Check whether a change helped
+
+Changed a rule, a model or a branch? **Before and after** puts the two side by side with a dot for every task, and says so when there are too few tasks to tell.
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/before-after.png" alt="Two groups of tasks compared side by side: the change on every row, and a dot for each task" width="100%">
+</p>
 
 <sub>All pictures are recorded from the real report, filled with a made-up project.</sub>
 
@@ -67,33 +73,54 @@ Changed a rule, a model or a branch? **Before and after** puts the two side by s
 - **Local.** Logs are plain files in `~/.claude/pipeline`. No account, no upload.
 - **0 tokens.** Recording and viewing call no model.
 - **You decide.** The AI check is off until you say yes. [What is recorded, and what can call a model](docs/privacy.md)
+- **Nothing is guessed.** What was not measured says "not measured". A small sample is marked as one.
+
+## Get going
+
+You need Claude Code and Node 18 or newer. The page also needs [bun](https://bun.sh), and the installer asks before adding it.
+
+| | |
+|---|---|
+| Look first, on made-up data | [Open the live demo](https://ytann.github.io/tracemill/demo/), or `npx tracemill@beta demo --out demo.html` (needs bun, installs nothing) |
+| Install or update | `npx tracemill@beta` or `npx tracemill@beta update` |
+| Open your report | `/process-view` in Claude Code |
+| Change a setting | `/tracemill <setting> <value>` |
+| Remove it | `npx tracemill@beta uninstall` (your logs stay until you delete them) |
+
+Tested on Linux, less on macOS. Windows is untested. For VS Code, Antigravity and the stable version, see [Install](docs/install.md).
+
+**Read on:** [Guide](docs/guide.md) · [Configuration](docs/configuration.md) · [Privacy](docs/privacy.md) · [Import other logs](docs/import-format.md) · [Troubleshooting](docs/troubleshooting.md)
 
 ## What comes next: a harness that learns from its own mistakes
 
-The same model can do better or worse depending on the harness around it. We want to measure that, and let the harness improve itself from its own logs.
+The same model can do better or worse depending on the harness around it (the rules, tools and checks it works with). We want to measure that, and let the harness improve itself from its own logs: find a repeated mistake, turn the fix into plain code, test it on tasks it has not seen, then keep it or take it back.
 
-In a first pilot, a small local model (9B, on a laptop) built an app. The harness had been shaped by earlier builds of a **different** app:
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/growth-dark.gif">
+<img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/readme/growth-light.gif" alt="Sample data: a line rises from 18% to 61% of tasks finished over nine rounds, with each added fix pinned to it, and two fixes that were removed again" width="100%">
+</picture>
+</p>
+
+<sub>This page is not built yet. Every number in the picture is made up, and the demo labels it as sample data.</sub>
+
+What we have measured so far is small. A local model (9B, on a laptop) built an app, with a harness shaped by earlier builds of a **different** app:
 
 | Same model, same app | Checks passed, of 25 |
 |---|---|
 | Bare agent | 16 |
 | With the harness | 22 and 20 |
 
-That is two builds against one: a reason to test it properly, not a result. Reused code may explain most of it. A larger test comes next, and this work is not part of the beta yet.
+That is two builds against one: a reason to test it properly, not a result. Reused code may explain most of it.
 
-## Get going
-
-| | |
-|---|---|
-| Look first, on made-up data | `npx tracemill@beta demo --out demo.html` (needs bun, installs nothing) |
-| Install or update | `npx tracemill@beta` or `npx tracemill@beta update` |
-| Open your report | `/process-view` in Claude Code |
-| Change a setting | `/tracemill <setting> <value>` |
-| Remove it | `npx tracemill@beta uninstall` (your logs stay until you delete them) |
-
-You need Claude Code and Node 18 or newer. The page also needs [bun](https://bun.sh); the installer asks before adding it. Tested on Linux, less on macOS. Windows is untested. For VS Code, Antigravity and the stable version, see [Install](docs/install.md).
-
-**Read on:** [Guide](docs/guide.md) · [Configuration](docs/configuration.md) · [Privacy](docs/privacy.md) · [Import other logs](docs/import-format.md) · [Troubleshooting](docs/troubleshooting.md)
+| | In this beta | Planned |
+|---|---|---|
+| Find repeated mistakes and draft a fix | Yes | |
+| Test a guard with and without it (`prove`) | Yes | |
+| Run the same tasks with two harnesses (`lab`) | Yes, but not yet tried with a live agent | |
+| Fixes that are built, tested and kept or removed on their own | | Shown in the demo with sample data |
+| Mistakes across all your projects | | Yes |
+| Your own rules checked against what the agent did | | Yes, only after you say yes |
 
 <details>
 <summary><b>All screens</b></summary>
@@ -105,11 +132,15 @@ You need Claude Code and Node 18 or newer. The page also needs [bun](https://bun
 </tr>
 <tr>
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/flow.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/flow.png" alt="Flow" width="100%"></a><br><b>Flow</b><br>Your steps from start to end, and where it goes back.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/cost.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/cost.png" alt="Cost" width="100%"></a><br><b>Cost</b><br>Where tokens and time went, and what came of them.</td>
+</tr>
+<tr>
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/causes.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/causes.png" alt="Mistakes" width="100%"></a><br><b>Mistakes</b><br>One story per repeated mistake, with a fix to copy.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/evidence.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/evidence.png" alt="Evidence" width="100%"></a><br><b>Evidence</b><br>Every finding, with the steps behind it.</td>
 </tr>
 <tr>
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/files.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/files.png" alt="Files" width="100%"></a><br><b>Files</b><br>The files that cause the most trouble per touch.</td>
-<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/cost.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/cost.png" alt="Cost" width="100%"></a><br><b>Cost</b><br>Where tokens and time went, and what came of them.</td>
+<td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/before-after.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/before-after.png" alt="Before and after" width="100%"></a><br><b>Before and after</b><br>Two groups of tasks, and whether the difference is real.</td>
 </tr>
 <tr>
 <td width="50%"><a href="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/setups.png"><img src="https://raw.githubusercontent.com/ytann/tracemill/v1.0.0-beta.1/docs/screens/setups.png" alt="Setups" width="100%"></a><br><b>Setups</b><br>Which model or branch takes fewer detours, on which kind of work.</td>
@@ -170,7 +201,7 @@ Run them as `npx tracemill@beta <command>`, or `bun cli/main.ts <command>` from 
 <summary><b>Work on Tracemill</b></summary>
 
 ```
-bun test cli                          # viewer, report and CLI
+bun run test                          # viewer, report and CLI
 TRACEMILL_SCALE=1 bun test cli/scale  # large logs
 claude plugin test .                  # plugin
 claude --plugin-dir .                 # run from this folder
