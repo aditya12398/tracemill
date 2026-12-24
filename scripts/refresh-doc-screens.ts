@@ -6,21 +6,25 @@ export interface ScreenEntry {
   source: string
 }
 
-/** Exact mapping from task 34 capture baselines (`scripts/capture/capture-pages.ts`) to `docs/screens/`. */
-export const SCREEN_MAP: readonly ScreenEntry[] = [
-  { dest: 'overview.png', source: '03-overview-default-light.png' },
-  { dest: 'score.png', source: '04-score-default-light.png' },
-  { dest: 'flow.png', source: '07-flow-default-light.png' },
-  { dest: 'causes.png', source: '13-causes-default-light.png' },
-  { dest: 'files.png', source: '15-files-default-light.png' },
-  { dest: 'evidence.png', source: '17-findings-default-light.png' },
-  { dest: 'before-after.png', source: '20-runs-default-light.png' },
-  { dest: 'setups.png', source: '19-setups-default-light.png' },
-  { dest: 'judge.png', source: '22-settings_judge-default-light.png' },
-  { dest: 'agent-access.png', source: '29-settings_access-default-light.png' },
-  { dest: 'dark.png', source: '03-overview-default-dark.png' },
-  { dest: 'cost.png', source: '21-cost-default-light.png' },
+/** Each page the README shows, and its capture (`scripts/capture/capture-pages.ts`) without the theme. */
+const SCREENS: readonly [name: string, capture: string][] = [
+  ['overview', '03-overview-default'],
+  ['score', '04-score-default'],
+  ['flow', '07-flow-default'],
+  ['tasks', '08-tasks-default'],
+  ['mistakes', '13-causes-default'],
+  ['files', '15-files-default'],
+  ['evidence', '17-findings-default'],
+  ['setups', '19-setups-default'],
+  ['before-after', '20-runs-default'],
+  ['cost', '21-cost-default'],
+  ['judge', '22-settings_judge-default'],
+  ['agent-access', '29-settings_access-default'],
 ]
+
+/** Every page in light and in dark, so that a README reader sees one theme throughout. */
+export const SCREEN_MAP: readonly ScreenEntry[] = SCREENS.flatMap(([name, capture]) =>
+  (['light', 'dark'] as const).map((theme) => ({ dest: `${name}-${theme}.png`, source: `${capture}-${theme}.png` })))
 
 export interface RefreshResult {
   copied: string[]
