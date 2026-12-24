@@ -12,7 +12,7 @@ import { GifRecorder, type Clip } from './capture/gif-recorder'
 const FPS = 15
 const PAGE: Clip = { x: 16, y: 176, width: 1408, height: 760 }
 const STILLS: { name: string; route: string; clip: Clip; window?: number }[] = [
-  { name: 'flow', route: '#work/flow', clip: { x: 20, y: 276, width: 720, height: 528 } },
+  { name: 'flow', route: '#work/flow', clip: { x: 60, y: 250, width: 700, height: 566 } },
 ]
 
 /** one step of a film: do something (or nothing), then let the page move for so many seconds */
@@ -27,7 +27,7 @@ const FILMS: Film[] = [
   // the tokens flow in, then one name is followed from start to end
   { name: 'cost', route: '#work/cost', clip: { ...PAGE, height: 680 }, beats: [{ seconds: 3.5 }, { click: '[data-node="1:loop"]', seconds: 3.5 }] },
   // what comes next, on sample data: the line rises as fixes are added
-  { name: 'growth', route: '#problems/growth', clip: { ...PAGE, height: 620 }, beats: [{ seconds: 5 }, { hover: '.tm-hgchart-hit:nth-of-type(7)', seconds: 2.5 }] },
+  { name: 'growth', route: '#problems/growth?sample=1', clip: { ...PAGE, height: 704 }, beats: [{ seconds: 5 }, { click: '[data-fix="safe-edit"] .tm-hgchart-pin-label', seconds: 2.5 }] },
 ]
 
 /** Makes every picture the README shows, in light and dark. */

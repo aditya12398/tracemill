@@ -40,7 +40,9 @@ export const HARNESS_GROWTH_STYLE = `
 .tm-hgchart-pin-label { font-size: 12px; font-weight: 600; }
 .tm-hgchart-pin-sub { font-size: 11px; }
 .tm-hgchart-pinwrap { cursor: pointer; }
-.tm-hgchart-pinwrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tm-hgchart-pinwrap:focus { outline: none; } /* its box would cover the chart from name to pin: the name and the pin show the focus instead */
+.tm-hgchart-pinwrap:focus-visible .tm-hgchart-pin-label { fill: var(--accent); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 3px; }
+.tm-hgchart-pinwrap:focus-visible .tm-hgchart-pin { stroke: var(--accent); stroke-width: 5; }
 .tm-hgchart-pinwrap:hover .tm-hgchart-pin-label { text-decoration: underline; }
 /* drawn at its real size beside the picked fix: nothing under 13px */
 .tm-hgchart.compact .tm-hgchart-tick, .tm-hgchart.compact .tm-hgchart-reflabel, .tm-hgchart.compact .tm-hgchart-pin-label, .tm-hgchart.compact .tm-hgchart-pin-sub, .tm-hgchart.compact .tm-hgchart-tip { font-size: 13px; }
