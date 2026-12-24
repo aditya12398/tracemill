@@ -65,6 +65,8 @@ export interface BrowseGroup {
   items: StoryItem[]
   /** how many there are in all, where `items` holds only some of them */
   total?: number
+  /** what the group is remembered by, where two can share a tag */
+  key?: string
 }
 
 export interface BrowseSpec {
@@ -79,6 +81,19 @@ export interface BrowseSpec {
   table?: BrowseTable
   /** controls beside the answer */
   tools?: HTMLElement
+  /** the page's own row under a group heading */
+  row?: BrowseTable['row']
+  /** the page's own heading of a group, in place of dot, tag and count */
+  groupHead?: (group: BrowseGroup) => Node[]
+  /** a closed group draws its rows when it is first opened, and the groups come 50 at a time */
+  lazy?: boolean
+}
+
+export interface BrowseColumns {
+  element: HTMLElement
+  list: HTMLElement
+  detail: HTMLElement
+  selectedRow: HTMLElement | null
 }
 
 export interface BrowseTable {

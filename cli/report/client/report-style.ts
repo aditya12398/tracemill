@@ -11,6 +11,7 @@ import { JUDGE_STYLE } from './styles/judge-style'
 import { FILES_STYLE } from './styles/files-style'
 import { EVIDENCE_STYLE } from './styles/evidence-style'
 import { OVERVIEW_FLOW_STYLE } from './styles/overview-flow-style'
+import { TASKS_STYLE } from './styles/tasks-style'
 
 const BASE_STYLE = `
 .tm-app { display: flex; flex-direction: column; min-height: 100vh; background: var(--page); color: var(--ink); font: 400 14px/1.45 "IBM Plex Sans", system-ui, sans-serif; }
@@ -163,31 +164,6 @@ const BASE_STYLE = `
 .tm-ending-part.none { background: var(--node-stroke); }
 .tm-paths-oneoff { margin-top: 6px; }
 .tm-paths-footer { margin: 8px 0 0; font-size: 12px; }
-/* Work > Tasks (board 08) */
-.tm-work-tasks { display: flex; flex-direction: column; gap: 12px; }
-.tm-tasks-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline); }
-.tm-work-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
-.tm-work-pill { appearance: none; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 4px; color: var(--muted); font: 500 13px "IBM Plex Sans", system-ui, sans-serif; cursor: pointer; }
-.tm-work-pill:hover { color: var(--ink); }
-.tm-work-pill.active { border-color: transparent; border-bottom-color: var(--accent); color: var(--accent); font-weight: 700; }
-.tm-task-search { flex: 0 1 280px; min-width: 200px; padding: 7px 10px; font: 400 13px "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); background: var(--panel); border: 1px solid var(--hairline); border-radius: 6px; }
-.tm-tasks-list { display: flex; flex-direction: column; }
-.tm-task-row { border-bottom: 1px solid var(--hairline); }
-.tm-task-head { appearance: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; width: 100%; padding: 12px 6px; border: 0; background: transparent; color: var(--ink); font: 400 14px/1.4 "IBM Plex Sans", system-ui, sans-serif; text-align: left; cursor: pointer; }
-.tm-task-head:hover { background: var(--panel); }
-.tm-task-glyph { display: inline-block; width: 14px; color: var(--muted); flex: 0 0 14px; }
-.tm-task-title { font-weight: 600; color: var(--ink); flex: 1 1 260px; min-width: 0; }
-.tm-task-tag { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.tm-task-dur, .tm-task-count, .tm-task-failed { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; white-space: nowrap; }
-.tm-task-events { display: flex; flex-direction: column; padding: 0 0 10px 28px; }
-.tm-task-event { display: grid; grid-template-columns: 76px 120px minmax(0, 1fr) 56px; gap: 12px; align-items: baseline; padding: 6px 8px; border-bottom: 1px solid var(--hairline); color: var(--ink); text-decoration: none; font-size: 13px; }
-.tm-task-event:last-child { border-bottom: 0; }
-.tm-task-event:hover { background: var(--panel); }
-.tm-ev-time { font-size: 12px; white-space: nowrap; }
-.tm-ev-activity { font-weight: 600; color: var(--ink); }
-.tm-ev-detail { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; }
-.tm-ev-status { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; font-weight: 600; text-align: right; }
-.tm-tasks-footer { margin: 8px 0 0; font-size: 12px; }
 /* Work > Helpers (board 10) */
 .tm-work-helpers { display: flex; flex-direction: column; gap: 16px; }
 .tm-agent-table th, .tm-agent-table td { padding: 12px 14px 12px 0; vertical-align: middle; }
@@ -232,10 +208,6 @@ const BASE_STYLE = `
 .tm-zoom-label { display: inline-block; min-width: 40px; text-align: center; font-size: 12px; }
 .tm-score-mode-hint { font-size: 11px; color: var(--muted); max-width: 280px; line-height: 1.35; }
 .tm-sticky-panel { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
-.tm-tasks-context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 9px 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); font-size: 13px; color: var(--ink); }
-.tm-tasks-context[hidden] { display: none; }
-.tm-task-event.highlighted { background: var(--panel); }
-.tm-task-more { align-self: flex-start; padding: 8px 8px 2px; font-size: 12.5px; }
 /* Score (Penpot board 04) */
 .tm-score-layout { display: grid; grid-template-columns: minmax(230px, 260px) minmax(0, 1.45fr) minmax(260px, 310px); gap: 32px; align-items: start; }
 .tm-score-summary { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
@@ -344,7 +316,6 @@ const BASE_STYLE = `
 }
 @media (max-width: 960px) {
   .tm-event-split, .tm-full-graph-layout, .tm-findings-layout, .tm-files-layout, .tm-first-run, .tm-overview-split { grid-template-columns: 1fr; }
-  .tm-task-event { grid-template-columns: 64px 92px minmax(0, 1fr) 48px; gap: 8px; }
   .tm-trace-row { grid-template-columns: 62px 10px 110px minmax(0, 1fr) 48px; gap: 8px; }
   .tm-attn-row { grid-template-columns: 1fr auto; }
   .tm-file-breakdown { border-left: 0; border-top: 1px solid var(--hairline); padding: 14px 0 0; }
@@ -362,4 +333,4 @@ const BASE_STYLE = `
 }
 ${SIDE_PANEL_STYLE}${TEMPLATES_STYLE}${MISTAKES_STYLE}`
 
-export const REPORT_STYLE = [LAYOUT_STYLE, BASE_STYLE, UI_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_FLOW_STYLE, HARNESS_ALL_STYLE].join('\n')
+export const REPORT_STYLE = [LAYOUT_STYLE, BASE_STYLE, UI_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_FLOW_STYLE, HARNESS_ALL_STYLE, TASKS_STYLE].join('\n')
