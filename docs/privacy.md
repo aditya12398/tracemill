@@ -4,7 +4,7 @@ Your logs stay on your machine. The only network calls Tracemill can make are th
 
 ## Judge
 
-The judge is off until you say yes. Tracemill asks once in your first session; closing the question means no. If you agree, each report build sends a short description of steps not checked yet (stage, tool, command head, file paths, outcome, the start of your request) to your own Claude.
+The judge is off until you say yes. Tracemill asks once in your first session; closing the question means no. If you agree, each report build sends a short description of steps not checked yet (stage, tool, command head, file paths, outcome, the start of your request, or the project name when no request was recorded) to your own Claude.
 
 From 1.0.0-beta.2 it also asks once about each finished task as a whole: the first 80 characters of your request, the task type, how many steps it had and how many failed, up to 8 last steps with the same fields as above, whether the last test passed and whether a commit was made.
 

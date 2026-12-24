@@ -128,7 +128,7 @@ describe('SettingsPrivacyPage', () => {
     }
 
     const cmds = cls(content, 'tm-cmd-code').map((c) => c.textContent)
-    // each AI check row turns off with the one plain command; rows that send nothing say so in words
+    // each judge row turns off with the one plain command; rows that send nothing say so in words
     expect(cmds).toEqual([
       'npx tracemill@beta config judge off',
       'npx tracemill@beta config judge off',
