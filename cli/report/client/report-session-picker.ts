@@ -83,6 +83,9 @@ export class ReportSessionPicker {
       const events = picked.reduce((s, r) => s + r.events, 0)
       const ms = picked.reduce((s, r) => s + r.ms, 0)
       summary.textContent = `${picked.length} ${picked.length === 1 ? 'session' : 'sessions'} · ${Format.count(events)} events · active for ${Format.duration(ms)}`
+      // nothing picked has nothing to show
+      if (picked.length === 0) applyBtn.setAttribute('disabled', '')
+      else applyBtn.removeAttribute('disabled')
     }
 
     const drawList = (): void => {
@@ -104,19 +107,15 @@ export class ReportSessionPicker {
           const check = Dom.el('input', { type: 'checkbox' }) as HTMLInputElement
           if (selected.has(r.id)) check.setAttribute('checked', 'checked')
           check.addEventListener('change', () => {
-            if (selected.has(r.id)) selected.delete(r.id)
-            else selected.add(r.id)
+            if (check.checked) selected.add(r.id)
+            else selected.delete(r.id)
             updateSummary()
           })
+          // the row is a label: a click anywhere on it changes the box, which sends the change above
           const row = Dom.el('label', { class: 'sessions-row' },
             check,
             Dom.el('span', { class: 'sessions-name' }, r.name),
             Dom.el('span', { class: 'sessions-meta' }, `${Format.duration(r.ms)} · ${r.events} events`))
-          row.addEventListener('click', () => {
-            if (selected.has(r.id)) selected.delete(r.id)
-            else selected.add(r.id)
-            updateSummary()
-          })
           list.appendChild(row)
         }
       }
@@ -141,6 +140,7 @@ export class ReportSessionPicker {
       saveName.value = ''
     })
     applyBtn.addEventListener('click', () => {
+      if (selected.size === 0) return
       const ids = selected.size === this.rows.length ? [] : [...selected]
       this.onApply(ids)
     })
