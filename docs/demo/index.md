@@ -8,8 +8,10 @@ Database: 1513 steps, 110 tasks, 20 sessions
 - Score: **90**
 - Grade: A
 - Mode: build
-- Judge: The sample AI check
-- AI check: 550 steps judged (498 yes, 33 no, 19 unsure). Sample answers for a made-up project. No model was called.
+- Judge: The sample judge
+- Steps judged: 550 (498 yes, 33 no, 19 unsure). Sample answers for a made-up project. No model was called.
+- Who decided whether a task was done: your marks 30, the logs 79, the judge 1, not settled 0 (of 110 tasks). Tasks not settled are left out of Success
+- The judge on whole tasks: 110 tasks answered; 28 of 30 right on tasks you marked, 79% to 98% right at 95% confidence: passed, so it decides where neither you nor the logs do
 - Confidence: normal (20 or more finished tasks)
 - Tasks scored: 110 of 110 in this project. A task counts when it ended in a commit or passing tests, or took at least 3 steps
 - Usual score (the middle one of your sessions here): 87 (+3)
@@ -19,12 +21,23 @@ Database: 1513 steps, 110 tasks, 20 sessions
 
 | Axis | Raw | Score | Weight | Trust | Evidence |
 | --- | ---: | ---: | ---: | --- | --- |
-| Success | 0.94 | 97 | 23.5% | counted | 7 refs |
+| Success | 0.93 | 96 | 23.5% | your marks + logs + judge | 9 refs |
 | Reliability | 0.90 | 76 | 11.8% | counted | 20 refs |
 | Focus | 0.81 | 62 | 17.6% | counted | 20 refs |
 | Efficiency | 1.09 | 73 | 0% | counted | 20 refs |
 | Autonomy | 100.00 | 100 | 11.8% | counted | 20 refs |
 | Quality | 0.98 | 100 | 35.3% | ai-judged | 20 refs |
+
+## Where the judge disagrees
+
+On 4 tasks the judge says otherwise than your mark or the logs. This never changes the score.
+
+| Task | Request | Decided by | It was | The judge says | Step it points to |
+| --- | --- | --- | --- | --- | --- |
+| `demo-f/t2` | add a review form | the logs | done | not done | `demo-f:20` |
+| `demo-i/t4` | add an email when a refund is done | your mark | done | not done | `demo-i:61` |
+| `demo-m/t3` | fix a card used twice at once | the logs | done | not done | `demo-m:37` |
+| `demo-5/t2` | add coupon input field to cart page | your mark | done | not done | `demo-5:27` |
 
 ## Top failure modes
 
@@ -198,7 +211,7 @@ A hook blocked the call, so its friction record has the kind hook_block.
 | `demo-1` | Cart and checkout screens | feature/checkout | 62 | 5 | 1 | 2 | 81 (B) |
 | `demo-2` | Card payments | feature/checkout | 78 | 5 | 1 | 3 | 81 (B) |
 | `demo-3` | Fix rounding in totals | fix/rounding | 45 | 4 | 0 | 2 | 91 (A) |
-| `demo-4` | Webhook retries and API | fix/webhooks | 49 | 4 | 1 | 2 | 81 (B) |
+| `demo-4` | Webhook retries and API | fix/webhooks | 49 | 4 | 1 | 2 | 74 (B) |
 | `demo-5` | Discount coupons and tax | feature/coupons | 52 | 4 | 0 | 2 | 93 (A) |
 | `demo-6` | Release 1.0 and deploy | main | 34 | 4 | 0 | 0 | 98 (B) |
 | `demo-a` | Product list and search | feature/search | 106 | 6 | 0 | 8 | 81 (C) |
@@ -223,7 +236,7 @@ A hook blocked the call, so its friction record has the kind hook_block.
 | 2026-11-16 | 349 | 24 | 0 | 83 (B) |
 | 2026-11-23 | 342 | 24 | 0 | 90 (B) |
 | 2026-11-30 | 397 | 28 | 2 | 86 (A) |
-| 2026-12-07 | 306 | 24 | 1 | 90 (A) |
+| 2026-12-07 | 306 | 24 | 1 | 88 (A) |
 | 2026-12-14 | 119 | 10 | 0 | 90 (A) |
 
 ## Evidence references
