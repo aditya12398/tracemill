@@ -4,3 +4,14 @@ node_modules/
 .DS_Store
 .scale-cache/
 screens-run/
+
+# internal working files: plans, specs, notes and drafts stay on the maintainer's machine
+/CLAUDE.md
+/PROJECT_MANIFEST.md
+/.superpowers/
+/docs/superpowers/
+/docs/paper/
+/docs/research/
+/docs/tickets/
+/docs/experiments/
+/docs/INVENTIONS.md
