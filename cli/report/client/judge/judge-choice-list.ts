@@ -13,14 +13,14 @@ export class JudgeChoiceList {
   /** the judge last opened, so a redraw of the same report keeps it */
   private static readonly opened = new WeakMap<object, string>()
 
-  static render(state: JudgeState, events: ProcessEvent[]): HTMLElement {
+  static render(state: JudgeState, events: ProcessEvent[], demo = false): HTMLElement {
     const harnesses = new Set(events.map((e) => Harness.of(e)))
     const suggested = JUDGE_CHOICES.filter((c) => c.suits.some((h) => harnesses.has(h)))
     const inUse = state.phase === 'on' ? JUDGE_CHOICES.find((c) => c.id === (state.judge.active as string)) : undefined
     const first = JudgeChoiceList.opened.get(state.judge) ?? (inUse ?? suggested[0] ?? JUDGE_CHOICES[0]!).id
 
     const rows = JUDGE_CHOICES.map((choice) => {
-      const end = choice === inUse ? { class: 'tm-judge-row-end tm-good', text: W.inUse }
+      const end = choice === inUse ? { class: 'tm-judge-row-end tm-good', text: demo ? W.inUseSample : W.inUse }
         : suggested.includes(choice) ? { class: 'tm-judge-row-end tm-good', text: W.suggested }
           : { class: 'tm-judge-row-end', text: W.notTested }
       const detailId = `tm-judge-choice-${choice.id}`

@@ -28,7 +28,7 @@ export class JudgePage {
           JudgePage.section(W.trust.heading, sample, JudgeTrustPart.render(state))),
         Dom.el('div', { class: 'tm-judge-side' },
           JudgePage.section(W.choose.heading, state.phase === 'off' || state.phase === 'not-asked' ? W.choose.off : state.name === null ? null : W.choose.on(state.name),
-            JudgeChoiceList.render(state, ctx.data.events))))))
+            JudgeChoiceList.render(state, ctx.data.events, ctx.data.demo === true))))))
   }
 
   private static section(heading: string, end: string | null, ...kids: HTMLElement[]): HTMLElement {

@@ -139,7 +139,7 @@ export const SCORE_WORDS = {
 
   /** what each area is computed from, in the words of its measure (cli/score/*-measure.ts) */
   measuredFrom: {
-    success: 'Success: the share of tasks that ended in a commit (or, where commits are not recorded, on passing tests).',
+    success: 'Success: the share of tasks that were done. Your own mark decides first, then the logs (a commit, or passing tests where commits are not recorded), then a judge that passed your test.',
     reliability: 'Reliability: the share of steps that neither failed nor repeated a failing step.',
     focus: 'Focus: the share of steps not in a repeated failing step or redone work.',
     efficiency: 'Efficiency: tokens and time per task against your usual; shown, but not counted in the score, because it compares you only with yourself.',
@@ -252,8 +252,8 @@ export const SCORE_PAGE_WORDS = {
   other: (n: number): string => `other ${n}`,
   focusTitle: (steps: number, sessions: number, all: number): string => `${count(steps, 'step')} redone or failing again, in ${sessions} of ${count(all, 'session')}`,
   reliabilityTitle: (steps: number, sessions: number): string => `${count(steps, 'step')} failed or repeated the step before, in ${count(sessions, 'session')}`,
-  successTitle: (tasks: number, sessions: number): string => `${count(tasks, 'task')} did not end in a clean commit, in ${count(sessions, 'session')}`,
-  successCountOnly: (tasks: number, of: number): string => `${tasks} of ${count(of, 'scored task')} did not end in a clean commit`,
+  successTitle: (tasks: number, sessions: number): string => `${count(tasks, 'task')} did not count as done, in ${count(sessions, 'session')}`,
+  successCountOnly: (tasks: number, of: number): string => `${tasks} of ${count(of, 'scored task')} did not count as done`,
   autonomyTitle: (times: number, sessions: number): string => `You stepped in ${count(times, 'time')}, in ${count(sessions, 'session')}`,
   stepIns: (corrections: number, permissions: number, questions: number): string =>
     `${count(corrections, 'correction')}, ${count(permissions, 'permission prompt')} and ${count(questions, 'question')}`,

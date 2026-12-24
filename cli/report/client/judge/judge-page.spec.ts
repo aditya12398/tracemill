@@ -404,6 +404,8 @@ describe('Judge page: around it', () => {
 
   test('the demo is labelled as sample, a real report is not', () => {
     expect(page(render('demo')).textContent).toContain('Sample answers')
+    expect(page(render('demo')).textContent).not.toContain('in use')
+    expect(page(render('passed')).textContent).toContain('in use')
     expect(panel('demo').textContent).toContain('made up')
     expect(page(render('passed')).textContent).not.toContain('Sample')
   })

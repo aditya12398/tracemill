@@ -58,6 +58,7 @@ export const JUDGE_PAGE_WORDS = {
     off: 'Off until you turn it on',
     on: (name: string): string => `On: ${name}`,
     inUse: 'in use',
+    inUseSample: 'sample',
     suggested: 'suggested',
     notTested: 'not tested',
     turnOff: 'Turn it off',
