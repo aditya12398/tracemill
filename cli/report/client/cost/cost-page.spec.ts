@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
+import { TaskProfiler } from '../../../../hooks/process/analysis/task-profiler'
 import type { ProcessEvent } from '../../../../hooks/process/event'
 import { makeReportFixture } from '../../fixtures/report-fixture'
 import type { ReportData } from '../../report-data'
 import { FakeDocument, FakeNode } from '../../../viewer/fixtures/fake-dom'
 import { Format } from '../../../viewer/client/format'
+import { STYLE } from '../../../viewer/client/style'
+import { REPORT_STYLE } from '../report-style'
 import { DefaultPages } from '../default-pages'
 import { ReportRouter } from '../report-router'
 import { ReportShell } from '../report-shell'
@@ -53,6 +56,141 @@ beforeEach(() => {
 
 afterEach(() => {
   ;[g.document, g.location, g.localStorage, g.window] = saved
+})
+
+/** g finished but logged no output tokens */
+const WITH_SILENT: CostTaskSpec[] = [...TASKS, { id: 'g', name: 'bump the version', stages: {}, finished: true, failing: false }]
+
+const meta = (root: FakeNode, key: string): string => byClass(node(root, key), 'tm-sk-meta')[0]!.textContent
+const title = (root: FakeNode, key: string): string => node(root, key).attributes.title!
+const taskCount = (root: FakeNode, key: string): number => Number(/^([\d,]+) tasks? /.exec(meta(root, key))?.[1] ?? 0)
+
+/** the declarations of every rule whose selector is that class alone, so it hits any element carrying the class */
+const bareRules = (css: string, cls: string): string[] => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  .filter(([, selectors]) => selectors!.split(',').some((s) => s.trim() === `.${cls}`))
+  .map(([, , body]) => body!)
+
+describe('Work › Cost, review fixes', () => {
+  test('the time view says why a task finished or not in the board\'s words; the token view keeps its own', () => {
+    const time = withEvents(CostFixture.events(TASKS), '#work/cost?view=time')
+    expect(title(time, '2:fin')).toBe('Ended in a commit or passing test, with no correction from you.')
+    expect(title(time, '2:not')).toBe('Did not end in a commit or passing test, or you corrected it.')
+    const tokens = withEvents(CostFixture.events(TASKS))
+    expect(title(tokens, '2:fin')).toBe('The task ended in a commit, or a passing test after the last failure.')
+    expect(title(tokens, '2:not')).toBe('No commit or passing test after the last failure. It does not mean wasted.')
+  })
+
+  test('a finished task that wrote no tokens is still counted in the node task counts', () => {
+    const root = withEvents(CostFixture.events(WITH_SILENT))
+    expect(taskCount(root, '2:fin')).toBe(5)
+    expect(taskCount(root, '2:fin') + taskCount(root, '2:not')).toBe(7)
+    expect(taskCount(root, '1:ok') + taskCount(root, '1:loop')).toBe(7)
+    expect(nums(root)[0]).toBe('10 thousand')
+  })
+
+  test('picks count a task with no tokens by its ending, but not under an activity', () => {
+    const root = withEvents(CostFixture.events(WITH_SILENT))
+    node(root, '2:fin').dispatch('click')
+    expect(nums(root)[2]).toBe('5 of 7')
+    expect(taskCount(root, '1:ok')).toBe(4)
+    node(root, '0:Build').dispatch('click')
+    expect(nums(root)[2]).toBe('3 of 7')
+  })
+
+  test('on the report fixture the outcome columns add up to every task', () => {
+    const data = makeReportFixture()
+    const finished = TaskProfiler.of(data.events, data.config).filter((p) => p.finished).length
+    for (const view of ['tokens', 'time']) {
+      const root = renderAt(`#work/cost?view=${view}`)
+      const total = CostFlows.tokens(data.events, data.config).tasks.length
+      expect(taskCount(root, '2:fin')).toBe(finished)
+      expect(taskCount(root, '2:fin') + taskCount(root, '2:not')).toBe(total)
+      expect(taskCount(root, '1:ok') + taskCount(root, '1:loop')).toBe(total)
+    }
+  })
+
+  test('no chart element takes a margin or size from a global rule for its class', () => {
+    const css = `${STYLE}\n${REPORT_STYLE}`
+    const root = withEvents(CostFixture.events([...TASKS, { id: 'h', name: 'plan', stages: { Explore: 900, Ship: 900 }, finished: true, failing: false }]))
+    const bars = byClass(root, 'tm-sk-bar')
+    expect(bars.length).toBeGreaterThan(5)
+    for (const bar of bars) {
+      for (const cls of bar.attributes.class!.split(/\s+/)) {
+        for (const body of bareRules(css, cls)) expect(`${cls} {${body}}`).not.toMatch(/(^|[;{\s])(margin|padding|top|height)\s*:/)
+      }
+    }
+  })
+
+  test('picking a node keeps the keyboard focus on it, and Show all leaves it on the first node', () => {
+    const focused: string[] = []
+    const proto = FakeNode.prototype as unknown as { focus?: () => void }
+    proto.focus = function (this: FakeNode) { focused.push(this.attributes['data-node'] ?? this.nodeName) }
+    try {
+      const root = withEvents(CostFixture.events(TASKS))
+      expect(focused).toEqual([])
+      node(root, '2:not').dispatch('click')
+      expect(focused).toEqual(['2:not'])
+      node(root, '2:not').dispatch('click')
+      expect(focused).toEqual(['2:not', '2:not'])
+      node(root, '1:loop').dispatch('click')
+      all(root, (n) => n.attributes['data-control'] === 'cost-show-all')[0]!.dispatch('click')
+      expect(focused.at(-1)).toBe(all(root, (n) => n.attributes['data-node'] !== undefined)[0]!.attributes['data-node'])
+    } finally {
+      delete proto.focus
+    }
+  })
+
+  test('a pick with no tasks reads "not measured" for the median, not 0', () => {
+    for (const view of ['tokens', 'time']) {
+      // only a finished task fixed anything it did not loop on: fixing and not finished keeps nothing
+      const root = withEvents(CostFixture.events(TASKS), `#work/cost?view=${view}`)
+      node(root, '2:not').dispatch('click')
+      node(root, '0:Fix').dispatch('click')
+      expect(nums(root)[2]).toBe('0 of 6')
+      expect(nums(root)[3]).toBe('not measured')
+    }
+  })
+
+  test('hover figures follow the pick', () => {
+    const root = withEvents(CostFixture.events(TASKS))
+    node(root, '2:not').dispatch('click')
+    expect(title(root, '1:loop')).toStartWith('1 task where')
+    expect(title(root, '1:ok')).toStartWith('1 task where')
+    expect(title(root, '0:Test')).toBe('Output tokens written while the agent was testing: 1,000 tokens, 100% of all.')
+    const bandTitles = all(root, (n) => n.nodeName === 'title').map((n) => n.textContent)
+    expect(bandTitles).toContain('A step kept failing and the task was not finished: 900 tokens, 90%.')
+    expect(bandTitles).toContain('A step kept failing, but the task was finished: 0 tokens, 0%.')
+  })
+
+  test('labels in a column stay apart at the shortest plot height', () => {
+    // the plot is at least 360px tall (cost-style); a big label is about 76px, a one-line one 22px, a link 22px
+    const root = withEvents(CostFixture.events([...TASKS, { id: 'h', name: 'plan', stages: { Explore: 900, Ship: 900 }, finished: true, failing: false }]))
+    for (const cls of ['tm-sk-lab0', 'tm-sk-lab1', 'tm-sk-lab2']) {
+      const boxes = byClass(byClass(root, cls)[0]!, 'tm-sk-label').map((label) => {
+        const top = (parseFloat(/top: ([\d.-]+)%/.exec(label.attributes.style!)![1]!) / 100) * 360
+        const h = (hasClass(label.children[0]!, 'compact') ? 22 : 76) + (byClass(label, 'tm-sk-see').length ? 22 : 0)
+        return { top, bottom: top + h }
+      })
+      boxes.forEach((b, i) => {
+        expect(b.top).toBeGreaterThanOrEqual((i === 0 ? 0 : boxes[i - 1]!.bottom) - 0.5)
+        expect(b.bottom).toBeLessThanOrEqual(360.5)
+      })
+    }
+  })
+
+  test('with no output tokens the tokens view says so and shows no figures', () => {
+    const root = withEvents(CostFixture.events([{ id: 'a', name: 'quiet', stages: {}, finished: true, failing: false }]))
+    expect(root.textContent).toContain('Nothing to show yet.')
+    expect(root.textContent).toContain('No output tokens were recorded in this range.')
+    expect(byClass(root, 'tm-num').length).toBe(0)
+    expect(byClass(root, 'tm-cost-view').length).toBe(2)
+  })
+
+  test('with no active time the time view says so and shows no figures', () => {
+    const root = withEvents([CostFixture.ev({ id: 'only', ts: 1000 })], '#work/cost?view=time')
+    expect(root.textContent).toContain('No active time was recorded in this range.')
+    expect(byClass(root, 'tm-num').length).toBe(0)
+  })
 })
 
 describe('Work › Cost', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
+import { TaskProfiler } from '../../../../hooks/process/analysis/task-profiler'
 import { DEFAULT_CONFIG } from '../../../../hooks/process/config'
 import { makeReportFixture } from '../../fixtures/report-fixture'
 import { OverviewModel } from '../overview-model'
@@ -9,6 +10,21 @@ import { CostFlows, type CostFlowSet } from './cost-flows'
 const columnSums = (set: CostFlowSet): number[] => set.columns.map((col) => col.reduce((a, n) => a + n.value, 0))
 
 describe('CostFlows', () => {
+  test('a step kept failing is the report\'s own loop rule: different npm commands are not one step', () => {
+    const run = (id: string, ts: number, sub: string, status: 'ok' | 'fail') =>
+      CostFixture.ev({ id, ts, raw_tool: 'Bash', command_head: 'npm', command_sub: sub, outcome: { status } })
+    const events = [run('e1', 1000, 'test', 'fail'), run('e2', 2000, 'install', 'fail'), run('e3', 3000, 'run lint', 'ok')]
+    expect(TaskProfiler.of(events, DEFAULT_CONFIG)[0]!.loops).toBe(0)
+    expect(CostFlows.tokens(events, DEFAULT_CONFIG).tasks[0]!.failing).toBe(false)
+  })
+
+  test('on the report fixture a task kept failing exactly when its profile looped', () => {
+    const data = makeReportFixture()
+    const looped = new Set(TaskProfiler.of(data.events, data.config).filter((p) => p.loops > 0).map((p) => p.key))
+    const set = CostFlows.tokens(data.events, data.config)
+    expect(new Set(set.tasks.filter((t) => t.failing).map((t) => t.key))).toEqual(looped)
+  })
+
   test('tokens flows sum to the total in each column', () => {
     const data = makeReportFixture()
     const set = CostFlows.tokens(data.events, data.config)

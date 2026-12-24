@@ -22,9 +22,9 @@ export const COST_STYLE = `
 .tm-sk-plot > * { position: relative; min-width: 0; }
 .tm-sk-rib { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
 .tm-sk-bar { position: absolute; left: 0; right: 0; min-height: 3px; background: var(--node-outline); }
-.tm-sk-bar.accent { background: var(--accent); } .tm-sk-bar.edge { background: var(--asagi); } .tm-sk-bar.warn { background: var(--warn); }
-.tm-sk-bar.muted { background: var(--muted); } .tm-sk-bar.end { background: var(--end-pill); } .tm-sk-bar.ink { background: var(--ink); }
-.tm-sk-bar.node { background: var(--node-outline); } .tm-sk-bar.good { background: var(--good); } .tm-sk-bar.bad { background: var(--bad); }
+.tm-sk-bar.tone-accent { background: var(--accent); } .tm-sk-bar.tone-edge { background: var(--asagi); } .tm-sk-bar.tone-warn { background: var(--warn); }
+.tm-sk-bar.tone-muted { background: var(--muted); } .tm-sk-bar.tone-end { background: var(--end-pill); } .tm-sk-bar.tone-ink { background: var(--ink); }
+.tm-sk-bar.tone-node { background: var(--node-outline); } .tm-sk-bar.tone-good { background: var(--good); } .tm-sk-bar.tone-bad { background: var(--bad); }
 .tm-sk-bar.faded { opacity: 0.25; }
 .tm-sk-bar.kept { min-height: 2px; }
 

@@ -54,16 +54,6 @@ export class FactWords {
     return '{tests.failed} of {tests.runs} test runs failed ({tests.failedPct}).'
   }
 
-  /** with no thinking and no waiting measured, says where the time went instead of two zeros */
-  static costHeadline(thinkingPct: number | null = null, waitingPct: number | null = null): string {
-    if (thinkingPct === 0 && waitingPct === 0) return 'Almost all the measured time went into the steps themselves.'
-    return 'Waiting for you: {time.waitingShare} of logged time. Agent thinking: {time.thinkingShare}.'
-  }
-
-  static waitingBody(duration: string): string {
-    return `For ${duration}, {time.waitingShare} ${FactWords.ALL_TIME}, the agent waited for your prompt or your answer.`
-  }
-
   static scoreBasedOn(earlyEstimate: boolean, f: Facts): string {
     const noun = one(f, 'tasks.scored') ? 'scored task' : 'scored tasks'
     return earlyEstimate ? `Early estimate: {tasks.scored} ${noun}.` : `Based on {tasks.scored} ${noun}.`

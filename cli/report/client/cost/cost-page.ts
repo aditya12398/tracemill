@@ -14,7 +14,8 @@ export class CostPage {
   /** the picks live with the report state, one set per view, so a re-render keeps them */
   private static readonly picks = new WeakMap<object, Record<CostView, CostPicks>>()
 
-  static render(host: HTMLElement, ctx: PageContext): void {
+  /** `focus` names the node to give the keyboard focus back to after a redraw */
+  static render(host: HTMLElement, ctx: PageContext, focus?: string): void {
     Dom.clear(host)
     const view: CostView = ctx.route.query?.view === 'time' ? 'time' : 'tokens'
     const root = Dom.el('section', { class: 'tm-cost' })
@@ -29,13 +30,16 @@ export class CostPage {
     CostPage.picks.set(ctx.state, stored)
     const pick = new CostPick(set, CostPage.valid(set, stored[view]))
     const text = CostSummary.of(pick)
-    const repick = (next: CostPicks): void => {
+    const repick = (next: CostPicks, focusOn: string): void => {
       stored[view] = next
-      CostPage.render(host, ctx)
+      CostPage.render(host, ctx, focusOn)
     }
+    const buttons = new Map<string, HTMLElement>()
     const chart = SankeyChart.render(pick, {
-      pick: (col, id) => repick(CostPick.toggle(pick.picks, col, id)),
-      showAll: () => repick(CostPick.none()),
+      pick: (col, id) => repick(CostPick.toggle(pick.picks, col, id), `${col}:${id}`),
+      // the button goes with the picks, so the focus moves to the first node
+      showAll: () => repick(CostPick.none(), `0:${set.columns[0][0]!.id}`),
+      button: (key, element) => { buttons.set(key, element) },
       seeLink: (col, id) => CostPage.seeLink(pick, col, id),
     })
     const note = Dom.el('p', { class: 'tm-cost-note' },
@@ -44,6 +48,7 @@ export class CostPage {
     const parts = AnswerHead.render({ question: text.question, answer: text.answer, numbers: text.numbers, hero: Dom.el('div', {}, chart, note) })
     parts[0]!.appendChild(CostPage.viewSwitch(view))
     for (const part of parts) root.appendChild(part)
+    if (focus !== undefined) buttons.get(focus)?.focus?.()
   }
 
   /** Tokens | Time, as links: the view is part of the route */

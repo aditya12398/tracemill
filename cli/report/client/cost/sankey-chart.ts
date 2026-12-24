@@ -9,12 +9,16 @@ export interface SankeyHandlers {
   showAll(): void
   /** "See these tasks" for a node, or null where it has none */
   seeLink(col: number, id: string): string | null
+  /** each node's button as it is drawn, so the page can give the focus back after a redraw */
+  button(key: string, element: HTMLElement): void
 }
 
 /** a node shorter than this (in layout units, ~px on the board) puts its label on one line */
 const COMPACT_UNDER = 64
-/** the label heights the de-overlap pass assumes, in layout units */
-const LABEL_H = { big: 72, compact: 22, link: 22, gap: 6 }
+/** the plot's shortest height in px, as cost-style sets it: labels take the most room there */
+const PLOT_MIN = 360
+/** the label heights in px the de-overlap pass keeps apart */
+const LABEL_H = { big: 76, compact: 22, link: 28, gap: 6 }
 /** a one-line label wider than its column wraps to two lines: rough width of a character, and of the share and gaps */
 const CHAR_W = 7.4
 const SHARE_W = 64
@@ -73,13 +77,13 @@ export class SankeyChart {
       const style = `top: ${pct(n.y)}; height: ${pct(n.h)}`
       const title = SankeyChart.nodeHover(pick, n)
       if (!pick.any) {
-        barCell[n.col]!.appendChild(Dom.el('div', { class: `tm-sk-bar ${n.tone}`, style, title }))
+        barCell[n.col]!.appendChild(Dom.el('div', { class: `tm-sk-bar tone-${n.tone}`, style, title }))
         continue
       }
-      barCell[n.col]!.appendChild(Dom.el('div', { class: `tm-sk-bar ${n.tone} faded`, style, title }))
+      barCell[n.col]!.appendChild(Dom.el('div', { class: `tm-sk-bar tone-${n.tone} faded`, style, title }))
       if (kept > 0) {
         const kh = (n.h * kept) / n.value
-        barCell[n.col]!.appendChild(Dom.el('div', { class: `tm-sk-bar ${n.tone} kept`, style: `top: ${pct(n.y + n.h - kh)}; height: ${pct(kh)}`, title }))
+        barCell[n.col]!.appendChild(Dom.el('div', { class: `tm-sk-bar tone-${n.tone} kept`, style: `top: ${pct(n.y + n.h - kh)}; height: ${pct(kh)}`, title }))
       }
     }
 
@@ -118,28 +122,31 @@ export class SankeyChart {
   private static labelTops(list: LaidNode[], pick: CostPick, on: SankeyHandlers): number[] {
     const width = (n: LaidNode): number => (n.col === 0 ? LABEL_COL[pick.set.view] : LABEL_COL.right)
     const oneLine = (n: LaidNode): boolean => SHARE_W + CHAR_W * (n.label.length + SankeyChart.meta(pick, n).length) <= width(n)
-    const heights = list.map((n) => (n.h >= COMPACT_UNDER ? LABEL_H.big : oneLine(n) ? LABEL_H.compact : LABEL_H.compact * 2)
-      + (SankeyChart.showsLink(pick, n, on) ? LABEL_H.link : 0))
+    const units = SankeyLayout.HEIGHT / PLOT_MIN
+    const gap = LABEL_H.gap * units
+    const heights = list.map((n) => units * ((n.h >= COMPACT_UNDER ? LABEL_H.big : oneLine(n) ? LABEL_H.compact : LABEL_H.compact * 2)
+      + (SankeyChart.showsLink(pick, n, on) ? LABEL_H.link : 0)))
     const tops = list.map((n, i) => n.y + n.h / 2 - heights[i]! / 2)
     for (let i = 0; i < tops.length; i++) {
-      tops[i] = Math.max(tops[i]!, i === 0 ? 0 : tops[i - 1]! + heights[i - 1]! + LABEL_H.gap)
+      tops[i] = Math.max(tops[i]!, i === 0 ? 0 : tops[i - 1]! + heights[i - 1]! + gap)
     }
     // pushed past the bottom: move back up, keeping the order
     let floor = SankeyLayout.HEIGHT
     for (let i = tops.length - 1; i >= 0; i--) {
       tops[i] = Math.min(tops[i]!, floor - heights[i]!)
-      floor = tops[i]! - LABEL_H.gap
+      floor = tops[i]! - gap
     }
     return tops
   }
 
   private static meta(pick: CostPick, n: LaidNode): string {
     const kept = pick.node(n.col, n.id)
-    return kept.value > 0 ? W.nodeMeta(kept.tasks, F.amount(pick.set.view, kept.value)) : W.noneHere(pick.set.view)
+    if (kept.tasks === 0) return W.noneHere(pick.set.view)
+    return W.nodeMeta(kept.tasks, kept.value > 0 ? F.amount(pick.set.view, kept.value) : W.noneHere(pick.set.view))
   }
 
   private static showsLink(pick: CostPick, n: LaidNode, on: SankeyHandlers): boolean {
-    return NODES_WITH_LINK.has(`${n.col}:${n.id}`) && pick.node(n.col, n.id).value > 0 && on.seeLink(n.col, n.id) !== null
+    return NODES_WITH_LINK.has(`${n.col}:${n.id}`) && pick.node(n.col, n.id).tasks > 0 && on.seeLink(n.col, n.id) !== null
   }
 
   private static label(pick: CostPick, n: LaidNode, top: number, pct: (u: number) => string, on: SankeyHandlers): HTMLElement {
@@ -159,6 +166,7 @@ export class SankeyChart {
     Dom.el('span', { class: 'tm-sk-name' }, n.label),
     Dom.el('span', { class: 'tm-sk-meta' }, amount))
     btn.addEventListener('click', () => on.pick(n.col, n.id))
+    on.button(`${n.col}:${n.id}`, btn)
     const wrap = Dom.el('div', { class: 'tm-sk-label', style: `top: ${pct(top)}` }, btn)
     if (SankeyChart.showsLink(pick, n, on)) {
       wrap.appendChild(Dom.el('a', { class: 'tm-sk-see', href: on.seeLink(n.col, n.id)! }, W.seeTasks))
@@ -191,19 +199,21 @@ export class SankeyChart {
     return Dom.svg('path', { class: cls, d }, title_)
   }
 
+  /** hover figures are the picked ones, as the labels are: shares are of the picked total */
   private static nodeHover(pick: CostPick, n: LaidNode): string {
     const { set } = pick
-    const count = (col: number, id: string): number => new Set(set.records.filter((r) => r.path[col] === id).map((r) => r.task)).size
-    if (n.col === 0) return W.hover.activity(set.view, n.label, F.amount(set.view, n.value), F.pct(n.value, set.total))
-    if (n.id === 'ok') return W.hover.ok(count(1, 'ok'))
-    if (n.id === 'loop') return W.hover.loop(count(1, 'loop'), set.loopRuns, set.loopFails)
-    return n.id === 'fin' ? W.hover.fin : W.hover.not
+    const { value, tasks } = pick.node(n.col, n.id)
+    if (n.col === 0) return W.hover.activity(set.view, n.label, F.amount(set.view, value), F.pct(value, pick.total))
+    if (n.id === 'ok') return W.hover.ok(tasks)
+    if (n.id === 'loop') return W.hover.loop(tasks, set.loopRuns, set.loopFails)
+    return n.id === 'fin' ? W.hover.fin(set.view) : W.hover.not(set.view)
   }
 
   private static bandHover(pick: CostPick, b: LaidBand): string {
     const { set } = pick
-    const amount = F.amount(set.view, b.value)
-    const share = F.pct(b.value, set.total)
+    const kept = pick.band(b.col, b.from, b.to).on
+    const amount = F.amount(set.view, kept)
+    const share = F.pct(kept, pick.total)
     if (b.col === 0) {
       const name = set.columns[0].find((n) => n.id === b.from)?.label ?? b.from
       return b.to === 'loop' ? W.hover.toLoop(name, amount, share) : W.hover.toOk(name, amount, share)

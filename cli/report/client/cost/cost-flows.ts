@@ -25,6 +25,8 @@ export interface CostFlowSet {
 }
 
 const MERGED = 'merged'
+/** the activity of a task with no tokens or time: no node has it, so it adds no flow, but the task is still counted by how it went */
+const NO_FLOW = 'no-flow'
 /** activities under this share of the total join into one node */
 const SMALL = 0.03
 /** a rounding allowance: the flows must add up to the total within this */
@@ -119,6 +121,10 @@ export class CostFlows {
       else cells.set(key, { task: r.task, path, v: r.v })
     }
     const records = [...cells.values()]
+    const flowing = new Set(records.map((r) => r.task))
+    for (const t of tasks) {
+      if (!flowing.has(t.key)) records.push({ task: t.key, path: [NO_FLOW, t.failing ? 'loop' : 'ok', t.finished ? 'fin' : 'not'], v: 0 })
+    }
 
     const activities: FlowNode[] = [...byActivity.entries()]
       .filter(([id]) => !merge.has(id))
@@ -140,31 +146,24 @@ export class CostFlows {
     }
   }
 
-  /** one task per TaskTags key: its name, whether it finished (the one rule every page uses), whether a step kept failing */
+  /** one task per TaskTags key: its name, and by the rules every page uses, whether it finished and whether a step kept failing */
   static taskFacts(sorted: ProcessEvent[], config: ProcessConfig): FlowTask[] {
     const profiles = new Map(TaskProfiler.of(sorted, config).map((p) => [p.key, p]))
-    const tasks = new Map<string, FlowTask & { runs: Map<string, [number, number]>; prompt: string }>()
+    const tasks = new Map<string, FlowTask & { prompt: string }>()
     for (const e of sorted) {
       const key = TaskTags.key(e)
       let t = tasks.get(key)
       if (!t) {
-        t = { key, name: '', firstEventId: e.id, failing: false, finished: profiles.get(key)?.finished === true, total: 0, runs: new Map(), prompt: '' }
+        t = { key, name: '', firstEventId: e.id, failing: false, finished: profiles.get(key)?.finished === true, total: 0, prompt: '' }
         tasks.set(key, t)
       }
       if (!t.prompt && e.event_type === 'user_prompt' && e.intent) t.prompt = e.intent
-      if (e.event_type !== 'tool_call') continue
-      const run = `${e.raw_tool}|${e.command_head}`
-      const counts = t.runs.get(run) ?? [0, 0]
-      counts[0] += 1
-      if (e.outcome.status === 'fail') counts[1] += 1
-      t.runs.set(run, counts)
     }
-    const { loopCount, loopFailures } = config.thresholds
     return [...tasks.values()].map((t) => ({
       key: t.key,
       name: CostFlows.taskName(profiles.get(t.key)?.request || t.prompt || t.key),
       firstEventId: t.firstEventId,
-      failing: [...t.runs.values()].some(([n, f]) => n >= loopCount && f >= loopFailures),
+      failing: (profiles.get(t.key)?.loops ?? 0) > 0,
       finished: t.finished,
       total: 0,
     }))

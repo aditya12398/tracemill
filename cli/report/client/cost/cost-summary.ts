@@ -66,7 +66,7 @@ export class CostSummary {
         { value: F.tokens(pick.total), label: W.numbers.pickedTokens(scope), hint: W.numbers.pickedTokensHint },
         { value: F.pct(pick.total, set.total), label: W.numbers.ofAllTokens, hint: W.numbers.ofAllTokensHint },
         { value: W.numbers.countOf(tasks.length, set.tasks.length), label: W.tasksLabel('tokens', pick.picks, activity), hint: W.numbers.countHint },
-        { value: F.tokens(F.median(tasks.map((t) => t.task.total))), label: W.numbers.pickedMedian, hint: W.numbers.pickedMedianHint },
+        CostSummary.median(tasks.length, () => F.tokens(F.median(tasks.map((t) => t.task.total))), W.numbers.pickedMedian, W.numbers.pickedMedianHint),
       ],
     }
   }
@@ -109,9 +109,14 @@ export class CostSummary {
         { value: F.duration(pick.total), label: W.numbers.pickedTime(scope), hint: W.numbers.pickedTimeHint },
         { value: F.pct(pick.total, set.total), label: W.numbers.ofAllActive, hint: W.numbers.ofAllActiveHint },
         { value: W.numbers.countOf(tasks.length, set.tasks.length), label: W.tasksLabel('time', pick.picks, activity), hint: W.numbers.countHint },
-        { value: F.duration(mine), label: W.numbers.typical(others.length ? F.duration(theirs) : null), hint: W.numbers.typicalHint },
+        CostSummary.median(tasks.length, () => F.duration(mine), W.numbers.typical(others.length ? F.duration(theirs) : null), W.numbers.typicalHint),
       ],
     }
+  }
+
+  /** a median of no tasks was not measured, so it is not 0 */
+  private static median(tasks: number, value: () => string, label: string, hint: string): BigNumber {
+    return tasks > 0 ? { value: value(), label, hint } : { value: '', missing: true, label, hint }
   }
 
   private static note(pick: CostPick): { text: string; named: boolean } {

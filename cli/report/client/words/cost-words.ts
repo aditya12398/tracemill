@@ -181,8 +181,12 @@ export const COST_WORDS = {
     okNot: (amount: string, pct: string): string => `No step kept failing, but the task was not finished: ${amount}, ${pct}.`,
     loopFin: (amount: string, pct: string): string => `A step kept failing, but the task was finished: ${amount}, ${pct}.`,
     loopNot: (amount: string, pct: string): string => `A step kept failing and the task was not finished: ${amount}, ${pct}.`,
-    fin: 'The task ended in a commit, or a passing test after the last failure.',
-    not: 'No commit or passing test after the last failure. It does not mean wasted.',
+    fin: (view: CostView): string => view === 'time'
+      ? 'Ended in a commit or passing test, with no correction from you.'
+      : 'The task ended in a commit, or a passing test after the last failure.',
+    not: (view: CostView): string => view === 'time'
+      ? 'Did not end in a commit or passing test, or you corrected it.'
+      : 'No commit or passing test after the last failure. It does not mean wasted.',
   },
 
   table: {
