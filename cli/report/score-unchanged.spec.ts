@@ -38,10 +38,11 @@ async function report(keep: (e: ProcessEvent) => boolean, prepare?: (dir: string
 const everything = (): boolean => true
 const noCommits = (e: ProcessEvent): boolean => e.event_type !== 'commit'
 const noResults = (e: ProcessEvent): boolean => e.event_type !== 'commit' && e.command_head !== 'pytest'
-// worked out with the scorer of 1.0.0-beta.1, before marks and the judge could settle a task
+// worked out with the scorer of 1.0.0-beta.1, before marks and the judge could settle a task. One case was corrected on purpose afterwards:
+// with commits not recorded, beta.1 gave 0 to a task that ended on passing tests (composite 58.3, success 0), against its own rule
 const BEFORE: [string, (e: ProcessEvent) => boolean, ReturnType<typeof ScoreNumbers.of>][] = [
   ['the demo', everything, { composite: 89.7, success: [0.9357798165137615, 96.9, 109], digest: 'dfc49e6a43c32a8a', results: 276 }],
-  ['commits not recorded', noCommits, { composite: 58.3, success: [0, 10, 105], digest: 'ff2c1f9fab6e8b41', results: 270 }],
+  ['commits not recorded', noCommits, { composite: 79, success: [100 / 105, 98.2, 105], digest: '7477b89ab5507f1f', results: 270 }],
   ['no commits and no tests recorded', noResults, { composite: 48.1, success: [null, null, 0], digest: '5ce19ee3825cba08', results: 133 }],
 ]
 

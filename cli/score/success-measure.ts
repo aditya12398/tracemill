@@ -17,10 +17,10 @@ export class SuccessMeasure extends BaseMeasure {
     super()
   }
 
-  /** what the logs say: 1 when the task ended in a commit nobody corrected; 0 when it was corrected, failing or ended unverified after a verified try; null when the work never had a result to check (a question, research, still going) */
+  /** what the logs say: 1 when the task ended in a commit nobody corrected, or on passing tests in a project with no commits recorded; 0 when it was corrected, failing or ended unverified after a verified try; null when the work never had a result to check (a question, research, still going) */
   static logs(task: TaskFacts): number | null {
     if (task.resultsRecorded === false) return null
-    if (task.commitsRecorded === false && task.outcome === 'none') return task.finalTests === 'pass' ? 1 : null
+    if (task.commitsRecorded === false && (task.outcome === 'none' || task.outcome === 'passed')) return task.finalTests === 'pass' ? 1 : null
     if (task.outcome === 'none' && task.verified === false) return null
     return task.outcome === 'committed' ? 1 : 0
   }
@@ -55,8 +55,7 @@ export class SuccessMeasure extends BaseMeasure {
   protected evidenceOf(task: TaskFacts): string[] {
     const s = this.settle(task)
     if (s.by === 'judge') return [s.evidenceStepId ?? task.lastStepId]
-    if (s.by === 'mark') return s.value === 1 ? [] : [task.lastStepId]
-    return task.outcome === 'committed' ? [] : [task.lastStepId]
+    return s.value === 1 ? [] : [task.lastStepId]
   }
 
   private settledTasks(tasks: TaskFacts[]): SettledTasks {

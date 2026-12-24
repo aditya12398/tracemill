@@ -67,6 +67,11 @@ test('no commits in the project, but tests pass: 1; tests not passing: null', ()
   expect(m.taskValue(task({ outcome: 'none', commitsRecorded: false, finalTests: 'none' }), ctx)).toBeNull()
 })
 
+test("no commits in the project: a task that ended on passing tests ('passed') is done; with commits recorded it keeps its rule", () => {
+  expect(m.taskValue(task({ outcome: 'passed', commitsRecorded: false, finalTests: 'pass' }), ctx)).toBe(1)
+  expect(m.taskValue(task({ outcome: 'passed', commitsRecorded: true, finalTests: 'pass' }), ctx)).toBe(0)
+})
+
 test('no commits in the project, failing outcome with failing tests: 0', () => {
   expect(m.taskValue(task({ outcome: 'failing', commitsRecorded: false, finalTests: 'fail' }), ctx)).toBe(0)
 })
