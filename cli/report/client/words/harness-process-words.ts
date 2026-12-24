@@ -1,9 +1,9 @@
 /** Wording for Harness · How it works now. */
 export const HARNESS_PROCESS_WORDS = {
   question: 'What changed in how it works?',
+  howTitle: 'How this is worked out',
   fallbackHeadline: 'Here is the same work, before and after.',
-  emptyTitle: 'Coming soon.',
-  emptyBody: "This page will compare a run of your agent with no fixes added against today's harness. This version does not make those runs yet.",
+  soonBody: 'This page will show how your agent worked before any fixes and how it works today, side by side.',
   bareAgent: 'the agent with no fixes',
   beforeTitle: 'Agent with no fixes',
   afterTitle: (round: number): string => `Today, after ${round} ${round === 1 ? 'fix round' : 'fix rounds'}`,

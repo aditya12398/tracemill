@@ -8,6 +8,8 @@ export const HARNESS_STAGE_STYLE = `
 .tm-stage-top { display: flex; align-items: center; justify-content: space-between; }
 .tm-stage .tm-harness-tag { margin: 0; font-size: 1.1cqw; }
 .tm-stage .tm-harness-tag-dot { width: 0.7cqw; height: 0.7cqw; }
+.tm-stage .tm-sample-line { position: static; flex: 1; justify-content: flex-start; gap: 2cqw; margin: 0 2cqw 0 0; padding: 0; border: 0; }
+.tm-stage .tm-sample-back { font-size: 1.1cqw; }
 .tm-stage-count { font-size: 1.25cqw; color: var(--muted); }
 .tm-stage .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
 .tm-stage-h { margin: 1.6cqw 0 0; font-size: 3.75cqw; line-height: 1.12; font-weight: 700; color: var(--ink); }

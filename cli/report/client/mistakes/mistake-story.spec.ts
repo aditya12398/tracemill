@@ -135,7 +135,7 @@ test('sample harness gives sample stages and source sample', () => {
   const g1 = out.find((m) => m.id === 'g1')!
   expect(g1.tokens).toBe(182_000)
   expect(stage(g1, 'fix')).toEqual({ name: 'fix', state: 'done', when: '5 Dec 09:00', note: 'Built: Safe edit tool' })
-  expect(stage(g1, 'tested')).toEqual({ name: 'tested', state: 'done', when: '5 Dec 09:00', note: 'Unseen tasks finished: 47%, range 43–51%, 12 tasks × 3 runs.' })
+  expect(stage(g1, 'tested')).toEqual({ name: 'tested', state: 'done', when: '5 Dec 09:00', note: 'Unseen tasks finished: 38%, range 34–42%, 12 tasks × 3 runs.' })
   expect(stage(g1, 'kept')).toEqual({ name: 'kept', state: 'done', when: '5 Dec 09:00', note: 'Kept: Safe edit tool' })
   const none = out.find((m) => m.id === 'g5')!
   expect(['fix', 'tested', 'kept'].map((n) => stage(none, n as StageName).state)).toEqual(['not-yet', 'not-yet', 'not-yet'])

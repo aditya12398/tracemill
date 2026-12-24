@@ -50,7 +50,7 @@ describe('Harness · Stage', () => {
     expect(slide.attributes['aria-roledescription']).toBe('slide')
     expect(slide.attributes['aria-label']).toStartWith('1 of 4: Round 9: 61% of unseen tasks finished')
     expect(byClass(root, 'tm-stage-count')[0].textContent).toBe('1 / 4')
-    expect(byClass(root, 'tm-harness-tag')[0].textContent).toBe('Sample data · Example agent with a small model')
+    expect(byClass(root, 'tm-harness-tag')[0].textContent).toBe('Sample data. Every number here is made up.')
     expect(byClass(root, 'tm-hgchart').length).toBe(1)
     expect(byClass(root, 'tm-stage-keys')[0].textContent).toBe('← → to move · Esc to leave')
     expect(byClass(root, 'tm-stage-sr')[0].textContent).toContain('1 of 4')
@@ -78,9 +78,9 @@ describe('Harness · Stage', () => {
   test('screen 3: the fix with the largest gain, its code in the terminal, before and after', () => {
     const root = renderAt('#harness/stage/3?sample=1')
     const term = byClass(root, 'tm-term')[0]
-    expect(term.textContent).toContain('class SafeEdit implements Guard')
-    expect(byClass(root, 'tm-stage-h')[0].textContent).toBe('Safe edit tool')
-    expect(byClass(root, 'tm-stage-gain')[0].textContent).toBe('31% → 47%')
+    expect(term.textContent).toContain('export const oneTest')
+    expect(byClass(root, 'tm-stage-h')[0].textContent).toBe('Tool: run one test')
+    expect(byClass(root, 'tm-stage-gain')[0].textContent).toBe('36% → 47%')
   })
 
   test('screen 3 without a proven fix says so instead of inventing one', () => {
@@ -128,9 +128,9 @@ describe('Harness · Stage', () => {
     expect(hash()).toBe('#problems/growth?sample=1')
   })
 
-  test('no harness data: the empty state with a sample link and no slide', () => {
+  test('no harness data: coming soon with a sample link and no slide', () => {
     const root = renderAt('#harness/stage')
-    expect(byClass(root, 'tm-empty-state').length).toBe(1)
+    expect(byClass(root, 'tm-soon').length).toBe(1)
     expect(all(root, (n) => String(n.attributes.href ?? '').includes('?sample=1')).length).toBe(1)
     expect(byClass(root, 'tm-stage-slide').length).toBe(0)
   })

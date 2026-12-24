@@ -26,9 +26,9 @@ interface Screen {
 /** Harness · Stage: four full-screen slides for showing the harness live. Arrow keys move, Esc leaves. */
 export class HarnessStagePage {
   static render(host: HTMLElement, ctx: PageContext): void {
-    // the frame decides: no data -> its empty state; data -> its tag, which this view puts top left of the slide
+    // the frame decides: nothing real -> coming soon; data -> its line or tag, which this view puts top left of the slide
     const probe = Dom.el('div')
-    const view = HarnessFrame.open(probe, ctx)
+    const view = HarnessFrame.open(probe, ctx, HarnessGrowthPage.SOON)
     if (view === null) {
       host.appendChild(Dom.el('div', { class: 'tm-stage-empty' }, ...Array.from(probe.children)))
       return

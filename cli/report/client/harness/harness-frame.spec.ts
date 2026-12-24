@@ -40,12 +40,35 @@ afterEach(() => {
 })
 
 describe('Harness frame and routes', () => {
-  test('without harness data a page shows the empty state and a sample link, never zeros', () => {
-    const root = renderAt('#harness/growth')
-    expect(all(root, (n) => hasClass(n, 'tm-empty-state')).length).toBe(1)
-    const link = all(root, (n) => n.nodeName.toLowerCase() === 'a' && String(n.attributes.href ?? '').includes('?sample=1'))
-    expect(link.length).toBe(1)
-    expect(all(root, (n) => hasClass(n, 'tm-harness-tag')).length).toBe(0)
+  test('without harness data a page says coming soon with one sample link, and no number at all', () => {
+    for (const s of ['growth', 'process']) {
+      const root = renderAt(`#harness/${s}`)
+      const soon = all(root, (n) => hasClass(n, 'tm-soon'))[0]
+      expect(soon.textContent).toContain('Coming soon')
+      expect(soon.textContent).not.toMatch(/\d/)
+      const link = all(root, (n) => n.nodeName.toLowerCase() === 'a' && String(n.attributes.href ?? '').includes('?sample=1'))
+      expect(link.map((a) => a.textContent)).toEqual(['See how it would look with sample data ›'])
+      expect(all(root, (n) => hasClass(n, 'tm-harness-tag')).length).toBe(0)
+    }
+  })
+
+  test('coming soon shows the question, the title, one sentence and the link, nothing else', () => {
+    const text = (s: string): string => all(renderAt(`#problems/${s}`), (n) => hasClass(n, 'tm-soon'))[0].textContent
+    const link = 'See how it would look with sample data ›'
+    expect(text('growth')).toBe(`Is my harness getting better?Coming soonThis page will show how much your agent improves as fixes are added and tested.${link}`)
+    expect(text('process')).toBe(`What changed in how it works?Coming soonThis page will show how your agent worked before any fixes and how it works today, side by side.${link}`)
+    expect(text('stage')).toBe(text('growth'))
+  })
+
+  test('no sample number is ever on screen without the line that says so, with the way back', () => {
+    for (const s of ['growth', 'process', 'stage', 'stage/2', 'stage/3', 'stage/4']) {
+      const root = renderAt(`#problems/${s}?sample=1`)
+      const line = all(root, (n) => hasClass(n, 'tm-sample-line'))
+      expect(line.length).toBe(1)
+      expect(line[0].textContent).toBe('Sample data. Every number here is made up.Back to coming soon ›')
+      const back = all(line[0], (n) => n.nodeName === 'a')[0]
+      expect(back.attributes.href).toBe(s.startsWith('stage') ? '#problems/growth' : `#problems/${s}`)
+    }
   })
 
   test('?sample=1 labels every view as sample data', () => {
@@ -81,21 +104,22 @@ describe('Harness frame and routes', () => {
   const observed = () => ({ ...HarnessSample.data(), source: 'recorded' as const, rounds: [], baseline: null, fixes: [], processBefore: undefined, processAfter: undefined })
   const SOON = 'Coming soon. This is what the page will show. Every number here is made up, and its commands do not work yet.'
 
-  test('the demo report opens the unbuilt pages on the sample, labelled as made up and coming soon', () => {
+  test('the demo report opens the unbuilt pages on coming soon, with no made-up number', () => {
     for (const s of ['growth', 'process']) {
       const root = renderAt(`#problems/${s}`, { demo: true, harness: observed() } as Partial<ReportData>)
-      expect(all(root, (n) => hasClass(n, 'sample')).length).toBe(1)
-      expect(root.textContent).toContain('Sample data')
-      expect(root.textContent.split(SOON).length).toBe(2)
+      expect(all(root, (n) => hasClass(n, 'tm-soon')).length).toBe(1)
+      expect(all(root, (n) => hasClass(n, 'sample')).length).toBe(0)
+      expect(all(root, (n) => n.attributes.href === `#problems/${s}?sample=1`).length).toBe(1)
     }
   })
 
-  test('the sample opened from the link is labelled as made up and coming soon', () => {
+  test('the sample opened from the link is labelled as made up, and its panel says coming soon', () => {
     for (const s of ['growth', 'process']) {
-      const root = renderAt(`#harness/${s}?sample=1`, { demo: true, harness: observed() } as Partial<ReportData>)
-      expect(all(root, (n) => hasClass(n, 'sample')).length).toBe(1)
-      expect(root.textContent).toContain('Sample data')
-      expect(root.textContent.split(SOON).length).toBe(2)
+      const closed = renderAt(`#harness/${s}?sample=1`, { demo: true, harness: observed() } as Partial<ReportData>)
+      expect(all(closed, (n) => hasClass(n, 'sample')).length).toBe(1)
+      expect(closed.textContent).toContain('Sample data')
+      const open = renderAt(`#harness/${s}?sample=1&more=method`, { demo: true, harness: observed() } as Partial<ReportData>)
+      expect(open.textContent.split(SOON).length).toBe(2)
     }
   })
 
@@ -115,6 +139,14 @@ describe('Harness frame and routes', () => {
     }
   })
 
+  test('measured rounds with no process maps: the sample link still leads to the labelled sample', () => {
+    const measured = { ...HarnessSample.data(), source: 'recorded' as const, processBefore: undefined, processAfter: undefined }
+    expect(all(renderAt('#problems/process', { harness: measured } as Partial<ReportData>), (n) => hasClass(n, 'tm-soon')).length).toBe(1)
+    const root = renderAt('#problems/process?sample=1', { harness: measured } as Partial<ReportData>)
+    expect(all(root, (n) => hasClass(n, 'tm-sample-line')).length).toBe(1)
+    expect(all(root, (n) => n.attributes['data-evidence-meaning'] === 'flow-diagram').length).toBe(2)
+  })
+
   test('the example names no real model or project, so no made-up score is pinned on one', () => {
     expect(JSON.stringify(HarnessSample.data())).not.toMatch(/qwen|little-coder|"Pi"/i)
   })
@@ -131,5 +163,19 @@ describe('Harness frame and routes', () => {
     for (const f of s.fixes) if (f.status === 'removed') expect(f.undoCommand).toBe(null)
     for (const gap of s.gaps) if (gap.basis === 'observed') expect(gap.tasksLost).toBe(null)
     for (const gap of s.gaps) if (gap.tasksLost !== null) expect(gap.tasksLost).toBeLessThanOrEqual(gap.tasksHit)
+  })
+
+  test("every sample fix's before and after are the chart's rounds, and its story agrees with its range", () => {
+    const s = HarnessSample.data()
+    const mean = (round: number): number => s.rounds.find((r) => r.round === round)!.finished!.mean
+    for (const f of s.fixes) {
+      const added = f.addedRound!
+      expect([f.id, f.observed.unseen!.mean]).toEqual([f.id, mean(added)])
+      const said = (stage: string): string | undefined => f.story.find((x) => x.stage === stage)?.note
+      const gain = Math.round(mean(added) * 100) - Math.round(mean(added - 1) * 100)
+      const [, lo, hi] = /\+(\d+) to \+(\d+)/.exec(f.predicted)!.map(Number)
+      if (f.status !== 'removed') expect([f.id, gain >= lo && gain <= hi]).toEqual([f.id, true])
+      else expect([f.id, gain < lo, said('removed')]).toEqual([f.id, gain < lo, 'missed its predicted range twice'])
+    }
   })
 })

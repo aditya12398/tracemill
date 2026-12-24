@@ -287,7 +287,7 @@ describe('Troubleshoot · fix round 1', () => {
     expect(byClass(nums, 'tm-mistake-h')[0].textContent).toBe('What it changed')
     expect(byClass(nums, 'tm-num')[0].textContent).toMatch(/^\d+% → \d+%$/)
     expect(text(nums, 'tm-num-label')[0]).toBe('unseen tasks finished')
-    expect(nums.textContent).toContain('Predicted: +10 to +18 points on unseen tasks')
+    expect(nums.textContent).toContain('Predicted: +5 to +12 points on unseen tasks')
     expect(nums.textContent).toMatch(/\d+ runs/)
   })
 

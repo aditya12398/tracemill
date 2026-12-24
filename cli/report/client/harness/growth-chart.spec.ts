@@ -134,6 +134,25 @@ describe('GrowthChart', () => {
     expect(byClass(root, 'tm-hgchart-pinwrap').every((p) => p.attributes.opacity === undefined)).toBe(true)
   })
 
+  test('the compact chart for the page: whole labels that do not collide, picked pin marked, no overlap', () => {
+    const root = draw(HarnessSample.data(), { compact: true, picked: 'one-test', pinLink: (id: string) => `#x?fix=${id}` })
+    expect(byClass(root, 'tm-hgchart-svg')[0].attributes.viewBox).toBe(`0 0 ${GrowthChart.COMPACT.width} ${GrowthChart.COMPACT.height}`)
+    const labels = byClass(root, 'tm-hgchart-pin-label')
+    expect(labels.map((l) => l.textContent).sort()).toEqual(HarnessSample.data().fixes.map((f) => f.title).sort())
+    const boxes = labels.concat(byClass(root, 'tm-hgchart-pin-sub')).map((l) => {
+      const w = l.textContent.length * GrowthChart.COMPACT.charW
+      const x = l.attributes['text-anchor'] === 'end' ? Number(l.attributes.x) - w : Number(l.attributes.x)
+      return { y: l.attributes.y, a: x, z: x + w }
+    })
+    for (const b of boxes) {
+      expect(b.a).toBeGreaterThanOrEqual(0)
+      expect(b.z).toBeLessThanOrEqual(GrowthChart.COMPACT.width)
+      expect(boxes.filter((o) => o !== b && o.y === b.y && o.a < b.z && b.a < o.z)).toEqual([])
+    }
+    expect(byClass(root, 'tm-hgchart-reflabel').map((t) => t.textContent)).toEqual(['No fixes 18%', 'Built by hand 58%'])
+    expect(byClass(root, 'tm-hgchart-pinwrap').find((p) => p.attributes['data-fix'] === 'one-test')!.attributes).toMatchObject({ 'aria-current': 'true', href: '#x?fix=one-test' })
+  })
+
   test('a removed fix also holds the row below, where its second line sits', () => {
     const rows = GrowthChart.levels([
       { x: 100, fix: { title: 'Hint: read before editing' }, removed: true },

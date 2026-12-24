@@ -58,7 +58,7 @@ export class HarnessSample {
       status: removed !== null ? 'removed' : level >= 2 ? 'enforced' : 'proven',
       addedRound: added,
       removedRound: removed,
-      predicted: removed !== null ? '+2 to +6 points on unseen tasks' : id === 'safe-edit' ? '+10 to +18 points on unseen tasks' : '+5 to +12 points on unseen tasks',
+      predicted: removed !== null ? '+2 to +6 points on unseen tasks' : id === 'parse-check' || id === 'bug-to-test' ? '+2 to +8 points on unseen tasks' : '+5 to +12 points on unseen tasks',
       observed: { seen: HarnessSample.range(after + 0.05, 0.04), unseen: HarnessSample.range(after, 0.04) },
       code: id === 'safe-edit' ? SAFE_EDIT : `// ${title}\nexport const ${id.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())} = { level: ${level} }\n`,
       language: 'typescript',
@@ -67,16 +67,16 @@ export class HarnessSample {
       story: [
         { stage: 'seen', round: Math.max(0, added - 2), note: 'seen in the logs of failed tasks' },
         { stage: 'understood', round: Math.max(0, added - 1), note: `unseen tasks finished: ${Math.round(before * 100)}% before` },
-        { stage: 'built', round: added, note: 'written with its own tests' },
+        { stage: 'built', round: added, note: 'built with its own tests' },
         ...(removed !== null
           ? [{ stage: 'removed' as const, round: removed, note: 'missed its predicted range twice' }]
-          : [{ stage: 'proven' as const, round: added, note: `${Math.round(after * 100)}% after, inside the predicted range` }, ...(level >= 2 ? [{ stage: 'enforced' as const, round: added + 1, note: 'warns first, then acts' }] : [])]),
+          : [{ stage: 'proven' as const, round: added, note: 'then proven' }, ...(level >= 2 ? [{ stage: 'enforced' as const, round: added + 1, note: 'enforced: warns first, then acts' }] : [])]),
       ],
     })
     return [
       f('tests-hint', 'Hint: how tests run here', 1, 'context', 2, null, 0.2, 0.27),
       f('parse-check', 'Check: the file still parses', 2, 'check', 3, null, 0.27, 0.31),
-      f('safe-edit', 'Safe edit tool', 3, 'guard', 4, null, 0.31, 0.47),
+      f('safe-edit', 'Safe edit tool', 3, 'guard', 4, null, 0.31, 0.38),
       f('read-first', 'Hint: read before editing', 1, 'context', 5, 6, 0.38, 0.36),
       f('one-test', 'Tool: run one test', 3, 'tool', 6, null, 0.36, 0.47),
       f('tests-locked', 'Guard: no edits to tests', 3, 'guard', 7, null, 0.47, 0.52),

@@ -4,54 +4,56 @@ import type { PageContext } from '../page-registry'
 import { ReportRouter } from '../report-router'
 import { AnswerHeader } from '../ui/answer-header'
 import { NextLink } from '../ui/next-link'
+import { AnswerHead } from '../ui/templates/answer-head'
+import type { BigNumber } from '../ui/templates/template-types'
 import { HARNESS_GROWTH_WORDS as W } from '../words/harness-growth-words'
 import { HARNESS_WORDS } from '../words/harness-words'
 import { GrowthChart } from './growth-chart'
+import { GrowthFix } from './growth-fix'
+import { GrowthMethod } from './growth-method'
 import type { HarnessData, HarnessRound } from './harness-data'
-import { HarnessFrame } from './harness-frame'
+import { HarnessFrame, type SoonPage } from './harness-frame'
+import type { HarnessView } from './harness-source'
 
 const MIN_ROUNDS = 3
 
-interface Strip {
-  label: string
-  meaning: string
-  color: string
-  values: Array<number | null>
-  format: (n: number) => string
-}
-
-/** Harness · Growth: is the harness getting better? One rising line with the fixes pinned to it. */
+/** Harness · Growth: is the harness getting better? Four numbers, one rising line with the fixes pinned to it, and the picked fix. */
 export class HarnessGrowthPage {
+  /** the pin clicked last, so the redraw it causes can give it the focus back */
+  private static clicked: string | null = null
+
+  static readonly SOON: SoonPage = {
+    question: W.question,
+    body: W.soonBody,
+    has: (d) => d.baseline !== null || d.rounds.some((r) => r.finished !== null),
+  }
+
   static render(host: HTMLElement, ctx: PageContext): void {
-    const view = HarnessFrame.open(host, ctx)
+    const view = HarnessFrame.open(host, ctx, HarnessGrowthPage.SOON)
     if (view === null) return
     const d = view.data
-    const query = ctx.route.query
+    const { more: _more, fix: asked, ...query } = ctx.route.query ?? {}
     const rounds = [...d.rounds].sort((a, b) => a.round - b.round)
     const measured = rounds.filter((r) => r.finished !== null)
-    if (measured.length === 0 && d.baseline === null) {
-      // nothing added and tested yet: one plain line and the command to use now, said once
-      host.appendChild(AnswerHeader.render({ question: W.question, headline: W.notInVersion, sub: W.forNow(CliCommand.project('gaps', ctx.data.caseName)) }))
-      host.appendChild(HarnessFrame.sampleLink(ctx))
+
+    if (measured.length < MIN_ROUNDS) {
+      host.appendChild(AnswerHeader.render({ question: W.question, headline: HarnessGrowthPage.headline(d), sub: HarnessGrowthPage.sub(d) }))
+      host.appendChild(HarnessGrowthPage.early(d, measured, CliCommand.project('gaps', ctx.data.caseName)))
       host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'mistakes', undefined, query))))
       return
     }
 
-    // the full-screen view is offered only when there is a chart to show in it
-    const head = Dom.el('div', { class: 'tm-hgrow-head' },
-      AnswerHeader.render({ question: W.question, headline: HarnessGrowthPage.headline(d), sub: HarnessGrowthPage.sub(d) }),
-      ...(measured.length >= MIN_ROUNDS ? [Dom.el('a', { class: 'tm-hgrow-stage', href: ReportRouter.link('problems', 'stage', undefined, query) }, W.show)] : []))
-    host.appendChild(head)
-
-    if (measured.length < MIN_ROUNDS) {
-      host.appendChild(HarnessGrowthPage.early(d, measured, CliCommand.project('gaps', ctx.data.caseName)))
-    } else {
-      host.appendChild(GrowthChart.render(view, { query }))
-      host.appendChild(HarnessGrowthPage.strips(rounds))
-      host.appendChild(HarnessGrowthPage.footnote(rounds))
-      host.appendChild(HarnessGrowthPage.table(d, rounds))
-    }
-    host.appendChild(NextLink.row(NextLink.render(W.nextQuestion, W.nextLabel, ReportRouter.link('problems', 'mistakes', undefined, query))))
+    const page = Dom.el('div', { class: 'tm-hg tm-locked' }, ...AnswerHead.render({
+      question: W.question,
+      answer: HarnessGrowthPage.headline(d),
+      numbers: HarnessGrowthPage.numbers(d, rounds),
+      more: { id: 'method', title: W.howTitle, body: () => GrowthMethod.body(ctx, view, query, true) },
+    }))
+    const fix = GrowthFix.pick(d, asked)
+    const columns = Dom.el('div', { class: 'tm-hg-cols' }, HarnessGrowthPage.chart(view, query, asked, fix?.id))
+    if (fix) columns.appendChild(GrowthFix.render(d, fix, query))
+    page.appendChild(columns)
+    host.appendChild(page)
   }
 
   /** "Round 9: 61% of unseen tasks finished, up from 18% with the bare agent." Never shows a baseline that was not measured. */
@@ -62,24 +64,63 @@ export class HarnessGrowthPage {
     const head = `Round ${last.round}: ${now}% of unseen tasks finished`
     if (d.baseline === null) return `${head}.`
     const base = GrowthChart.pct(d.baseline.finished.mean)
-    const way = now > base ? 'up from' : now < base ? 'down from' : 'level with'
-    return `${head}, ${way} ${base}% with no fixes added.`
+    return `${head}, ${HarnessGrowthPage.way(base, now)} ${base}% with no fixes added.`
   }
 
-  static sub(d: HarnessData): string {
-    const last = HarnessGrowthPage.lastMeasured(d.rounds)
-    if (last === null || last.finished === null) return W.noFinished
-    const kept = d.fixes.filter((f) => f.status === 'proven' || f.status === 'enforced').length
-    const removed = d.fixes.filter((f) => f.status === 'removed' || f.status === 'rejected').length
-    const parts = [`${kept} ${kept === 1 ? 'fix' : 'fixes'} kept, ${removed} removed.`, W.sameModel,
-      `The band shows the spread across ${last.finished.runs} runs.`]
-    if (d.baseline === null) parts.push(W.noBaseline)
-    return parts.join(' ')
+  /** under the headline while there are too few rounds for a curve */
+  private static sub(d: HarnessData): string {
+    if (HarnessGrowthPage.lastMeasured(d.rounds) === null) return W.noFinished
+    return d.baseline === null ? `${W.sameModel} ${W.noBaseline}` : W.sameModel
+  }
+
+  private static way(from: number, to: number): 'up from' | 'down from' | 'level with' {
+    return to > from ? 'up from' : to < from ? 'down from' : 'level with'
   }
 
   private static lastMeasured(rounds: HarnessRound[]): HarnessRound | null {
     const m = rounds.filter((r) => r.finished !== null).sort((a, b) => a.round - b.round)
     return m.length ? m[m.length - 1] : null
+  }
+
+  /** the four big numbers: the latest measured value of each, and where it started */
+  private static numbers(d: HarnessData, rounds: HarnessRound[]): BigNumber[] {
+    const N = W.numbers
+    const number = (words: { label: string; hint: string }, first: number | null, last: number | null, format: (n: number) => string): BigNumber => {
+      if (last === null) return { value: '', missing: true, label: words.label, hint: words.hint }
+      const label = first === null ? words.label : W.from(words.label, HarnessGrowthPage.way(first, last), format(first))
+      return { value: format(last), label, hint: words.hint }
+    }
+    const share = (n: number): string => `${GrowthChart.pct(n)}%`
+    const series = (words: { label: string; hint: string }, pick: (r: HarnessRound) => number | null, format: (n: number) => string): BigNumber => {
+      const known = rounds.map(pick).filter((v): v is number => v !== null)
+      return number(words, known.length > 1 ? known[0]! : null, known.length ? known[known.length - 1]! : null, format)
+    }
+    return [
+      number(N.finished, d.baseline?.finished.mean ?? null, HarnessGrowthPage.lastMeasured(rounds)?.finished?.mean ?? null, share),
+      series(N.tokens, (r) => r.tokensPerFinished, (n) => GrowthChart.compact(n)),
+      series(N.repeat, (r) => r.repeatRate, share),
+      series(N.code, (r) => r.codeShare, share),
+    ]
+  }
+
+  /** the chart column; a pin picks its fix on this page */
+  private static chart(view: HarnessView, query: Record<string, string>, asked: string | undefined, picked: string | undefined): HTMLElement {
+    const chart = GrowthChart.render(view, {
+      query,
+      compact: true,
+      picked,
+      // drawn again after a pick: the line is already there, so it does not draw itself twice
+      animate: asked === undefined,
+      pinLink: (id) => ReportRouter.link('problems', 'growth', undefined, { ...query, fix: id }),
+      onPick: (id) => { HarnessGrowthPage.clicked = id },
+      focus: HarnessGrowthPage.clicked !== null && HarnessGrowthPage.clicked === asked ? asked : undefined,
+    })
+    HarnessGrowthPage.clicked = null
+    return Dom.el('section', { class: 'tm-hg-chart tm-scroll-own', 'aria-label': W.chartTitle },
+      Dom.el('div', { class: 'tm-hg-chart-head' },
+        Dom.el('h3', { class: 'tm-h2' }, W.chartTitle),
+        Dom.el('a', { class: 'tm-hgrow-stage', href: ReportRouter.link('problems', 'stage', undefined, query) }, W.show)),
+      chart)
   }
 
   /** fewer than 3 rounds: no curve, only the numbers that exist */
@@ -88,93 +129,11 @@ export class HarnessGrowthPage {
     if (d.baseline) list.appendChild(Dom.el('li', {}, `Agent with no fixes: ${GrowthChart.pct(d.baseline.finished.mean)}% finished (${d.baseline.finished.tasks} tasks × ${d.baseline.finished.runs} runs)`))
     for (const r of measured) if (r.finished) list.appendChild(Dom.el('li', {}, GrowthChart.tip(r)))
     const box = Dom.el('div', { class: 'tm-hgrow-early', role: 'status' },
-      Dom.el('p', { class: 'tm-hgrow-early-title' }, Dom.el('span', { class: 'tm-hgrow-early-dot', 'aria-hidden': 'true' }), measured.length === 0 && d.baseline === null ? W.notInVersionTitle : W.tooEarlyTitle))
+      Dom.el('p', { class: 'tm-hgrow-early-title' }, Dom.el('span', { class: 'tm-hgrow-early-dot', 'aria-hidden': 'true' }), W.tooEarlyTitle))
     if (list.children.length) box.appendChild(list)
     if (d.baseline === null) box.appendChild(Dom.el('p', { class: 'tm-hgrow-early-note' }, W.noBaseline))
     box.appendChild(Dom.el('p', { class: 'tm-hgrow-early-note' }, W.tooEarlyHint))
     if (measured.length === 0) box.appendChild(Dom.el('p', { class: 'tm-hgrow-early-note' }, W.nowHint(gapsCmd)))
     return box
-  }
-
-  /** three strips on the chart's own x axis */
-  private static strips(rounds: HarnessRound[]): HTMLElement {
-    const S = W.strips
-    const defs: Strip[] = [
-      { ...S.tokens, color: 'var(--accent)', values: rounds.map((r) => r.tokensPerFinished), format: (n) => GrowthChart.compact(n) },
-      { ...S.repeat, color: 'var(--accent)', values: rounds.map((r) => r.repeatRate), format: (n) => `${GrowthChart.pct(n)}%` },
-      { ...S.code, color: 'var(--good)', values: rounds.map((r) => r.codeShare), format: (n) => `${GrowthChart.pct(n)}%` },
-    ]
-    const max = GrowthChart.maxRound(rounds)
-    const box = Dom.el('div', { class: 'tm-hgrow-strips' })
-    for (const s of defs) {
-      const known = s.values.map((v, i) => ({ v, round: rounds[i].round })).filter((p): p is { v: number; round: number } => p.v !== null)
-      const row = Dom.el('div', { class: 'tm-hgrow-strip' })
-      const change = known.length === 0 ? HARNESS_WORDS.notMeasured
-        : known.length === 1 ? s.format(known[0].v) : `${s.format(known[0].v)} → ${s.format(known[known.length - 1].v)}`
-      row.appendChild(Dom.el('div', { class: 'tm-hgrow-strip-text' },
-        Dom.el('span', { class: 'tm-hgrow-strip-label' }, s.label),
-        Dom.el('span', { class: known.length === 0 ? 'tm-hgrow-strip-change none' : 'tm-hgrow-strip-change' }, change),
-        Dom.el('span', { class: 'tm-hgrow-strip-meaning' }, s.meaning)))
-      if (known.length > 0) row.appendChild(HarnessGrowthPage.spark(rounds, s, max))
-      box.appendChild(row)
-    }
-    return box
-  }
-
-  /** a 2 px line, drawn per run of known values so a missing round leaves a gap */
-  private static spark(rounds: HarnessRound[], s: Strip, max: number): SVGElement {
-    const known = s.values.filter((v): v is number => v !== null)
-    const lo = Math.min(...known)
-    const hi = Math.max(...known)
-    const h = 36
-    const yOf = (v: number): number => (hi === lo ? h / 2 : 4 + (h - 8) * (1 - (v - lo) / (hi - lo)))
-    const runs: string[] = []
-    let cur = ''
-    rounds.forEach((r, i) => {
-      const v = s.values[i]
-      if (v === null) {
-        if (cur) runs.push(cur)
-        cur = ''
-        return
-      }
-      cur += `${cur ? ' L' : 'M'}${GrowthChart.x(r.round, max)} ${yOf(v)}`
-    })
-    if (cur) runs.push(cur)
-    return Dom.svg('svg', { class: 'tm-hgrow-spark', viewBox: `0 0 ${GrowthChart.WIDTH} ${h}`, role: 'img', 'aria-label': `${s.label}: ${s.meaning}` },
-      Dom.svg('path', { d: runs.join(' '), fill: 'none', stroke: s.color, 'stroke-width': '2', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }))
-  }
-
-  private static footnote(rounds: HarnessRound[]): HTMLElement {
-    const learned = rounds.filter((r) => r.learningTokens !== null)
-    let text = W.footnote
-    if (learned.length > 0) {
-      const sum = learned.reduce((n, r) => n + (r.learningTokens as number), 0)
-      text += ` Learning cost: ${sum.toLocaleString('en-US')} tokens over ${learned.length} rounds, included in the token line.`
-    }
-    return Dom.el('p', { class: 'tm-hgrow-foot' }, text)
-  }
-
-  private static table(d: HarnessData, rounds: HarnessRound[]): HTMLElement {
-    const H = W.tableHead
-    const none = HARNESS_WORDS.notMeasured
-    const title = (id: string): string => d.fixes.find((f) => f.id === id)?.title ?? id
-    const th = (s: string): HTMLElement => Dom.el('th', { scope: 'col' }, s)
-    const head = Dom.el('tr', {}, th(H.round), th(H.finished), th(H.lift), th(H.tokens), th(H.repeat), th(H.code), th(H.fixes))
-    const body = Dom.el('tbody', {})
-    for (const r of rounds) {
-      const f = r.finished
-      const lift = r.lift === null ? none : `${r.lift.mean >= 0 ? '+' : '−'}${Math.abs(GrowthChart.pct(r.lift.mean))} points`
-      body.appendChild(Dom.el('tr', {},
-        Dom.el('td', { class: 'mono' }, String(r.round)),
-        Dom.el('td', { class: 'mono' }, f === null ? none : `${GrowthChart.pct(f.mean)}% (${GrowthChart.pct(f.lo)}–${GrowthChart.pct(f.hi)}%), ${f.tasks} × ${f.runs}`),
-        Dom.el('td', { class: 'mono' }, lift),
-        Dom.el('td', { class: 'mono' }, r.tokensPerFinished === null ? none : r.tokensPerFinished.toLocaleString('en-US')),
-        Dom.el('td', { class: 'mono' }, r.repeatRate === null ? none : `${GrowthChart.pct(r.repeatRate)}%`),
-        Dom.el('td', { class: 'mono' }, r.codeShare === null ? none : `${GrowthChart.pct(r.codeShare)}%`),
-        Dom.el('td', {}, r.fixIds.length ? r.fixIds.map(title).join(', ') : W.noFixes)))
-    }
-    return Dom.el('details', { class: 'tm-hgrow-table' },
-      Dom.el('summary', {}, W.showTable),
-      Dom.el('table', {}, Dom.el('thead', {}, head), body))
   }
 }
