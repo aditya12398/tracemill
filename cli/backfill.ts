@@ -1,5 +1,5 @@
 import { CommitMatch } from '../hooks/process/commit-match'
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 
 import { GitLog } from './git-log'
 import { NodeFileStore } from './node-file-store'
@@ -46,12 +46,13 @@ const COMMIT_SLACK_MS = 60_000
 export class Backfill {
   async run(o: BackfillOptions): Promise<BackfillReport> {
     const files = new NodeFileStore()
-    const name = o.caseName ?? basename(o.projectFolder)
+    const projectFolder = resolve(o.projectFolder)
+    const name = o.caseName ?? basename(projectFolder)
     const dir = join(o.eventsRoot, name.replace(/[^A-Za-z0-9._-]/g, '_'))
     const until = o.until ?? Infinity
     const keep = (e: ReadEvent): boolean => e.ts <= until
 
-    const inFolder = await new TranscriptFolder(o.projectsDir).sessionsFor(o.projectFolder)
+    const inFolder = await new TranscriptFolder(o.projectsDir).sessionsFor(projectFolder)
     const sessions = o.sessionIds === undefined ? inFolder : inFolder.filter((s) => o.sessionIds!.includes(s.sessionId))
     const gaps: Gap[] = []
     const seenGaps = new Set<string>()
@@ -77,11 +78,11 @@ export class Backfill {
     const ranges = this.ranges(new Map([...bySession].map(([id, now]) => [id, [...now, ...(kept.get(id) ?? [])]])))
     // moves and quiet commits that an import kept from before holds already
     const held = new Set([...earlier].filter(([id]) => !ranges.some((r) => r.id === id)).flatMap(([, events]) => events.map(Backfill.fact)))
-    const timeline = StageTimeline.fromPipelineRecord(await this.pipelineRecord(files, `${o.pipelineDir}/${basename(o.projectFolder)}.json`))
+    const timeline = StageTimeline.fromPipelineRecord(await this.pipelineRecord(files, `${o.pipelineDir}/${basename(projectFolder)}.json`))
     const gitIds = new Set<string>()
     const recorded = [...bySession.values(), ...kept.values()].flat().filter((e) => e.event_type === 'commit')
     const known = new Set(recorded.map((e) => e.commit_sha.slice(0, 7)))
-    const commits = GitLog.commits(o.projectFolder)
+    const commits = GitLog.commits(projectFolder)
     for (const c of commits) {
       if (c.ts > until || known.has(c.sha.slice(0, 7))) continue
       const quiet = CommitMatch.find(c.ts, recorded)
@@ -113,7 +114,7 @@ export class Backfill {
       }
     }
 
-    const manifest = await files.read(`${o.projectFolder}/PROJECT_MANIFEST.md`)
+    const manifest = await files.read(`${projectFolder}/PROJECT_MANIFEST.md`)
     if (sessions.length === 0 && [...bySession.values()].every((e) => e.length === 0) && (await files.list(dir)).length === 0) {
       // nothing found and nothing there: a mistyped folder must not become a project
       return { sessions: 0, events: 0, agentRuns, gaps }

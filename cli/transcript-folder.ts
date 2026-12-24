@@ -1,7 +1,7 @@
 import { createReadStream } from 'node:fs'
 import { readFile, readdir } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 export interface AgentEntry { id: string; file: string | null; meta: string | null }
 export interface SessionEntry { sessionId: string; file: string; agents: AgentEntry[] }
@@ -15,7 +15,7 @@ export class TranscriptFolder {
   constructor(private readonly projectsDir: string) {}
 
   async sessionsFor(projectFolder: string): Promise<SessionEntry[]> {
-    const root = projectFolder.replace(/\/+$/, '')
+    const root = resolve(projectFolder).replace(/\/+$/, '')
     const sessions: SessionEntry[] = []
     const seen = new Set<string>()
     for (const slug of await this.slugs()) {

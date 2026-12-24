@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 
 import { Backfill } from './backfill'
 import type { BackfillOptions, BackfillReport } from './backfill'
@@ -412,5 +412,15 @@ test('backfill: the error mark of a call stays when a rerun ends before its resu
   await run(s, ms('10:00:05'))
   expect(before).toContain(`${SESSION_ID}:k1:err`)
   expect((await readCase(s)).map((e) => e.id)).toEqual(before)
+  rmSync(s.root, { recursive: true, force: true })
+})
+
+test('backfill: relative project folder resolves sessions and case name', async () => {
+  const s = setup(false, 'relative')
+  const rel = `./${relative(process.cwd(), s.project)}`
+  const result = await run({ ...s, project: rel })
+  expect(result.sessions).toBe(1)
+  expect(result.events).toBe(14)
+  expect(existsSync(join(s.events, CASE, 'backfill-report.json'))).toBe(true)
   rmSync(s.root, { recursive: true, force: true })
 })
