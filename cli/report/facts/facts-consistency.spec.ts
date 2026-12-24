@@ -126,7 +126,7 @@ describe('the same quantity has one number across pages', () => {
     const total = ReportFacts.byId(data.facts!.facts).get('calls.total')!.value!
     const flow = WorkFlowModel.build(data.events, data.config)
     expect(flow.calls).toBe(total)
-    const text = renderAt('#work/flow', data).textContent
+    const text = renderAt('#work/flow?more=how', data).textContent
     // the footnote now names the left-out calls once: "hold D of the T calls. The other N are not drawn"
     expect(text).toContain(`hold ${total - (flow.other ?? 0)} of the ${total} calls`)
     expect(text).toContain(`The other ${flow.other ?? 0} `)
@@ -138,7 +138,7 @@ describe('the same quantity has one number across pages', () => {
     const flow = WorkFlowModel.build(data.events, data.config)
     const drawn = flow.steps.reduce((sum, s) => sum + s.events.filter((e) => e.outcome.status === 'fail' && e.event_type !== 'friction').length, 0)
     expect(drawn + (flow.otherFailed ?? 0)).toBe(facts.get('calls.failed')!.value!)
-    expect(renderAt('#work/flow', data).textContent).toContain(`${flow.otherFailed} of them failed`)
+    expect(renderAt('#work/flow?more=how', data).textContent).toContain(`${flow.otherFailed} of them failed`)
   })
 
   test('Before and after never ends a sentence on a bare verdict: a measure that was 0 says what it became', () => {
@@ -232,10 +232,10 @@ describe('the same quantity has one number across pages', () => {
     expect(overview.replace(/\s+/g, ' ')).toMatch(new RegExp(`Runs tests ?${tests.count} ?\\S+ ?${facts.get('time.testsShare')!.value}%`))
   })
 
-  test('test runs again after a failure: the arc, the subtitle and the callout give one number', () => {
+  test('test runs again after a failure: the arc, the finding and its method give one number', () => {
     const data = factFixture()
     const flow = WorkFlowModel.build(data.events, data.config)
-    const page = renderAt('#work/flow', data).textContent.replace(/\s+/g, ' ')
+    const page = renderAt('#work/flow?more=how', data).textContent.replace(/\s+/g, ' ')
     const rounds = flow.loopBand!.rounds
     const counts = [...page.matchAll(/(\d+) times?, a failed test run was followed by another run/g)].map((m) => Number(m[1]))
     expect(counts.length).toBeGreaterThan(1)

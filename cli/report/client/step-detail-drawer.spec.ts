@@ -53,12 +53,10 @@ afterEach(() => {
 })
 
 describe('StepDetailDrawer', () => {
-  test('renders header, 3 stats, 4 expandable sections, and primary CTA link', () => {
+  test('renders summary line, 3 stats, 4 expandable sections, and primary CTA link', () => {
     const host = (g.document as FakeDocument).createElement('div')
-    let closed = false
-    StepDetailDrawer.render(host as unknown as HTMLElement, makeStep(), () => { closed = true })
+    StepDetailDrawer.render(host as unknown as HTMLElement, makeStep())
 
-    expect(host.textContent).toContain('Runs tests')
     expect(host.textContent).toContain('96 runs · 14 failed (15%) · looped 3 times')
     expect(host.textContent).toContain('96')
     expect(host.textContent).toContain('Events')
@@ -66,6 +64,10 @@ describe('StepDetailDrawer', () => {
     expect(host.textContent).toContain('Average time')
     expect(host.textContent).toContain('41k')
     expect(host.textContent).toContain('Tokens out')
+
+    // inside the side panel: the panel has the title and the close control, the page keeps the switching hint
+    expect(all(host, (n) => n.nodeName === 'h2').length).toBe(0)
+    expect(all(host, (n) => n.attributes['data-control'] === 'close-step-detail').length).toBe(0)
 
     const toggles = all(host, (n) => n.attributes['data-section-toggle'] !== undefined)
     expect(toggles.length).toBe(4)
@@ -90,12 +92,7 @@ describe('StepDetailDrawer', () => {
     expect(cta).toBeDefined()
     expect(cta.attributes.href).toBe('#work/tasks?step=Runs%20tests')
 
-    expect(host.textContent).toContain('Click another box to switch. Click the background to go back to the summary.')
     expect(all(host, (n) => n.attributes['data-evidence-meaning'] !== undefined).length).toBeGreaterThanOrEqual(5)
-
-    const closeBtn = all(host, (n) => n.attributes['data-control'] === 'close-step-detail')[0]
-    closeBtn.dispatch('click')
-    expect(closed).toBe(true)
   })
 
   test('starts Failed or repeated (0) collapsed and shows calm message when expanded', () => {
@@ -103,7 +100,6 @@ describe('StepDetailDrawer', () => {
     StepDetailDrawer.render(
       host as unknown as HTMLElement,
       makeStep({ id: 'Reads code', label: 'Reads code', failed: 0, loops: 0, failedItems: [], count: 12 }),
-      () => {},
     )
 
     const failedToggle = all(host, (n) => n.attributes['data-section-toggle'] === 'failed')[0]
@@ -127,7 +123,6 @@ describe('StepDetailDrawer', () => {
         failedItems: [{ id: 'x1', command: hostile, reason: hostile, session: 'S1', time: '01:02' }],
         findings: [{ id: 'fn1', kind: 'error', text: hostile }],
       }),
-      () => {},
     )
 
     expect(all(host, (n) => n.nodeName.toLowerCase() === 'img').length).toBe(0)
@@ -137,7 +132,7 @@ describe('StepDetailDrawer', () => {
 
   test('no tokens logged on the step reads "not measured", never 0', () => {
     const host = (g.document as FakeDocument).createElement('div')
-    StepDetailDrawer.render(host as unknown as HTMLElement, makeStep({ tokensOut: 0 }), () => {})
+    StepDetailDrawer.render(host as unknown as HTMLElement, makeStep({ tokensOut: 0 }))
     const stat = all(host, (n) => n.attributes['data-evidence-meaning'] === 'step-detail-stats')[0]!.children[2]!
     expect(stat.textContent).toBe('not measuredTokens out')
   })

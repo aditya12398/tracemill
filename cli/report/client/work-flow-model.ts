@@ -4,7 +4,7 @@ import { FactWords } from './words/fact-words'
 import type { ProcessConfig } from '../../../hooks/process/config'
 import type { ProcessEvent } from '../../../hooks/process/event'
 import { ToolCalls } from '../facts/tool-calls'
-import { FLOW_STEP_ORDER, FLOW_WORDS, FlowText, type FlowStepId } from './words/flow-words'
+import { FLOW_PAGE_WORDS, FLOW_STEP_ORDER, FLOW_WORDS, FlowText, type FlowStepId } from './words/flow-words'
 
 export type FlowMode = 'main' | 'loops' | 'full'
 
@@ -35,6 +35,16 @@ export interface FlowCallout {
   detail: string
   linkLabel: string
   href: string
+  /** the same finding as a big number with its base in words (Work → Flow); unset for the calm one */
+  finding?: {
+    /** a fact template, or plain text; also and more are fact templates too */
+    figure: string
+    base: string
+    also?: string
+    note?: string
+    /** how it is counted, for "How to read this" */
+    more?: string
+  }
 }
 
 export interface FlowStateSummaryItem {
@@ -364,6 +374,13 @@ export class WorkFlowModel {
         linkLabel: FLOW_WORDS.loopCalloutLink,
         // the runs this callout counts, not the tasks of the "Repeated failing step" finding
         href: `#work/tasks?filter=loop&ids=${encodeURIComponent(loopRuns.join(','))}`,
+        finding: {
+          figure: '{time.loopShare}',
+          base: FLOW_PAGE_WORDS.loopBase,
+          also: (testsStep?.timeShare ?? 0) > 0 ? FLOW_PAGE_WORDS.testsAlone : undefined,
+          note: FlowText.loopRounds(loopBand.rounds),
+          more: FactWords.loopCalloutDetail(loopBand.rounds),
+        },
       })
     }
 
@@ -377,6 +394,13 @@ export class WorkFlowModel {
         href: failIds
           ? `#work/tasks?filter=failed&ids=${encodeURIComponent(failIds)}`
           : '#work/tasks?filter=failed',
+        finding: {
+          figure: '{tests.failedPct}',
+          base: FLOW_PAGE_WORDS.failBase,
+          also: FLOW_PAGE_WORDS.failRuns,
+          note: testsStep.failed > 1 && failedThenEdited * 2 >= testsStep.failed ? FLOW_PAGE_WORDS.failThenEdit : undefined,
+          more: FlowText.failCalloutDetail(editBack),
+        },
       })
     }
 
@@ -387,6 +411,7 @@ export class WorkFlowModel {
         detail: FlowText.afterCommitDetail(afterCommit),
         linkLabel: FlowText.afterCommitLink(afterCommit),
         href: '#work/tasks?filter=after-commit',
+        finding: { figure: String(afterCommit), base: FlowText.afterCommitBase(afterCommit), note: FlowText.afterCommitDetail(afterCommit) },
       })
     }
 

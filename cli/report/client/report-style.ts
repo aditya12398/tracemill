@@ -1,5 +1,6 @@
 import { LAYOUT_STYLE } from './styles/layout-style'
 import { UI_STYLE } from './styles/ui-style'
+import { FLOW_STYLE } from './styles/flow-style'
 import { SIDE_PANEL_STYLE } from './styles/side-panel-style'
 import { TEMPLATES_STYLE } from './styles/templates-style'
 import { MISTAKES_STYLE } from './styles/mistakes-style'
@@ -331,6 +332,6 @@ const BASE_STYLE = `
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
-${SIDE_PANEL_STYLE}${TEMPLATES_STYLE}${MISTAKES_STYLE}`
+${SIDE_PANEL_STYLE}${TEMPLATES_STYLE}${MISTAKES_STYLE}${FLOW_STYLE}`
 
 export const REPORT_STYLE = [LAYOUT_STYLE, BASE_STYLE, UI_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_FLOW_STYLE, HARNESS_ALL_STYLE, TASKS_STYLE].join('\n')

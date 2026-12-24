@@ -56,6 +56,45 @@ export const FLOW_WORDS = {
   helperBadge: 'helper',
 } as const
 
+/** what each box counts, in one line, for the picked step */
+export const FLOW_STEP_MEANINGS: Record<FlowStepId, string> = {
+  'You ask': 'the requests you sent',
+  'Reads code': 'files read and searches made',
+  'Plans': 'planning turns and your answers to questions',
+  'Edits code': 'edits made while no test run had failed',
+  'Runs tests': 'each run of the tests',
+  'Fixes': 'edits made after a failed test run',
+  'Commits': 'each commit made',
+}
+
+/** Work → Flow as the page reads: the question, the findings, the picked step and the "How to read this" panel. */
+export const FLOW_PAGE_WORDS = {
+  question: 'What does my agent actually do?',
+  legendNext: 'What came next, thicker is more often',
+  legendBack: 'Went back',
+  howLink: 'How to read this ›',
+  howTitle: 'How to read this',
+  directionTitle: 'Reading direction',
+  pickTitle: 'Pick a box',
+  countsTitle: 'What the boxes count',
+  sharesTitle: 'What the shares are of',
+  coloursTitle: 'Lines and box colours',
+  loopShareTitle: 'How the test loop share is counted',
+  failuresTitle: 'What followed the test runs',
+  loopBase: "of the agent's step time goes to the test loop",
+  testsAlone: 'Running tests alone takes {time.testsShare}.',
+  failBase: 'of test runs fail',
+  failRuns: '{tests.failed} of {tests.runs} runs.',
+  failThenEdit: 'Most failed runs are followed straight away by an edit.',
+  moreStep: 'More about this step ›',
+  countHint: 'How many times this step happened in the selected sessions.',
+  averageLabel: 'each, on average',
+  averageHint: "This step's own time, divided by how often it happened.",
+  backHint: 'How many times the agent went from this step to an earlier one.',
+  failedLabel: 'failed',
+  failedHint: 'How many of these failed or hit friction.',
+} as const
+
 export const DRAWER_WORDS = {
   closeLabel: 'Close step detail',
   events: 'Events',
@@ -133,6 +172,28 @@ export class FlowText {
     const parts = [`thinking and replies ${p.thinking}%`, `calls not drawn ${p.otherCalls}%`]
     if (p.other > 0) parts.push(`moving between stages and helper agents ${p.other}%`)
     return `The rest of that time: ${parts.join(', ')}.`
+  }
+
+  static times(count: number): string {
+    return `${Format.count(count)} ${FlowText.timesLabel(count)}`
+  }
+
+  static timesLabel(count: number): string {
+    return count === 1 ? 'time' : 'times'
+  }
+
+  /** target: the one earlier step it went back to, or null when there were several */
+  static backLabel(count: number, target: string | null): string {
+    return `${FlowText.timesLabel(count)} back to ${target ?? 'an earlier step'}`
+  }
+
+  /** rounds: test runs run again after a failure */
+  static loopRounds(rounds: number): string {
+    return `${FlowText.times(rounds)}, a failed test run was followed by another run.`
+  }
+
+  static afterCommitBase(count: number): string {
+    return `${FlowText.timesLabel(count)} it went back to reading code after a commit`
   }
 
   static backArrow(count: number): string {

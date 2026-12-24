@@ -9,9 +9,9 @@ type SectionKey = 'intents' | 'failed' | 'paths' | 'findings'
 
 const INITIAL_FAILED_ROWS = 3
 
-/** Right-column step detail drawer matching Penpot board 12. */
+/** Everything about one step, shown in the side panel. */
 export class StepDetailDrawer {
-  static render(host: HTMLElement, step: FlowStepSummary, onClose: () => void): void {
+  static render(host: HTMLElement, step: FlowStepSummary): void {
     const openState: Record<SectionKey, boolean> = {
       intents: false,
       failed: step.failed > 0,
@@ -22,39 +22,15 @@ export class StepDetailDrawer {
 
     const draw = (): void => {
       Dom.clear(host)
-      const panel = Dom.el('aside', {
-        class: 'tm-step-drawer',
+      const panel = Dom.el('div', {
         'data-evidence-meaning': 'step-detail-drawer',
-        style: 'background: transparent; border-left: 1px solid var(--hairline); padding: 4px 0 4px 24px; color: var(--ink); display: flex; flex-direction: column; gap: 14px;',
+        style: 'color: var(--ink); display: flex; flex-direction: column; gap: 14px;',
       })
 
-      // Header
-      const closeBtn = Dom.el('button', {
-        type: 'button',
-        class: 'tm-hdr-btn',
-        'data-control': 'close-step-detail',
-        'aria-label': DRAWER_WORDS.closeLabel,
-        style: 'background: transparent; color: var(--muted); border: 0; font-size: 18px; cursor: pointer; padding: 2px 6px;',
-      }, '×')
-      closeBtn.addEventListener('click', () => onClose())
-
-      const titleRow = Dom.el('div', {
-        style: 'display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;',
-      },
-      Dom.el('h2', {
-        style: 'margin: 0; font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.2;',
-      }, step.label),
-      closeBtn)
-
-      const header = Dom.el('div', {
+      panel.appendChild(Dom.el('p', {
         'data-evidence-meaning': 'step-detail-header',
-        style: 'display: flex; flex-direction: column; gap: 4px;',
-      },
-      titleRow,
-      Dom.el('p', {
         style: 'margin: 0; font-size: 13px; color: var(--muted);',
       }, FlowText.drawerSubline(step.count, step.failed, step.loops)))
-      panel.appendChild(header)
 
       // 3 Stats
       const stats = Dom.el('div', {
@@ -79,10 +55,10 @@ export class StepDetailDrawer {
         },
         () => {
           if (step.intents.length === 0) {
-            return [Dom.el('p', { style: 'margin: 4px 0 0; font-size: 12px; color: var(--muted);' }, DRAWER_WORDS.noIntents)]
+            return [Dom.el('p', { style: 'margin: 4px 0 0; font-size: 13px; color: var(--muted);' }, DRAWER_WORDS.noIntents)]
           }
           return step.intents.map((intent) =>
-            Dom.el('div', { style: 'font-size: 12px; color: var(--ink); padding: 4px 0;' }, intent),
+            Dom.el('div', { style: 'font-size: 13px; color: var(--ink); padding: 4px 0;' }, intent),
           )
         },
       ))
@@ -99,27 +75,27 @@ export class StepDetailDrawer {
         },
         () => {
           if (step.failedItems.length === 0) {
-            return [Dom.el('p', { style: 'margin: 4px 0 0; font-size: 12px; color: var(--muted);' }, DRAWER_WORDS.noFailed)]
+            return [Dom.el('p', { style: 'margin: 4px 0 0; font-size: 13px; color: var(--muted);' }, DRAWER_WORDS.noFailed)]
           }
           const visible = showAllFailed ? step.failedItems : step.failedItems.slice(0, INITIAL_FAILED_ROWS)
           const rows: HTMLElement[] = visible.map((item) =>
             Dom.el('div', {
               'data-failed-row': item.id,
-              style: 'display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 5px 0 5px 10px; font-size: 12px;',
+              style: 'display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 5px 0 5px 10px; font-size: 13px;',
             },
             Dom.el('code', {
               class: 'tm-mono',
-              style: 'color: var(--ink); font-size: 12px;',
+              style: 'color: var(--ink); font-size: 13px;',
             }, item.command),
             Dom.el('span', { style: 'color: var(--muted); overflow: hidden; text-overflow: ellipsis;' }, item.reason),
-            Dom.el('span', { style: 'color: var(--muted); font-size: 11px; white-space: nowrap;' }, `${item.session} ${item.time}`)),
+            Dom.el('span', { style: 'color: var(--muted); font-size: 13px; white-space: nowrap;' }, `${item.session} ${item.time}`)),
           )
           if (!showAllFailed && step.failedItems.length > INITIAL_FAILED_ROWS) {
             const moreBtn = Dom.el('button', {
               type: 'button',
               class: 'tm-btn-link',
               'data-control': 'show-all-failed',
-              style: 'background: transparent; border: 0; color: var(--accent); font-size: 12px; padding: 6px 0 2px 10px; cursor: pointer; text-align: left;',
+              style: 'background: transparent; border: 0; color: var(--accent); font-size: 13px; padding: 6px 0 2px 10px; cursor: pointer; text-align: left;',
             }, FlowText.showAllFailed(step.failed))
             moreBtn.addEventListener('click', () => {
               showAllFailed = true
@@ -143,11 +119,11 @@ export class StepDetailDrawer {
         },
         () => {
           if (step.paths.length === 0) {
-            return [Dom.el('p', { style: 'margin: 4px 0 0; font-size: 12px; color: var(--muted);' }, DRAWER_WORDS.noPaths)]
+            return [Dom.el('p', { style: 'margin: 4px 0 0; font-size: 13px; color: var(--muted);' }, DRAWER_WORDS.noPaths)]
           }
           return step.paths.map((p) =>
             Dom.el('div', {
-              style: 'display: flex; justify-content: space-between; gap: 12px; padding: 4px 0 4px 10px; font-size: 12px;',
+              style: 'display: flex; justify-content: space-between; gap: 12px; padding: 4px 0 4px 10px; font-size: 13px;',
             },
             Dom.el('span', { style: 'color: var(--ink);' }, p.path),
             Dom.el('span', { style: 'color: var(--muted); white-space: nowrap;' }, String(p.count))),
@@ -167,11 +143,11 @@ export class StepDetailDrawer {
         },
         () => {
           if (step.findings.length === 0) {
-            return [Dom.el('p', { style: 'margin: 4px 0 0; font-size: 12px; color: var(--muted);' }, DRAWER_WORDS.noFindings)]
+            return [Dom.el('p', { style: 'margin: 4px 0 0; font-size: 13px; color: var(--muted);' }, DRAWER_WORDS.noFindings)]
           }
           return step.findings.map((f) =>
             Dom.el('div', {
-              style: 'display: flex; gap: 8px; align-items: baseline; padding: 4px 0 4px 10px; font-size: 12px;',
+              style: 'display: flex; gap: 8px; align-items: baseline; padding: 4px 0 4px 10px; font-size: 13px;',
             },
             Dom.el('span', { style: 'color: var(--bad); font-weight: 600;' }, f.kind),
             Dom.el('span', { style: 'color: var(--ink);' }, f.text)),
@@ -188,10 +164,6 @@ export class StepDetailDrawer {
       }, FlowText.openEventsLabel(step.count))
       panel.appendChild(cta)
 
-      panel.appendChild(Dom.el('p', {
-        style: 'margin: 2px 0 0; font-size: 12px; color: var(--muted);',
-      }, DRAWER_WORDS.footerHint))
-
       host.appendChild(panel)
     }
 
@@ -201,7 +173,7 @@ export class StepDetailDrawer {
   private static stat(value: string, label: string): HTMLElement {
     return Dom.el('div', { style: 'display: flex; flex-direction: column; gap: 2px;' },
       Dom.el('span', { style: 'font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.2;' }, value),
-      Dom.el('span', { style: 'font-size: 11px; color: var(--muted);' }, label))
+      Dom.el('span', { style: 'font-size: 13px; color: var(--muted);' }, label))
   }
 
   private static section(
