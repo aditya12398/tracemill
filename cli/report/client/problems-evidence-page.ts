@@ -6,6 +6,7 @@ import { Dom } from '../../viewer/client/dom'
 import { EvidenceModel, type EvidenceItem } from './evidence-model'
 import { EvidencePanels } from './evidence-panels'
 import { MistakeStory } from './mistakes/mistake-story'
+import { PrimaryFix } from './mistakes/primary-fix'
 import type { PageContext } from './page-registry'
 import { ProblemsRulesPage } from './problems-rules-page'
 import { ReportRouter } from './report-router'
@@ -18,6 +19,7 @@ import { CappedRows } from './ui/templates/capped-rows'
 import { NumberRow } from './ui/templates/number-row'
 import type { BrowseGroup, StoryItem } from './ui/templates/template-types'
 import { EVIDENCE_V093_WORDS } from './words/evidence-v093-words'
+import { MISTAKE_WORDS } from './words/mistake-words'
 import { PROBLEMS_WORDS } from './words/problems-words'
 
 const W = EVIDENCE_V093_WORDS
@@ -181,8 +183,14 @@ export class ProblemsEvidencePage {
           : [])),
       Dom.el('p', { class: 'tm-evd-more' }, SidePanel.trigger('finding', W.moreFinding, () => ({
         title: W.findingTitle,
-        body: EvidencePanels.finding(ctx, item, mode?.fixOptions[0]?.summary),
+        body: EvidencePanels.finding(ctx, item, ProblemsEvidencePage.help(mode)),
       }))))
+  }
+
+  /** the fix that leads on Mistakes; one that is not built yet says so */
+  private static help(mode: FailureModeSummary | undefined): string | undefined {
+    const fix = PrimaryFix.of(mode?.fixOptions ?? [])
+    return fix?.planned ? MISTAKE_WORDS.planned(fix.summary) : fix?.summary
   }
 
   private static rule(rule: RuleResult): HTMLElement {

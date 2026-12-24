@@ -7,6 +7,7 @@ import { ChecksView } from '../../viewer/client/checks-view'
 import { makeReportFixture } from '../fixtures/report-fixture'
 import { DefaultPages } from './default-pages'
 import { EvidenceModel } from './evidence-model'
+import { PrimaryFix } from './mistakes/primary-fix'
 import type { PageContext } from './page-registry'
 import { ProblemsEvidencePage } from './problems-evidence-page'
 import { ReportState } from './report-state'
@@ -163,13 +164,25 @@ describe('ProblemsEvidencePage', () => {
 
   test('a finding\'s panel keeps the old page detail: what would help, how it was computed, the events behind it', () => {
     const data = withLoopMode()
-    const help = data.failureModes.find((m) => m.id === 'loop')!.fixOptions[0].summary
+    const help = PrimaryFix.of(data.failureModes.find((m) => m.id === 'loop')!.fixOptions)!.summary
     const root = renderAt('#problems/evidence?tag=loop&more=finding', data)
     const text = panelText(root)
     for (const part of [W.paneHelp, help, W.whatItIs, W.howComputed, 'Rule: detected loop from recorded process events', W.eventsBehind, W.openInTasks]) expect(text).toContain(part)
     const loop = items(data).find((i) => i.kind === 'loop')!
     expect(links(root, `#work/tasks?ids=${encodeURIComponent(loop.eventIds.join(','))}`).length).toBe(1)
     expect(links(root, `#work/event/${encodeURIComponent(loop.eventIds[0])}`).length).toBeGreaterThan(0)
+  })
+
+  test('what would help is the fix Mistakes leads with, never one that is not built while another works', () => {
+    const [first] = makeReportFixture().failureModes
+    const [hook, line, guard] = first!.fixOptions
+    // the order of the real catalogue for a repeated step: the planned guard first
+    const options = [{ ...guard!, rank: 1, planned: true, summary: 'Blocks the third run.' }, { ...line!, rank: 2, planned: false, summary: 'Asks the agent to stop.' }]
+    const help = (fixOptions: typeof options): string => panelText(renderAt('#problems/evidence?tag=loop&more=finding', makeReportFixture({ failureModes: [{ ...first!, id: 'loop', fixOptions }] })))
+    expect(help(options)).toContain('Asks the agent to stop.')
+    expect(help(options)).not.toContain('Blocks the third run.')
+    expect(help([options[0]!])).toContain('Planned: Blocks the third run.')
+    expect(hook!.planned).toBe(false)
   })
 
   test('a finding with a story links to it, and one without does not', () => {
