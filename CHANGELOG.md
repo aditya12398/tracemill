@@ -2,7 +2,7 @@
 
 All notable changes to Tracemill are documented here. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## 1.0.0-beta.1
 
 - **A cleaner report.** Every page opens with one question, one answer and up to four numbers. Methods, caveats and full lists moved to a side panel you open when you want it. Pages use more of the window and the text is larger.
 - **Diagnostics and Harness are one tab, Troubleshoot.** Mistakes tells one story per repeated mistake: seen, why, fix, tested, kept. All findings and Rules are now Evidence. Old links open the page that took over.
@@ -12,9 +12,8 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - Score shows how many points each area takes off. The letter grade is on Overview only.
 - Overview no longer has the area radar, "Time by stage", "Task paths", or an example step and possible saving on each thing to fix.
 - **The Sessions list works when you tick a box.** Before, only a click on the session's name counted, and with nothing ticked the button showed every session.
-
-## 1.0.0-beta.1
-
+- Long sessions are scored faster: a project with 10,000 steps took 1.2 s and takes 0.3 s.
+- The tests run in 76 seconds instead of 214: `bun run test` runs the files side by side. Unused code left the package: the database score store and the evidence audit tools.
 - **Active time no longer counts the wait before your next request.** It runs from one request to the next, long pauses left out, and is the same on Compare, on Overview, in the session picker and in `compare`. Compare could show "71% faster" for two sides whose tasks took equally long.
 - **The demo shows a month of work:** 20 sessions on two made-up models, so Setups reaches a verdict, and an AI check that is on, with sample answers. `npx tracemill@beta demo` works before anything is installed, refuses options it does not know, and names every file it writes.
 - **Settings no longer claims an import that did not happen.** "Imported from 0.8.0: Yes, with a backup taken first" showed for everyone. It now says yes only when the backup is on disk.
@@ -23,9 +22,8 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - Reports with the AI check on are built faster: its answers are read once, not once per task. Scoring also reads what holds for a whole project once, not once per task. The demo with 110 tasks took 13 seconds and now takes about 2.
 - "Why it happens" counts every failed run. It used to stop at 20.
 - The weekly trend on Score names fewer weeks when they sit too close to read. The table under it has them all.
-- The report is called **Tracemill Report**. The Harness tabs that are not built yet (Growth, Fixes, How it works now) say "Coming soon", point to Gaps and offer "See this page with sample data", labelled as made up.
-- A shorter README with pictures recorded from the report as it is now, in light and dark. Install details moved to `docs/install.md`. The old pictures showed numbers the report no longer gives.
-- The Harness tab's sample (`?sample=1`, and the stage view) opens again when your logs show gaps but no measured rounds.
+- The report is called **Tracemill Report**. Growth and How it works now are not built yet. They say so and show sample data, labelled as made up: at once in the demo, behind a link in your own report.
+- A new README with moving pictures recorded from the report as it is now, in light and dark. Install details moved to `docs/install.md`.
 - **Steps go only to the company whose agent recorded them.** A Claude Code session is checked only by Claude, an agy session only by agy. Anything else waits for your yes (`config judge.allow claude --confirm-send-data`), is counted as not checked, and is checked when you run `judge run` after allowing it.
 - **Every figure comes from one place.** The report works out each number once, with its base and sample size, and writes them to `facts.json` beside the page; `npx tracemill@beta facts <project>` prints them and `facts --diff` says what changed between two reports. The same thing now has the same number on every page.
 - **One meaning per word.** Task time, logged time and the agent's step time are named and defined where they appear. "Finished" means a commit or a passing test after the last failure, and a corrected task is never finished. "Loop" means only the test, fix, test loop; the other pattern is "Repeated failing step".
@@ -37,7 +35,7 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - Fixes say what they could save, and only what the fix could save. A headline names the biggest difference by the same rule as its chart. Small samples give no verdict.
 - `report` and `view` bring the database up to date before they read it. After an upgrade the report used to say "not scored yet" and "no failure modes" until `migrate` was run by hand.
 - When the database cannot be read, the terminal and the report say "not read" and what to run, in place of an empty list.
-- The Harness tab's Gaps page shows the repeated mistakes found in your logs, the same ones `gaps` prints, marked as seen and not proven.
+- Mistakes also shows the repeated mistakes that `gaps` prints, marked as seen in your logs and not proven.
 - **The AI check is off until you say yes.** Beta.2 ran it by default, while some pages said otherwise. Tracemill now asks once and says what is sent, where it goes and what it costs. Closing the question means no. If you never chose a judge, you are asked too. A judge you set by command keeps working. `config judge off` turns it off.
 - The privacy page and README now say what the check really reads: up to 8 recent steps of each task, flagged or not, including the start of your request.
 - An import or background AI check that fails leaves a notice: `doctor` shows it, and the details are in `errors.log`. The next good run clears it.
@@ -54,7 +52,7 @@ All notable changes to Tracemill are documented here. Format follows [Keep a Cha
 - Installed copies run: the installer left out `bin/` and `package.json`.
 - The page shows only guards that are really on. A test loop counts only when a test failed and tests ran again.
 - `compare` covers whole projects and names a project it does not know. `forget` removes the page made by `report` and names what it keeps. `backfill` no longer puts commits made while no session was open on the agent. `config judge agy` says what is sent and where.
-- The report names why steps fail (a module could not be found, the file was not read first) in Diagnostics, `gaps` and Overview. To see it for sessions recorded before this version, run `backfill <project folder>`.
+- The report names why steps fail (a module could not be found, the file was not read first) in Troubleshoot, `gaps` and Overview. To see it for sessions recorded before this version, run `backfill <project folder>`.
 - Counts agree between pages. A failed call was counted twice on some pages, task totals included other projects, and "your usual" for the total and for the areas came from different sessions.
 - Search finds commands and files, and the filters for stage, kind of problem and period work. They did nothing before. The page says "all history", which is what it shows; it used to say "last 30 days".
 - In the flow, your next request is no longer drawn as Claude going back.

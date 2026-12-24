@@ -190,7 +190,7 @@ The page changes nothing. **Copy the command** gives you a `tracemill fix` comma
 
 ### Growth and How it works now
 
-These two pages are not built yet and say "Coming soon". **See this page with sample data ›** shows what they will look like, labelled as made up.
+These two pages are not built yet and say "Coming soon". The demo opens them with sample data, labelled as made up. In your own report, **See this page with sample data ›** does the same.
 
 ### Drafted rules
 
