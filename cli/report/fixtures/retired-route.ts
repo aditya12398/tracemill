@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, spyOn } from 'bun:test'
 
 import { DefaultPages } from '../client/default-pages'
-import { HarnessFixesPage } from '../client/harness/harness-fixes-page'
-import { HarnessGapsPage } from '../client/harness/harness-gaps-page'
 import { HarnessGrowthPage } from '../client/harness/harness-growth-page'
 import { HarnessProcessPage } from '../client/harness/harness-process-page'
 import { HarnessStagePage } from '../client/harness/harness-stage-page'
@@ -21,8 +19,6 @@ export class RetiredRoute {
   static harnessPages(): DefaultPages {
     return DefaultPages.create()
       .register('harness', 'growth', HarnessGrowthPage.render)
-      .register('harness', 'gaps', HarnessGapsPage.render)
-      .register('harness', 'fixes', HarnessFixesPage.render)
       .register('harness', 'process', HarnessProcessPage.render)
       .register('harness', 'stage', HarnessStagePage.render)
   }

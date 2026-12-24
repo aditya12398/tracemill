@@ -4,7 +4,6 @@ import { SIDE_PANEL_STYLE } from './styles/side-panel-style'
 import { TEMPLATES_STYLE } from './styles/templates-style'
 import { MISTAKES_STYLE } from './styles/mistakes-style'
 import { HARNESS_ALL_STYLE } from './styles/harness-all-style'
-import { CAUSES_STYLE } from './styles/causes-style'
 import { SCORE_STYLE } from './styles/score-style'
 import { RUNS_STYLE } from './styles/runs-style'
 import { COST_STYLE } from './styles/cost-style'
@@ -126,22 +125,6 @@ const BASE_STYLE = `
 .tm-pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
 .tm-details { border-bottom: 1px solid var(--hairline); padding: 8px 0; }
 .tm-details summary { cursor: pointer; font-weight: 600; font-size: 13px; color: var(--ink); }
-.tm-causes-layout { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 32px; }
-.tm-causes-rail { display: flex; flex-direction: column; }
-.tm-causes-list { display: flex; flex-direction: column; border-top: 1px solid var(--hairline); margin-top: 6px; }
-.tm-cause-item { appearance: none; display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 6px; border: 0; border-bottom: 1px solid var(--hairline); background: transparent; color: var(--ink); font: 500 13px "IBM Plex Sans", system-ui, sans-serif; text-align: left; cursor: pointer; }
-.tm-cause-item:hover { background: var(--panel); }
-.tm-cause-item.active { background: var(--panel); color: var(--accent); font-weight: 700; }
-.tm-cause-name { flex: 1 1 auto; min-width: 0; }
-.tm-cause-count { flex: 0 0 auto; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px; }
-.tm-causes-detail .tm-divider { margin: 12px 0; }
-.tm-causes-detail .tm-page-sub { margin: 0 0 10px; }
-.tm-causes-detail .tm-kpi { padding: 10px 14px 10px 0; }
-.tm-causes-detail .tm-kpi-val { font-size: 22px; }
-.tm-cause-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 10px 0 6px; }
-.tm-cause-events { display: flex; flex-direction: column; border-top: 1px solid var(--hairline); }
-.tm-cause-events > div, .tm-cause-ev, .tm-cause-event { display: grid; grid-template-columns: 74px 72px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--hairline); font-size: 12.5px; }
-.tm-cause-rerun { margin-top: 6px; }
 /* Overview alignment & radar equity */
 .tm-overview-split { grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 32px; }
 .tm-attn-row { display: grid; grid-template-columns: 196px minmax(0, 1fr) auto 58px; gap: 14px; align-items: baseline; padding: 13px 0; border-bottom: 1px solid var(--hairline); font-size: 13px; }
@@ -379,4 +362,4 @@ const BASE_STYLE = `
 }
 ${SIDE_PANEL_STYLE}${TEMPLATES_STYLE}${MISTAKES_STYLE}`
 
-export const REPORT_STYLE = [LAYOUT_STYLE, BASE_STYLE, UI_STYLE, CAUSES_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_FLOW_STYLE, HARNESS_ALL_STYLE].join('\n')
+export const REPORT_STYLE = [LAYOUT_STYLE, BASE_STYLE, UI_STYLE, SCORE_STYLE, RUNS_STYLE, COST_STYLE, JUDGE_STYLE, FILES_STYLE, EVIDENCE_STYLE, OVERVIEW_FLOW_STYLE, HARNESS_ALL_STYLE].join('\n')

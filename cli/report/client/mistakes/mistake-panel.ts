@@ -3,7 +3,6 @@ import { Dom } from '../../../viewer/client/dom'
 import type { FailureModeSummary } from '../../report-data'
 import { CliCommand } from '../cli-command'
 import { CopyCommandBox } from '../copy-command-box'
-import { CAUSES_V093_WORDS } from '../words/causes-v093-words'
 import { MISTAKE_WORDS } from '../words/mistake-words'
 import { TROUBLESHOOT_WORDS as W } from '../words/troubleshoot-words'
 import type { Mistake } from './mistake-story'
@@ -26,8 +25,8 @@ export class MistakePanel {
     if (cause !== null) {
       const ai = cause.whyTokens > 0 && cause.whySource !== 'rule template'
       body.appendChild(Dom.el('p', { class: 'tm-muted' }, ai
-        ? CAUSES_V093_WORDS.llmCost.replace('{source}', cause.whySource).replace('{count}', String(cause.count)).replace('{tokens}', cause.whyTokens.toLocaleString('en-US'))
-        : CAUSES_V093_WORDS.templateCost))
+        ? W.llmCost.replace('{source}', cause.whySource).replace('{count}', String(cause.count)).replace('{tokens}', cause.whyTokens.toLocaleString('en-US'))
+        : W.templateCost))
       for (const line of cause.why) body.appendChild(Dom.el('p', { class: 'tm-mistake-why-line' }, line))
     } else {
       body.appendChild(Dom.el('p', { class: 'tm-mistake-why-line' }, mistake.stages.find((s) => s.name === 'why')?.note ?? ''))
@@ -47,7 +46,7 @@ export class MistakePanel {
       body.appendChild(Dom.el('h3', {}, W.gapsTitle))
       for (const gap of mistake.gaps) body.appendChild(Dom.el('p', { class: 'tm-mistake-gap tm-wrap', 'data-gap': gap.id }, W.gapLine(gap.failure, MISTAKE_WORDS.seenTimes(gap.occurrences, gap.tasksHit))))
     }
-    if (overlaps) body.appendChild(Dom.el('p', { class: 'tm-mistake-overlap' }, CAUSES_V093_WORDS.overlap))
+    if (overlaps) body.appendChild(Dom.el('p', { class: 'tm-mistake-overlap' }, W.overlap))
     return body
   }
 

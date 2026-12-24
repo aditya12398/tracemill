@@ -87,4 +87,7 @@ export const TROUBLESHOOT_WORDS = {
   emptyFilter: { all: 'No repeated mistakes found in this period.', untested: 'Every mistake here has been tested.', tested: 'No mistake has been tested yet.' } as Record<string, string>,
   edit: 'Edit it first ›',
   reject: 'Reject ›',
+  overlap: 'A step can count under more than one pattern; the total counts it once.',
+  templateCost: 'The same text for this pattern in every project, with your numbers filled in. No AI model wrote it.',
+  llmCost: 'Written by {source} from these {count} events, about {tokens} tokens. It is an inference, so check it against the events.',
 } as const

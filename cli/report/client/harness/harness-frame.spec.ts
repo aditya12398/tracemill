@@ -49,7 +49,7 @@ describe('Harness frame and routes', () => {
   })
 
   test('?sample=1 labels every view as sample data', () => {
-    const root = renderAt('#harness/gaps?sample=1')
+    const root = renderAt('#problems/mistakes?sample=1')
     const tag = all(root, (n) => hasClass(n, 'tm-harness-tag'))
     expect(tag.length).toBe(1)
     expect(tag[0].textContent).toContain('Sample data')
@@ -57,10 +57,10 @@ describe('Harness frame and routes', () => {
 
   test('logs-only data says it was seen in your logs; in the demo report it says sample project', () => {
     const data = { ...HarnessSample.data(), source: 'recorded' as const }
-    const mine = all(renderAt('#harness/gaps', { harness: data } as Partial<ReportData>), (n) => hasClass(n, 'tm-harness-tag'))[0].textContent
+    const mine = all(renderAt('#harness/growth', { harness: data } as Partial<ReportData>), (n) => hasClass(n, 'tm-harness-tag'))[0].textContent
     expect(mine).toContain('Seen in your logs')
     expect(mine).not.toContain('Recorded results')
-    const demo = all(renderAt('#harness/gaps', { harness: data, demo: true } as Partial<ReportData>), (n) => hasClass(n, 'tm-harness-tag'))[0].textContent
+    const demo = all(renderAt('#harness/growth', { harness: data, demo: true } as Partial<ReportData>), (n) => hasClass(n, 'tm-harness-tag'))[0].textContent
     expect(demo).toContain('Sample project')
   })
 
@@ -81,18 +81,17 @@ describe('Harness frame and routes', () => {
   const observed = () => ({ ...HarnessSample.data(), source: 'recorded' as const, rounds: [], baseline: null, fixes: [], processBefore: undefined, processAfter: undefined })
   const SOON = 'Coming soon. This is what the page will show. Every number here is made up, and its commands do not work yet.'
 
-  test('the demo report says coming soon on the unbuilt pages and links to the sample; it never opens on it', () => {
-    for (const s of ['growth', 'fixes', 'process']) {
-      const root = renderAt(`#harness/${s}`, { demo: true, harness: observed() } as Partial<ReportData>)
-      expect(root.textContent).toContain('Coming soon')
-      expect(root.textContent).not.toContain('Sample data')
-      const links = all(root, (n) => n.attributes.href === `#harness/${s}?sample=1`)
-      expect(links.map((n) => n.textContent)).toEqual(['See this page with sample data ›'])
+  test('the demo report opens the unbuilt pages on the sample, labelled as made up and coming soon', () => {
+    for (const s of ['growth', 'process']) {
+      const root = renderAt(`#problems/${s}`, { demo: true, harness: observed() } as Partial<ReportData>)
+      expect(all(root, (n) => hasClass(n, 'sample')).length).toBe(1)
+      expect(root.textContent).toContain('Sample data')
+      expect(root.textContent.split(SOON).length).toBe(2)
     }
   })
 
   test('the sample opened from the link is labelled as made up and coming soon', () => {
-    for (const s of ['growth', 'fixes', 'process']) {
+    for (const s of ['growth', 'process']) {
       const root = renderAt(`#harness/${s}?sample=1`, { demo: true, harness: observed() } as Partial<ReportData>)
       expect(all(root, (n) => hasClass(n, 'sample')).length).toBe(1)
       expect(root.textContent).toContain('Sample data')
@@ -100,16 +99,16 @@ describe('Harness frame and routes', () => {
     }
   })
 
-  test('the demo keeps its own gaps, which are built, and measured rounds always win over the example', () => {
-    const gaps = renderAt('#harness/gaps', { demo: true, harness: observed() } as Partial<ReportData>)
-    expect(gaps.textContent).toContain('Sample project')
+  test('the demo keeps its own mistakes, a page that is built, and measured rounds always win over the example', () => {
+    const gaps = renderAt('#problems/mistakes', { demo: true, harness: observed() } as Partial<ReportData>)
+    expect(gaps.textContent).not.toContain('Sample data')
     expect(gaps.textContent).not.toContain('Coming soon')
     const measured = { ...HarnessSample.data(), source: 'recorded' as const }
     expect(HarnessSource.of({ ...makeReportFixture(), demo: true, harness: measured } as ReportData, { tab: 'harness', section: 'growth' })?.sample).toBe(false)
   })
 
   test('a report of real work never opens on made-up numbers; each unbuilt page offers the example as a link', () => {
-    for (const s of ['growth', 'fixes', 'process']) {
+    for (const s of ['growth', 'process']) {
       const root = renderAt(`#harness/${s}`, { harness: observed() } as Partial<ReportData>)
       expect(root.textContent).not.toContain('Sample data')
       expect(all(root, (n) => n.attributes.href === `#harness/${s}?sample=1`).length).toBe(1)

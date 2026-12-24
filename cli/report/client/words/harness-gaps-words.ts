@@ -1,32 +1,4 @@
-/** Wording for Harness · Gaps. */
+/** Wording for a gap in the harness: how it was found. */
 export const HARNESS_GAPS_WORDS = {
-  question: 'What is my harness missing?',
-  emptyTitle: 'No gaps found yet.',
-  emptyBody: 'Gaps come from failed tasks: each one is run again with one part added, to find what was missing.',
-  top: (failure: string, lost: number, how: string): string => `${failure}: lost ${lost} ${lost === 1 ? 'task' : 'tasks'}. ${how}`,
-  howReplay: (runs: number): string => `Run again ${runs} times with the part added.`,
-  howSwitchOff: 'Run again with that part turned off, they were lost again.',
-  noneProven: (n: number): string => `${n} ${n === 1 ? 'gap' : 'gaps'} seen in the logs; none is proven yet.`,
-  sub: 'The harness is everything around the model: its tools, checks, guards and instructions. Only running a task again, with the part added or turned off, can show a cause. Gaps seen in logs only say where to look. A failing test is often normal work on the way to a pass; it is listed here only when the same failure came back in several tasks.',
-  columns: { failure: 'Failure', missing: 'Likely missing', tasks: 'Tasks', proof: 'Proof', how: 'How we know' },
-  parts: { tool: 'a tool', check: 'a check', guard: 'a guard', context: 'context', 'model-limit': 'model limit', unknown: 'not clear yet' } as Record<string, string>,
-  lost: (n: number): string => `lost ${n}`,
-  seenIn: (n: number): string => `seen in ${n} ${n === 1 ? 'task' : 'tasks'}`,
-  runsCount: (n: number): string => `${n} runs`,
-  noReplay: 'not run again yet',
   basis: { replay: 'run again with it', 'switch-off': 'run again without it', observed: 'seen in logs' } as Record<string, string>,
-  modelLimitNote: 'Model limit is grey: a stronger model passed with the same harness, so no fix here will help.',
-  tokens: (n: number): string => `${n.toLocaleString('en-US')} tokens spent on these failures, counting the agent's replies from each failure to the next success`,
-  tokensNotMeasured: 'Tokens spent on these failures: not measured yet',
-  noRuns: 'Not run again yet, so this is a place to look, not a proven cause.',
-  tableSummary: 'Show as a table',
-  tableCols: ['Failure', 'Likely missing', 'How we know', 'Times seen', 'Tasks hit', 'Tasks lost when run again', 'Tokens spent', 'Runs with the part added'],
-  /** the Fixes page is not built yet; Causes holds the fix options for each pattern */
-  nextQuestion: 'Which fixes fit these?',
-  nextLabel: 'Causes',
-  /** gaps with no likely cause yet, in one line under the list */
-  unclear: (items: { failure: string; tasks: number }[]): string => `Not clear yet: ${items.map((i) => `${i.failure} (in ${i.tasks} ${i.tasks === 1 ? 'task' : 'tasks'})`).join(', ')}. These get clearer as more sessions hit them.`,
-  couldHelp: (advice: string): string => `Could help: ${advice}.`,
-  listAll: 'Each gap with what could help, in your terminal:',
-  tableAria: 'Gaps ranked by tasks lost or seen',
 }
