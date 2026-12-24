@@ -27,7 +27,7 @@ export const TROUBLESHOOT_WORDS = {
   notMeasured: 'not measured',
   fixTitle: 'The fix',
   noFix: 'No fix on offer for this one yet.',
-  cost: (cost: string): string => `Costs: ${cost}.`,
+  cost: (cost: string): string => `Costs: ${cost.replace(/\.$/, '')}.`,
   levelTitle: 'How early it catches the mistake',
   levelHint: 'A prompt line only asks. A hook always runs.',
   levels: ['Prompt line', 'Guardrail', 'Tool', 'Hook'],

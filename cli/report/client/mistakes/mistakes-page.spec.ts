@@ -109,6 +109,18 @@ describe('Troubleshoot · Mistakes', () => {
     for (const stat of byClass(nums, 'tm-stat')) expect(byClass(stat, 'tm-hint')[0].textContent.length).toBeGreaterThan(0)
   })
 
+  test('a fix cost that is already a sentence keeps one full stop', () => {
+    const cost = (words: string): string => {
+      const base = makeReportFixture().failureModes[0]
+      const root = renderAt('#problems/mistakes', { failureModes: [{ ...base, fixOptions: base.fixOptions!.map((f) => ({ ...f, cost: words })) }] })
+      return byClass(root, 'tm-term')[0].textContent
+    }
+    for (const words of ['About 23 tokens in every session.', 'About 23 tokens in every session']) {
+      expect(cost(words)).toContain('Costs: About 23 tokens in every session.')
+      expect(cost(words)).not.toContain('session..')
+    }
+  })
+
   test('real report shows recorded stages only', () => {
     const root = renderAt('#problems/mistakes', { applied: [] })
     expect(root.textContent).not.toContain('Sample data')
