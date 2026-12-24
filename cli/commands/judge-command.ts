@@ -10,6 +10,9 @@ import { JudgeRubric } from '../judge/judge-rubric'
 import { JudgeStanding } from '../judge/judge-standing'
 import { SAMPLE_TARGET } from '../judge/judge-sample'
 import type { JudgeRow, JudgeStore } from '../judge/judge-store'
+import { FileTaskMarkStore } from '../judge/file-task-mark-store'
+import { SqliteTaskCandidateSource } from '../judge/sqlite-task-candidate-source'
+import { TaskMarker } from '../judge/task-marker'
 import { JudgeTester } from '../judge/judge-tester'
 import { JudgeText } from '../judge/judge-text'
 import { JudgeUnavailable } from '../judge/judge-unavailable'
@@ -17,13 +20,14 @@ import { FailureReporter } from '../monitoring/failure-reporter'
 import { SqliteCandidateSource } from '../judge/sqlite-candidate-source'
 import { SqliteJudgeStore } from '../judge/sqlite-judge-store'
 import type { CliEnv } from './cli-env'
+import { JudgeTaskTest } from './judge-task-test'
 
 export interface JudgeCommandDeps { chooser?: Pick<JudgeChooser, 'choose'>; source?: CandidateSource; openStore?: () => JudgeStore }
 
-const USAGE = 'usage: judge mark | judge test | judge show | judge run [project]'
+const USAGE = 'usage: judge mark | judge test | judge show | judge run [project] | judge mark --tasks [task id] | judge test --tasks'
 const message = (e: unknown): string => JudgeText.clean(e instanceof Error ? e.message : String(e), 400)
 
-/** `judge mark | test | show`: the user's 30 marked steps and the judge's score on them */
+/** `judge mark | test | show`: the steps and tasks the user marked, and the judge's score on them */
 export class JudgeCommand {
   static async run(args: string[], env: CliEnv, deps: JudgeCommandDeps = {}): Promise<number> {
     const sub = args[0]
@@ -31,13 +35,21 @@ export class JudgeCommand {
       env.err(USAGE)
       return 2
     }
+    const onTasks = (sub === 'mark' || sub === 'test') && args[1] === '--tasks'
+    // a mistyped option must not start another test than the one asked for
+    if ((sub === 'mark' || sub === 'test') && args.length > (onTasks ? (sub === 'mark' ? 3 : 2) : 1)) {
+      env.err(USAGE)
+      return 2
+    }
     const dbPath = `${env.pipelineDir}/trajectories.db`
     if (sub === 'run') return JudgeCommand.background(env, dbPath, args[1], deps)
     const samples = new FileJudgeSampleStore(env.files, `${env.pipelineDir}/judge-samples.json`)
+    if (sub === 'mark' && onTasks) return JudgeCommand.markTasks(env, dbPath, args[2])
     if (sub === 'mark') return JudgeCommand.mark(env, samples, deps.source ?? new SqliteCandidateSource(dbPath))
     const settings = await JudgeCommand.settings(env)
     const chooser = deps.chooser ?? new JudgeChooser()
     if (sub === 'show') return JudgeCommand.show(env, dbPath, await chooser.choose(settings), deps)
+    if (onTasks) return new JudgeTaskTest(env, dbPath, chooser, deps.openStore?.() ?? new SqliteJudgeStore()).run(settings)
     return JudgeCommand.test(env, dbPath, samples, chooser, settings, deps)
   }
 
@@ -83,6 +95,26 @@ export class JudgeCommand {
     }
     try {
       await new JudgeMarker(samples, source, { out: env.out, readLine: env.readLine, now: env.now }).run()
+      return 0
+    } catch (e) {
+      env.err(message(e))
+      return 1
+    }
+  }
+
+  private static async markTasks(env: CliEnv, dbPath: string, id: string | undefined): Promise<number> {
+    if (env.readLine === undefined) {
+      env.err('judge mark needs a terminal: run it yourself, not from a script')
+      return 2
+    }
+    try {
+      const store = new FileTaskMarkStore(env.files, FileTaskMarkStore.pathFor(env.pipelineDir))
+      const marker = new TaskMarker(store, new SqliteTaskCandidateSource(dbPath), { out: env.out, readLine: env.readLine, now: env.now })
+      if (id === undefined) await marker.run()
+      else if (!(await marker.one(id))) {
+        env.err(`No ended task with the id ${JudgeText.clean(id)}.`)
+        return 1
+      }
       return 0
     } catch (e) {
       env.err(message(e))
@@ -169,6 +201,7 @@ export class JudgeCommand {
     } else {
       env.out('Not tested yet')
     }
+    env.out(JudgeTaskTest.line(row))
     return 0
   }
 

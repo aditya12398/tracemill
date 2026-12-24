@@ -40,10 +40,15 @@ export class TaskRubric {
       `last test run: ${s.last_test_run}`,
       `commit made: ${s.commit_made}`,
       '<steps>',
-      ...s.steps.map((x) => `${x.number}. ${`${x.tool} ${x.command}`.trim()} | files: ${x.files.join(', ') || 'none'} | result: ${x.result}`),
+      ...TaskRubric.lines(input),
       '</steps>',
       'Answer with done, not_done or unsure on line 1, the number of the step that shows it on line 2 (0 when unsure), and one short reason on line 3.',
     ].join('\n')
+  }
+
+  /** the numbered steps, one per line */
+  static lines(input: TaskJudgeInput): string[] {
+    return TaskRubric.state(input).steps.map((x) => `${x.number}. ${`${x.tool} ${x.command}`.trim()} | files: ${x.files.join(', ') || 'none'} | result: ${x.result}`)
   }
 
   /** the cleaned fields, for the prompt and for a judge that takes the data apart from the question */

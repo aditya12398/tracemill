@@ -8,6 +8,7 @@ import { EventLine } from '../../hooks/process/event'
 import { JudgeSettingsReader, type JudgeSettings } from '../../hooks/process/settings/judge-settings'
 import { ConfigFile } from '../config-file'
 import { FileJudgeSampleStore } from '../judge/file-judge-sample-store'
+import { FileTaskMarkStore } from '../judge/file-task-mark-store'
 import { JudgeRubric } from '../judge/judge-rubric'
 import { FailureReporter } from '../monitoring/failure-reporter'
 import type { Notice } from '../monitoring/notice'
@@ -533,6 +534,7 @@ export class DoctorCommand {
       `${dbPath}-shm`,
       join(env.pipelineDir, 'process-config.json'),
       join(env.pipelineDir, 'judge-samples.json'),
+      FileTaskMarkStore.pathFor(env.pipelineDir),
     ]
     for (const t of targets) {
       if (existsSync(t)) await inspectPath(t)
@@ -635,6 +637,12 @@ export class DoctorCommand {
       } catch {
         notices.push('judge-samples.json is invalid')
       }
+    }
+
+    try {
+      await new FileTaskMarkStore(env.files, FileTaskMarkStore.pathFor(env.pipelineDir)).load()
+    } catch {
+      notices.push('task-marks.json is invalid')
     }
 
     if (scan.malformedLines > 0) {

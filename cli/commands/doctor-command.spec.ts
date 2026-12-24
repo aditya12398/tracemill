@@ -330,6 +330,7 @@ describe('DoctorCommand', () => {
     await seedHealthy(fx)
     writeFileSync(fx.configPath, '{bad-json-SECRET_CFG', { mode: 0o600 })
     writeFileSync(join(fx.pipelineDir, 'judge-samples.json'), '{bad-samples-SECRET_SMP', { mode: 0o600 })
+    writeFileSync(join(fx.pipelineDir, 'task-marks.json'), '{bad-marks-SECRET_SMP', { mode: 0o600 })
     writeJsonl(fx.eventsRoot, 'demo', 's1.jsonl', [
       EventLine.serialize(makeEvent('e1', NOW - DAY), DEFAULT_CONFIG.intentMax),
       EventLine.serialize(makeEvent('e2', NOW - 60_000), DEFAULT_CONFIG.intentMax),
@@ -349,6 +350,7 @@ describe('DoctorCommand', () => {
     expect(warnings.status).toBe('fail')
     expect(warnings.detail).toContain('process-config.json')
     expect(warnings.detail).toContain('judge-samples.json')
+    expect(warnings.detail).toContain('task-marks.json')
     expect(warnings.detail).toContain('malformed')
   })
 

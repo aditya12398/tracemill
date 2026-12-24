@@ -11,6 +11,9 @@ import type { JudgeAdapter, JudgeResult, JudgeStep, JudgeVerdict } from '../judg
 import type { JudgeChoice } from '../judge/judge-chooser'
 import { JudgeUnavailable } from '../judge/judge-unavailable'
 import { SqliteJudgeStore } from '../judge/sqlite-judge-store'
+import { FileTaskMarkStore } from '../judge/file-task-mark-store'
+import { ScriptedJudge, taskInput } from '../judge/task-judge.fixture'
+import type { TaskVerdict } from '../judge/task-judge-input'
 import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
 import type { CliEnv } from './cli-env'
 import { FailureReporter } from '../monitoring/failure-reporter'
@@ -275,4 +278,107 @@ test('judge run: steps of another harness are held back, and the output says how
   const second = new FakeJudge('f', 'F', right(5))
   await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(second) })
   expect(second.calls).toBe(2)
+})
+
+async function markTasks(n: number, over: { mark?: TaskVerdict; harness?: string; from?: number } = {}): Promise<void> {
+  const s = new FileTaskMarkStore(mem, join(dir, 'task-marks.json'))
+  const from = over.from ?? 0
+  for (let i = from; i < from + n; i++) await s.set({ project: 'p', harness: over.harness ?? 'claude-code', input: taskInput({ taskId: `T-${i}` }), mark: over.mark ?? 'done', marked_at: 1 })
+}
+const taskJudge = (right: number) => new ScriptedJudge((_i, n) => ({ verdict: n < right ? 'done' : 'not_done', evidenceStepId: 'a', reason: 'r', tokens: 5 }))
+const allowClaude = (extra: object = {}) => mem.write(join(dir, 'process-config.json'), JSON.stringify({ judge: { kind: 'claude', ...extra } }))
+
+test('judge test --tasks: 27 of 30 passes, unsure marks are left out, and show prints both tests', async () => {
+  migrate()
+  await allowClaude()
+  await markTasks(30)
+  await markTasks(4, { mark: 'unsure', from: 30 })
+  const judge = taskJudge(27)
+  expect(await JudgeCommand.run(['test', '--tasks'], env(), { chooser: chooserOf(judge) })).toBe(0)
+  expect(judge.asked.length).toBe(30)
+  expect(text()).toContain('27 of 30 right on the tasks you marked (task rubric v1)')
+  expect(text()).toContain('74% to 97%')
+  expect(text()).toContain('It passed')
+  expect(row('fake')).toMatchObject({ task_tested_right: 27, task_tested_of: 30, task_rubric_version: 1, tested_right: null })
+  await mark(30)
+  await JudgeCommand.run(['test'], env(), { chooser: chooserOf(judge) })
+  out.length = 0
+  await JudgeCommand.run(['show'], env(), { chooser: chooserOf(judge) })
+  expect(text()).toContain('Tested: 30 of 30 steps you marked (rubric v3)')
+  expect(text()).toContain('Tested on tasks: 27 of 30 tasks you marked (task rubric v1), 74% to 97%')
+})
+
+test('judge test --tasks: 26 of 30 does not pass, and fewer than 30 is no full test', async () => {
+  migrate()
+  await allowClaude()
+  await markTasks(29)
+  await JudgeCommand.run(['test', '--tasks'], env(), { chooser: chooserOf(taskJudge(29)) })
+  expect(text()).toContain('Only 29 of 30')
+  expect(text()).not.toContain('It passed')
+  out.length = 0
+  await markTasks(1, { from: 29 })
+  await JudgeCommand.run(['test', '--tasks'], env(), { chooser: chooserOf(taskJudge(26)) })
+  expect(text()).toContain('It needs 27 of 30')
+})
+
+test('judge test --tasks: marked tasks of another harness are not sent without a yes', async () => {
+  migrate()
+  await allowClaude()
+  await markTasks(3)
+  await markTasks(2, { harness: 'codex', from: 3 })
+  await markTasks(1, { harness: '', from: 5 })
+  const judge = taskJudge(9)
+  await JudgeCommand.run(['test', '--tasks'], env(), { chooser: chooserOf(judge) })
+  expect(judge.asked).toEqual(['task s/T-0', 'task s/T-1', 'task s/T-2'])
+  expect(text()).toContain('3 marked tasks were not sent')
+  expect(text()).toContain('config judge.allow claude --confirm-send-data')
+  await allowClaude({ sendConsent: 'claude' })
+  const allowed = taskJudge(9)
+  await JudgeCommand.run(['test', '--tasks'], env(), { chooser: chooserOf(allowed) })
+  expect(allowed.asked.length).toBe(6)
+})
+
+test('judge test --tasks: nothing marked, no judge, judge gone, old database', async () => {
+  migrate()
+  await allowClaude()
+  const run = (judge: JudgeAdapter | null) => JudgeCommand.run(['test', '--tasks'], env(), { chooser: chooserOf(judge, 'none here') })
+  expect(await run(taskJudge(1))).toBe(2)
+  expect(err.join()).toContain('judge mark --tasks')
+  await markTasks(3, { mark: 'unsure' })
+  expect(await run(taskJudge(1))).toBe(2)
+  await markTasks(3)
+  expect(await run(null)).toBe(1)
+  expect(await run(new ScriptedJudge(() => new JudgeUnavailable('offline')))).toBe(1)
+  expect(err.join()).toContain('Nothing was stored')
+  expect(row('fake')).toBeNull()
+  const db = new Database(join(dir, 'trajectories.db'))
+  db.run('PRAGMA user_version = 10')
+  db.close()
+  const judge = taskJudge(3)
+  expect(await run(judge)).toBe(1)
+  expect(err.join()).toContain('needs migration')
+  expect(judge.asked).toEqual([])
+})
+
+test('judge mark --tasks needs a terminal; an unknown option or id is refused', async () => {
+  migrate()
+  expect(await JudgeCommand.run(['mark', '--tasks'], env())).toBe(2)
+  expect(err.join()).toContain('needs a terminal')
+  const readLine = async () => null
+  expect(await JudgeCommand.run(['mark', '--tasks'], env({ readLine }))).toBe(0)
+  expect(await JudgeCommand.run(['mark', '--tasks', 'a/none'], env({ readLine }))).toBe(1)
+  expect(await JudgeCommand.run(['mark', '--task'], env({ readLine }))).toBe(2)
+  expect(await JudgeCommand.run(['test', '--task'], env())).toBe(2)
+})
+
+test('judge run says how many tasks and steps it judged', async () => {
+  stepsDb(3)
+  await allowClaude()
+  const d = new Database(join(dir, 'trajectories.db'))
+  d.run(`INSERT INTO task (id, session_id, task_id, case_name, prompt_head, started, ended, type_tag, type_reason, mode, outcome, finished, steps_to_finish, step_count, failed_steps, commit_count, edit_count,
+    corrections, loops, rework, tokens_in, tokens_out, cache_read, cache_write, wall_ms, active_ms) SELECT session_id || '/' || task_id, session_id, task_id, 'p', 'do it', 0, 1, '', '', '', 'none', 1, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 FROM step LIMIT 1`)
+  d.close()
+  await JudgeCommand.run(['run', 'p'], env(), { chooser: chooserOf(taskJudge(1)) })
+  expect(text()).toContain('Judged 1 tasks')
+  expect(text()).toContain('Judged 3 steps')
 })
