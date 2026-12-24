@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 
 import { TranscriptFolder } from './transcript-folder'
 
@@ -50,6 +50,18 @@ test('transcript folder: agents with a file, a meta only, and a gap', async () =
 
 test('transcript folder: no projects folder gives no sessions', async () => {
   expect(await new TranscriptFolder(join(root, 'missing')).sessionsFor('/work/app')).toEqual([])
+})
+
+test('transcript folder: resolves relative project folders', async () => {
+  const appDir = join(root, 'rel-app')
+  const relProjects = join(root, 'rel-projects')
+  const slug = join(relProjects, '-rel-app')
+  mkdirSync(appDir, { recursive: true })
+  mkdirSync(slug, { recursive: true })
+  writeFileSync(join(slug, 'rel.jsonl'), line({ cwd: appDir }))
+  const rel = `./${relative(process.cwd(), appDir)}`
+  const sessions = await new TranscriptFolder(relProjects).sessionsFor(rel)
+  expect(sessions.map((s) => s.sessionId)).toEqual(['rel'])
 })
 
 function line(o: object): string {
