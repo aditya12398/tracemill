@@ -49,13 +49,13 @@ export class DatabaseScoreSource implements ScoreSource {
       if (o.session !== undefined) return (db.query('SELECT DISTINCT session_id AS id FROM task WHERE session_id = ?').all(o.session) as { id: string }[]).map((r) => r.id)
       const sql = o.project === undefined
         ? 'SELECT t.session_id AS id FROM task t GROUP BY t.session_id ORDER BY MAX(t.started) DESC, t.session_id'
-        : 'SELECT t.session_id AS id FROM task t JOIN session s ON s.id = t.session_id WHERE s.project = ? OR s.case_name = ? GROUP BY t.session_id ORDER BY MAX(t.started) DESC, t.session_id'
-      return (db.query(sql).all(...(o.project === undefined ? [] : [o.project, o.project])) as { id: string }[]).map((r) => r.id)
+        : 'SELECT t.session_id AS id FROM task t WHERE t.case_name = ? GROUP BY t.session_id ORDER BY MAX(t.started) DESC, t.session_id'
+      return (db.query(sql).all(...(o.project === undefined ? [] : [o.project])) as { id: string }[]).map((r) => r.id)
     }
     if (kind === 'project') {
       const rows = o.project === undefined
-        ? db.query('SELECT DISTINCT s.project AS id FROM session s JOIN task t ON t.session_id = s.id ORDER BY s.project').all()
-        : db.query('SELECT DISTINCT s.project AS id FROM session s JOIN task t ON t.session_id = s.id WHERE s.project = ? OR s.case_name = ? ORDER BY s.project').all(o.project, o.project)
+        ? db.query('SELECT DISTINCT case_name AS id FROM task ORDER BY case_name').all()
+        : db.query('SELECT DISTINCT case_name AS id FROM task WHERE case_name = ?').all(o.project)
       return (rows as { id: string }[]).map((r) => r.id)
     }
     const times = db.query('SELECT COALESCE(NULLIF(ended, 0), started) AS t FROM task').all() as { t: number }[]
@@ -77,7 +77,7 @@ export class DatabaseScoreSource implements ScoreSource {
     let where: string
     let params: (string | number)[]
     if (scope.kind === 'session') { where = 'session_id = ?'; params = [scope.id] }
-    else if (scope.kind === 'project') { where = 'session_id IN (SELECT id FROM session WHERE project = ?)'; params = [scope.id] }
+    else if (scope.kind === 'project') { where = 'case_name = ?'; params = [scope.id] }
     else {
       const start = WeekKey.start(scope.id) ?? 0
       where = 'ts >= ? AND ts < ?'

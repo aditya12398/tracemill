@@ -15,7 +15,7 @@ beforeEach(async () => {
   for (let i = 1; i <= 6; i++) {
     const s = `s${i}`
     d.session(s, i <= 4 ? 'alpha' : 'beta')
-    d.task(s, 't1', 'x', 'p')
+    d.task(s, 't1', i <= 4 ? 'alpha' : 'beta', 'p')
     d.step({ id: `a${i}`, project: i <= 4 ? 'alpha' : 'beta', session: s, ts: 1_700_000_000_000 + i * 1000, offset: i, outcome: i === 2 ? 'fail' : 'ok' })
   }
 })

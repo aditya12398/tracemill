@@ -14,6 +14,7 @@ import { MemoryFileStore } from '../../hooks/process/fixtures/memory-file-store'
 import { CaseEraser } from './case-eraser'
 import { JsonlIngestor } from './jsonl-ingestor'
 import type { SessionLabels } from './session-labels'
+import { SqliteMeasureSource } from '../score/sqlite-measure-source'
 import { NoIndexer } from './session-indexer'
 import { SessionTaskIndexer } from './session-task-indexer'
 import { SqliteTrajectoryStore } from './sqlite-trajectory-store'
@@ -274,4 +275,38 @@ test('new steps always become tasks, also when an older part of the log was rota
   await new JsonlIngestor(files, store, ROOT).ingestAll()
   await new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
   expect(store.tasksOfSession('s1').map((t) => t.task_id)).toContain('T-3')
+})
+
+/** one session that starts in case-a and goes on in case-b: its log lies in both folders */
+async function putInTwoFolders(): Promise<void> {
+  const inB = (e: ProcessEvent): ProcessEvent => ({ ...e, case: 'case-b' })
+  await put(task({ task: 'T-1', prompt: 'fix the login bug', edits: 3, t0: 1000, commit: true }))
+  await files.write(`${ROOT}/case-b/s1.jsonl`, logOf(task({ task: 'T-2', prompt: 'add a dark switch', edits: 3, t0: 100_000, commit: true }).map(inB)))
+}
+const cases = (): string[][] => store.tasksOfSession('s1').map((t) => [t.task_id, t.case_name])
+
+test('a session whose log lies in two folders keeps the tasks of both, each with the project it was done in', async () => {
+  await putInTwoFolders()
+  await new JsonlIngestor(files, store, ROOT, indexer()).ingestAll()
+  expect(cases()).toEqual([['T-1', 'case-a'], ['T-2', 'case-b']])
+  expect(store.sessionRow('s1')).toMatchObject({ case_name: 'case-a', started: 1000 })
+  // both projects are scored on their own tasks only
+  const source = new SqliteMeasureSource(join(dir, 't.db'))
+  try {
+    for (const [project, id] of [['case-a', 'T-1'], ['case-b', 'T-2']]) {
+      const tasks = source.tasksInScope({ kind: 'project', id: project! })
+      expect(tasks.map((t) => [t.taskId, t.project, t.commitsRecorded])).toEqual([[`s1/${id}`, project!, true]])
+    }
+  } finally {
+    source.close()
+  }
+})
+
+test('new lines in one folder do not drop the tasks of the other', async () => {
+  await putInTwoFolders()
+  const ingestor = new JsonlIngestor(files, store, ROOT, indexer())
+  await ingestor.ingestAll()
+  await put([...task({ task: 'T-1', prompt: 'fix the login bug', edits: 3, t0: 1000, commit: true }), ...task({ task: 'T-3', prompt: 'write tests for the parser', edits: 1, t0: 200_000 })])
+  await ingestor.ingestAll()
+  expect(cases()).toEqual([['T-1', 'case-a'], ['T-2', 'case-b'], ['T-3', 'case-a']])
 })

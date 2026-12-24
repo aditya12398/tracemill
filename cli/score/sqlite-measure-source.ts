@@ -75,9 +75,9 @@ export class SqliteMeasureSource implements MeasureSource {
   /** per project, over the whole project (not only the scope): commits and test results recorded. It reads every step, so once per source */
   private recorded(): Map<string, ProjectRow> {
     this.byProject ??= new Map((this.db.query(
-      `SELECT s.project AS project, MAX(p.event_type = 'commit') AS commits,
+      `SELECT p.case_name AS project, MAX(p.event_type = 'commit') AS commits,
         MAX(p.event_type = 'commit' OR p.tests_passed + p.tests_failed > 0 OR (${TestStep.SQL} AND p.outcome <> 'unknown')) AS results
-       FROM step p JOIN session s ON s.id = p.session_id GROUP BY s.project`,
+       FROM step p GROUP BY p.case_name`,
     ).all() as ProjectRow[]).map((r) => [r.project, r]))
     return this.byProject
   }
@@ -89,7 +89,7 @@ export class SqliteMeasureSource implements MeasureSource {
 
   private scopeWhere(scope: Scope): { sql: string; params: (string | number)[] } | null {
     if (scope.kind === 'session') return { sql: 't.session_id = ?', params: [scope.id] }
-    if (scope.kind === 'project') return { sql: 's.project = ?', params: [scope.id] }
+    if (scope.kind === 'project') return { sql: 't.case_name = ?', params: [scope.id] }
     if (scope.kind === 'task') return { sql: 't.id = ?', params: [scope.id] }
     const start = WeekKey.start(scope.id)
     if (start === null) return null
@@ -98,14 +98,14 @@ export class SqliteMeasureSource implements MeasureSource {
 
   private load(where: string, params: (string | number)[], withEvidence: boolean): TaskFacts[] {
     const rows = this.db.query(
-      `SELECT t.id, t.session_id, t.task_id, s.project, t.type_tag, t.mode, t.outcome, t.started, t.ended, t.finished, t.step_count, t.failed_steps,
+      `SELECT t.id, t.session_id, t.task_id, t.case_name AS project, t.type_tag, t.mode, t.outcome, t.started, t.ended, t.finished, t.step_count, t.failed_steps,
         t.tokens_in, t.tokens_out, t.active_ms, t.corrections,
         t.session_id IN (SELECT p.session_id FROM step p WHERE p.event_type = 'user_prompt') AS signals
-       FROM task t JOIN session s ON s.id = t.session_id WHERE ${where} ORDER BY t.started, t.id`,
+       FROM task t WHERE ${where} ORDER BY t.started, t.id`,
     ).all(...params) as TaskRow[]
     if (rows.length === 0) return []
 
-    const inScope = `(step.session_id, step.task_id) IN (SELECT t.session_id, t.task_id FROM task t JOIN session s ON s.id = t.session_id WHERE ${where})`
+    const inScope = `(step.session_id, step.task_id) IN (SELECT t.session_id, t.task_id FROM task t WHERE ${where})`
     const key = (s: string, t: string): string => `${s}${SEP}${t}`
 
     const agg = new Map<string, AggRow>()

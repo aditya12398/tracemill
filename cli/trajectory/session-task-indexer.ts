@@ -4,6 +4,7 @@ import { TaskProfiler, type TaskProfile } from '../../hooks/process/analysis/tas
 import { TraceBuilder, type Trace } from '../../hooks/process/analysis/trace-builder'
 import { DEFAULT_CONFIG, type ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
+import { EventMerger } from '../../hooks/process/event-merger'
 import type { FileStore } from '../../hooks/process/file-store'
 import { Harness } from '../../hooks/process/harness'
 import { ModeMapper } from './mode-mapper'
@@ -31,13 +32,18 @@ export class SessionTaskIndexer implements SessionIndexer {
   }
 
   async index(targets: IndexTarget[]): Promise<number> {
-    const unique = new Map(targets.map((t) => [`${t.folder}\n${t.session}`, t]))
+    // once per session: its log may lie in several folders, when the work moved between projects or worktrees
+    const unique = new Map<string, Set<string>>()
+    for (const { folder, session } of targets) {
+      const folders = unique.get(session) ?? new Set(this.store.casesOfSession(session).map((c) => SessionEventReader.folderOf(c)))
+      unique.set(session, folders.add(folder))
+    }
     let written = 0
     let failed = 0
     let lastError: unknown = null
-    for (const target of unique.values()) {
+    for (const [session, folders] of unique) {
       try {
-        written += await this.indexOne(target)
+        written += await this.indexOne(session, [...folders].sort())
       } catch (error) {
         failed++
         lastError = error
@@ -47,10 +53,10 @@ export class SessionTaskIndexer implements SessionIndexer {
     return written
   }
 
-  private async indexOne(target: IndexTarget): Promise<number> {
-    const events = await this.reader.read(target.folder, target.session)
-    if (this.store.onlyRulesChanged(target.session) && this.lostSome(target.session, events)) {
-      this.store.keepTasks(target.session)
+  private async indexOne(id: string, folders: string[]): Promise<number> {
+    const events = EventMerger.merge(await Promise.all(folders.map((folder) => this.reader.read(folder, id))))
+    if (this.store.onlyRulesChanged(id) && this.lostSome(id, events)) {
+      this.store.keepTasks(id)
       return 0
     }
     if (events.length === 0) return 0
@@ -62,7 +68,7 @@ export class SessionTaskIndexer implements SessionIndexer {
       const trace = traces.get(profile.key)
       if (trace) rows.push(this.taskRow(profile, trace.events, endings.get(profile.key) ?? 'none', mapper))
     }
-    const session = await this.sessionRow(target.session, events)
+    const session = await this.sessionRow(id, events)
     this.store.transaction(() => this.store.replaceSessionTasks(session, rows))
     return rows.length
   }

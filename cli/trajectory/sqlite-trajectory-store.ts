@@ -201,6 +201,7 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
   sessionRow(id: string): SessionRow | null { return this.sql().sessionRow(id) }
   tasksOfSession(sessionId: string): TaskRow[] { return this.sql().tasksOfSession(sessionId) }
   countTasks(): number { return this.sql().countTasks() }
+  casesOfSession(sessionId: string): string[] { return this.sql().casesOfSession(sessionId) }
   unindexedSessions(): { case_name: string; session_id: string }[] { return this.sql().unindexedSessions() }
   finishedTasks(filter?: TaskFilter): FinishedTask[] { return this.sql().finishedTasks(filter) }
   countFinished(filter?: TaskFilter): number { return this.sql().countFinished(filter) }

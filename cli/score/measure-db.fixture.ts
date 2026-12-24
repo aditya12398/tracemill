@@ -44,8 +44,8 @@ export class MeasureDb {
   step(s: StepSeed): void {
     this.db.query(`INSERT INTO step (id, case_name, session_id, task_id, ts, stage, event_type, tool, cmd_head, cmd_sub, outcome, tokens_in, tokens_out, cache_read, cache_write,
       duration_ms, actor_kind, agent_type, model, friction_kind, failure_mode_id, commit_sha, src_file, src_offset, perm_answer, tests_passed, tests_failed)
-      VALUES (?, 'c', ?, ?, ?, '', ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 'main', '', '', '', ?, '', '', 0, ?, ?, ?)`).run(
-      s.id, s.session, s.task, s.ts, s.event ?? 'tool_call', s.tool ?? 'Bash', s.head ?? '', s.sub ?? '', s.outcome ?? 'ok', s.mode ?? '', s.perm ?? '', s.passed ?? 0, s.failed ?? 0)
+      VALUES (?, COALESCE((SELECT project FROM session WHERE id = ?), 'c'), ?, ?, ?, '', ?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 'main', '', '', '', ?, '', '', 0, ?, ?, ?)`).run(
+      s.id, s.session, s.session, s.task, s.ts, s.event ?? 'tool_call', s.tool ?? 'Bash', s.head ?? '', s.sub ?? '', s.outcome ?? 'ok', s.mode ?? '', s.perm ?? '', s.passed ?? 0, s.failed ?? 0)
     for (const p of s.files ?? []) this.db.query('INSERT INTO step_file (step_id, path) VALUES (?, ?)').run(s.id, p)
   }
 

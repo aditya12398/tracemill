@@ -12,8 +12,8 @@ const TASK_COLUMNS = [
 ]
 const SESSION_COLUMNS = ['id', 'case_name', 'project', 'started', 'ended', 'branch', 'title', 'harness']
 /** raise it when a task's type, mode or outcome is decided differently: the next import then writes every stored task again */
-export const TASK_RULES = 3 // 2: sessions also record their harness; 3: a task ending on a passing test with no commit is 'passed', not 'none'
-const FINISHED_FROM = 'FROM task t JOIN session s ON s.id = t.session_id WHERE t.finished = 1'
+export const TASK_RULES = 4 // 2: sessions also record their harness; 3: a task ending on a passing test with no commit is 'passed', not 'none'; 4: a session logged in several folders keeps the tasks of all of them
+const FINISHED_FROM = 'FROM task t WHERE t.finished = 1'
 
 /** the SQL of every TaskStore method */
 export class SessionTaskSql implements TaskStore {
@@ -56,6 +56,10 @@ export class SessionTaskSql implements TaskStore {
     return (this.db.query('SELECT COUNT(*) AS n FROM task').get() as { n: number }).n
   }
 
+  casesOfSession(sessionId: string): string[] {
+    return (this.db.query('SELECT DISTINCT case_name AS c FROM step WHERE session_id = ? ORDER BY c').all(sessionId) as { c: string }[]).map((r) => r.c)
+  }
+
   /** sessions without tasks yet, or with tasks written by older rules */
   unindexedSessions(): { case_name: string; session_id: string }[] {
     return this.db
@@ -65,7 +69,7 @@ export class SessionTaskSql implements TaskStore {
 
   finishedTasks(filter: TaskFilter = {}): FinishedTask[] {
     const { where, params } = SessionTaskSql.filter(filter)
-    const rows = this.db.query(`SELECT t.*, s.project ${FINISHED_FROM}${where} ORDER BY t.started, t.id`).all(...params)
+    const rows = this.db.query(`SELECT t.*, t.case_name AS project ${FINISHED_FROM}${where} ORDER BY t.started, t.id`).all(...params)
     return (rows as Record<string, unknown>[]).map((r) => {
       const { finished: _f, prompt_head: _p, type_reason: _r, ...rest } = r
       return rest as unknown as FinishedTask

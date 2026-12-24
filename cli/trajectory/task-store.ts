@@ -12,6 +12,8 @@ export interface TaskStore extends TaskHistory {
   sessionRow(id: string): SessionRow | null
   tasksOfSession(sessionId: string): TaskRow[]      // started ascending
   countTasks(): number
+  /** the case names its steps were logged under; more than one when the session moved between projects */
+  casesOfSession(sessionId: string): string[]
   /** sessions that have steps but no session row (an interrupted run), with their case name */
   unindexedSessions(): { case_name: string; session_id: string }[]
 }
