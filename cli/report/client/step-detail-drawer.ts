@@ -2,6 +2,7 @@ import { Dom } from '../../viewer/client/dom'
 import { Format } from '../../viewer/client/format'
 import { ReportRouter } from './report-router'
 import { DRAWER_WORDS, FlowText } from './words/flow-words'
+import { PAGE_WORDS } from './words/page-words'
 import type { FlowStepSummary } from './work-flow-model'
 
 type SectionKey = 'intents' | 'failed' | 'paths' | 'findings'
@@ -62,7 +63,8 @@ export class StepDetailDrawer {
       },
       StepDetailDrawer.stat(Format.count(step.count), DRAWER_WORDS.events),
       StepDetailDrawer.stat(FlowText.avgTimeValue(step.avgMs), DRAWER_WORDS.averageTime),
-      StepDetailDrawer.stat(Format.count(step.tokensOut), DRAWER_WORDS.tokensOut))
+      // most logs record tokens per reply, so a step with none was not measured
+      StepDetailDrawer.stat(step.tokensOut > 0 ? Format.count(step.tokensOut) : PAGE_WORDS.notMeasured, DRAWER_WORDS.tokensOut))
       panel.appendChild(stats)
 
       // Section 1: What it was trying to do

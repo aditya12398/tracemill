@@ -73,10 +73,19 @@ describe('WorkFlowModel', () => {
 
     const data = WorkFlowModel.build(events, demo.config)
     expect(data.callouts.length).toBe(3)
-    expect(data.callouts[0].href).toBe('#work/tasks?filter=loop')
+    expect(data.callouts[0].href).toBe('#work/tasks?filter=loop&ids=s1%3Ae-5')
     expect(data.callouts[1].href).toBe('#work/tasks?filter=failed&ids=s1%3Ae-3')
     expect(data.callouts[2].href).toBe('#work/tasks?filter=after-commit')
     expect(data.callouts[2].title).toContain('1 time')
+  })
+
+  test('the test loop link opens exactly the runs its callout counts', () => {
+    const data = WorkFlowModel.build(demo.events, demo.config)
+    const callout = data.callouts.find((c) => c.linkLabel === 'Show the test loop ›')!
+    const ids = new URLSearchParams(callout.href.split('?')[1]).get('ids')!.split(',')
+    expect(ids.length).toBe(data.loopBand!.rounds)
+    const runs = new Set(data.steps.find((s) => s.id === 'Runs tests')!.events.map((e) => e.id))
+    expect(ids.every((id) => runs.has(id))).toBe(true)
   })
 
   test('produces loopBand null, zero back-edges, and calm fallback for a linear sequence', () => {

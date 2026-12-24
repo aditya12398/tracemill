@@ -125,7 +125,8 @@ export class WorkFlowModel {
     let otherMs = 0
     let other = 0
     let otherFailed = 0
-    let loopRounds = 0
+    /** the test runs that followed a failed one */
+    const loopRuns: string[] = []
     let failedThenEdited = 0
     for (const [sessionId, sessionEvents] of bySession) {
       if (!sessionOrder.has(sessionId)) sessionOrder.set(sessionId, nextSessionNum++)
@@ -155,7 +156,7 @@ export class WorkFlowModel {
           continue
         }
         if (step === 'Runs tests') {
-          if (afterFailedTest) { loopMs += pendingMs + ms; loopRounds += 1; pendingMs = 0 }
+          if (afterFailedTest) { loopMs += pendingMs + ms; loopRuns.push(e.id); pendingMs = 0 }
           else pendingMs = ms
         } else if (afterFailedTest) pendingMs += ms
         const last = seq[seq.length - 1]
@@ -289,7 +290,7 @@ export class WorkFlowModel {
     const backEdges = edges.filter(WorkFlowModel.wentBack)
 
     let loopBand: WorkFlowData['loopBand'] = null
-    if (loopRounds > 0) {
+    if (loopRuns.length > 0) {
       const bandSteps = steps.filter((s) => LOOP_BAND_STEPS.has(s.id))
       const sharePct = agentMs > 0 ? Math.round((loopMs / agentMs) * 100) : 0
       const firstId = bandSteps[0]?.id ?? 'Edits code'
@@ -299,11 +300,11 @@ export class WorkFlowModel {
         sharePct,
         from: firstId,
         to: lastId,
-        rounds: loopRounds,
+        rounds: loopRuns.length,
       }
     }
 
-    const callouts = WorkFlowModel.buildCallouts(steps, edges, loopBand, failedThenEdited)
+    const callouts = WorkFlowModel.buildCallouts(steps, edges, loopBand, loopRuns, failedThenEdited)
     // one rounding for every shown share: the steps and the rest add up to exactly 100
     const agentSteps = steps.filter((x) => x.timeShare !== null)
     const pcts = WholePercents.of([...agentSteps.map((x) => x.totalMs), thinkMs, otherCallMs, otherMs])
@@ -343,6 +344,7 @@ export class WorkFlowModel {
     steps: FlowStepSummary[],
     edges: Array<{ from: string; to: string; count: number; back: boolean }>,
     loopBand: WorkFlowData['loopBand'],
+    loopRuns: string[],
     failedThenEdited: number,
   ): FlowCallout[] {
     const out: FlowCallout[] = []
@@ -360,7 +362,8 @@ export class WorkFlowModel {
         title: FactWords.loopCalloutTitle(loopBand.sharePct >= 50),
         detail: FactWords.loopCalloutDetail(loopBand.rounds),
         linkLabel: FLOW_WORDS.loopCalloutLink,
-        href: '#work/tasks?filter=loop',
+        // the runs this callout counts, not the tasks of the "Repeated failing step" finding
+        href: `#work/tasks?filter=loop&ids=${encodeURIComponent(loopRuns.join(','))}`,
       })
     }
 

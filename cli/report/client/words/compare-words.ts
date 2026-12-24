@@ -42,7 +42,7 @@ export const COMPARE_WORDS = {
     caption(loopsOnly: boolean, dim: Dimension, tooFew: number): string {
       const note = loopsOnly ? COMPARE_WORDS.setups.loopsOnlyNote : COMPARE_WORDS.setups.fewestNote
       const noun = dim === 'model' ? 'model' : 'side'
-      return `All tasks count, finished or not. ${note} A ${noun} with fewer than ${tooFew} tasks in a type shows “${COMPARE_WORDS.setups.tooFew}”. ${COMPARE_WORDS.setups.hollowNote} Finished: ${FactWords.FINISHED_RULE} Repeats: failed runs of a step that kept failing in its task, per task. Redone work: returns to an earlier stage, per task. Detours: repeats plus returns per task, where a task that has both counts one less, as one stretch of work.`
+      return `All tasks count, finished or not. ${note} A ${noun} with fewer than ${tooFew} tasks in a type shows “${COMPARE_WORDS.setups.tooFew}”. ${COMPARE_WORDS.setups.hollowNote} Finished: ${FactWords.FINISHED_RULE} Repeats: steps that kept failing in a task, each counted once however often it ran, per task. Redone work: returns to an earlier stage, per task. Detours: repeats plus returns per task, where a task that has both counts one less, as one stretch of work.`
     },
     showAllTasks(count: number): string {
       return `Show all ${count} tasks`

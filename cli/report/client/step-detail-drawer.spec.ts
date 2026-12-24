@@ -134,4 +134,11 @@ describe('StepDetailDrawer', () => {
     expect(all(host, (n) => n.nodeName.toLowerCase() === 'script').length).toBe(0)
     expect(host.textContent).toContain(hostile)
   })
+
+  test('no tokens logged on the step reads "not measured", never 0', () => {
+    const host = (g.document as FakeDocument).createElement('div')
+    StepDetailDrawer.render(host as unknown as HTMLElement, makeStep({ tokensOut: 0 }), () => {})
+    const stat = all(host, (n) => n.attributes['data-evidence-meaning'] === 'step-detail-stats')[0]!.children[2]!
+    expect(stat.textContent).toBe('not measuredTokens out')
+  })
 })

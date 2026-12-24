@@ -188,6 +188,8 @@ describe('CompareSetupsPage', () => {
     expect(headers).toEqual(['Type', 'Model', 'Tasks', 'Finished', 'Finish rate', 'Repeats / task', 'Redone work / task', 'Detours / task', 'Steps to finish'])
     expect(text).toContain('Finished: the task ended in a commit, or a test passed after its last failure, and you did not correct it.')
     expect(text).toContain('Detours: repeats plus returns per task, where a task that has both counts one less, as one stretch of work.')
+    // the figure counts each step that kept failing once per task, not its failed runs
+    expect(text).toContain('Repeats: steps that kept failing in a task, each counted once however often it ran, per task.')
     expect(text).not.toContain('Finished here means')
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
