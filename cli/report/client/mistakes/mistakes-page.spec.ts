@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
 
+import { OldTabScan } from '../../../evidence/old-tab-scan'
 import { makeReportFixture } from '../../fixtures/report-fixture'
 import { FakeDocument, FakeNode } from '../../../viewer/fixtures/fake-dom'
 import type { ReportData } from '../../report-data'
@@ -11,6 +12,8 @@ import { ListStoryPage } from '../ui/templates/list-story-page'
 import type { ListStorySpec } from '../ui/templates/template-types'
 import { HARNESS_GROWTH_WORDS } from '../words/harness-growth-words'
 import { HARNESS_PROCESS_WORDS } from '../words/harness-process-words'
+import { MISTAKE_WORDS } from '../words/mistake-words'
+import { TROUBLESHOOT_WORDS } from '../words/troubleshoot-words'
 import { RankedFixCatalogue } from '../../../fixes/ranked-fix-catalogue'
 import type { FixOption } from '../../../fixes/fix-option'
 import type { FailureModeSummary } from '../../report-data'
@@ -327,6 +330,101 @@ describe('Troubleshoot · fix round 1', () => {
     expect(panel.textContent).toContain(`${planned.title} · not in this version yet`)
     expect(panel.textContent).toContain('A step can count under more than one pattern; the total counts it once.')
     expect(all(root, (n) => n.attributes['data-more'] === 'mistake')[0].textContent).toBe('More on this mistake ›')
+  })
+})
+
+describe('Troubleshoot · what the old Causes, Gaps and Fixes pages checked', () => {
+  const HOSTILE = '<script>alert(1)</script><img src=x onerror=alert(1)>'
+  const markup = (root: FakeNode): number => all(root, (n) => ['script', 'img'].includes(n.nodeName.toLowerCase())).length
+  const gapOnly = (gap: Partial<HarnessData['gaps'][number]>): Partial<ReportData> => {
+    const sample = HarnessSample.data()
+    return { failureModes: [], harness: { ...sample, source: 'recorded', fixes: [], rounds: [], baseline: null, gaps: [{ ...sample.gaps[3]!, ...gap }] } } as Partial<ReportData>
+  }
+
+  test('hostile text in a mistake\'s name, why and fix stays text, on the page and in its panel', () => {
+    const base = makeReportFixture().failureModes[0]!
+    const cause = {
+      ...base, name: HOSTILE, summary: HOSTILE, why: Array<string>(5).fill(HOSTILE),
+      sampleEvents: base.sampleEvents.map((e) => ({ ...e, target: HOSTILE })),
+      fixOptions: base.fixOptions.map((o) => ({ ...o, title: HOSTILE, summary: HOSTILE, copy_text: HOSTILE, config_text: HOSTILE, target: HOSTILE, cost: HOSTILE })),
+    }
+    const root = renderAt('#problems/mistakes?more=mistake', { failureModes: [cause] })
+    expect(markup(root)).toBe(0)
+    expect(byClass(root, 'tm-mistake-title')[0]!.textContent).toBe(HOSTILE)
+    expect(byClass(root, 'tm-term')[0]!.textContent).toContain(HOSTILE)
+    expect(panelText(root)).toContain(HOSTILE)
+  })
+
+  test('hostile text in a gap and in a built fix stays text', () => {
+    const gap = renderAt('#problems/mistakes?more=mistake', gapOnly({ failure: HOSTILE, advice: HOSTILE }))
+    expect(markup(gap)).toBe(0)
+    expect(byClass(gap, 'tm-mistake-title')[0]!.textContent).toBe(HOSTILE)
+    const sample = HarnessSample.data()
+    const harness: HarnessData = { ...sample, fixes: sample.fixes.map((f) => ({ ...f, title: HOSTILE, code: HOSTILE, undoCommand: HOSTILE })) }
+    const built = renderAt('#problems/mistakes?more=mistake', { harness } as Partial<ReportData>)
+    expect(markup(built)).toBe(0)
+    expect(byClass(built, 'tm-term')[0]!.textContent).toContain(HOSTILE)
+  })
+
+  test('names no old tab, and shouts no word: real data, sample data and the panels', () => {
+    const serialize = (n: FakeNode): string => n.nodeName === '#text' ? n.textContent
+      : `<${n.nodeName}${Object.entries(n.attributes).map(([k, v]) => ` ${k}="${v.replace(/"/g, '&quot;')}"`).join('')}>${n.children.map(serialize).join('')}</${n.nodeName}>`
+    const strings = (v: unknown): string[] => typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []
+    const caps = (t: string): string[] => (t.match(/\b[A-Z]{4,}\b/g) ?? []).filter((w) => !['CLAUDE', 'JSON', 'HTML'].includes(w))
+    expect([...strings(TROUBLESHOOT_WORDS), ...strings(MISTAKE_WORDS)].flatMap(caps)).toEqual([])
+    for (const hash of ['#problems/mistakes', '#problems/mistakes?more=mistake', '#problems/mistakes?more=method', '#problems/mistakes?sample=1']) {
+      const root = renderAt(hash)
+      expect(OldTabScan.find(serialize(root))).toEqual([])
+      expect(all(root, (n) => /^h[1-6]$/.test(n.nodeName)).flatMap((n) => caps(n.textContent))).toEqual([])
+    }
+  })
+
+  test('a step two patterns flag counts once in the total', () => {
+    const [a, b] = makeReportFixture().failureModes
+    const failureModes = [{ ...a!, count: 3, stepIds: ['s1', 's2', 's3'] }, { ...b!, count: 2, stepIds: ['s3:err', 's4'] }]
+    expect(renderAt('#problems/mistakes?more=method', { failureModes }).textContent).toContain('4 steps with a problem in all.')
+  })
+
+  test('an example step with no recorded result is not painted as a failure', () => {
+    const base = makeReportFixture().failureModes[0]!
+    const sampleEvents = ['unknown', 'fail', 'ok'].map((outcome, i) => ({ id: `e${i}`, time: `09:1${i}`, tool: 'Bash', target: 'x', outcome }))
+    const out = byClass(renderAt('#problems/mistakes', { failureModes: [{ ...base, sampleEvents }] }), 'tm-mistake-ev-out')
+    expect(out.map((n) => [n.textContent, hasClass(n, 'bad')])).toEqual([['', false], ['failed', true], ['passed', false]])
+  })
+
+  test('a loss under ten minutes reads in minutes and seconds', () => {
+    const [a, b] = makeReportFixture().failureModes
+    const root = renderAt('#problems/mistakes', { failureModes: [{ ...a!, lostMs: 70_000 }, { ...b!, lostMs: 33_000 }] })
+    expect(text(root, 'tm-t2-item-meta').map((t) => t.split(' lost')[0])).toEqual(['1m 10s', '33s'])
+    expect(text(byClass(root, 'tm-mistake-nums')[0]!, 'tm-num')[0]).toBe('1m 10s')
+  })
+
+  test('a gap seen only in the logs says how often it was seen, never that tasks were lost', () => {
+    const root = renderAt('#problems/mistakes', gapOnly({ occurrences: 19, tasksHit: 11, tokensSpent: 940 }))
+    expect(byClass(root, 'tm-fixstory-row')[0]!.textContent).toContain('Seen 19 times in 11 tasks.')
+    const page = byClass(root, 'tm-page-host')[0]!.textContent
+    expect(page).not.toMatch(/lost \d+ tasks?|\d+ tasks? lost|tokens lost/)
+    // its tokens say what they count, and the unit is said once
+    expect(page).toContain('940tokens spent until it worked again')
+    expect(page).not.toContain('tokens tokens')
+  })
+
+  test('a removed fix says when and why, and offers no undo', () => {
+    const sample = HarnessSample.data()
+    const harness: HarnessData = { ...sample, gaps: [sample.gaps[2]!], fixes: sample.fixes.filter((f) => f.id === 'read-first') }
+    const root = renderAt('#problems/mistakes/read-first', { harness } as Partial<ReportData>)
+    const kept = byClass(byClass(root, 'tm-fixstory')[0]!, 'tm-fixstory-row')[4]!
+    expect(kept.textContent).toContain('was removed in round 6: missed its predicted range twice')
+    expect(root.textContent).not.toContain('Copy the undo command')
+    expect(all(root, (n) => (n.attributes['data-command'] ?? '').includes('harness remove')).length).toBe(0)
+  })
+
+  test('a database that could not be read is said, never "no mistakes"', () => {
+    const health = { dbUnreadable: 'file is not a database' } as unknown as ReportData['health']
+    const unread = renderAt('#problems/mistakes', { failureModes: [], health })
+    expect(byClass(unread, 'tm-answer-h')[0]!.textContent).toContain('Not read.')
+    const none = byClass(renderAt('#problems/mistakes', { failureModes: [] }), 'tm-answer-h')[0]!.textContent
+    expect(none).toBe(TROUBLESHOOT_WORDS.headlineEmpty)
   })
 })
 

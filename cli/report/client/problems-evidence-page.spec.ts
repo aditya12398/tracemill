@@ -267,6 +267,20 @@ describe('ProblemsEvidencePage', () => {
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 
+  test('hostile text in a step, a session name and a fix stays text', () => {
+    const hostile = '<script>alert(1)</script><img src=x onerror=alert(1)>'
+    const base = makeReportFixture()
+    const events = base.events.map((e) => ({ ...e, intent: hostile, command_sub: hostile, file_paths: [hostile] }))
+    const [first] = base.failureModes
+    const failureModes = ['loop', 'tool_error', 'rework'].map((id) => ({ ...first!, id, name: hostile, fixOptions: first!.fixOptions.map((o) => ({ ...o, summary: hostile })) }))
+    const data = makeReportFixture({ events, failureModes, sessionNames: Object.fromEntries(events.map((e) => [e.session_id, hostile])) })
+    for (const hash of ['#problems/evidence?tag=loop&more=finding', '#problems/evidence?tag=friction&more=finding', '#problems/evidence?tag=rules']) {
+      const root = renderAt(hash, data)
+      expect(all(root, (n) => ['script', 'img'].includes(n.nodeName.toLowerCase())).length).toBe(0)
+      expect(root.textContent).toContain(hostile)
+    }
+  })
+
   test('the old findings and rules pages are not registered', () => {
     const pages = DefaultPages.create()
     expect(pages.get('problems', 'findings')).toBeUndefined()

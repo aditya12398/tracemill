@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { TaskProfiler } from '../../../../hooks/process/analysis/task-profiler'
 import type { ProcessEvent } from '../../../../hooks/process/event'
+import { OldTabScan } from '../../../evidence/old-tab-scan'
 import { makeReportFixture } from '../../fixtures/report-fixture'
 import type { ReportData } from '../../report-data'
 import { FakeDocument, FakeNode } from '../../../viewer/fixtures/fake-dom'
@@ -213,6 +214,24 @@ describe('Work › Cost, review fixes', () => {
     const rowsOf = (events: ReturnType<typeof under>[]) => byClass(byClass(withEvents(events, '#work/cost?more=breakdown'), 'tm-side-panel')[0]!, 'tm-cost-split-row').map((r) => r.children[0]!.textContent)
     expect(rowsOf([under('a', 'model-a', 600), under('b', 'unknown', 300), under('c', 'model-idle', 0)])).toEqual(['Main agent', 'model-a', 'Not recorded'])
     expect(rowsOf([under('a', 'model-a', 600), under('b', '<synthetic>', 300)])).toEqual(['Main agent', 'model-a', 'Not recorded'])
+  })
+
+  const serialize = (n: FakeNode): string => n.nodeName === '#text' ? n.textContent
+    : `<${n.nodeName}${Object.entries(n.attributes).map(([k, v]) => ` ${k}="${v.replace(/"/g, '&quot;')}"`).join('')}>${n.children.map(serialize).join('')}</${n.nodeName}>`
+
+  test('hostile text in a stage, an agent, a model, a file and a request stays text', () => {
+    const hostile = '<script>alert(1)</script><img src=x onerror=alert(1)>'
+    const events = [
+      CostFixture.ev({ id: 'ask', ts: 1000, event_type: 'user_prompt', raw_tool: '', prompt_tag: 'new_request', intent: hostile, stage: hostile }),
+      CostFixture.ev({ id: 'a', ts: 2000, tokens: out(600), stage: hostile, file_paths: [hostile], actor: { kind: 'agent', agent_id: 'x', agent_type: hostile, model: hostile } }),
+    ]
+    const root = renderAt('#work/cost?more=breakdown', { events, spend: spendOf(['a']) })
+    expect(all(root, (n) => ['script', 'img'].includes(n.nodeName.toLowerCase())).length).toBe(0)
+    expect(byClass(root, 'tm-side-panel')[0]!.textContent).toContain(hostile)
+  })
+
+  test('names no old tab', () => {
+    for (const hash of ['#work/cost', '#work/cost?view=time', '#work/cost?more=breakdown']) expect(OldTabScan.find(serialize(withEvents(CostFixture.events(TASKS), hash)))).toEqual([])
   })
 
   test('hover figures follow the pick', () => {

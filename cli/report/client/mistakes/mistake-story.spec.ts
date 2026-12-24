@@ -145,7 +145,7 @@ test('a removed sample fix is not kept', () => {
   const sample = HarnessSample.data()
   const only = { ...sample, gaps: [sample.gaps[2]!], fixes: sample.fixes.filter((f) => f.id === 'read-first') }
   const [m] = MistakeStory.build(makeReportFixture(), only)
-  expect(stage(m!, 'kept')).toEqual({ name: 'kept', state: 'not-yet', note: 'Removed: Hint: read before editing' })
+  expect(stage(m!, 'kept')).toEqual({ name: 'kept', state: 'not-yet', note: 'Hint: read before editing was removed in round 6: missed its predicted range twice' })
 })
 
 test('steps outside the shown window: tasks hit come from the whole log, else not measured', () => {

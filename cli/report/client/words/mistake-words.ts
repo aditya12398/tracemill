@@ -29,7 +29,6 @@ export const MISTAKE_WORDS = {
     `Unseen tasks finished: ${mean}%, range ${lo}–${hi}%, ${tasks} tasks × ${runs} runs.`,
   unseenMissing: 'Not measured on unseen tasks yet.',
   kept: (title: string): string => `Kept: ${title}`,
-  removed: (title: string): string => `Removed: ${title}`,
   rejected: (title: string): string => `Rejected: ${title}`,
   onTrial: (title: string): string => `Not kept yet: ${title}`,
   notKept: 'Not kept yet.',

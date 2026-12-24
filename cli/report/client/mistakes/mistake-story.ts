@@ -8,6 +8,7 @@ import type { FailureModeSummary, ReportData } from '../../report-data'
 import { CliCommand } from '../cli-command'
 import type { HarnessData, HarnessFix, HarnessGap } from '../harness/harness-data'
 import { RuleSteps } from '../rule-steps'
+import { HARNESS_FIXES_WORDS } from '../words/harness-fixes-words'
 import { MISTAKE_WORDS as W } from '../words/mistake-words'
 import { CauseGapJoin, type Entry } from './cause-gap-join'
 import { PrimaryFix } from './primary-fix'
@@ -184,7 +185,9 @@ export class MistakeStory {
   private static kept(fix: HarnessFix | undefined, harness: HarnessData | null): Stage {
     if (fix === undefined) return MistakeStory.stage('kept', 'not-yet', W.notKept)
     if (MistakeStory.isKept(fix)) return MistakeStory.stage('kept', 'done', W.kept(fix.title), MistakeStory.round(fix, harness))
-    const say = fix.status === 'removed' ? W.removed : fix.status === 'rejected' ? W.rejected : W.onTrial
+    // the reason is the note of the round that took it out
+    if (fix.status === 'removed') return MistakeStory.stage('kept', 'not-yet', HARNESS_FIXES_WORDS.removed(fix.title, fix.removedRound, fix.story.find((s) => s.stage === 'removed')?.note ?? ''))
+    const say = fix.status === 'rejected' ? W.rejected : W.onTrial
     return MistakeStory.stage('kept', 'not-yet', say(fix.title))
   }
 
