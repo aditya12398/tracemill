@@ -18,6 +18,8 @@ export interface BigNumber {
 export interface AnswerSpec {
   question: string
   answer: string
+  /** one muted line under the answer: what it covers, where that is not plain */
+  note?: string
   numbers: BigNumber[]
   hero?: HTMLElement
   more?: { id: string; title: string; body: () => HTMLElement }

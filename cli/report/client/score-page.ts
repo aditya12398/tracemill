@@ -18,6 +18,7 @@ import { ScoreWaterfallView } from './score/score-waterfall-view'
 import { ScoreWeeks } from './score/score-weeks'
 import { SessionName } from './session-name'
 import { SuccessEvidence } from './success-evidence'
+import { WholeProject } from './whole-project'
 import { AnswerHeader } from './ui/answer-header'
 import { EmptyState } from './ui/empty-state'
 import { SidePanel } from './ui/side-panel'
@@ -53,7 +54,7 @@ export class ScorePage {
     host.appendChild(Dom.el('div', { class: 'tm-page-top tm-score-top' },
       waterfall === null
         ? Dom.el('p', { class: 'tm-answer-q' }, SCORE_PAGE_WORDS.question)
-        : AnswerHeader.render({ question: SCORE_PAGE_WORDS.question, headline: [Dom.el('span', { class: 'tm-wrap', title: SCORE_PAGE_WORDS.hints.headline }, ScorePage.headline(waterfall))] }),
+        : AnswerHeader.render({ question: SCORE_PAGE_WORDS.question, headline: [Dom.el('span', { class: 'tm-wrap', title: SCORE_PAGE_WORDS.hints.headline }, ScorePage.headline(waterfall))], sub: view.scope === 'project' ? WholeProject.note(ctx) : undefined }),
       method))
 
     if (score === null || waterfall === null) {

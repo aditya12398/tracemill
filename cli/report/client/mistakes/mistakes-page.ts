@@ -6,6 +6,7 @@ import type { PageContext } from '../page-registry'
 import { ReportRouter } from '../report-router'
 import { ListStoryPage } from '../ui/templates/list-story-page'
 import type { ListFilter, StoryItem } from '../ui/templates/template-types'
+import { WholeProject } from '../whole-project'
 import { OverviewWords } from '../words/overview-words'
 import { TROUBLESHOOT_WORDS as W } from '../words/troubleshoot-words'
 import { MistakeDetail, type MistakeContext } from './mistake-detail'
@@ -55,6 +56,7 @@ export class MistakesPage {
       answer: {
         question: kept ? W.keptQuestion : W.question,
         answer: kept ? MistakesPage.keptHeadline(selected.harnessFix!, harness) : MistakesPage.headline(mistakes, totalLostMs, ctx),
+        note: sample ? undefined : WholeProject.note(ctx),
         numbers: [],
         more: { id: 'method', title: W.howFound, body: () => Dom.el('div', {}, ...[...W.howFoundBody, ...(sample ? [] : [W.howFoundTotal(ProblemSteps.count(ctx.data.failureModes))])].map((p) => Dom.el('p', {}, p))) },
       },

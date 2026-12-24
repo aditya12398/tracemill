@@ -2,7 +2,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:te
 
 import { FakeDocument, FakeNode } from '../viewer/fixtures/fake-dom'
 import { DefaultPages } from './client/default-pages'
+import type { PageContext } from './client/page-registry'
 import { ReportShell } from './client/report-shell'
+import { ReportState } from './client/report-state'
 import { ListMemory } from './client/ui/templates/list-memory'
 import { CrossPageFixture } from './fixtures/cross-page-fixture'
 import type { ReportData } from './report-data'
@@ -111,5 +113,38 @@ describe('every page tells the same story', () => {
     const root = page('#problems/mistakes/loop?more=mistake')
     expect(cls(root, 'tm-t2-item').length).toBe(data.failureModes.length)
     expect(cls(root, 'tm-mistake-gap').map((n) => n.textContent)).toEqual(['Bash bun test failed. Seen 42 times in 14 tasks.'])
+  })
+})
+
+describe('when sessions or a filter are picked', () => {
+  const WHOLE = 'This page shows the whole project.'
+  /** a page as the shell draws it once the reader has narrowed the view to some steps */
+  function narrowed(tab: 'overview' | 'score' | 'problems', section: string, keep: (e: ReportData['events'][number]) => boolean): string {
+    g.location = { hash: `#${tab}/${section}` }
+    const host = (g.document as FakeDocument).createElement('div')
+    const ctx: PageContext = {
+      data, events: data.events.filter(keep), route: { tab, section }, state: new ReportState(), navigate: () => {}, rerender: () => {},
+    }
+    DefaultPages.create().get(tab, section)!(host as unknown as HTMLElement, ctx)
+    return host.textContent
+  }
+  const oneSession = (e: ReportData['events'][number]): boolean => e.session_id === 'cross-0-session'
+
+  test.each([['score', 'score'], ['problems', 'mistakes'], ['problems', 'files']] as const)('%s/%s says it shows the whole project, and only then', (tab, section) => {
+    expect(narrowed(tab, section, oneSession)).toContain(WHOLE)
+    expect(narrowed(tab, section, () => true)).not.toContain(WHOLE)
+  })
+
+  test('Overview says that its score, and what is said of it, are for the whole project', () => {
+    const some = narrowed('overview', 'main', oneSession)
+    expect(some).toMatch(/Doing \w+ across the whole project, /)
+    expect(some).toContain('score out of 100, for the whole project')
+    expect(narrowed('overview', 'main', () => true)).not.toContain('whole project')
+  })
+
+  test('Must fix counts the picked session only', () => {
+    // three of its four tasks fail the test three times
+    expect(narrowed('overview', 'main', oneSession)).toContain('1m 30s lost')
+    expect(narrowed('overview', 'main', (e) => e.id.startsWith('c0-0-'))).not.toContain('Repeated failing step')
   })
 })

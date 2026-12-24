@@ -12,7 +12,7 @@ export class AnswerHead {
 
   /** Registers the side panel trigger, so it must run during the page's synchronous render. */
   static render(spec: AnswerSpec): HTMLElement[] {
-    const header = AnswerHeader.render({ question: spec.question, headline: [Dom.el('span', { class: 'tm-wrap' }, spec.answer)] })
+    const header = AnswerHeader.render({ question: spec.question, headline: [Dom.el('span', { class: 'tm-wrap' }, spec.answer)], sub: spec.note })
     const top = Dom.el('div', { class: 'tm-page-top' }, header)
     const extra = spec.numbers.slice(AnswerHead.MAX_NUMBERS)
     const trigger = AnswerHead.trigger(spec, extra)

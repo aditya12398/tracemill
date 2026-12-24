@@ -2,8 +2,9 @@
 export const OVERVIEW_V1_WORDS = {
   question: 'How is my agent doing?',
   /** score at or above these reads as well, or fairly */
-  answer(score: number, usual: number | null): string {
-    const lead = score >= 80 ? 'Doing well' : score >= 60 ? 'Doing fairly' : 'Not doing well'
+  /** whole: the reader picked part of the project, and the score is still that of all of it */
+  answer(score: number, usual: number | null, whole = false): string {
+    const lead = `${score >= 80 ? 'Doing well' : score >= 60 ? 'Doing fairly' : 'Not doing well'}${whole ? ' across the whole project' : ''}`
     if (usual === null) return `${lead}.`
     const diff = score - usual
     if (diff === 0) return `${lead}, level with your usual.`
@@ -15,8 +16,8 @@ export const OVERVIEW_V1_WORDS = {
   },
   howTitle: 'How this is worked out',
   numbers: {
-    score(usual: number | null, early: boolean, tasks: number | null, heldBy: string | null): string {
-      return ['score out of 100', usual === null ? '' : `usual ${usual}`, early ? 'early estimate' : '', tasks === null ? '' : `from ${tasks} ${tasks === 1 ? 'task' : 'tasks'} only`, heldBy === null ? '' : `grade held back by ${heldBy}`].filter(Boolean).join(', ')
+    score(usual: number | null, early: boolean, tasks: number | null, heldBy: string | null, whole = false): string {
+      return ['score out of 100', whole ? 'for the whole project' : '', usual === null ? '' : `usual ${usual}`, early ? 'early estimate' : '', tasks === null ? '' : `from ${tasks} ${tasks === 1 ? 'task' : 'tasks'} only`, heldBy === null ? '' : `grade held back by ${heldBy}`].filter(Boolean).join(', ')
     },
     scoreHint: 'How well your agent works, from six parts, out of 100.',
     usualHint: 'The middle of your per-session scores in this project.',

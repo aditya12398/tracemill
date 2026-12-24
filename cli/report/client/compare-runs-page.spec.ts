@@ -311,6 +311,12 @@ describe('CompareRunsPage', () => {
     expect(links.length).toBeGreaterThan(0)
   })
 
+  test('the link to Mistakes is named after the page it opens', () => {
+    const root = renderAt('#compare/runs', { events: makeTwoRunEvents(), sessionBranches: {} })
+    const links = all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#problems/mistakes' && !hasClass(n, 'tm-tab') && !hasClass(n, 'tm-section-link'))
+    expect(links.map((n) => n.textContent)).toEqual(['Mistakes ›'])
+  })
+
   test('Compare by shows Week', () => {
     const root = renderAt('#compare/runs', { events: makeTwoRunEvents(), sessionBranches: {} })
     expect(root.textContent).toContain('Week')

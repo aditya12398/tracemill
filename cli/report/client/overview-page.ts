@@ -15,6 +15,7 @@ import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { AnswerPage } from './ui/templates/answer-page'
 import type { AnswerSpec, BigNumber } from './ui/templates/template-types'
+import { WholeProject } from './whole-project'
 import { FactWords } from './words/fact-words'
 import { FlowText } from './words/flow-words'
 import { OVERVIEW_V1_WORDS as V1 } from './words/overview-v1-words'
@@ -55,7 +56,7 @@ export class OverviewPage {
   private static answer(ctx: PageContext, rows: MustFixRow[], notRead: boolean): string {
     const composite = ctx.data.score?.composite ?? null
     const usual = ctx.data.usualScore === null ? null : Math.round(ctx.data.usualScore)
-    const lead = composite === null ? (notRead ? OverviewWords.NOT_READ : OverviewWords.NO_SCORE) : V1.answer(Math.round(composite), usual)
+    const lead = composite === null ? (notRead ? OverviewWords.NOT_READ : OverviewWords.NO_SCORE) : V1.answer(Math.round(composite), usual, WholeProject.narrowed(ctx))
     return notRead && rows.length === 0 ? lead : `${lead} ${V1.toFix(rows.length)}`
   }
 
@@ -87,7 +88,7 @@ export class OverviewPage {
       {
         value: composite === null ? '' : String(Math.round(composite)),
         missing: composite === null,
-        label: W.score(usual, Boolean(score?.earlyEstimate), score?.smallSample && !score.earlyEstimate ? score.counts.inScope : null, heldBy),
+        label: W.score(usual, Boolean(score?.earlyEstimate), score?.smallSample && !score.earlyEstimate ? score.counts.inScope : null, heldBy, WholeProject.narrowed(ctx)),
         hint: usual === null ? W.scoreHint : `${W.scoreHint} Usual: ${W.usualHint.charAt(0).toLowerCase()}${W.usualHint.slice(1)}`,
         size: 'key',
         ...(score?.grade ? { grade: score.grade } : {}),

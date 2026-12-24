@@ -71,6 +71,6 @@ export class FactWords {
   }
 
   static allFindings(f: Facts): string {
-    return `See all {findings.total} ${one(f, 'findings.total') ? 'step' : 'steps'} with a problem ›`
+    return `See all {findings.total} ${one(f, 'findings.total') ? 'step' : 'steps'} with a problem in Mistakes ›`
   }
 }

@@ -8,6 +8,7 @@ import { ReportShell } from '../client/report-shell'
 import { FactFixture } from '../fixtures/fact-fixture'
 import type { ReportData } from '../report-data'
 import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
+import { Format } from '../../viewer/client/format'
 import type { FactId } from './fact'
 import { FactFormat } from './fact-format'
 import { ReportFacts } from './report-facts'
@@ -157,7 +158,7 @@ describe('the same quantity has one number across pages', () => {
     else expect(text).not.toContain('left out here')
   })
 
-  test('Evidence names its kinds as Causes does, and gives for each the same step count Causes shows', () => {
+  test('Evidence names its kinds as Mistakes does, and gives for each the same step count', () => {
     const data = factFixture()
     const counts = all(renderAt('#problems/evidence?more=how', data), (n) => (n.attributes.class ?? '').split(' ').includes('tm-evd-counts'))
     const text = counts.map((n) => n.textContent).join(' ')
@@ -165,8 +166,9 @@ describe('the same quantity has one number across pages', () => {
       if (m.count === 0) continue
       const short = m.name.replace(/ \(.*\)$/, '')
       expect(text).toContain(short)
-      expect(text).toContain(`${m.count} ${m.count === 1 ? 'step' : 'steps'}, as on Causes`)
+      expect(text).toContain(`holding ${m.count} ${m.count === 1 ? 'step' : 'steps'}.`)
     }
+    expect(text).not.toContain('Causes')
     expect(text).not.toMatch(/\bRework \d|\bLoop \d|Off track/)
   })
 
@@ -185,8 +187,25 @@ describe('the same quantity has one number across pages', () => {
     const root = renderAt('#overview?more=method', data)
     const link = all(root, (n) => (n.attributes.class ?? '').includes('tm-otp-all'))[0]
     expect(link.attributes.href).toBe('#problems/mistakes')
-    expect(link.textContent).toBe(`See all ${total} ${total === 1 ? 'step' : 'steps'} with a problem ›`)
+    expect(link.textContent).toBe(`See all ${total} ${total === 1 ? 'step' : 'steps'} with a problem in Mistakes ›`)
     for (const stat of all(root, (n) => (n.attributes.class ?? '').includes('tm-otp-stat'))) expect(stat.textContent).not.toMatch(/\d+ times?\b/)
+  })
+
+  test('the four numbers on Overview are the figures of the report: score, time lost, tokens per finished task, finished of asked', () => {
+    const data = factFixture()
+    const [first, second] = data.failureModes
+    const timed = data.events.filter((e) => e.event_type === 'tool_call' && e.duration_ms > 0).slice(0, 3)
+    // two mistakes share a step: it is lost once
+    data.failureModes = [{ ...first!, stepIds: [timed[0]!.id, timed[1]!.id] }, { ...second!, stepIds: [timed[1]!.id, timed[2]!.id] }]
+    const facts = ReportFacts.byId(data.facts!.facts)
+    const finished = facts.get('tasks.finished')!.value!
+    const shown = all(renderAt('#overview', data), (n) => (n.attributes.class ?? '').split(' ').includes('tm-num')).map((n) => n.textContent)
+    expect(shown.slice(0, 4)).toEqual([
+      `${Math.round(data.score!.composite!)}${data.score!.grade}`,
+      Format.duration(timed.reduce((sum, e) => sum + e.duration_ms, 0)),
+      Format.count(Math.round(facts.get('tokens.output')!.value! / finished)),
+      `${finished} of ${facts.get('tasks.all')!.value}`,
+    ])
   })
 
   test('a friction event (a blocked or refused call) is no fix: Fixes are edits after a failed test run', () => {

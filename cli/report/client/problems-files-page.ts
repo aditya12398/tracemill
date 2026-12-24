@@ -16,6 +16,7 @@ import type { AnswerSpec, StoryItem } from './ui/templates/template-types'
 import { TouchesStrip } from './ui/touches-strip'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
+import { WholeProject } from './whole-project'
 import { FILES_V093_WORDS as W } from './words/files-v093-words'
 
 const LOW_SHOWN = 5
@@ -49,7 +50,7 @@ export class ProblemsFilesPage {
       const ranked = files.filter((f) => !f.lowConfidence)
       const low = files.filter((f) => f.lowConfidence)
       const avg = ProblemsFilesPage.average(ranked)
-      const answer = ProblemsFilesPage.answer(report, ranked, avg)
+      const answer = { ...ProblemsFilesPage.answer(report, ranked, avg), note: WholeProject.note(ctx) }
       const tools = ProblemsFilesPage.windowRow(activeWindow, (w) => {
         limits.delete(UNRANKED)
         ctx.navigate(ProblemsFilesPage.link(selectedPath ?? undefined, w))

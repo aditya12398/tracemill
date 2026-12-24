@@ -48,10 +48,10 @@ export const PROBLEMS_WORDS = {
       `These are ${listed} of the ${all} failed calls. The other ${all - listed} are failed test runs and other failed steps, shown on Work.`,
     countLine: (all: number, blocked: number, flagged: number): string =>
       `${all} findings on this page: ${blocked} stopped or failed ${blocked === 1 ? 'call' : 'calls'} and ${flagged} ${flagged === 1 ? 'finding' : 'findings'} from the step rules. A finding can hold several steps, and one step can be found by more than one rule, so this is not the count of steps with a problem on Overview.`,
-    /** the same names as Causes, so a kind reads the same on both pages */
+    /** the same names as Mistakes, so a kind reads the same on both pages */
     kindNames: { friction: 'Stopped or failed', rework: 'Redone work', loop: 'Repeated failing step', off_track: 'Waits, detours and resets', high_cost: 'High cost' } as const,
     stepsOnCauses: (name: string, findings: number, steps: number): string =>
-      `${name}: ${findings} ${findings === 1 ? 'finding' : 'findings'} holding ${steps} ${steps === 1 ? 'step' : 'steps'}, as on Causes.`,
+      `${name}: ${findings} ${findings === 1 ? 'finding' : 'findings'} holding ${steps} ${steps === 1 ? 'step' : 'steps'}.`,
     /** shown on Findings, which has no chart of its own: it speaks of the charts on the other pages */
     auditLine: (shown: number, total: number): string => shown === total ? 'On the other pages of this report, clicking a chart or table shows the steps behind it.' : `On the other pages of this report, clicking a chart or table shows the steps behind it. ${shown} of ${total} can do this now.`,
     /** the note under the filters, for the filter that is selected */

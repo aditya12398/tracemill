@@ -57,6 +57,6 @@ export const RUNS_V093_WORDS = {
   singleOption: (by: string): string => `Only one ${by.toLowerCase()} is recorded here. Pick Session to compare sessions.`,
   setupsLink: 'Compare setups',
   nextCost: { question: 'What did it cost?', label: 'Cost' },
-  nextCauses: { question: 'What causes the worse rows?', label: 'Causes' },
-  nextCausesPlain: { question: 'What slows the work down?', label: 'Causes' },
+  nextCauses: { question: 'What causes the worse rows?', label: 'Mistakes' },
+  nextCausesPlain: { question: 'What slows the work down?', label: 'Mistakes' },
 }
