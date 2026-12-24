@@ -85,6 +85,7 @@ export class ScoreEngine {
     const out: AxisScore = {
       axis, raw: m?.raw ?? null, score: null, weight: 0, trust: m?.trust ?? 'counted', n: m?.n ?? 0,
       floorApplied: false, dropped: null, evidenceRefs: m?.evidenceRefs ?? [], judgeId: m?.judgeId ?? null,
+      ...(m?.settled ? { settled: m.settled } : {}),
     }
     if (notInMode) return { ...out, dropped: 'not-in-mode' }
     if (!m || !m.enough || m.raw === null) return { ...out, dropped: 'no-data', ...(m?.missingReason ? { missingReason: m.missingReason } : {}) }

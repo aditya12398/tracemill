@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs'
+
+import { FileTaskMarkStore } from '../judge/file-task-mark-store'
 import { ContentSwitch } from '../query/content-switch'
 import { QueryBootstrap } from '../query/query-bootstrap'
 import { QueryErrors } from '../query/query-errors'
@@ -5,6 +8,8 @@ import { QueryFormatter } from '../query/query-formatter'
 import type { QueryService } from '../query/query-service'
 import { QueryServiceFactory } from '../query/query-service-factory'
 import type { QueryAnswer, QueryKind, QueryOptions } from '../query/query-types'
+import { TaskSettlingSource } from '../report/task-settling-source'
+import type { TaskSettler } from '../score/task-settler'
 import { CliArgs } from './cli-args'
 import type { CliEnv } from './cli-env'
 
@@ -15,7 +20,7 @@ const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 1000
 
 export interface QueryCommandDeps {
-  open?: (dbPath: string, contentOn: boolean) => QueryService
+  open?: (dbPath: string, contentOn: boolean, settler?: TaskSettler) => QueryService
 }
 
 /** `query`: read-only answers from the trajectory database, as text or JSON; builds the database on first use */
@@ -34,7 +39,11 @@ export class QueryCommand {
     try {
       await new QueryBootstrap(env.files, env.eventsRoot, dbPath).ensure({ refresh }, (done, total) => env.err(`building the database: ${done} of ${total} files`))
       const contentOn = await ContentSwitch.isOn(env.files, `${env.pipelineDir}/process-config.json`)
-      service = (deps?.open ?? QueryServiceFactory.open)(dbPath, contentOn)
+      // the user's marks count here as they do in the report; no judge is set up for queries
+      const settler = parsed.kind === 'score' && existsSync(dbPath)
+        ? (await TaskSettlingSource.open(dbPath, new FileTaskMarkStore(env.files, FileTaskMarkStore.pathFor(env.pipelineDir)), null)).settler
+        : undefined
+      service = (deps?.open ?? QueryServiceFactory.open)(dbPath, contentOn, settler)
       const answer = QueryCommand.ask(service, parsed.kind, parsed.options)
       env.out(json ? QueryFormatter.json(answer).trimEnd() : QueryFormatter.text(answer))
       return 0

@@ -9,6 +9,7 @@ import type { Scope, ScopeKind } from '../score/scope'
 import { SMALL_SAMPLE_BELOW } from '../score/score-limits'
 import { SqliteGoalCheckSource } from '../score/sqlite-goal-check-source'
 import { SqliteMeasureSource } from '../score/sqlite-measure-source'
+import { TaskSettler } from '../score/task-settler'
 import { WeekKey } from '../score/week-key'
 import { EvidenceLookup } from './evidence-lookup'
 import { MemoryScoreStore } from './memory-score-store'
@@ -21,7 +22,7 @@ const NO_HANDCHECK: HandcheckLookup = { passed: () => false }
 
 /** adapter over tasks 13 and 14: scores each scope in memory on read-only handles; nothing is stored */
 export class DatabaseScoreSource implements ScoreSource {
-  constructor(private readonly now: () => number = Date.now, private readonly handcheck: HandcheckLookup = NO_HANDCHECK) {}
+  constructor(private readonly now: () => number = Date.now, private readonly handcheck: HandcheckLookup = NO_HANDCHECK, private readonly settler: TaskSettler = TaskSettler.logsOnly()) {}
 
   scores(db: Database, o: QueryOptions): { rows: QueryRow[]; total: number; notices: string[] } {
     const kind: ScopeKind = o.scope ?? 'project'
@@ -31,11 +32,12 @@ export class DatabaseScoreSource implements ScoreSource {
     const source = new SqliteMeasureSource(db.filename)
     const goals = new SqliteGoalCheckSource(db.filename, null, 1)
     try {
-      const runner = new ScoreRunner(source, ScopeMeasurer.standard(source, this.handcheck, goals).measures, new MemoryScoreStore(), {
+      const runner = new ScoreRunner(source, ScopeMeasurer.standard(source, this.handcheck, goals, this.settler).measures, new MemoryScoreStore(), {
         smallSampleBelow: SMALL_SAMPLE_BELOW, now: this.now,
       })
       const results = ids.slice(0, o.limit).map((id) => runner.run({ kind, id }))
       if (results.some((r) => r.judgeId === '')) notices.push('the AI-judged parts are left out: no judge is set up for queries')
+      if (this.settler.marksError !== null) notices.push(`your own marks on tasks could not be read, so success is left out: ${this.settler.marksError}`)
       for (const n of new Set(results.flatMap((r) => r.notes.filter((x) => /^(Early estimate|Small sample)/.test(x))))) notices.push(n)
       return { rows: results.map((r) => DatabaseScoreSource.row(db, r)), total: ids.length, notices }
     } finally {

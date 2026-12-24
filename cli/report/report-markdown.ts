@@ -4,6 +4,7 @@ import { AXIS_IDS, AXIS_LABELS } from '../score/axis-id'
 import { WeekKey } from '../score/week-key'
 import { Format } from '../viewer/client/format'
 import type { ReportData } from './report-data'
+import { SettlingMarkdown } from './settling-markdown'
 
 const CELL = (s: string): string => s.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim()
 
@@ -44,7 +45,8 @@ export class ReportMarkdown {
       out.push(`- Grade: ${s.grade ?? '—'}`)
       out.push(`- Mode: ${s.mode}`)
       out.push(`- Judge: ${data.judge.activeLabel || data.judge.active}${data.judge.answers && data.judge.answers.yes + data.judge.answers.no + data.judge.answers.unsure > 0 ? '' : ', has not checked any steps yet'}`)
-      if (data.judge.answers) { const x = data.judge.answers; out.push(`- AI check: ${x.yes + x.no + x.unsure} steps judged (${x.yes} yes, ${x.no} no, ${x.unsure} unsure)${data.judge.notice ? '. ' + data.judge.notice : ''}`) }
+      if (data.judge.answers) { const x = data.judge.answers; out.push(`- Steps judged: ${x.yes + x.no + x.unsure} (${x.yes} yes, ${x.no} no, ${x.unsure} unsure)${data.judge.notice ? '. ' + data.judge.notice : ''}`) }
+      out.push(...SettlingMarkdown.summary(data.judge.tasks))
       out.push(`- Confidence: ${s.confidence} (${flags})`)
       out.push(`- Tasks scored: ${s.counts.inScope}${data.scopeTasks === undefined ? '' : ` of ${data.scopeTasks}`} in this project. A task counts when it ended in a commit or passing tests, or took at least 3 steps`)
       if (data.usualScore !== null) {
@@ -56,7 +58,8 @@ export class ReportMarkdown {
     } else {
       out.push('Not enough data yet.')
       out.push(`- Judge: ${data.judge.activeLabel || data.judge.active}${data.judge.answers && data.judge.answers.yes + data.judge.answers.no + data.judge.answers.unsure > 0 ? '' : ', has not checked any steps yet'}`)
-      if (data.judge.answers) { const x = data.judge.answers; out.push(`- AI check: ${x.yes + x.no + x.unsure} steps judged (${x.yes} yes, ${x.no} no, ${x.unsure} unsure)${data.judge.notice ? '. ' + data.judge.notice : ''}`) }
+      if (data.judge.answers) { const x = data.judge.answers; out.push(`- Steps judged: ${x.yes + x.no + x.unsure} (${x.yes} yes, ${x.no} no, ${x.unsure} unsure)${data.judge.notice ? '. ' + data.judge.notice : ''}`) }
+      out.push(...SettlingMarkdown.summary(data.judge.tasks))
     }
     out.push('')
 
@@ -72,13 +75,14 @@ export class ReportMarkdown {
         const score = a.score === null ? `dropped (${a.dropped ?? 'no-data'})` : String(Math.round(a.score))
         const weight = `${Math.round(a.weight * 10) / 10}%`
         const refs = a.evidenceRefs.length > 0 ? `${a.evidenceRefs.length} refs` : '—'
-        out.push(`| ${AXIS_LABELS[axisId]} | ${raw} | ${score} | ${weight} | ${a.trust} | ${refs} |`)
+        out.push(`| ${AXIS_LABELS[axisId]} | ${raw} | ${score} | ${weight} | ${SettlingMarkdown.trust(a.settled) ?? a.trust} | ${refs} |`)
       }
     } else {
       out.push('Not enough data yet.')
     }
     out.push('')
 
+    out.push(...SettlingMarkdown.disagreements(data.judge.tasks, CELL))
     out.push('## Top failure modes')
     out.push('')
     if (data.failureModes.length === 0) {

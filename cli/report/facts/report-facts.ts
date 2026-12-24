@@ -10,6 +10,7 @@ import { CostWindow } from '../client/cost-window'
 import { FinishedTasks } from '../client/finished-tasks'
 import { WorkFlowModel } from '../client/work-flow-model'
 import type { FailureModeSummary, ReportData } from '../report-data'
+import type { TaskSettling } from '../task-settling'
 import type { Fact, FactId } from './fact'
 import { FactCatalogue } from './fact-catalogue'
 import { FactMath } from './fact-math'
@@ -25,6 +26,8 @@ export interface FactInput {
   judgeActive: string
   judgeAnswers: { yes: number; no: number; unsure: number } | undefined
   scoredTasks: number | null
+  /** who decided each scored task; undefined when that was not worked out */
+  settling?: TaskSettling
 }
 
 /** Computes every figure of the report once, from one rule each (see FactCatalogue). Pure: no clock, no DOM, no network. */
@@ -39,6 +42,7 @@ export class ReportFacts {
       judgeActive: data.judge.active,
       judgeAnswers: data.judge.answers,
       scoredTasks: data.score ? data.score.counts.inScope : null,
+      settling: data.judge.tasks,
     }
   }
 
@@ -104,6 +108,12 @@ export class ReportFacts {
     const a = input.judgeAnswers
     const checked = a ? a.yes + a.no + a.unsure : 0
     put('judge.checked', input.judgeActive === '' && checked === 0 ? null : checked, checked)
+
+    const s = input.settling
+    const settled = s === undefined || s.marksError !== undefined ? null : s
+    const looked = settled === null ? 0 : settled.counts.mark + settled.counts.logs + settled.counts.judge + settled.counts.open
+    for (const by of ['mark', 'logs', 'judge', 'open'] as const) put(`settled.${by}`, settled === null || looked === 0 ? null : settled.counts[by], looked)
+    put('settled.disagreements', settled === null || settled.judged === 0 ? null : settled.disagreements.length, settled?.judged ?? 0)
 
     // catalogue order, so facts.json reads the same every time
     const order = new Map(FactCatalogue.ENTRIES.map((e, i) => [e.id, i]))

@@ -6,6 +6,8 @@ import { join } from 'node:path'
 
 import { EventLine } from '../../hooks/process/event'
 import { MemoryFileStore } from '../../hooks/process/fixtures/memory-file-store'
+import { FileTaskMarkStore } from '../judge/file-task-mark-store'
+import { taskInput } from '../judge/task-judge.fixture'
 import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
 import { ev } from '../query/event-fixture'
 import type { CliEnv } from './cli-env'
@@ -177,4 +179,28 @@ test('an injected service is used and closed; an error from it is plain on stder
   expect(closed).toBe(true)
   expect(err.join('\n')).toBe('query failed: oops [redacted]')
   expect(out).toEqual([])
+})
+
+test('score: the user\'s marks count as they do in the report, and a marks file that cannot be read leaves success out', async () => {
+  await seedLogs()
+  await QueryCommand.run(['steps'], env())
+  const d = new Database(db())
+  const task = d.query('SELECT session_id, task_id FROM task WHERE finished = 1 OR step_count >= 3 ORDER BY id LIMIT 1').get() as { session_id: string; task_id: string }
+  d.close()
+  const success = async (): Promise<{ value: unknown; notices: string }> => {
+    out = []
+    expect(await QueryCommand.run(['score', '--json', '--scope', 'session', '--session', task.session_id], env())).toBe(0)
+    const doc = JSON.parse(out[0]!)
+    return { value: doc.rows[0].success ?? doc.rows[0].fields?.success, notices: JSON.stringify(doc.notices) }
+  }
+  const marks = new FileTaskMarkStore(files, FileTaskMarkStore.pathFor(dir))
+  const input = taskInput({ sessionId: task.session_id, taskId: task.task_id })
+  await marks.set({ project: 'demo', harness: '', input, mark: 'done', marked_at: 1 })
+  expect((await success()).value).toBe(100)
+  await marks.set({ project: 'demo', harness: '', input, mark: 'not_done', marked_at: 1 })
+  expect((await success()).value).toBeLessThan(50)
+  await files.write(FileTaskMarkStore.pathFor(dir), '{')
+  const broken = await success()
+  expect(broken.value ?? null).toBeNull()
+  expect(broken.notices).toContain('task-marks.json is not valid')
 })

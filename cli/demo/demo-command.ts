@@ -7,15 +7,11 @@ import { join } from 'node:path'
 
 import { CliArgs } from '../commands/cli-args'
 import type { CliEnv } from '../commands/cli-env'
-import { FailureModeAssigner } from '../failure-modes/failure-mode-assigner'
-import { NodeFileStore } from '../node-file-store'
 import { ReportBuilder } from '../report/report-builder'
 import type { ReportBuildInput } from '../report/report-data'
 import { ReportMarkdown } from '../report/report-markdown'
-import { JsonlIngestor } from '../trajectory/jsonl-ingestor'
-import { SessionTaskIndexer } from '../trajectory/session-task-indexer'
-import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
 import { ReportFile } from '../viewer/report-file'
+import { DemoDatabase } from './demo-database'
 import { DemoHistory } from './demo-history'
 import { DemoJudge } from './demo-judge'
 
@@ -36,34 +32,9 @@ export class DemoCommand {
     const demo = DemoHistory.build()
     const path = new CliArgs(args).flag('--out') ?? `${env.pipelineDir}/viewer/${demo.caseName}.html`
     const tmpDir = mkdtempSync(join(tmpdir(), 'tm-demo-'))
-    const eventsRoot = join(tmpDir, 'events')
-    const dbPath = join(tmpDir, 'trajectories.db')
 
     try {
-      const nodeFiles = new NodeFileStore()
-      const bySession = new Map<string, typeof demo.events>()
-      for (const e of demo.events) {
-        const list = bySession.get(e.session_id)
-        if (list) list.push(e)
-        else bySession.set(e.session_id, [e])
-      }
-
-      const caseDir = join(eventsRoot, demo.caseName)
-      for (const [sessionId, evs] of bySession) {
-        const lines = evs.map((e) => JSON.stringify(e)).join('\n') + '\n'
-        await nodeFiles.write(join(caseDir, `${sessionId}.jsonl`), lines)
-      }
-
-      const store = new SqliteTrajectoryStore()
-      store.open(dbPath)
-      try {
-        const indexer = new SessionTaskIndexer(nodeFiles, store, eventsRoot, demo.config)
-        await new JsonlIngestor(nodeFiles, store, eventsRoot, indexer).ingestAll()
-        new FailureModeAssigner(store, demo.config).assignAll([...bySession.keys()])
-      } finally {
-        store.close()
-      }
-
+      const dbPath = await DemoDatabase.build(tmpDir, demo)
       const input: ReportBuildInput = {
         caseName: demo.caseName,
         periodLabel: 'all history',

@@ -1,5 +1,6 @@
 import type { JudgeTested } from '../judge/judge-standing'
 import type { JudgeConsentAnswer, ReportJudgeOutcome } from '../judge/report-judge'
+import type { TaskMarkStore } from '../judge/task-mark-store'
 import type { AppliedRule } from '../../hooks/process/analysis/rule-effect'
 import type { ProcessConfig } from '../../hooks/process/config'
 import type { ProcessEvent } from '../../hooks/process/event'
@@ -105,6 +106,8 @@ export interface ReportDbStats {
 export interface ReportBuildInput {
   /** runs the AI check before scoring; absent in tests and the demo, which never call a model */
   judgeRun?: (dbPath: string, caseName: string) => Promise<ReportJudgeOutcome>
+  /** the user's own marks on whole tasks; when absent the file in pipelineDir, and none in a demo */
+  taskMarks?: Pick<TaskMarkStore, 'load'>
   caseName: string
   periodLabel: string
   dbPath: string

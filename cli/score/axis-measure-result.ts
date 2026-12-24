@@ -1,4 +1,5 @@
 import type { AxisId } from './axis-id'
+import type { SettledTasks } from './settled-tasks'
 import type { Trust } from './trust'
 
 export interface AxisMeasureResult {
@@ -12,8 +13,10 @@ export interface AxisMeasureResult {
   evidenceRefs: string[]
   /** false means: leave this axis out */
   enough: boolean
-  /** set when trust is 'ai-judged' */
+  /** set when a judge's answers count: trust 'ai-judged', or 'counted' when the judge decided only some of the tasks */
   judgeId: string | null
   /** plain words why the axis has no value; set by a measure that knows the cause */
   missingReason?: string
+  /** success only: who decided its tasks; absent when nothing but the logs was asked */
+  settled?: SettledTasks
 }

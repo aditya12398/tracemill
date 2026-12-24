@@ -16,8 +16,7 @@ export interface ScoreExtrasData {
 
 /** What the Score page shows that only the scorer can say. Run at build time, over the project's tasks. */
 export class ScoreExtras {
-  static of(tasks: TaskFacts[], applied: AppliedRule[], score: (subset: TaskFacts[]) => number | null): ScoreExtrasData {
-    const success = new SuccessMeasure()
+  static of(tasks: TaskFacts[], applied: AppliedRule[], score: (subset: TaskFacts[]) => number | null, success: SuccessMeasure = new SuccessMeasure()): ScoreExtrasData {
     const stretch = (subset: TaskFacts[]): ScoredStretch | null => {
       // Success and the score average finished tasks only, so those are the ones counted here
       const finished = subset.filter((t) => t.finished).length

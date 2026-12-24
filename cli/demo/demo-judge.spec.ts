@@ -5,46 +5,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { JudgeSettingsReader } from '../../hooks/process/settings/judge-settings'
-import { FailureModeAssigner } from '../failure-modes/failure-mode-assigner'
-import { NodeFileStore } from '../node-file-store'
 import { JudgeGate } from '../judge/judge-gate'
 import { ProjectJudgeJobs } from '../judge/project-judge-jobs'
-import { JsonlIngestor } from '../trajectory/jsonl-ingestor'
-import { SessionTaskIndexer } from '../trajectory/session-task-indexer'
-import { SqliteTrajectoryStore } from '../trajectory/sqlite-trajectory-store'
 import { DemoData } from './demo-data'
+import { DemoDatabase } from './demo-database'
 import { DemoJudge } from './demo-judge'
 
 const root = mkdtempSync(join(tmpdir(), 'tm-demo-judge-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-/** builds the demo trajectory database the same way demo-command.ts does */
-async function buildDb(name: string): Promise<string> {
-  const demo = DemoData.build()
-  const dir = join(root, name)
-  const eventsRoot = join(dir, 'events')
-  const dbPath = join(dir, 'trajectories.db')
-  const nodeFiles = new NodeFileStore()
-  const bySession = new Map<string, typeof demo.events>()
-  for (const e of demo.events) {
-    const list = bySession.get(e.session_id)
-    if (list) list.push(e)
-    else bySession.set(e.session_id, [e])
-  }
-  for (const [sessionId, evs] of bySession) {
-    await nodeFiles.write(join(eventsRoot, demo.caseName, `${sessionId}.jsonl`), evs.map((e) => JSON.stringify(e)).join('\n') + '\n')
-  }
-  const store = new SqliteTrajectoryStore()
-  store.open(dbPath)
-  try {
-    const indexer = new SessionTaskIndexer(nodeFiles, store, eventsRoot, demo.config)
-    await new JsonlIngestor(nodeFiles, store, eventsRoot, indexer).ingestAll()
-    new FailureModeAssigner(store, demo.config).assignAll([...bySession.keys()])
-  } finally {
-    store.close()
-  }
-  return dbPath
-}
+const buildDb = (name: string): Promise<string> => DemoDatabase.build(join(root, name), DemoData.build())
 
 const CASE = 'demo-shop'
 const settings = JudgeSettingsReader.from({ kind: 'claude' })

@@ -35,7 +35,12 @@ export class FactCatalogue {
     { id: 'tests.failed', definition: 'Test runs that failed.', base: 'testRuns', unit: 'count', rule: 'flow-tests-failed', template: 'count' },
     { id: 'tests.failedPct', definition: 'Share of test runs that failed.', base: 'testRuns', unit: 'percent', rule: 'flow-tests-fail-share', template: 'percent' },
     { id: 'findings.total', definition: 'Steps the rules found a problem on: the sum of every failure mode\'s steps.', base: 'findings', unit: 'count', rule: 'failure-mode-hits', template: 'count' },
-    { id: 'judge.checked', definition: 'Steps the AI check has answered. Not measured when the check is off.', base: 'checkedSteps', unit: 'count', rule: 'judge-answers', template: 'count' },
+    { id: 'judge.checked', definition: 'Steps the judge has answered. Not measured when the judge is off.', base: 'checkedSteps', unit: 'count', rule: 'judge-answers', template: 'count' },
+    { id: 'settled.mark', definition: 'Scored tasks whose Success your own mark decided. Not measured when the marks could not be read.', base: 'scoredTasks', unit: 'count', rule: 'settled-by-mark', template: 'count' },
+    { id: 'settled.logs', definition: 'Scored tasks whose Success the logs decided (tests, commits, corrections), with no mark of yours.', base: 'scoredTasks', unit: 'count', rule: 'settled-by-logs', template: 'count' },
+    { id: 'settled.judge', definition: 'Scored tasks whose Success a judge that passed its test on tasks decided, where neither you nor the logs did.', base: 'scoredTasks', unit: 'count', rule: 'settled-by-judge', template: 'count' },
+    { id: 'settled.open', definition: 'Scored tasks nobody could decide. They are left out of Success.', base: 'scoredTasks', unit: 'count', rule: 'settled-by-nobody', template: 'count' },
+    { id: 'settled.disagreements', definition: 'Scored tasks on which the judge says otherwise than the mark or the logs that decided them. It never changes the score. Not measured when no task was judged.', base: 'scoredTasks', unit: 'count', rule: 'judge-disagreements', template: 'count' },
   ]
 
   static entry(id: FactId): CatalogueEntry {

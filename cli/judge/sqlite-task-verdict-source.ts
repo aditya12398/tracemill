@@ -5,6 +5,7 @@ import type { JudgeRow } from './judge-store'
 import type { TaskVerdict } from './task-judge-input'
 import { taskIdOf, type TaskMark } from './task-mark'
 import type { TaskMarkStore } from './task-mark-store'
+import { TaskMarker } from './task-marker'
 import { TaskRubric } from './task-rubric'
 import type { TaskVerdictFacts, TaskVerdictSource } from './task-verdict-source'
 
@@ -15,16 +16,23 @@ interface Answer { task: string; verdict: TaskVerdict; evidence: string | null }
 export class SqliteTaskVerdictSource implements TaskVerdictSource {
   private readonly marks: Map<string, TaskVerdict>
   private readonly answers = new Map<string, Answer>()
-  private readonly standing: JudgeTested = 'untested'
+  readonly standing: JudgeTested = 'untested'
+  /** the judge's test on marked tasks, on the current rubric; null when there is none */
+  readonly test: { right: number; of: number } | null = null
+  /** tasks the user marked done or not done, in all projects */
+  readonly sureMarks: number
 
   private constructor(dbPath: string, marks: TaskMark[], judgeId: string | null) {
     this.marks = new Map(marks.map((m) => [taskIdOf(m.input), m.mark]))
+    this.sureMarks = TaskMarker.sure(marks).length
     const db = new Database(dbPath, { readonly: true })
     try {
       db.run('PRAGMA busy_timeout = 5000')
       const { user_version: version } = db.query('PRAGMA user_version').get() as { user_version: number }
       if (judgeId === null || version < TASKS_SINCE) return
-      this.standing = JudgeStanding.ofTasks(db.query('SELECT * FROM judge WHERE id = ?').get(judgeId) as JudgeRow | null)
+      const row = db.query('SELECT * FROM judge WHERE id = ?').get(judgeId) as JudgeRow | null
+      this.standing = JudgeStanding.ofTasks(row)
+      if (row?.task_tested_right != null && row.task_tested_of && row.task_rubric_version === TaskRubric.VERSION) this.test = { right: row.task_tested_right, of: row.task_tested_of }
       const rows = db.query(
         "SELECT session_id || '/' || task_id AS task, verdict, evidence_step_id AS evidence FROM task_judgment WHERE judge_id = ? AND rubric_version = ?",
       ).all(judgeId, TaskRubric.VERSION) as Answer[]
@@ -35,7 +43,7 @@ export class SqliteTaskVerdictSource implements TaskVerdictSource {
   }
 
   /** judgeId: the judge in use, null when the check is off; throws when the marks file is not valid */
-  static async open(dbPath: string, marks: TaskMarkStore, judgeId: string | null): Promise<SqliteTaskVerdictSource> {
+  static async open(dbPath: string, marks: Pick<TaskMarkStore, 'load'>, judgeId: string | null): Promise<SqliteTaskVerdictSource> {
     return new SqliteTaskVerdictSource(dbPath, await marks.load(), judgeId)
   }
 

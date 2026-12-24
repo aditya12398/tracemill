@@ -33,6 +33,11 @@ export type FactId =
   | 'tests.failedPct'
   | 'findings.total'
   | 'judge.checked'
+  | 'settled.mark'
+  | 'settled.logs'
+  | 'settled.judge'
+  | 'settled.open'
+  | 'settled.disagreements'
 
 /** One figure of the report. `value` null means not measured, never 0. `n` is the size of what it was measured on. */
 export interface Fact {

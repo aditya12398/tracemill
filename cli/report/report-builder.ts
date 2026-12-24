@@ -33,7 +33,11 @@ import { ScopeMeasurer } from '../score/scope-measurer'
 import type { ScoreResult } from '../score/score-result'
 import { ScoreRunner } from '../score/score-runner'
 import type { CurveAnchorRow, ScoreStore } from '../score/score-store'
+import { FileTaskMarkStore } from '../judge/file-task-mark-store'
 import { JudgeRubric } from '../judge/judge-rubric'
+import { SuccessMeasure } from '../score/success-measure'
+import { TaskSettlingSource } from './task-settling-source'
+import type { TaskSettling } from './task-settling'
 import type { GoalCheckSource } from '../score/goal-check-source'
 import { SqliteGoalCheckSource } from '../score/sqlite-goal-check-source'
 import { SqliteMeasureSource } from '../score/sqlite-measure-source'
@@ -182,6 +186,7 @@ export class ReportBuilder {
     let failureModes: FailureModeSummary[] = []
     let spend: ReportData['spend']
     const evidenceRefs = new Set<string>()
+    let settling: TaskSettling | undefined
     let evidenceAudit: ReportData['evidenceAudit'] = { shown: 0, total: 0, missing: [] }
 
     const judged = input.judgeRun !== undefined && input.dbPath && existsSync(input.dbPath)
@@ -239,7 +244,10 @@ export class ReportBuilder {
 
           // an area is 'checked' only when its detector passed a hand-check on file; none on file means counted
           const handcheck = await HandcheckSnapshot.from(new JsonlHandCheckLog(new NodeFileStore(), `${input.pipelineDir}/handchecks.jsonl`))
-          const scored = ReportBuilder.collectScores(input.dbPath, input.caseName, events, input.config, input.generatedAt, resolveRef, judged?.judgeId ?? null, handcheck, input.applied ?? [])
+          const marks = input.taskMarks ?? (input.demo === true ? { load: async () => [] } : new FileTaskMarkStore(new NodeFileStore(), FileTaskMarkStore.pathFor(input.pipelineDir)))
+          const settled = await TaskSettlingSource.open(input.dbPath, marks, judged?.judgeId ?? null)
+          const scored = ReportBuilder.collectScores(input.dbPath, input.caseName, events, input.config, input.generatedAt, resolveRef, judged?.judgeId ?? null, handcheck, input.applied ?? [], settled)
+          settling = scored.settling
           score = scored.score
           projectTaskCount = scored.taskCount
           for (const m of TASK_MODES) scoresByMode[m] = scored.scoresByMode[m]
@@ -291,6 +299,7 @@ export class ReportBuilder {
       rubricVersion: judged === null ? undefined : JudgeRubric.VERSION,
       localFound: null,
       tokensUsed: judged?.tokensUsed ?? 0,
+      ...(settling === undefined ? {} : { tasks: settling }),
       rows: ([
         { id: 'local', name: 'Local open model', subtitle: 'Selene Mini 8B or Flow Judge 3.8B, through Ollama or LM Studio', licence: 'Apache-2.0', runsWhere: 'Your machine. Nothing leaves it.', cost: 'Free. Slower.', testedRight: null, testedOf: 30 },
         { id: 'claude', name: 'Your Claude', subtitle: 'Haiku by default', licence: 'Your Claude plan', runsWhere: 'Your steps go to Anthropic, as in normal use.', cost: 'About 1,200 tokens a step, at most 100,000 per report.', testedRight: null, testedOf: 30 },
@@ -351,6 +360,7 @@ export class ReportBuilder {
     judgeId: string | null,
     handcheck: HandcheckLookup,
     applied: AppliedRule[],
+    settled: TaskSettlingSource,
   ): {
     score: ScoreResult | null
     scoresByMode: Record<TaskMode, ScoreResult | null>
@@ -359,6 +369,7 @@ export class ReportBuilder {
     evidenceRefs: string[]
     taskCount: number
     extras?: ScoreExtrasData
+    settling: TaskSettling
   } {
     const scoresByMode: Record<TaskMode, ScoreResult | null> = { build: null, fix: null, research: null, ops: null }
     const scoresByScope: ReportData['scoresByScope'] = { session: {}, week: {}, project: {}, path: {}, task: {} }
@@ -368,13 +379,13 @@ export class ReportBuilder {
     try {
       const projectScope = { kind: 'project' as const, id: caseName }
       const projectTasks = source.tasksInScope(projectScope)
-      if (projectTasks.length === 0) return { score: null, scoresByMode, scoresByScope, usualScore: null, evidenceRefs, taskCount: 0 }
+      if (projectTasks.length === 0) return { score: null, scoresByMode, scoresByScope, usualScore: null, evidenceRefs, taskCount: 0, settling: settled.of([]) }
 
       goals = judgeId === null
         ? { judgeId: () => null, verdictsFor: () => null, close: () => {} }
         : new SqliteGoalCheckSource(dbPath, judgeId, JudgeRubric.VERSION)
       const store = new InMemoryScoreStore()
-      const runner = new ScoreRunner(source, ScopeMeasurer.standard(source, handcheck, goals).measures, store, {
+      const runner = new ScoreRunner(source, ScopeMeasurer.standard(source, handcheck, goals, settled.settler).measures, store, {
         smallSampleBelow: 5,
         now: () => now,
       })
@@ -436,7 +447,7 @@ export class ReportBuilder {
           finishedTasks: (mode) => source.finishedTasks(mode),
           context: () => source.context(),
         }
-        return new ScoreRunner(subsetSource, ScopeMeasurer.standard(subsetSource, handcheck, goals!).measures, new InMemoryScoreStore(), {
+        return new ScoreRunner(subsetSource, ScopeMeasurer.standard(subsetSource, handcheck, goals!, settled.settler).measures, new InMemoryScoreStore(), {
           smallSampleBelow: 5,
           now: () => now,
         }).run({ kind: 'project', id })
@@ -458,9 +469,9 @@ export class ReportBuilder {
 
       const usualScore = ScoreUsual.total(scoresByScope.session)
 
-      const extras = ScoreExtras.of(projectTasks, applied, (subset) => scoreSubset(subset, 'stretch').composite)
+      const extras = ScoreExtras.of(projectTasks, applied, (subset) => scoreSubset(subset, 'stretch').composite, new SuccessMeasure(settled.settler))
 
-      return { score, scoresByMode, scoresByScope, usualScore, evidenceRefs, taskCount: projectTasks.length, extras }
+      return { score, scoresByMode, scoresByScope, usualScore, evidenceRefs, taskCount: projectTasks.length, extras, settling: settled.of(projectTasks) }
     } finally {
       source.close()
       goals?.close()

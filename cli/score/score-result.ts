@@ -1,6 +1,7 @@
 import type { AxisId } from './axis-id'
 import type { Grade } from './grade-rule'
 import type { Scope } from './scope'
+import type { SettledTasks } from './settled-tasks'
 import type { TaskMode } from './task-mode'
 import type { Trust } from './trust'
 
@@ -21,6 +22,8 @@ export interface AxisScore {
   missingReason?: string
   /** true on efficiency when it has a score: it compares you with your own usual */
   againstUsual?: true
+  /** on success: who decided its tasks; absent when nothing but the logs was asked */
+  settled?: SettledTasks
 }
 
 export interface ScoreResult {
