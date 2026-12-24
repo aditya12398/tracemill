@@ -204,11 +204,12 @@ export class MistakeDetail {
         ? { value: '', label: W.sessionsLabel, hint: W.sessionsHint, missing: true }
         : { value: Format.count(m.sessions), label: W.sessionsLabel, hint: W.sessionsHint },
     ]
+    const gap = ctx.cause === null
     const save = ctx.cause?.savableMs
     if (save !== undefined) nums.push({ value: Format.duration(save), label: W.saveLabel, hint: W.saveHint, tone: 'good' })
     nums.push(m.tokens === null
-      ? { value: '', label: W.tokensLabel, hint: W.tokensHint, missing: true }
-      : { value: Format.tokens(m.tokens), label: W.tokensLabel, hint: W.tokensHint })
+      ? { value: '', label: gap ? W.gapTokensLabel : W.tokensLabel, hint: gap ? W.gapTokensHint : W.tokensHint, missing: true }
+      : { value: Format.count(m.tokens), label: W.gapTokensLabel, hint: W.gapTokensHint })
     return nums
   }
 

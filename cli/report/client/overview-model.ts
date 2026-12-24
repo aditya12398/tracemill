@@ -64,8 +64,9 @@ export class OverviewModel {
     const found = events.filter((e) => flagged.has(e.id))
     const ms = found.reduce((sum, e) => sum + (e.duration_ms ?? 0), 0)
     const partial = data.truncated !== null && found.length < flagged.size
-    // flagged steps and no time for any of them among those kept: not measured, never 0
-    return { ms: ms === 0 && flagged.size > 0 ? null : ms, partial }
+    // flagged steps and no time for any of them among those kept: not measured, never 0. None in the picked view of a whole log: a true 0
+    const none = found.length === 0 && data.truncated === null
+    return { ms: ms === 0 && flagged.size > 0 && !none ? null : ms, partial }
   }
 
   /** the three things to fix first: the costliest patterns and the most broken rule */
@@ -77,7 +78,8 @@ export class OverviewModel {
   static mistakes(data: ReportData, events: ProcessEvent[], limit: number): MustFixRow[] {
     const byId = new Map(events.map((e) => [e.id, e]))
     const shown = data.failureModes.filter((m) => m.id !== SPEND_ID)
-      .map((m) => OverviewModel.shown(m, byId))
+      .map((m) => OverviewModel.shown(m, byId, data.truncated !== null))
+      .filter((s) => s !== null)
       .sort((a, b) => b.ms - a.ms || b.steps - a.steps)
     const newest = data.truncated === null ? null : data.truncated.shown
     const rows: MustFixRow[] = shown.slice(0, limit).map(({ mode, ms, steps, partial }) => ({
@@ -97,18 +99,22 @@ export class OverviewModel {
         title: V1.mustFix.rule(rule.name),
         detail: rule.broken[0]!.why,
         meta: V1.mustFix.ruleTasks(rule.broken.length, rule.applies),
-        href: rule.id === 'stop-after-two-failures' ? ReportRouter.link('problems', 'mistakes', 'loop') : ReportRouter.link('problems', 'evidence', undefined, { tag: 'rules' }),
+        href: ReportRouter.link('problems', 'evidence', rule.id, { tag: 'rules' }),
         copy: `${line.charAt(0).toUpperCase()}${line.slice(1)}.`,
       })
     }
     return rows.slice(0, limit)
   }
 
-  /** the whole project's figures when every flagged step is here; else the same kept steps the headline adds up */
-  private static shown(mode: FailureModeSummary, byId: ReadonlyMap<string, ProcessEvent>): Shown {
+  /**
+   * The whole project's figures when every flagged step is here; else the same kept steps the headline adds up.
+   * null: none of its steps is in the picked view. Only a cut log can hold a mistake whose steps are not here.
+   */
+  private static shown(mode: FailureModeSummary, byId: ReadonlyMap<string, ProcessEvent>, cut: boolean): Shown | null {
     const flagged = [...new Set((mode.stepIds ?? []).map(FailureEcho.callId))]
     const found = flagged.map((id) => byId.get(id)).filter((e) => e !== undefined)
     if (found.length === flagged.length) return { mode, ms: mode.lostMs, steps: mode.count, partial: false }
+    if (found.length === 0 && !cut) return null
     return { mode, ms: found.reduce((sum, e) => sum + (e.duration_ms ?? 0), 0), steps: found.length || mode.count, partial: true }
   }
 

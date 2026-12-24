@@ -7,6 +7,7 @@ import { ReportRouter } from '../report-router'
 import { ScoreUsual } from '../score-usual'
 import { SCORE_PAGE_WORDS, SCORE_WORDS } from '../words/score-words'
 import { SCORE_V093_WORDS as W } from '../words/score-v093-words'
+import type { ScoreBehind } from './score-behind'
 import { ScorePartTrend } from './score-part-trend'
 import type { WaterfallPart } from './score-waterfall'
 
@@ -16,8 +17,8 @@ export class ScorePartPanel {
     return SCORE_PAGE_WORDS.partTitle(part.label, ScorePartPanel.value(part))
   }
 
-  /** `events` are those of the score on screen */
-  static body(ctx: PageContext, score: ScoreResult, part: WaterfallPart, events: ProcessEvent[]): HTMLElement {
+  /** `events` are those of the score on screen; `behind` is what the part's row on the page shows, null for one kind of work */
+  static body(ctx: PageContext, score: ScoreResult, part: WaterfallPart, events: ProcessEvent[], behind: ScoreBehind | null): HTMLElement {
     const { axis, label, source } = part
     const value = ScorePartPanel.value(part)
     const body = Dom.el('div', { class: 'tm-score-part' })
@@ -35,9 +36,9 @@ export class ScorePartPanel {
     }
 
     body.appendChild(Dom.el('h3', {}, W.pullsDownHeading))
-    const pulls = value === null ? [] : ScorePartPanel.pulls(ctx, score, part, events)
+    const pulls = value === null ? [] : ScorePartPanel.pulls(ctx, score, part, events, behind)
     if (pulls.length) for (const line of pulls) say(line)
-    else say(W.nothingPullsDown(label))
+    else say(value !== null && behind === null ? SCORE_PAGE_WORDS.usualOnly : W.nothingPullsDown(label))
     ScorePartPanel.links(body, axis, events)
 
     body.appendChild(ScorePartTrend.render(ctx.data, axis, label))
@@ -67,14 +68,10 @@ export class ScorePartPanel {
     say(`${SCORE_PAGE_WORDS.usualArea(Math.round(usual))}: ${words}. ${W.usualMeans}`)
   }
 
-  private static pulls(ctx: PageContext, score: ScoreResult, part: WaterfallPart, events: ProcessEvent[]): string[] {
+  private static pulls(ctx: PageContext, score: ScoreResult, part: WaterfallPart, events: ProcessEvent[], behind: ScoreBehind | null): string[] {
     const lines = score.notes.filter((n) => n.toLowerCase().includes(part.label.toLowerCase()))
     const count = (id: string): number => ctx.data.failureModes.find((m) => m.id === id)?.count ?? 0
-    // the pattern counts are the project's, so they are not said for a session or a week
-    const project = score.scope.kind === 'project'
     let found: string | null = null
-    if (part.axis === 'reliability' && project) found = W.reliabilityPulls(count('tool_error'), count('loop'))
-    if (part.axis === 'focus' && project) found = W.focusPulls(count('loop'), count('rework'))
     if (part.axis === 'autonomy') {
       found = W.autonomyPulls(
         ScorePartPanel.corrections(events).length,
@@ -82,6 +79,13 @@ export class ScorePartPanel {
         events.filter((e) => e.event_type === 'decision').length,
         events.filter((e) => e.friction_kind === 'permission_denial').length,
       )
+    }
+    else {
+      // the same count, in the same words, as the part's row on the page
+      const row = behind?.of(part.axis, part.source) ?? null
+      if (row !== null) found = [row.title, ...row.detail.map((d) => d.text)].map((t) => `${t.charAt(0).toUpperCase()}${t.slice(1)}.`).join(' ')
+      // older data does not say which steps, so there is no row to repeat; its counts are the project's
+      else if (part.axis === 'focus' && behind !== null && score.scope.kind === 'project') found = W.focusPulls(count('loop'), count('rework'))
     }
     if (found !== null) lines.push(found)
     if (part.axis === 'autonomy') {

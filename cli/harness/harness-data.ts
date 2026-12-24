@@ -60,6 +60,8 @@ export interface HarnessGap {
   advice?: string
   /** the mistake's `kind|step signature|error kind`, the key a cause joins on; absent on older data */
   signature?: string
+  /** every step behind it; set by the report, absent on older data */
+  stepIds?: string[]
 }
 
 /** what the report knows about the harness; null always means "not measured" */

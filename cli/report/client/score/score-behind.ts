@@ -25,12 +25,17 @@ export class ScoreBehind {
   /** kinds named one by one before the rest are summed */
   private static readonly NAMED = 2
 
-  private readonly modeOfStep = new Map<string, FailureModeSummary>()
+  /** every mistake a call falls under, by id order, so the counts never depend on the order of the list */
+  private readonly modesOfStep = new Map<string, FailureModeSummary[]>()
   private readonly calls: ProcessEvent[]
 
   constructor(private readonly data: ReportData, private readonly events: ProcessEvent[]) {
-    for (const mode of data.failureModes) {
-      for (const id of mode.stepIds ?? []) this.modeOfStep.set(FailureEcho.callId(id), mode)
+    for (const mode of [...data.failureModes].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+      for (const id of new Set((mode.stepIds ?? []).map(FailureEcho.callId))) {
+        const list = this.modesOfStep.get(id)
+        if (list) list.push(mode)
+        else this.modesOfStep.set(id, [mode])
+      }
     }
     this.calls = events.filter((e) => e.event_type === 'tool_call').sort((a, b) => a.ts - b.ts || (a.id < b.id ? -1 : 1))
   }
@@ -49,14 +54,24 @@ export class ScoreBehind {
     return null
   }
 
+  private modes(e: ProcessEvent): FailureModeSummary[] {
+    return this.modesOfStep.get(e.id) ?? []
+  }
+
+  /** how many of the steps fall under each mistake, the biggest first; a step under two mistakes counts under both, as on Mistakes */
+  private perMode(steps: ProcessEvent[], of: (e: ProcessEvent) => FailureModeSummary[]): Array<{ mode: FailureModeSummary; steps: ProcessEvent[] }> {
+    const pairs = steps.flatMap((step) => of(step).map((mode) => ({ mode, step })))
+    return ScoreBehind.group(pairs, (p) => p.mode.id).map(([, list]) => ({ mode: list[0]!.mode, steps: list.map((p) => p.step) }))
+  }
+
   private focus(): Behind | null {
-    const flagged = this.events.filter((e) => ScoreBehind.FOCUS_MODES.includes(this.modeOfStep.get(e.id)?.id ?? ''))
+    const unfocused = (e: ProcessEvent): FailureModeSummary[] => this.modes(e).filter((m) => ScoreBehind.FOCUS_MODES.includes(m.id))
+    const flagged = this.events.filter((e) => unfocused(e).length > 0)
     if (flagged.length === 0) return null
-    const modes = ScoreBehind.group(flagged, (e) => this.modeOfStep.get(e.id)!.id)
     return {
       title: W.focusTitle(flagged.length, ScoreBehind.sessions(flagged), ScoreBehind.sessions(this.events)),
-      detail: modes.map(([, list]) => ({ text: W.modeCount(this.modeOfStep.get(list[0]!.id)!, list.length) })),
-      repeat: { n: flagged.filter((e) => ScoreBehind.repeats(this.modeOfStep.get(e.id)!)).length, of: flagged.length, unit: 'steps' },
+      detail: this.perMode(flagged, unfocused).map(({ mode, steps }) => ({ text: W.modeCount(mode, steps.length) })),
+      repeat: { n: flagged.filter((e) => unfocused(e).some(ScoreBehind.repeats)).length, of: flagged.length, unit: 'steps' },
     }
   }
 
@@ -73,21 +88,23 @@ export class ScoreBehind {
       }
     }
     if (bad.length === 0) return null
-    const kind = (b: { event: ProcessEvent; failed: boolean }): string =>
-      this.modeOfStep.get(b.event.id)?.id ?? `${b.failed ? 'failed' : 'repeated'} ${b.event.command_head || b.event.raw_tool}`
-    const groups = ScoreBehind.group(bad, kind)
-    const detail: BehindPiece[] = groups.slice(0, ScoreBehind.NAMED).map(([, list]) => {
-      const first = list[0]!
-      const mode = this.modeOfStep.get(first.event.id)
-      if (mode) return { text: W.modeCount(mode, list.length) }
-      return { text: W.unflagged(first.event.command_head || first.event.raw_tool, first.failed, list.length), hint: W.unflaggedHint }
-    })
-    const rest = groups.slice(ScoreBehind.NAMED).reduce((n, [, list]) => n + list.length, 0)
+    // a step under two mistakes counts under both, as on Mistakes; one under none is named by what ran
+    const groups: Array<{ piece: BehindPiece; steps: ProcessEvent[] }> = [
+      ...this.perMode(bad.map((b) => b.event), (e) => this.modes(e)).map(({ mode, steps }) => ({
+        piece: { text: W.modeCount(mode, steps.length), ...(steps.some((e) => this.modes(e).length > 1) ? { hint: W.twoMistakesHint } : {}) }, steps,
+      })),
+      ...ScoreBehind.group(bad.filter((b) => this.modes(b.event).length === 0), (b) => `${b.failed ? 'failed' : 'repeated'} ${b.event.command_head || b.event.raw_tool}`)
+        .map(([, list]) => {
+          const { event, failed } = list[0]!
+          return { piece: { text: W.unflagged(event.command_head || event.raw_tool, failed, list.length), hint: W.unflaggedHint(failed) }, steps: list.map((b) => b.event) }
+        }),
+    ].sort((a, b) => b.steps.length - a.steps.length)
+    const named = groups.slice(0, ScoreBehind.NAMED)
+    const detail = named.map((g) => g.piece)
+    const said = new Set(named.flatMap((g) => g.steps))
+    const rest = bad.filter((b) => !said.has(b.event)).length
     if (rest > 0) detail.push({ text: W.other(rest) })
-    const repeating = bad.filter((b) => {
-      const mode = this.modeOfStep.get(b.event.id)
-      return mode !== undefined && ScoreBehind.repeats(mode)
-    }).length
+    const repeating = bad.filter((b) => this.modes(b.event).some(ScoreBehind.repeats)).length
     return {
       title: W.reliabilityTitle(bad.length, ScoreBehind.sessions(bad.map((b) => b.event))),
       detail,
@@ -109,7 +126,7 @@ export class ScoreBehind {
       return list ? [list] : []
     })
     if (failed.length === 0) return null
-    const modes = failed.map((list) => list.flatMap((e) => this.modeOfStep.get(e.id) ?? []))
+    const modes = failed.map((list) => list.flatMap((e) => this.modes(e)))
     const repeating = modes.filter((m) => m.some(ScoreBehind.repeats)).length
     const unflagged = modes.filter((m) => m.length === 0).length
     const other = failed.length - repeating - unflagged
@@ -118,7 +135,7 @@ export class ScoreBehind {
       detail: [
         ...(repeating > 0 ? [{ text: W.hadRepeating(repeating) }] : []),
         ...(other > 0 ? [{ text: W.hadOther(other) }] : []),
-        ...(unflagged > 0 ? [{ text: W.hadNone(unflagged), hint: W.unflaggedHint }] : []),
+        ...(unflagged > 0 ? [{ text: W.hadNone(unflagged), hint: W.unflaggedTaskHint }] : []),
       ],
       repeat: { n: repeating, of: failed.length, unit: 'tasks' },
     }

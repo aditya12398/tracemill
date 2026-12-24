@@ -1,13 +1,13 @@
-import { ENOUGH_TASKS, RuleEffect, type AppliedRule } from '../../../../hooks/process/analysis/rule-effect'
+import { ENOUGH_TASKS, RuleEffect } from '../../../../hooks/process/analysis/rule-effect'
 import { TaskTags } from '../../../../hooks/process/analysis/task-tags'
 import type { ProcessEvent } from '../../../../hooks/process/event'
 import { FailureEcho } from '../../../../hooks/process/failure-echo'
-import { FlagsView } from '../../../viewer/client/flags-view'
 import { Format } from '../../../viewer/client/format'
 import type { FixOption } from '../../../fixes/fix-option'
 import type { FailureModeSummary, ReportData } from '../../report-data'
 import { CliCommand } from '../cli-command'
 import type { HarnessData, HarnessFix, HarnessGap } from '../harness/harness-data'
+import { RuleSteps } from '../rule-steps'
 import { MISTAKE_WORDS as W } from '../words/mistake-words'
 import { CauseGapJoin, type Entry } from './cause-gap-join'
 import { PrimaryFix } from './primary-fix'
@@ -19,6 +19,7 @@ export interface Mistake {
   title: string
   /** null: not measured */
   lostMs: number | null
+  /** a gap's: tokens spent until it worked again. null for a cause: tokens are logged per reply, so what its steps lost is not measured */
   tokens: number | null
   /** null: not measured */
   tasksHit: number | null
@@ -29,6 +30,8 @@ export interface Mistake {
   /** 'command' makes a real change; 'record' only saves the choice */
   fixKind: 'command' | 'record' | null
   source: 'recorded' | 'sample'
+  /** harness gaps that are part of this mistake, to be named with it */
+  gaps?: HarnessGap[]
   /** the harness fix this story's tested and kept stages come from, where there is one */
   harnessFix?: HarnessFix
 }
@@ -43,7 +46,7 @@ export class MistakeStory {
       .map((entry) => MistakeStory.recorded(entry, data, harness, byId))
   }
 
-  private static recorded({ cause, gap }: Entry, data: ReportData, harness: HarnessData | null, byId: Map<string, ProcessEvent>): Mistake {
+  private static recorded({ cause, gap, covered }: Entry, data: ReportData, harness: HarnessData | null, byId: Map<string, ProcessEvent>): Mistake {
     const steps = (cause?.stepIds ?? []).map(FailureEcho.callId)
     const found = [...new Set(steps)].map((id) => byId.get(id))
     const events = found.filter((e) => e !== undefined)
@@ -59,18 +62,19 @@ export class MistakeStory {
       id: cause?.id ?? gap!.id,
       title: cause?.name ?? gap!.failure,
       lostMs: cause?.lostMs || null,
-      tokens: (cause === null ? gap!.tokensSpent : cause.tokens) || null,
+      tokens: cause === null ? gap!.tokensSpent || null : null,
       tasksHit,
       sessions: cause?.sessions ?? null,
       stages: [
         cause === null ? MistakeStory.seenGap(gap!) : MistakeStory.seenCause(cause, events, tasksHit, complete),
         MistakeStory.why(cause?.why.join(' ') || gap?.advice),
         MistakeStory.offer(cause === null, option, gap?.advice),
-        MistakeStory.tested(cause?.id, data),
+        MistakeStory.tested(cause, data),
         MistakeStory.kept(fix, harness),
       ],
       ...(option === undefined ? { fixCommand: null, fixKind: null } : MistakeStory.command(option)),
       source: 'recorded',
+      ...(cause === null ? {} : { gaps: [...(gap === null ? [] : [gap]), ...covered] }),
       ...(fix === undefined ? {} : { harnessFix: fix }),
     }
   }
@@ -145,19 +149,17 @@ export class MistakeStory {
   }
 
   /** the newest applied rule aimed at this mistake that can be judged; else the newest one aimed at it */
-  private static tested(causeId: string | undefined, data: ReportData): Stage {
-    const rules = (data.applied ?? [])
-      .filter((r) => (r.kinds as string[]).includes(causeId ?? ''))
-      .sort((a: AppliedRule, b: AppliedRule) => b.ts - a.ts)
-    if (rules.length === 0) return MistakeStory.stage('tested', 'not-yet', W.notTested)
-    const flags = FlagsView.findings(data.events, data.config)
-    // a rule may aim at several kinds: count only this mistake's
-    const effects = rules.map((r) => RuleEffect.of({ ...r, kinds: [causeId as AppliedRule['kinds'][number]] }, flags, data.events))
+  private static tested(cause: FailureModeSummary | null, data: ReportData): Stage {
+    const rules = cause === null ? [] : (data.applied ?? [])
+      .filter((r) => (r.kinds as string[]).includes(cause.id))
+      .sort((a, b) => b.ts - a.ts)
+    if (cause === null || rules.length === 0) return MistakeStory.stage('tested', 'not-yet', W.notTested)
+    const effects = rules.map((r) => RuleSteps.of(r, cause, data.events))
     const { rule, before, after, verdict } = effects.find((e) => e.verdict !== 'few') ?? effects[0]!
     const when = Format.dayTime(rule.ts)
-    if (verdict === 'few') return MistakeStory.stage('tested', 'not-measured', W.fewTasks(before.tasks, after.tasks, ENOUGH_TASKS), when)
-    if (verdict === 'unmeasured') return MistakeStory.stage('tested', 'not-measured', W.uncountable, when)
-    const note = W.rates(W.verdict[verdict], RuleEffect.rate(before), before.tasks, RuleEffect.rate(after), after.tasks)
+    if (verdict === 'few') return MistakeStory.stage('tested', 'not-measured', W.ofRule(rule.text, W.fewTasks(before.tasks, after.tasks, ENOUGH_TASKS)), when)
+    if (verdict === 'unmeasured') return MistakeStory.stage('tested', 'not-measured', W.ofRule(rule.text, W.uncountable), when)
+    const note = W.ofRule(rule.text, W.rates(W.verdict[verdict], RuleEffect.rate(before), before.tasks, RuleEffect.rate(after), after.tasks), W.notCause)
     return MistakeStory.stage('tested', 'done', note, when)
   }
 

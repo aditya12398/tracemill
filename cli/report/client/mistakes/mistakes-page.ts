@@ -56,7 +56,7 @@ export class MistakesPage {
         question: kept ? W.keptQuestion : W.question,
         answer: kept ? MistakesPage.keptHeadline(selected.harnessFix!, harness) : MistakesPage.headline(mistakes, totalLostMs, ctx),
         numbers: [],
-        more: { id: 'method', title: W.howFound, body: () => Dom.el('div', {}, ...[...W.howFoundBody, ...(sample ? [] : [W.howFoundTotal(ctx.data.failureModes.reduce((sum, m) => sum + m.count, 0))])].map((p) => Dom.el('p', {}, p))) },
+        more: { id: 'method', title: W.howFound, body: () => Dom.el('div', {}, ...[...W.howFoundBody, ...(sample ? [] : [W.howFoundTotal(ProblemSteps.count(ctx.data.failureModes))])].map((p) => Dom.el('p', {}, p))) },
       },
       items: shown.map((m) => MistakesPage.item(m, totalLostMs)),
       selectedId: selected?.id ?? null,
@@ -76,10 +76,10 @@ export class MistakesPage {
     })
   }
 
-  /** a mistake by its own id, or by the id of a fix built for it, as the old Fixes links name it */
+  /** a mistake by its own id, or by the id of a gap that is part of it or of a fix built for it, as the old Fixes links name it */
   private static named(mistakes: Mistake[], id: string | undefined, harness: HarnessData | null): Mistake | undefined {
     if (id === undefined) return undefined
-    const own = mistakes.find((m) => m.id === id) ?? mistakes.find((m) => m.harnessFix?.id === id)
+    const own = mistakes.find((m) => m.id === id) ?? mistakes.find((m) => m.gaps?.some((g) => g.id === id)) ?? mistakes.find((m) => m.harnessFix?.id === id)
     if (own !== undefined) return own
     const gap = harness?.fixes.find((f) => f.id === id)?.gap
     return gap === undefined ? undefined : mistakes.find((m) => m.harnessFix?.gap === gap)

@@ -49,6 +49,20 @@ export class MistakeMiner {
       .sort((x, y) => y.tasksHit - x.tasksHit || y.tokensSpent - x.tokensSpent || (x.signature < y.signature ? -1 : x.signature > y.signature ? 1 : 0))
   }
 
+  /** every step behind each pattern, by signature: `mine` names at most 20 */
+  static steps(traces: Trace[]): Map<string, string[]> {
+    const out = new Map<string, string[]>()
+    for (const t of traces) {
+      const events = MistakeMiner.joined([...t.events].sort((a, b) => a.ts - b.ts))
+      for (const h of MistakeMiner.hits(events)) {
+        const list = out.get(h.key)
+        if (list) list.push(events[h.index]!.id)
+        else out.set(h.key, [events[h.index]!.id])
+      }
+    }
+    return out
+  }
+
   private static addTask(acc: Map<string, Acc>, t: Trace): void {
     const events = MistakeMiner.joined([...t.events].sort((a, b) => a.ts - b.ts))
     const prefix = [0]

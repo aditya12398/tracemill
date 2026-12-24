@@ -231,8 +231,8 @@ export class ReportBuilder {
             return r && r.src_file ? `${r.src_file}@${r.src_offset}` : null
           }
 
-          failureModes = await ReportBuilder.collectFailureModes(db, input.caseName, events, resolveRef)
-          spend = new SpendSource(db).summary(input.caseName, input.config)
+          failureModes = await ReportBuilder.collectFailureModes(db, input.events, resolveRef)
+          spend = new SpendSource(db).summary(input.events, input.config)
           for (const m of failureModes) {
             for (const r of m.evidenceRefs ?? []) evidenceRefs.add(r)
           }
@@ -465,23 +465,24 @@ export class ReportBuilder {
     }
   }
 
+  /** `events` is the report's full list, before the newest-steps cut: a session can hold steps logged under another case, so the case name cannot pick them */
   private static async collectFailureModes(
     db: ReturnType<typeof ReadOnlyDatabase.open>,
-    caseName: string,
     events: ProcessEvent[],
     resolveRef: (stepId: string) => string | null,
   ): Promise<FailureModeSummary[]> {
     const fileStmt = db.query('SELECT path FROM step_file WHERE step_id = ? ORDER BY path')
     const whyWriter = new TemplateWhy()
     const catalogue = new RankedFixCatalogue()
-    const rows = db.query(
+    const byId = new Map(events.map((e) => [e.id, e]))
+    const rows = (db.query(
       `SELECT id, case_name, session_id, task_id, ts, stage, event_type, tool, cmd_head, cmd_sub,
               outcome, tokens_in, tokens_out, cache_read, cache_write, duration_ms,
               actor_kind, agent_type, model, friction_kind, failure_mode_id, commit_sha, src_file, src_offset
        FROM step
-       WHERE case_name = ? AND failure_mode_id <> ''
+       WHERE session_id IN (SELECT value FROM json_each(?)) AND failure_mode_id <> ''
        ORDER BY ts DESC, id DESC`,
-    ).all(caseName) as RawStepRow[]
+    ).all(JSON.stringify([...new Set(events.map((e) => e.session_id))])) as RawStepRow[]).filter((r) => byId.has(r.id))
 
     const byMode = new Map<string, RawStepRow[]>()
     for (const r of rows) {
@@ -490,7 +491,6 @@ export class ReportBuilder {
       else byMode.set(r.failure_mode_id, [r])
     }
 
-    const byId = new Map(events.map((e) => [e.id, e]))
     const totalTasks = new Set(events.map(TaskTags.key)).size
     // a tool error is logged next to its call; the call holds the time and the tokens, and may be counted under another mode already
     const taken = new Set(rows.filter((r) => r.event_type !== 'friction').map((r) => r.id))

@@ -51,6 +51,27 @@ describe('OverviewModel.mustFix under a cut log', () => {
   })
 })
 
+describe('OverviewModel under a filter, with the whole log here', () => {
+  const both = () => makeReportFixture({ events: demo.events, failureModes: [mode('loop', older.map((e) => e.id), sum(older)), mode('rework', newer.map((e) => e.id), sum(newer))] })
+
+  test('a mistake with no step in the picked view is left out, not shown with the count of the whole project', () => {
+    const rows = OverviewModel.mustFix(both(), newer).filter((r) => !r.id.startsWith('rule:'))
+    expect(rows.map((r) => r.id)).toEqual(['rework'])
+  })
+
+  test('none of them in the picked view: nothing lost there, a true 0', () => {
+    const picked = demo.events.filter((e) => !older.includes(e) && !newer.includes(e))
+    expect(OverviewModel.mustFix(both(), picked).filter((r) => !r.id.startsWith('rule:'))).toEqual([])
+    expect(OverviewModel.lostToMistakes(both(), picked)).toEqual({ ms: 0, partial: false })
+  })
+})
+
+test('a broken rule opens that rule in Evidence', () => {
+  const rows = OverviewModel.mustFix(makeReportFixture({ failureModes: [] })).filter((r) => r.id.startsWith('rule:'))
+  expect(rows.length).toBeGreaterThan(0)
+  for (const row of rows) expect(row.href).toBe(`#problems/evidence/${row.id.slice('rule:'.length)}?tag=rules`)
+})
+
 describe('OverviewModel.fixText', () => {
   const option = (kind: 'hook' | 'claude_md' | 'guard', copy_text: string, over: object = {}) => ({
     ...makeReportFixture().failureModes[0]!.fixOptions[0]!, id: `m:${kind}`, kind, rank: 1, planned: false, copy_text, config_text: '', ...over,

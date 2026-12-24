@@ -8,8 +8,10 @@ import type { HarnessData } from './harness-data'
 /** what the everyday logs alone can say about a harness: its repeated mistakes, seen and not proven; the same ones `gaps` prints */
 export class ObservedHarness {
   static of(events: ProcessEvent[]): HarnessData | undefined {
+    const traces = TraceBuilder.build(events, 'task')
+    const steps = MistakeMiner.steps(traces)
     // no replay was made, so there are no runs to name
-    const gaps = GapFinder.find(MistakeMiner.mine(TraceBuilder.build(events, 'task'))).map((g) => ({ ...g, runs: [] }))
+    const gaps = GapFinder.find(MistakeMiner.mine(traces)).map((g) => ({ ...g, runs: [], stepIds: steps.get(g.signature ?? '') ?? [] }))
     if (gaps.length === 0) return undefined
     return { source: 'recorded', model: ObservedHarness.model(events), harness: ObservedHarness.harness(events), baseline: null, rounds: [], fixes: [], gaps }
   }

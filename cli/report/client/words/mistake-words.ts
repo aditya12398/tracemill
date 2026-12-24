@@ -16,9 +16,12 @@ export const MISTAKE_WORDS = {
   built: (title: string): string => `Built: ${title}`,
   noFix: 'No fix yet.',
   notTested: 'Not tested yet.',
-  verdict: { fewer: 'Fewer findings since the rule', more: 'More findings since the rule', same: 'No change since the rule' },
+  verdict: { fewer: 'Fewer steps since the rule', more: 'More steps since the rule', same: 'No change since the rule' },
   rates: (verdict: string, before: number, beforeTasks: number, after: number, afterTasks: number): string =>
-    `${verdict}: ${before} per 100 tasks in ${beforeTasks} before, ${after} in ${afterTasks} since.`,
+    `${verdict}: ${before} per 100 tasks in ${MISTAKE_WORDS.tasks(beforeTasks)} before, ${after} in ${afterTasks} since.`,
+  /** the rule that was tested, by its own words, then what is known of it */
+  ofRule: (rule: string, ...lines: string[]): string => [`Tested the rule “${rule.trim().replace(/\.$/, '')}”.`, ...lines].join(' '),
+  notCause: 'It came after the rule. That does not show the rule caused it.',
   fewTasks: (before: number, after: number, needed: number): string =>
     `Not measured: ${MISTAKE_WORDS.tasks(before)} before the rule and ${after} since, ${needed} needed on each side.`,
   uncountable: 'Not measured: Tracemill cannot count this one yet.',

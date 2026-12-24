@@ -42,6 +42,9 @@ function recorded(gaps: HarnessGap[] = [], fixes: HarnessFix[] = []): HarnessDat
   return { source: 'recorded', model: 'm', harness: 'h', baseline: null, rounds: [], fixes, gaps }
 }
 
+/** every failed call, as the assigner flags a loop */
+const failed = (events: ProcessEvent[]): string[] => events.filter((e) => e.outcome.status === 'fail').map((e) => e.id)
+
 const stage = (m: Mistake, name: StageName): Stage => m.stages.find((s) => s.name === name)!
 
 test('real report shows recorded stages only', () => {
@@ -60,7 +63,7 @@ test('a cause tells what was seen, why, and the fix on offer', () => {
   const events = [call('a', 't1', START), call('b', 't2', START + 86_400_000)]
   const option = { id: 'loop:hook:1', kind: 'hook', title: 'Stop repeats', planned: false, copy_text: 'tracemill guards on loop' }
   const [m] = MistakeStory.build(data([cause('loop', ['b', 'a', 'a:err'], { fixOptions: [option] as never })], events), null)
-  expect(m).toMatchObject({ id: 'loop', title: 'name of loop', lostMs: 5000, tokens: 700, tasksHit: 2, sessions: 2, fixCommand: 'npx tracemill@beta guards on loop', fixKind: 'command' })
+  expect(m).toMatchObject({ id: 'loop', title: 'name of loop', lostMs: 5000, tokens: null, tasksHit: 2, sessions: 2, fixCommand: 'npx tracemill@beta guards on loop', fixKind: 'command' })
   expect(stage(m!, 'seen')).toEqual({ name: 'seen', state: 'done', when: '1 Dec 09:00', note: 'Flagged in 2 tasks. First 1 Dec 09:00, last 2 Dec 09:00.' })
   expect(stage(m!, 'why')).toEqual({ name: 'why', state: 'done', note: 'It failed. It ran again.' })
   expect(stage(m!, 'fix')).toEqual({ name: 'fix', state: 'done', note: 'Offered: Stop repeats' })
@@ -79,17 +82,17 @@ test('a planned fix is not offered as ready', () => {
   expect(stage(m!, 'fix')).toEqual({ name: 'fix', state: 'not-yet', note: 'Planned: Block' })
 })
 
-test('an applied rule with fewer findings marks tested done', () => {
+test('an applied rule with fewer steps since marks tested done', () => {
   const events = [...tasks('before', 10, START, 'fail'), ...tasks('after', 10, RULE_AT, 'ok')]
-  const [m] = MistakeStory.build(data([cause('loop', ['before0-0'])], events, [rule(['loop'])]), null)
-  expect(stage(m!, 'tested')).toEqual({ name: 'tested', state: 'done', when: '1 Dec 10:40', note: 'Fewer findings since the rule: 100 per 100 tasks in 10 before, 0 in 10 since.' })
+  const [m] = MistakeStory.build(data([cause('loop', failed(events))], events, [rule(['loop'])]), null)
+  expect(stage(m!, 'tested')).toEqual({ name: 'tested', state: 'done', when: '1 Dec 10:40', note: 'Tested the rule “Stop after two failures”. Fewer steps since the rule: 300 per 100 tasks in 10 tasks before, 0 in 10 since. It came after the rule. That does not show the rule caused it.' })
   expect(stage(m!, 'kept').state).toBe('not-yet')
 })
 
 test('an applied rule with too few tasks marks tested not-measured', () => {
   const events = [...tasks('before', 2, START, 'fail'), ...tasks('after', 2, RULE_AT, 'ok')]
-  const [m] = MistakeStory.build(data([cause('loop', ['before0-0'])], events, [rule(['loop'])]), null)
-  expect(stage(m!, 'tested')).toMatchObject({ state: 'not-measured', note: 'Not measured: 2 tasks before the rule and 2 since, 10 needed on each side.' })
+  const [m] = MistakeStory.build(data([cause('loop', failed(events))], events, [rule(['loop'])]), null)
+  expect(stage(m!, 'tested')).toMatchObject({ state: 'not-measured', note: 'Tested the rule “Stop after two failures”. Not measured: 2 tasks before the rule and 2 since, 10 needed on each side.' })
 })
 
 test('a rule for another kind leaves the mistake untested', () => {
@@ -168,14 +171,14 @@ test('a rule of several kinds is judged on this mistake\'s kind alone', () => {
   // the tasks after the rule each sit idle for twenty minutes: an idle_wait finding, not a loop
   const idle = Array.from({ length: 10 }, (_, t) => [0, 20].map((min) => call(`idle${t}-${min}`, `idle${t}`, RULE_AT + (t * 60 + min) * 60_000, 'ok'))).flat()
   const events = [...tasks('before', 10, START - 86_400_000, 'fail'), ...idle]
-  const [m] = MistakeStory.build(data([cause('loop', ['before0-0'])], events, [rule(['loop', 'idle_wait'])]), null)
-  expect(stage(m!, 'tested').note).toBe('Fewer findings since the rule: 100 per 100 tasks in 10 before, 0 in 10 since.')
+  const [m] = MistakeStory.build(data([cause('loop', failed(events))], events, [rule(['loop', 'idle_wait'])]), null)
+  expect(stage(m!, 'tested').note).toBe('Tested the rule “Stop after two failures”. Fewer steps since the rule: 300 per 100 tasks in 10 tasks before, 0 in 10 since. It came after the rule. That does not show the rule caused it.')
 })
 
-test('an applied rule with more findings says so', () => {
+test('an applied rule with more steps since says so', () => {
   const events = [...tasks('before', 10, START, 'ok'), ...tasks('after', 10, RULE_AT, 'fail')]
-  const [m] = MistakeStory.build(data([cause('loop', ['after0-0'])], events, [rule(['loop'])]), null)
-  expect(stage(m!, 'tested')).toMatchObject({ state: 'done', note: 'More findings since the rule: 0 per 100 tasks in 10 before, 100 in 10 since.' })
+  const [m] = MistakeStory.build(data([cause('loop', failed(events))], events, [rule(['loop'])]), null)
+  expect(stage(m!, 'tested')).toMatchObject({ state: 'done', note: 'Tested the rule “Stop after two failures”. More steps since the rule: 0 per 100 tasks in 10 tasks before, 300 in 10 since. It came after the rule. That does not show the rule caused it.' })
 })
 
 test('a rule that cannot be counted is not measured', () => {
@@ -184,8 +187,28 @@ test('a rule that cannot be counted is not measured', () => {
   const forced = spyOn(RuleEffect, 'of').mockImplementation((r) => ({ rule: r, before: side, after: side, verdict: 'unmeasured' }))
   try {
     const [m] = MistakeStory.build(data([cause('loop', ['a'])], [call('a', 't1', START)], [rule(['loop'])]), null)
-    expect(stage(m!, 'tested')).toMatchObject({ state: 'not-measured', note: 'Not measured: Tracemill cannot count this one yet.' })
+    expect(stage(m!, 'tested')).toMatchObject({ state: 'not-measured', note: 'Tested the rule “Stop after two failures”. Not measured: Tracemill cannot count this one yet.' })
   } finally {
     forced.mockRestore()
   }
+})
+
+test('the tested note names the rule by its own words, with one full stop', () => {
+  const events = tasks('before', 2, START, 'fail')
+  const note = (text: string): string => stage(MistakeStory.build(data([cause('loop', failed(events))], events, [{ ...rule(['loop']), text }]), null)[0]!, 'tested').note
+  expect(note('Read a file first.')).toStartWith('Tested the rule “Read a file first”. Not measured:')
+  expect(note('Read a file first')).toStartWith('Tested the rule “Read a file first”. Not measured:')
+})
+
+test('a cause\'s tokens are not measured; a gap keeps its own figure', () => {
+  const gap = { id: 'gap-1', failure: 'Tests failed', occurrences: 3, tasksHit: 2, tokensSpent: 940, advice: 'Run one test' } as unknown as HarnessGap
+  const out = MistakeStory.build(data([cause('loop', ['a'], { tokens: 21_000 })], [call('a', 't1', START)]), recorded([gap]))
+  expect(out.map((m) => [m.id, m.tokens])).toEqual([['loop', null], ['gap-1', 940]])
+})
+
+test('a gap goes under a cause only when that cause holds all its failed calls', () => {
+  const events = [call('a', 't1', START), call('b', 't1', START + 1000), call('c', 't2', START + 2000)]
+  const gap = (id: string, stepIds: string[]) => ({ id, failure: `failure ${id}`, occurrences: stepIds.length, tasksHit: 1, tokensSpent: null, advice: 'x', signature: 'failed|Bash|bun|test|', stepIds }) as unknown as HarnessGap
+  const out = MistakeStory.build(data([cause('loop', ['a', 'b:err'])], events), recorded([gap('g-in', ['a', 'b']), gap('g-out', ['b', 'c'])]))
+  expect(out.map((m) => [m.id, (m.gaps ?? []).map((g) => g.id)])).toEqual([['loop', ['g-in']], ['g-out', []]])
 })

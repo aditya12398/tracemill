@@ -68,7 +68,7 @@ export class ScorePage {
     const name = (part: WaterfallPart, label: string = part.label): HTMLElement => {
       const button = SidePanel.trigger(`part-${part.axis}`, label, () => ({
         title: ScorePartPanel.title(part),
-        body: ScorePartPanel.body(ctx, score, part, events),
+        body: ScorePartPanel.body(ctx, score, part, events, behind),
       }))
       button.setAttribute('title', SCORE_PAGE_WORDS.measuredFrom(part.axis, part.weight > 0))
       return button

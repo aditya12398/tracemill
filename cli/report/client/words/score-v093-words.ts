@@ -39,10 +39,6 @@ export const SCORE_V093_WORDS = {
   nothingPullsDown(label: string): string {
     return `No single pattern pulls ${label} down.`
   },
-  reliabilityPulls(failed: number, repeated: number): string | null {
-    const parts = [failed > 0 ? `${failed} failed ${failed === 1 ? 'step' : 'steps'}` : '', repeated > 0 ? `${repeated} repeated after a failure` : ''].filter(Boolean)
-    return parts.length === 0 ? null : `${parts.join(', ')}. See Troubleshoot for the causes.`
-  },
   focusPulls(loops: number, redone: number): string | null {
     if (loops === 0 && redone === 0) return null
     return `${loops} repeated failing ${loops === 1 ? 'step' : 'steps'}, ${redone} redone. See Troubleshoot for the causes.`

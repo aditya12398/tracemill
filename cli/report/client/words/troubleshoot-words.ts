@@ -13,7 +13,7 @@ export const TROUBLESHOOT_WORDS = {
   howFoundBody: [
     'A mistake is a pattern of steps that Tracemill looks for in your logs, such as the same step failing again and again, or work that is done twice.',
     'Each pattern is a fixed rule, not a model’s guess. Time lost is the time of every step the pattern flagged.',
-    'Where a harness gap has the same step signature as a pattern, the two are shown as one mistake.',
+    'A harness gap whose failed calls are all steps of one mistake is named in that mistake’s side panel. Any other gap is listed on its own.',
     'A stage with nothing recorded says so. Seen in the logs is not the same as caused by.',
   ],
   filters: { all: 'All', untested: 'Not tested yet', tested: 'Tested' } as Record<string, string>,
@@ -49,6 +49,9 @@ export const TROUBLESHOOT_WORDS = {
   saveHint: 'Time of the failed runs after the second, in each task.',
   tokensLabel: 'tokens lost',
   tokensHint: 'Tokens are logged per reply, not per step.',
+  /** a gap's own figure, which is not a loss: it counts the replies from the failure to the next success */
+  gapTokensLabel: 'tokens spent until it worked again',
+  gapTokensHint: 'Output tokens of the replies from the failure to the next success.',
   copy: 'Copy the command',
   copied: 'Copied',
   kindNote: {
@@ -71,6 +74,9 @@ export const TROUBLESHOOT_WORDS = {
   tokensSavedLabel: 'tokens saved',
   tokensSavedHint: 'Tokens are measured per round, not per fix.',
   more: 'More on this mistake ›',
+  /** the harness gaps whose failed calls are all steps of this mistake */
+  gapsTitle: 'Harness gaps that are part of it',
+  gapLine: (failure: string, seen: string): string => `${failure}. ${seen}`,
   whyTitle: 'Why it happens',
   primaryTitle: 'The fix',
   otherTitle: 'Other fixes',

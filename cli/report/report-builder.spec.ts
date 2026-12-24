@@ -131,7 +131,8 @@ describe('ReportBuilder', () => {
       db.run("INSERT INTO step (id, case_name, session_id, task_id, event_type, failure_mode_id) VALUES (?, 'p', ?, ?, 'tool_call', 'loop')", [id!, session!, task!])
     }
     const collect = (ReportBuilder as unknown as { collectFailureModes: (...a: unknown[]) => Promise<{ tasksHit?: number }[]> }).collectFailureModes
-    const modes = await collect.call(ReportBuilder, db, 'p', [], () => null)
+    const events = [['a', 's1'], ['b', 's1'], ['c', 's2']].map(([id, session_id]) => ({ ...DemoData.build().events[0]!, id, session_id, task_id: 't1' }))
+    const modes = await collect.call(ReportBuilder, db, events, () => null)
     expect(modes.map((m) => m.tasksHit)).toEqual([2])
     db.close()
   })

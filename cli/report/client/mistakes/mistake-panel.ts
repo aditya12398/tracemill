@@ -4,6 +4,7 @@ import type { FailureModeSummary } from '../../report-data'
 import { CliCommand } from '../cli-command'
 import { CopyCommandBox } from '../copy-command-box'
 import { CAUSES_V093_WORDS } from '../words/causes-v093-words'
+import { MISTAKE_WORDS } from '../words/mistake-words'
 import { TROUBLESHOOT_WORDS as W } from '../words/troubleshoot-words'
 import type { Mistake } from './mistake-story'
 import { PrimaryFix } from './primary-fix'
@@ -41,6 +42,10 @@ export class MistakePanel {
     if (others.length) {
       body.appendChild(Dom.el('h3', {}, W.otherTitle))
       for (const o of others) body.appendChild(MistakePanel.option(o, caseName))
+    }
+    if (mistake.gaps?.length) {
+      body.appendChild(Dom.el('h3', {}, W.gapsTitle))
+      for (const gap of mistake.gaps) body.appendChild(Dom.el('p', { class: 'tm-mistake-gap tm-wrap', 'data-gap': gap.id }, W.gapLine(gap.failure, MISTAKE_WORDS.seenTimes(gap.occurrences, gap.tasksHit))))
     }
     if (overlaps) body.appendChild(Dom.el('p', { class: 'tm-mistake-overlap' }, CAUSES_V093_WORDS.overlap))
     return body

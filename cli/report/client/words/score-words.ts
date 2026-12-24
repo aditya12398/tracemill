@@ -1,4 +1,5 @@
 import { FactWords } from './fact-words'
+import { MISTAKE_WORDS } from './mistake-words'
 import type { AxisId } from '../../../score/axis-id'
 import { FixedGradeRule } from '../../../score/fixed-grade-rule'
 import type { Grade } from '../../../score/grade-rule'
@@ -220,7 +221,8 @@ export const SCORE_PAGE_WORDS = {
   scopeHeading: 'Which score is shown',
   shownSession: (name: string): string => `Showing one session: ${name}.`,
   shownWeek: (date: string): string => `Showing the week of ${date}.`,
-  shownMode: (mode: string): string => `Showing every task scored as ${mode}. The logs behind each part are listed for the usual score only.`,
+  shownMode: (mode: string): string => `Showing every task scored as ${mode}. ${SCORE_PAGE_WORDS.usualOnly}`,
+  usualOnly: 'The logs behind each part are listed for the usual score only.',
   partHead: 'part',
   pointsHead: 'points off',
   behindHead: 'behind it, from the logs',
@@ -241,7 +243,10 @@ export const SCORE_PAGE_WORDS = {
     return `${this.modeName(mode)} ${n}`
   },
   unflagged: (tool: string, failed: boolean, n: number): string => `${tool} ${failed ? 'failed' : 'repeated'}, no mistake flagged ${n}`,
-  unflaggedHint: 'The step failed, but it fits none of the mistakes Tracemill looks for.',
+  /** failed false: the steps only repeated the one before, and none of them failed */
+  unflaggedHint: (failed: boolean): string => `The step ${failed ? 'failed' : 'repeated the one before it'}, but it fits none of the mistakes Tracemill looks for.`,
+  unflaggedTaskHint: 'None of its steps fits a mistake Tracemill looks for.',
+  twoMistakesHint: 'A step can count under two mistakes. The total counts it once.',
   other: (n: number): string => `other ${n}`,
   focusTitle: (steps: number, sessions: number, all: number): string => `${count(steps, 'step')} redone or failing again, in ${sessions} of ${count(all, 'session')}`,
   reliabilityTitle: (steps: number, sessions: number): string => `${count(steps, 'step')} failed or repeated the step before, in ${count(sessions, 'session')}`,
@@ -265,9 +270,11 @@ export const SCORE_PAGE_WORDS = {
   quoted: (text: string): string => `“${text}”`,
   ruleAim: (date: string, aims: string[]): string => `The rule you added on ${date}${aims.length ? `, aimed at ${aims.join(' and ')}` : ''}`,
   rateUnit: (redone: boolean): string => `${redone ? 'redone' : 'flagged'} steps per 100 tasks`,
+  /** a rule aimed at more than one mistake gets one count for each */
+  rateOf: (name: string, unit: string): string => `${name}: ${unit}`,
   rateBase: (before: number, after: number): string => `${count(before, 'task')} before, ${after} after`,
   scoreAround: (before: string, after: string): string => `Score ${before} before the rule, ${after} after.`,
-  notCause: 'It came after the rule. That does not show the rule caused it.',
+  notCause: MISTAKE_WORDS.notCause,
   hints: {
     headline: 'Points are on the score out of 100: each part\'s weight times its gap to 100.',
     behind: 'Counted from the logs of the score on screen.',

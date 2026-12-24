@@ -514,7 +514,9 @@ describe('ScorePage autonomy: prompts and denials are told apart', () => {
 })
 
 test('no filler: a part nothing names says so plainly, and the source line reads as a sentence', () => {
-  const text = partPanel('quality', makeReportFixture()).textContent
+  // the row names corrected tasks, and the panel repeats the row: only without them is there nothing to name
+  const events = makeReportFixture().events.filter((e) => e.prompt_tag !== 'correction' && !(e.command_head === 'git' && ['revert', 'restore'].includes(e.command_sub)))
+  const text = partPanel('quality', makeReportFixture({ events })).textContent
   expect(text).toContain('No single pattern pulls Quality down.')
   expect(text).not.toContain('recorded for this area')
   expect(text).not.toMatch(/steps, counted\./)
@@ -526,4 +528,18 @@ test('trend values are whole numbers, and the table names its Tasks column', () 
   const values = all(panel, (n) => n.attributes.class === 'tm-score-trend-val').map((n) => n.textContent)
   expect(values).toEqual(['70', '52', '35'])
   expect(all(panel, (n) => n.nodeName === 'th').map((n) => n.textContent)).toEqual(['Week', 'Focus', 'Tasks'])
+})
+
+describe('ScorePage: a part\'s panel and its row on the page say the same', () => {
+  const says = (text: string): string => text.toLowerCase().replace(/[^a-z0-9 ]/g, '')
+  test.each(['success', 'reliability', 'quality'] as const)('%s: the panel repeats the row\'s count', (id) => {
+    const data = makeReportFixture()
+    const row = cls(renderAt('#score', data), 'tm-wf-drop').find((r) => says(cls(r, 'tm-wf-name')[0]!.textContent) === id)
+    if (row === undefined) throw new Error(`no row for ${id}`)
+    const title = cls(row, 'tm-wf-title')[0]!.textContent
+    expect(title.length).toBeGreaterThan(0)
+    const panel = partPanel(id, data).textContent
+    expect(says(panel)).toContain(says(title))
+    expect(panel).not.toContain('No single pattern')
+  })
 })
