@@ -161,6 +161,51 @@
       "template": "count",
       "unit": "count",
       "value": 550
+    },
+    {
+      "base": "scoredTasks",
+      "id": "settled.mark",
+      "n": 110,
+      "rule": "settled-by-mark",
+      "template": "count",
+      "unit": "count",
+      "value": 30
+    },
+    {
+      "base": "scoredTasks",
+      "id": "settled.logs",
+      "n": 110,
+      "rule": "settled-by-logs",
+      "template": "count",
+      "unit": "count",
+      "value": 79
+    },
+    {
+      "base": "scoredTasks",
+      "id": "settled.judge",
+      "n": 110,
+      "rule": "settled-by-judge",
+      "template": "count",
+      "unit": "count",
+      "value": 1
+    },
+    {
+      "base": "scoredTasks",
+      "id": "settled.open",
+      "n": 110,
+      "rule": "settled-by-nobody",
+      "template": "count",
+      "unit": "count",
+      "value": 0
+    },
+    {
+      "base": "scoredTasks",
+      "id": "settled.disagreements",
+      "n": 110,
+      "rule": "judge-disagreements",
+      "template": "count",
+      "unit": "count",
+      "value": 4
     }
   ],
   "schema": "tracemill.facts",
@@ -172,7 +217,7 @@
       "rubric": 3,
       "rules": 2,
       "schema": 1,
-      "tool": "1.0.0-beta.1"
+      "tool": "1.0.0-beta.2"
     }
   },
   "version": 1
