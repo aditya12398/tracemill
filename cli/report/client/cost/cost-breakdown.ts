@@ -8,7 +8,6 @@ import { COST_WORDS } from '../words/cost-words'
 import { CostFormat } from './cost-format'
 
 const W = COST_WORDS.breakdown
-const COSTLY_MODE = 'cost'
 const TOP_STEPS = 3
 const UNNAMED_MODELS = new Set(['unknown', '<synthetic>'])
 
@@ -36,20 +35,22 @@ export class CostBreakdown {
     ]
   }
 
+  /** the costliest steps of the tasks the report lists as expensive, only those in the range shown */
   private static costly(ctx: PageContext): HTMLElement[] {
-    const mode = ctx.data.failureModes.find((m) => m.id === COSTLY_MODE)
-    if (!mode) return []
-    const byId = new Map(ctx.events.map((e): [string, ProcessEvent] => [e.id, e]))
-    // only steps in the range shown
-    const steps = mode.sampleEvents.filter((s) => byId.has(s.id)).slice(0, TOP_STEPS)
+    const listed = new Set(ctx.data.spend?.items.flatMap((i) => i.evidence))
+    const steps = ctx.events.filter((e) => listed.has(e.id)).sort((a, b) => b.tokens.output - a.tokens.output || b.duration_ms - a.duration_ms).slice(0, TOP_STEPS)
     if (steps.length === 0) return []
     return [
       Dom.el('h3', {}, W.costly),
-      Dom.el('ul', {}, ...steps.map((s) => {
-        const output = byId.get(s.id)!.tokens.output
-        return Dom.el('li', { class: 'tm-wrap' }, `${s.target || s.tool}: ${output > 0 ? W.output(Format.count(output)) : W.tokensMissing}`)
-      })),
-      Dom.el('p', {}, Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('problems', 'mistakes', COSTLY_MODE) }, W.openStory)),
+      Dom.el('ul', {}, ...steps.map((e) => Dom.el('li', { class: 'tm-wrap' },
+        Dom.el('a', { href: ReportRouter.link('work', 'event', e.id) }, `${Format.dayTime(e.ts)}, ${CostBreakdown.name(e)}`),
+        `: ${e.tokens.output > 0 ? W.output(Format.count(e.tokens.output)) : W.tokensMissing}`))),
+      Dom.el('p', {}, Dom.el('a', { class: 'tm-btn-link', href: ReportRouter.link('problems', 'evidence', undefined, { tag: 'high_cost' }) }, W.openFindings)),
     ]
+  }
+
+  private static name(e: ProcessEvent): string {
+    if (e.event_type === 'model_turn') return W.reply
+    return e.file_paths[0] ?? ([e.command_head, e.command_sub].filter(Boolean).join(' ') || e.raw_tool || e.event_type)
   }
 }

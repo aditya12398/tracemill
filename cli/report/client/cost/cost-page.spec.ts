@@ -180,15 +180,39 @@ describe('Work › Cost, review fixes', () => {
     }
   })
 
-  test('the side panel lists the costly steps where the report found that pattern, with a link to its story', () => {
-    const base = makeReportFixture()
-    const step = base.events.find((e) => e.event_type === 'tool_call')!
-    const mode = { ...base.failureModes[0]!, id: 'cost', sampleEvents: [{ ...base.failureModes[0]!.sampleEvents[0]!, id: step.id, target: 'src/big.ts' }] }
-    const root = renderAt('#work/cost?more=breakdown', { failureModes: [mode] })
-    const panel = byClass(root, 'tm-side-panel')[0]!
-    expect(panel.textContent).toContain('Costly steps')
-    expect(panel.textContent).toContain('src/big.ts')
-    expect(all(panel, (n) => n.attributes.href === '#problems/mistakes/cost').length).toBe(1)
+  /** what the report holds: expensive tasks, each with the ids of its costliest steps */
+  const spendOf = (evidence: string[]): NonNullable<ReportData['spend']> =>
+    ({ tasks: 1, tokens: 900, ms: 60_000, items: [{ sessionId: 's1', taskId: 't1', label: '900 tokens over 500, no yield', tokens: 900, ms: 60_000, evidence }] })
+  const out = (output: number) => ({ input: 0, output, cache_read: 0, cache_write: 0 })
+
+  test('the side panel lists the costliest steps of the expensive tasks, in the range shown, each opening its step', () => {
+    const events = [
+      CostFixture.ev({ id: 'small', ts: 1000, tokens: out(100), file_paths: ['src/small.ts'] }),
+      CostFixture.ev({ id: 'big', ts: 2000, tokens: out(600), file_paths: ['src/big.ts'] }),
+      CostFixture.ev({ id: 'reply', ts: 3000, event_type: 'model_turn', raw_tool: '', tokens: out(200) }),
+      CostFixture.ev({ id: 'cheap-task', ts: 4000, tokens: out(5000), file_paths: ['src/other.ts'] }),
+    ]
+    const panel = byClass(renderAt('#work/cost?more=breakdown', { events, spend: spendOf(['small', 'reply', 'big', 'not-in-range']) }), 'tm-side-panel')[0]!
+    const rows = all(panel, (n) => n.nodeName === 'li')
+    expect(rows.map((r) => r.textContent)).toEqual([
+      '1 Jan 00:00, src/big.ts: 600 output tokens', '1 Jan 00:00, a reply: 200 output tokens', '1 Jan 00:00, src/small.ts: 100 output tokens',
+    ])
+    expect(rows.map((r) => r.children[0]!.attributes.href)).toEqual(['#work/event/big', '#work/event/reply', '#work/event/small'])
+    expect(all(panel, (n) => n.attributes.href === '#problems/evidence?tag=high_cost').length).toBe(1)
+    expect(all(panel, (n) => (n.attributes.href ?? '').startsWith('#problems/mistakes')).length).toBe(0)
+  })
+
+  test('a costly step with no logged tokens reads not measured, never 0', () => {
+    const events = [CostFixture.ev({ id: 'a', ts: 1000, tokens: out(100) }), CostFixture.ev({ id: 'slow', ts: 2000, file_paths: ['src/slow.ts'] })]
+    const panel = byClass(renderAt('#work/cost?more=breakdown', { events, spend: spendOf(['slow']) }), 'tm-side-panel')[0]!
+    expect(all(panel, (n) => n.nodeName === 'li').map((n) => n.textContent)).toEqual(['1 Jan 00:00, src/slow.ts: output tokens not measured'])
+  })
+
+  test('tokens logged under "unknown" or "<synthetic>" show as Not recorded, and a model with none is not listed', () => {
+    const under = (id: string, model: string, n: number) => CostFixture.ev({ id, ts: 1000, tokens: out(n), actor: { kind: 'main', model } })
+    const rowsOf = (events: ReturnType<typeof under>[]) => byClass(byClass(withEvents(events, '#work/cost?more=breakdown'), 'tm-side-panel')[0]!, 'tm-cost-split-row').map((r) => r.children[0]!.textContent)
+    expect(rowsOf([under('a', 'model-a', 600), under('b', 'unknown', 300), under('c', 'model-idle', 0)])).toEqual(['Main agent', 'model-a', 'Not recorded'])
+    expect(rowsOf([under('a', 'model-a', 600), under('b', '<synthetic>', 300)])).toEqual(['Main agent', 'model-a', 'Not recorded'])
   })
 
   test('hover figures follow the pick', () => {

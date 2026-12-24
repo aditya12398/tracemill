@@ -202,7 +202,8 @@ export const COST_WORDS = {
     costly: 'Costly steps',
     output: (n: string): string => `${n} output tokens`,
     tokensMissing: 'output tokens not measured',
-    openStory: 'See this pattern in Troubleshoot ›',
+    reply: 'a reply',
+    openFindings: 'See the costly findings in Evidence ›',
   },
 
   table: {
