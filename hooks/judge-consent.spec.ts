@@ -47,7 +47,7 @@ test('the question says what is sent, where it goes and what it costs', async ()
 })
 
 test('someone who chose a judge by command is never asked', async () => {
-  for (const kind of ['claude', 'agy', 'local', 'hosted', 'endpoint', 'off']) {
+  for (const kind of ['claude', 'agy', 'local', 'hosted', 'endpoint', 'jev', 'off']) {
     const text = JSON.stringify({ judge: { kind } })
     const w = world(text, yes)
     await w.run()

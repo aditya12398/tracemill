@@ -51,7 +51,7 @@ export interface FailureModeSummary {
 }
 
 export interface JudgeDisplayRow {
-  id: 'local' | 'claude' | 'hosted' | 'endpoint'
+  id: 'local' | 'claude' | 'jev' | 'hosted' | 'endpoint'
   name: string
   subtitle: string
   licence: string

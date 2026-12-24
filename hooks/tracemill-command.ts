@@ -38,6 +38,6 @@ export class TracemillCommand {
 
   private static help(): string {
     const lines = ConfigKeys.names().map((n) => `  ${n}: ${ConfigKeys.find(n)!.help}`)
-    return ['Tracemill settings: /tracemill <setting> <value>', ...lines, 'Example: /tracemill judge claude', 'Settings that send data off this machine (judge hosted, judge endpoint, a non-local judge.url) are terminal-only.'].join('\n')
+    return ['Tracemill settings: /tracemill <setting> <value>', ...lines, 'Example: /tracemill judge claude', 'Settings that send data off this machine (judge jev, judge hosted, judge endpoint, a non-local judge.url) are terminal-only.'].join('\n')
   }
 }

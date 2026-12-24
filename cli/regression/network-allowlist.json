@@ -126,6 +126,16 @@
   },
   {
     "file": "hooks/process/settings/judge-presets.ts",
+    "pattern": "https://api.typesafe.ai/v1/systemone",
+    "reason": "Opt-in Jev judge address; sends data only after --confirm-send-data"
+  },
+  {
+    "file": "cli/judge/jev-caller.ts",
+    "pattern": "fetch(url, init)",
+    "reason": "Injected fetch wrapper for the opt-in Jev judge at its fixed address"
+  },
+  {
+    "file": "hooks/process/settings/judge-presets.ts",
     "pattern": "https://api.deepseek.com/v1",
     "reason": "Opt-in hosted judge preset; sends data only after --confirm-send-data"
   }

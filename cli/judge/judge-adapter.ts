@@ -10,7 +10,7 @@ export interface JudgeResult { verdict: JudgeVerdict; reason: string; tokens: nu
 export interface JudgeAdapter {
   /** stable, stored in the database */
   readonly id: string
-  readonly kind: 'claude' | 'agy' | 'local' | 'hosted' | 'endpoint'
+  readonly kind: 'claude' | 'agy' | 'local' | 'hosted' | 'endpoint' | 'jev'
   /** for people, e.g. 'Claude Haiku (your Claude)' */
   readonly name: string
   readonly licence: string

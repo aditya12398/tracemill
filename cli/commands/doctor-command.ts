@@ -443,6 +443,15 @@ export class DoctorCommand {
         }
       }
     }
+    if (settings.kind === 'jev' && settings.sendConsent !== 'jev') {
+      return {
+        id: 'judge',
+        label: 'Judge setting',
+        status: 'fail',
+        detail: `${parts.join(', ')} (not allowed yet, so nothing is judged)`,
+        fix: 'run bun cli/main.ts config judge jev --confirm-send-data',
+      }
+    }
     if (settings.kind === 'endpoint' && !settings.url) {
       return {
         id: 'judge',

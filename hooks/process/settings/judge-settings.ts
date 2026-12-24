@@ -1,7 +1,7 @@
 import { JudgeKeyEnvKey } from './judge-key-env-key'
 import { UrlPolicy } from './url-policy'
 
-export type JudgeKind = 'off' | 'claude' | 'agy' | 'local' | 'hosted' | 'endpoint'
+export type JudgeKind = 'off' | 'claude' | 'agy' | 'local' | 'hosted' | 'endpoint' | 'jev'
 export interface JudgeSettings {
   /** null = never answered, 'off' = turned off; both mean nothing is judged */
   kind: JudgeKind | null
@@ -41,7 +41,7 @@ export class JudgeSettingsReader {
   }
 
   static kind(v: unknown): JudgeKind | null {
-    return v === 'off' || v === 'claude' || v === 'agy' || v === 'local' || v === 'hosted' || v === 'endpoint' ? v : null
+    return v === 'off' || v === 'claude' || v === 'agy' || v === 'local' || v === 'hosted' || v === 'endpoint' || v === 'jev' ? v : null
   }
 
   private static url(text: string): string | null {

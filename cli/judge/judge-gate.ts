@@ -29,6 +29,7 @@ export class JudgeGate {
   /** the command that lets the chosen judge read the held steps too, or null where no such yes exists */
   static allowCommand(settings: JudgeSettings): string | null {
     if (settings.kind === 'claude' || settings.kind === 'agy') return `config judge.allow ${settings.kind} --confirm-send-data`
+    if (settings.kind === 'jev') return 'config judge jev --confirm-send-data'
     if (settings.kind === 'hosted' || settings.kind === 'endpoint') return `config judge ${settings.kind} <address> --confirm-send-data`
     return null
   }

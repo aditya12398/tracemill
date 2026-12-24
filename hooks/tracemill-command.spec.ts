@@ -15,7 +15,7 @@ test('empty args: help, runner untouched', async () => {
   expect(text).toContain('judge')
   expect(text).toContain('thresholds.loopCount')
   expect(text).toContain('/tracemill judge claude')
-  expect(text).toContain('Settings that send data off this machine (judge hosted, judge endpoint, a non-local judge.url) are terminal-only.')
+  expect(text).toContain('Settings that send data off this machine (judge jev, judge hosted, judge endpoint, a non-local judge.url) are terminal-only.')
   expect(calls).toEqual([])
 })
 

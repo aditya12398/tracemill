@@ -20,6 +20,7 @@ export class SendPolicy {
     copilot: 'microsoft',
   }
 
+  /** jev is not here: its company records no agent's steps, so every step needs the user's yes */
   private static readonly JUDGE: Partial<Record<string, Vendor>> = { claude: 'anthropic', agy: 'google' }
 
   static harnessVendor(harness: string): Vendor | null {

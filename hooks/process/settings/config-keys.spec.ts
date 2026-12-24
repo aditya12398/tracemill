@@ -73,7 +73,7 @@ test('judge plans and what leaves the machine', () => {
   expect(() => plan('judge', ['hosted', URL1])).toThrow('judge hosted needs --key-env NAME: the environment variable that holds your key')
   expect(() => plan('judge', ['claude'], { model: 'x' })).toThrow('judge claude takes no options')
   expect(() => plan('judge', ['local'], { model: 'llama3' })).toThrow('llama3 is not on the list of Apache-2.0 judge models (Selene Mini 8B, Flow Judge 3.8B)')
-  expect(() => plan('judge', [])).toThrow('judge needs one of: off, claude, agy, gemini, deepseek, local, hosted, endpoint')
+  expect(() => plan('judge', [])).toThrow('judge needs one of: off, claude, agy, gemini, deepseek, jev, local, hosted, endpoint')
   expect(() => plan('judge', ['bogus'])).toThrow('judge needs one of')
   expect(plan('judge.url', ['http://localhost:1/v1']).send).toBeNull()
   expect(plan('judge.url', ['https://x.example/v1']).send).not.toBeNull()

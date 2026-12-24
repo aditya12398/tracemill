@@ -71,7 +71,7 @@ export class AtomicConfigWriter implements ConfigWriter {
     }
     const block = data[head]
     const v = isObj(block) && Object.hasOwn(block, rest[0]) ? block[rest[0]] : undefined
-    const fixed = v !== undefined && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') ? v : undefined
+    const fixed = v !== undefined && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') && v !== '' ? v : undefined
     if (fixed !== undefined) return `${name} ${fixed} (set)`
     if (name === 'judge.budgetTokens') return `${name} ${JudgeSettingsReader.DEFAULT_BUDGET} (default)`
     if (head === 'judge') return `${name} (not set)`

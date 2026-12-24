@@ -5,6 +5,7 @@ import { ClaudeCaller, type SpawnFn } from './claude-caller'
 import { ClaudeJudge } from './claude-judge'
 import { EndpointJudge } from './endpoint-judge'
 import { HostedJudge } from './hosted-judge'
+import { JevJudge } from './jev-judge'
 import type { JudgeAdapter } from './judge-adapter'
 import { JudgeText } from './judge-text'
 import { LocalModelFinder, type FoundModel } from './local-model-finder'
@@ -16,6 +17,7 @@ export interface JudgeChoice { judge: JudgeAdapter | null; reason: string; offer
 const NO_CLAUDE = 'Claude is not available on this machine (the claude command was not found), so the AI check is off (agy users can allow it with: config judge agy --confirm-send-data)'
 const NOT_ASKED = 'nobody has turned it on. It sends steps to your own Claude; to allow it run: config judge claude'
 const TURNED_OFF = 'you turned it off. To turn it on run: config judge claude'
+const JEV_NOT_ALLOWED = 'jev sends your steps to TypeSafe; to allow it run: config judge jev --confirm-send-data'
 const NO_AGY = 'agy is not available on this machine (the agy command was not found), so the AI check is off'
 
 /** Picks the judge from the settings. Checks only that one can be built; the first real call may still be unavailable. No silent fall-back to another judge. */
@@ -60,6 +62,11 @@ export class JudgeChooser {
     }
     try {
       if (s.kind === 'local') return await this.local(s)
+      if (s.kind === 'jev') {
+        if (s.sendConsent !== 'jev') return { judge: null, reason: JEV_NOT_ALLOWED }
+        const judge = new JevJudge({ model: s.model, keyEnv: s.keyEnv, env: this.env, fetch: this.fetchFn })
+        return { judge, reason: `configured: ${judge.name}` }
+      }
       if (s.url === null) return { judge: null, reason: `no address is set for the ${s.kind} judge; set it with: config judge.url <address>` }
       if (s.model === null) return { judge: null, reason: `no model is set for the ${s.kind} judge; set it with: config judge.model <name>` }
       if (s.kind === 'hosted') {

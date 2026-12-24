@@ -445,6 +445,19 @@ describe('DoctorCommand', () => {
     expect(judge.detail).toContain('model')
   })
 
+  test('jev without a saved yes fails the judge check and names the command', async () => {
+    const fx = makeHome()
+    await seedHealthy(fx)
+    for (const [judge, status] of [[{ kind: 'jev' }, 'fail'], [{ kind: 'jev', sendConsent: 'jev' }, 'ok']] as const) {
+      writeFileSync(fx.configPath, JSON.stringify({ judge }), { mode: 0o600 })
+      const { env, out } = makeEnv(fx.pipelineDir, fx.eventsRoot)
+      await DoctorCommand.run(['--json'], env, deps(fx))
+      const check = (JSON.parse(out.join('\n')) as { checks: { id: string; status: string; fix?: string }[] }).checks.find((c) => c.id === 'judge')!
+      expect(check.status).toBe(status)
+      if (status === 'fail') expect(check.fix).toContain('config judge jev --confirm-send-data')
+    }
+  })
+
   test('unknown argument exits 2 with usage message', async () => {
     const fx = makeHome()
     const { env, err } = makeEnv(fx.pipelineDir, fx.eventsRoot)

@@ -6,6 +6,14 @@ export interface HostedJudgePreset {
   label: string
 }
 
+/** TypeSafe's Jev has its own way of asking and one fixed address. The model is pinned, so its answers stay comparable. */
+export const JEV_JUDGE: HostedJudgePreset = {
+  url: 'https://api.typesafe.ai/v1/systemone',
+  defaultKeyEnv: 'TYPESAFE_API_KEY',
+  defaultModel: 'jev-1.14.0',
+  label: 'Jev',
+}
+
 export const AGY_DEFAULT_MODEL = 'gemini-4-hydrogen-low'
 
 export const HOSTED_JUDGE_PRESETS: Record<'gemini' | 'deepseek', HostedJudgePreset> = {
