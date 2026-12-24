@@ -74,3 +74,20 @@ for (const [name, keep, before] of BEFORE) {
     expect(t.disagreements.length).toBe(Math.round((before.success[0] ?? 0) * before.success[2]!))
   }, 60_000)
 }
+
+test('marks in the pipeline folder count in a real report, and a marks file that cannot be read leaves Success out and says so', async () => {
+  const marksAt = (dir: string) => FileTaskMarkStore.pathFor(dir)
+  const marked = await report(everything, async (dir, dbPath) => {
+    const jobs = new ProjectTaskJobs(dbPath, () => Date.UTC(2027, 0, 1))
+    const marks = new FileTaskMarkStore(new NodeFileStore(), marksAt(dir))
+    for (const r of jobs.refs(demo.caseName).filter((x) => x.outcome === 'committed').slice(0, 10)) await marks.set({ project: 'p', harness: '', input: jobs.input(r), mark: 'not_done', marked_at: 1 })
+  })
+  expect(marked.judge.tasks!.counts).toEqual({ mark: 10, logs: 99, judge: 0, open: 1 })
+  expect(marked.score!.axes[0]!.raw).toBeCloseTo((102 - 10) / 109, 10)
+  expect(marked.scoreExtras!.unsuccessful.length).toBe(7 + 10)
+
+  const broken = await report(everything, async (dir) => { await Bun.write(marksAt(dir), '{') })
+  expect(broken.judge.tasks!.marksError).toContain('task-marks.json is not valid')
+  expect([broken.score!.axes[0]!.score, broken.score!.axes[0]!.dropped]).toEqual([null, 'no-data'])
+  expect(broken.score!.notes.join(' ')).toContain('Your own marks on tasks could not be read')
+}, 60_000)
