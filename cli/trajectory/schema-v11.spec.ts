@@ -15,12 +15,12 @@ afterEach(async () => { await m.close() })
 /** the file as a version 10 Tracemill left it */
 function backTo10(): void {
   m.db.run('DROP TABLE task_judgment')
-  for (const c of ['task_tested_right', 'task_tested_of', 'task_rubric_version']) m.db.run(`ALTER TABLE judge DROP COLUMN ${c}`)
+  for (const c of ['task_tested_right', 'task_tested_of', 'task_tested_few', 'task_rubric_version']) m.db.run(`ALTER TABLE judge DROP COLUMN ${c}`)
   m.db.run('PRAGMA user_version = 10')
 }
 const JUDGE = "INSERT INTO judge (id, kind, name, licence, runs_where, rubric_version, tested_right, tested_of) VALUES ('j', 'claude', 'J', '', '', 3, 29, 30)"
 const put = (session: string, task: string, evidence: string | null = 'e1', verdict = 'done') =>
-  m.db.query("INSERT INTO task_judgment (session_id, task_id, judge_id, rubric_version, verdict, evidence_step_id, reason, tokens, created) VALUES (?, ?, 'j', 1, ?, ?, '', 1, 1)").run(session, task, verdict, evidence)
+  m.db.query("INSERT INTO task_judgment (session_id, task_id, judge_id, rubric_version, verdict, evidence_step_id, reason, tokens, step_count, created) VALUES (?, ?, 'j', 1, ?, ?, '', 1, 1, 1)").run(session, task, verdict, evidence)
 const left = () => (m.db.query('SELECT session_id || \'/\' || task_id AS t FROM task_judgment ORDER BY t').all() as { t: string }[]).map((r) => r.t)
 
 test('version 11 adds the task answers and keeps every judge and answer there was', () => {

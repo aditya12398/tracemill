@@ -355,12 +355,14 @@ test('judge run: steps of another harness are held back, and the output says how
   expect(second.calls).toBe(2)
 })
 
+/** what the made-up user says about task T-i, unless a test says otherwise: every fourth is not done */
+const truth = (i: number): TaskVerdict => (i % 4 === 3 ? 'not_done' : 'done')
 async function markTasks(n: number, over: { mark?: TaskVerdict; harness?: string; from?: number } = {}): Promise<void> {
   const s = new FileTaskMarkStore(mem, join(dir, 'task-marks.json'))
   const from = over.from ?? 0
-  for (let i = from; i < from + n; i++) await s.set({ project: 'p', harness: over.harness ?? 'claude-code', input: taskInput({ taskId: `T-${i}` }), mark: over.mark ?? 'done', marked_at: 1 })
+  for (let i = from; i < from + n; i++) await s.set({ project: 'p', harness: over.harness ?? 'claude-code', input: taskInput({ taskId: `T-${i}` }), mark: over.mark ?? truth(i), marked_at: 1 })
 }
-const taskJudge = (right: number) => new ScriptedJudge((_i, n) => ({ verdict: n < right ? 'done' : 'not_done', evidenceStepId: 'a', reason: 'r', tokens: 5 }))
+const taskJudge = (right: number) => new ScriptedJudge((input, n) => ({ verdict: (truth(Number(input.taskId.slice(2))) === 'done') === n < right ? 'done' : 'not_done', evidenceStepId: 'a', reason: 'r', tokens: 5 }))
 
 test('judge test --tasks: 27 of 30 passes, unsure marks are left out, and show prints both tests', async () => {
   migrate()
@@ -380,6 +382,18 @@ test('judge test --tasks: 27 of 30 passes, unsure marks are left out, and show p
   await JudgeCommand.run(['show'], env(), { chooser: chooserOf(judge) })
   expect(text()).toContain('Tested: 30 of 30 steps you marked (rubric v3)')
   expect(text()).toContain('Tested on tasks: 27 of 30 tasks you marked (task rubric v1), 74% to 97%')
+})
+
+test('judge test --tasks: a judge that always says done cannot pass on marks that are nearly all done', async () => {
+  migrate()
+  await allowClaude()
+  await markTasks(28, { mark: 'done' })
+  await markTasks(2, { mark: 'not_done', from: 28 })
+  const always = new ScriptedJudge(() => ({ verdict: 'done', evidenceStepId: 'a', reason: 'r', tokens: 5 }))
+  expect(await JudgeCommand.run(['test', '--tasks'], env(), { chooser: chooserOf(always) })).toBe(0)
+  expect(text()).toContain('28 of 30 right')
+  expect(text()).toContain('Not a full test: only 2 of the marks have the rarer answer')
+  expect(text()).not.toContain('It passed')
 })
 
 test('judge test --tasks: 26 of 30 does not pass, and fewer than 30 is no full test', async () => {

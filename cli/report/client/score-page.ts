@@ -216,10 +216,11 @@ export class ScorePage {
 
     const shown = ScorePage.activeScore(ctx, view)
     if (shown !== null && shown.judgeId === '') {
-      wrap.appendChild(Dom.el('p', {}, SCORE_WORDS.judgeOffNote, ' ',
-        Dom.el('a', { href: ReportRouter.link('score', 'judge') }, `${SCORE_WORDS.judgeOffLink} ›`)))
+      const on = new JudgeState(ctx.data.judge).phase === 'on'
+      wrap.appendChild(Dom.el('p', {}, on ? SCORE_WORDS.judgeNotCountedNote : SCORE_WORDS.judgeOffNote, ' ',
+        Dom.el('a', { href: ReportRouter.link('score', 'judge') }, `${on ? SCORE_WORDS.judgeNotCountedLink : SCORE_WORDS.judgeOffLink} ›`)))
     } else if (shown !== null) {
-      wrap.appendChild(Dom.el('p', {}, `AI-judged${ctx.data.demo ? ' with sample answers' : ''} · ${SCORE_WORDS.judgeTestLine(ctx.data.judge)}`))
+      wrap.appendChild(Dom.el('p', {}, `AI-judged${ctx.data.demo ? ' with sample answers' : ''} · ${SCORE_WORDS.judgeTestLine(ctx.data.judge, shown.axes.filter((a) => a.judgeId).map((a) => a.axis))}`))
     }
     return wrap
   }

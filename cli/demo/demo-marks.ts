@@ -5,7 +5,7 @@ import type { TaskVerdict } from '../judge/task-judge-input'
 
 /** 30 made-up marks on the demo's own tasks: what a user would have said. Read from the demo database, never written to a file, never from a real user. */
 export class DemoMarks implements Pick<TaskMarkStore, 'load'> {
-  /** every third task, so the marks spread over the whole month */
+  /** every task the logs call not done, for a fair test, and every third of the others, so the marks spread over the whole month */
   private static readonly EVERY = 3
   /** the one marked task where the made-up user does not agree with the logs */
   private static readonly OVERRULED = 7
@@ -15,7 +15,9 @@ export class DemoMarks implements Pick<TaskMarkStore, 'load'> {
   async load(): Promise<TaskMark[]> {
     const jobs = DemoMarks.jobs(this.dbPath)
     // only tasks the logs can decide: the others are what the judge is for
-    return jobs.refs(this.caseName).filter((r) => DemoMarks.logs(r) !== 'unsure').filter((_, i) => i % DemoMarks.EVERY === 0).slice(0, TASK_MARK_TARGET)
+    const refs = jobs.refs(this.caseName)
+    const done = refs.filter((r) => DemoMarks.logs(r) === 'done').filter((_, i) => i % DemoMarks.EVERY === 0)
+    return [...done.slice(0, DemoMarks.OVERRULED + 1), ...refs.filter((r) => DemoMarks.logs(r) === 'not_done'), ...done.slice(DemoMarks.OVERRULED + 1)].slice(0, TASK_MARK_TARGET)
       .map((ref, i) => ({ project: this.caseName, harness: ref.harness, input: jobs.input(ref), mark: i === DemoMarks.OVERRULED ? 'not_done' : DemoMarks.logs(ref), marked_at: 0 }))
   }
 

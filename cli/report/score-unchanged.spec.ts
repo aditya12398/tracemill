@@ -62,8 +62,8 @@ for (const [name, keep, before] of BEFORE) {
       store.open(dbPath)
       store.saveJudge({ id: 'j', kind: 'claude', name: 'J', licence: '', runs_where: '', rubric_version: JudgeRubric.VERSION })
       const verdict: TaskVerdict = 'not_done'
-      for (const r of refs) store.tasks!.put({ session_id: r.sessionId, task_id: r.taskId, judge_id: 'j', rubric_version: TaskRubric.VERSION, verdict, evidence_step_id: jobs.input(r).steps[0]!.id, reason: '', tokens: 1 })
-      store.tasks!.recordTest('j', TaskRubric.VERSION, 26, 30)
+      for (const r of refs) store.tasks!.put({ session_id: r.sessionId, task_id: r.taskId, judge_id: 'j', rubric_version: TaskRubric.VERSION, verdict, evidence_step_id: jobs.input(r).steps[0]!.id, reason: '', tokens: 1, step_count: jobs.input(r).stepCount })
+      store.tasks!.recordTest('j', TaskRubric.VERSION, 26, 30, 10)
       store.close()
       const marks = new FileTaskMarkStore(new NodeFileStore(), FileTaskMarkStore.pathFor(dir))
       for (const r of refs.slice(0, 3)) await marks.set({ project: 'p', harness: '', input: jobs.input(r), mark: 'unsure', marked_at: 1 })

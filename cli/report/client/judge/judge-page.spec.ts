@@ -240,7 +240,7 @@ describe('Judge page: the list of judges', () => {
     expect(suggested(['codex'])).toEqual([])
   })
 
-  test('every command is one the config accepts, only the own address is left to fill in; what sends data off the machine is a terminal command with the yes', () => {
+  test('every command is one the config accepts, only the own address and its model are left to fill in; what sends data off the machine is a terminal command with the yes', () => {
     const root = render('off')
     const commands = choices(root).flatMap((c) => all(c, (n) => n.nodeName === 'code').map((n) => n.textContent))
     expect(commands).toEqual([
@@ -250,15 +250,23 @@ describe('Judge page: the list of judges', () => {
       'npx tracemill@beta config judge jev --confirm-send-data',
       'npx tracemill@beta config judge gemini --confirm-send-data',
       'npx tracemill@beta config judge deepseek --confirm-send-data',
-      'npx tracemill@beta config judge endpoint <address> --confirm-send-data',
+      'npx tracemill@beta config judge endpoint <address> --model <model> --confirm-send-data',
     ])
     for (const command of commands) {
-      const sends = ConfigPlanner.judge(command.replace('<address>', 'https://judge.example.com/v1')).send !== null
+      const sends = ConfigPlanner.judge(command.replace('<address>', 'https://judge.example.com/v1').replace('<model>', 'm')).send !== null
       expect([command, sends]).toEqual([command, command.includes('--confirm-send-data')])
     }
     for (const c of choices(root)) for (const code of all(c, (n) => n.nodeName === 'code')) {
       expect(all(c, (n) => n.nodeName === 'button' && n.attributes['data-command'] === code.textContent).length).toBe(1)
     }
+  })
+
+  test('a judge tested before shows its result on tasks, never "not tested"', () => {
+    const data = JudgeFixture.data('passed')
+    data.judge.tasks!.tests = { claude: { right: 28, of: 30 }, jev: { right: 25, of: 30 } }
+    const row = (id: string) => choices(render(data)).find((c) => c.attributes['data-choice'] === id)!.textContent
+    expect(row('jev')).toContain('25 of 30 tasks right')
+    expect(row('hosted')).toContain('not tested')
   })
 
   test('Turn it off shows only while a judge is turned on', () => {

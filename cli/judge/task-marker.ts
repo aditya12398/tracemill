@@ -1,4 +1,5 @@
 import type { MarkerIo } from './judge-marker'
+import { JudgeStanding } from './judge-standing'
 import { JudgeText } from './judge-text'
 import type { TaskCandidate, TaskCandidateSource } from './task-candidate-source'
 import type { TaskVerdict } from './task-judge-input'
@@ -21,6 +22,12 @@ export class TaskMarker {
     return marks.filter((m) => m.mark !== 'unsure')
   }
 
+  /** how many of the sure marks have the rarer answer */
+  static few(marks: TaskMark[]): number {
+    const done = marks.filter((m) => m.mark === 'done').length
+    return Math.min(done, marks.filter((m) => m.mark === 'not_done').length)
+  }
+
   async run(): Promise<void> {
     const marks = await this.store.load()
     const seen = new Set(marks.map((m) => taskIdOf(m.input)))
@@ -38,7 +45,7 @@ export class TaskMarker {
         if (answer === 'skip') continue
         await this.save(c, answer)
         if (answer !== 'unsure') sure++
-        if (!full && sure >= TASK_MARK_TARGET) return this.io.out(`${this.count(sure)} Run: tracemill judge test --tasks`)
+        if (!full && sure >= TASK_MARK_TARGET) return this.io.out(`${this.count(sure)} ${await this.next()}`)
       }
     }
   }
@@ -73,6 +80,12 @@ export class TaskMarker {
       this.io.out('Answer d, n, u, s or q.')
     }
     return 'quit'
+  }
+
+  private async next(): Promise<string> {
+    const few = TaskMarker.few(await this.store.load())
+    if (few >= JudgeStanding.EACH) return 'Run: tracemill judge test --tasks'
+    return `Only ${few} have the rarer answer; the test needs at least ${JudgeStanding.EACH} done and ${JudgeStanding.EACH} not done. Run judge mark --tasks again to add some.`
   }
 
   private count(sure: number): string {

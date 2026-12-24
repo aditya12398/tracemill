@@ -8,6 +8,7 @@ import { ReportJudge, type ReportJudgeOutcome } from '../judge/report-judge'
 import { SqliteJudgeStore } from '../judge/sqlite-judge-store'
 import type { TaskJudgmentStore } from '../judge/task-judgment-store'
 import { taskIdOf } from '../judge/task-mark'
+import { TaskMarker } from '../judge/task-marker'
 import { TaskRubric } from '../judge/task-rubric'
 import { DemoMarks } from './demo-marks'
 import { DemoTaskAnswers } from './demo-task-answers'
@@ -52,9 +53,9 @@ export class DemoJudge {
     const answers = new Map(DemoTaskAnswers.of(refs, marks, (r) => jobs.input(r)).map((a, i) => [taskIdOf(refs[i]!), a]))
     for (const r of refs) {
       const a = answers.get(taskIdOf(r))!
-      store.put({ session_id: r.sessionId, task_id: r.taskId, judge_id: DemoJudge.ID, rubric_version: TaskRubric.VERSION, verdict: a.verdict, evidence_step_id: a.evidenceStepId, reason: a.reason, tokens: a.tokens })
+      store.put({ session_id: r.sessionId, task_id: r.taskId, judge_id: DemoJudge.ID, rubric_version: TaskRubric.VERSION, verdict: a.verdict, evidence_step_id: a.evidenceStepId, reason: a.reason, tokens: a.tokens, step_count: jobs.input(r).stepCount })
     }
-    store.recordTest(DemoJudge.ID, TaskRubric.VERSION, marks.filter((m) => answers.get(taskIdOf(m.input))?.verdict === m.mark).length, marks.length)
+    store.recordTest(DemoJudge.ID, TaskRubric.VERSION, marks.filter((m) => answers.get(taskIdOf(m.input))?.verdict === m.mark).length, marks.length, TaskMarker.few(marks))
   }
 
   /** one made-up answer per job, in job order; the same jobs always get the same answers */

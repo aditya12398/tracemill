@@ -37,12 +37,12 @@ export class TaskSettlingSource {
   /** over the tasks Success looks at: the finished ones among `tasks` */
   of(tasks: TaskFacts[]): TaskSettling {
     const success = new SuccessMeasure(this.settler)
-    const { test, standing, sureMarks } = this.verdicts
+    const { test, tests, standing, sureMarks } = this.verdicts
     const out: TaskSettling = {
       counts: { mark: 0, logs: 0, judge: 0, open: 0 }, by: {}, disagreements: [], judged: 0,
       marked: { sure: sureMarks, needed: TASK_MARK_TARGET },
       test: test === null ? null : { ...test, ...WilsonRange.of(test.right, test.of) },
-      standing,
+      standing, tests,
       ...(this.settler.marksError === null ? {} : { marksError: this.settler.marksError }),
     }
     const db = new Database(this.dbPath, { readonly: true })

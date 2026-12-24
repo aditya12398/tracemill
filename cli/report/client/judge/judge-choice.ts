@@ -41,7 +41,7 @@ export const JUDGE_CHOICES: readonly JudgeChoice[] = [
   },
   {
     id: 'endpoint', name: 'Your own address', runsOn: 'any compatible service', suits: [],
-    commands: ['npx tracemill@beta config judge endpoint <address> --confirm-send-data'],
-    detail: 'Run it in a terminal, with the address of your service in place of <address>. Steps and tasks go there; the cost is what that service asks.',
+    commands: ['npx tracemill@beta config judge endpoint <address> --model <model> --confirm-send-data'],
+    detail: 'Run it in a terminal, with the address and model of your service in place of <address> and <model>. If it needs a key, add --key-env and the variable that holds it. Steps and tasks go there; the cost is what that service asks.',
   },
 ]

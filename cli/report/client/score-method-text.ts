@@ -10,7 +10,7 @@ export class ScoreMethodText {
     const table = new ModeWeightTable()
     const curveVersion = data.score?.curveVersion ?? 'default-v1'
     const judgeLabel = data.judge.active ? data.judge.activeLabel : 'off'
-    const judgeTest = SCORE_WORDS.judgeTestLine(data.judge)
+    const judgeTest = SCORE_WORDS.judgeTestLine(data.judge, data.score?.axes.filter((a) => a.judgeId).map((a) => a.axis) ?? [])
     const activeJudgeRow = data.judge.rows.find((r) => r.id === data.judge.active)
     const goalCheckLine = activeJudgeRow && activeJudgeRow.testedRight !== null && activeJudgeRow.testedOf !== null
       ? `Judge tested: ${activeJudgeRow.testedRight} of ${activeJudgeRow.testedOf} right on your marked steps${activeJudgeRow.testedRight < 29 ? ', under the bar of 29, so treat it as rough' : ''}`

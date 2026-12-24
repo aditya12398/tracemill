@@ -72,7 +72,7 @@ export class ScoreMethodPage {
     col.appendChild(Dom.el('p', {},
       Dom.el('span', { class: 'tm-dot warn' }),
       Dom.el('strong', { class: 'tm-warn' }, 'AI-judged: '),
-      `An AI reads the step and answers. ${SCORE_WORDS.judgeTestLine(ctx.data.judge)}.`))
+      `An AI reads the step and answers. ${SCORE_WORDS.judgeTestLine(ctx.data.judge, ctx.data.score?.axes.filter((a) => a.judgeId).map((a) => a.axis) ?? [])}.`))
 
     col.appendChild(Dom.el('hr', { class: 'tm-divider' }))
 

@@ -45,7 +45,9 @@ export class ScorePartPanel {
 
     if (value !== null) {
       const trust = SCORE_WORDS.trustWord(source.trust, source.judgeId, SCORE_WORDS.isJudgeRough(ctx.data.judge))
-      say(`${W.sourceHeading(label, value)} ${W.sourceLine(source.n, trust)}`)
+      const by = source.settled?.counts
+      const line = by !== undefined && by.mark + by.judge > 0 ? W.settledLine(source.n, by) : W.sourceLine(source.n, trust)
+      say(`${W.sourceHeading(label, value)} ${line}`)
     }
     return body
   }

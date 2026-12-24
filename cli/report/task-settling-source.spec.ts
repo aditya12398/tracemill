@@ -29,8 +29,8 @@ function judged(answers: [string, TaskVerdict, string | null][], test?: [number,
   const s = new SqliteJudgeStore()
   s.open(m.path)
   s.saveJudge({ id: 'j', kind: 'claude', name: 'j', licence: '', runs_where: '', rubric_version: 3 })
-  for (const [task_id, verdict, evidence_step_id] of answers) s.tasks!.put({ session_id: 'a', task_id, judge_id: 'j', rubric_version: TaskRubric.VERSION, verdict, evidence_step_id, reason: '', tokens: 1 })
-  if (test) s.tasks!.recordTest('j', version, test[0], test[1])
+  for (const [task_id, verdict, evidence_step_id] of answers) s.tasks!.put({ session_id: 'a', task_id, judge_id: 'j', rubric_version: TaskRubric.VERSION, verdict, evidence_step_id, reason: '', tokens: 1, step_count: 5 })
+  if (test) s.tasks!.recordTest('j', version, test[0], test[1], 10)
   s.close()
 }
 async function read(judge: string | null = 'j') {

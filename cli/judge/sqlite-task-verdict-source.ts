@@ -20,6 +20,8 @@ export class SqliteTaskVerdictSource implements TaskVerdictSource {
   readonly standing: JudgeTested = 'untested'
   /** the judge's test on marked tasks, on the current rubric; null when there is none */
   readonly test: { right: number; of: number } | null = null
+  /** the last test on marked tasks of each kind of judge, on the current rubric */
+  readonly tests: Record<string, { right: number; of: number }> = {}
   /** tasks the user marked done or not done, in all projects */
   readonly sureMarks: number
 
@@ -30,7 +32,10 @@ export class SqliteTaskVerdictSource implements TaskVerdictSource {
     try {
       db.run('PRAGMA busy_timeout = 5000')
       const { user_version: version } = db.query('PRAGMA user_version').get() as { user_version: number }
-      if (judgeId === null || version < TASKS_SINCE) return
+      if (version < TASKS_SINCE) return
+      const tested = db.query('SELECT kind, task_tested_right AS right, task_tested_of AS of FROM judge WHERE task_rubric_version = ? AND task_tested_of > 0 ORDER BY rowid').all(TaskRubric.VERSION) as { kind: string; right: number; of: number }[]
+      for (const t of tested) this.tests[t.kind] = { right: t.right, of: t.of }
+      if (judgeId === null) return
       const row = db.query('SELECT * FROM judge WHERE id = ?').get(judgeId) as JudgeRow | null
       this.standing = JudgeStanding.ofTasks(row)
       if (row?.task_tested_right != null && row.task_tested_of && row.task_rubric_version === TaskRubric.VERSION) this.test = { right: row.task_tested_right, of: row.task_tested_of }

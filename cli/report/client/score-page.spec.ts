@@ -413,15 +413,39 @@ describe('ScorePage: the link to the judge', () => {
   })
 })
 
+test('the Success panel says who decided its tasks once more than the logs did', () => {
+  const data = lossy()
+  data.score!.axes = data.score!.axes.map((a) => a.axis === 'success' ? { ...a, n: 110, settled: { counts: { mark: 30, logs: 79, judge: 1, open: 0 }, disagreements: [] } } : a)
+  expect(partPanel('success', data).textContent).toContain('110 tasks: 30 by your own marks, 79 by the logs, 1 by the judge.')
+})
+
 describe('ScorePage: what moved into the method panel', () => {
   const panel = (root: FakeNode): FakeNode => cls(root, 'tm-side-panel')[0]!
 
   test('with the judge off it says so, with a link to turn it on', () => {
     const data = lossy()
     data.score = { ...data.score!, judgeId: '' }
+    data.judge = { ...data.judge, active: '', activeLabel: 'Off' }
     const root = renderAt('#score?more=method', data)
     expect(panel(root).textContent).toContain('The judge is off, so the parts it would judge are left out.')
     expect(all(panel(root), (n) => n.nodeName === 'a' && n.attributes.href === '#score/judge').length).toBeGreaterThan(0)
+  })
+
+  test('with the judge on but not counted yet, it never says the judge is off', () => {
+    const data = lossy()
+    data.score = { ...data.score!, judgeId: '' }
+    const text = panel(renderAt('#score?more=method', data)).textContent
+    expect(text).toContain('The judge is on, but its answers do not count here yet')
+    expect(text).not.toContain('The judge is off')
+  })
+
+  test('a judge that counts only in Success is described by its test on whole tasks', () => {
+    const data = lossy()
+    data.score = { ...data.score!, judgeId: 'j', axes: data.score!.axes.map((a) => ({ ...a, judgeId: a.axis === 'success' ? 'j' : null })) }
+    data.judge = { ...data.judge, tasks: { counts: { mark: 1, logs: 1, judge: 1, open: 0 }, by: {}, disagreements: [], judged: 3, marked: { sure: 30, needed: 30 }, test: { right: 28, of: 30, low: 0.79, high: 0.98 }, standing: 'passed' } }
+    const text = panel(renderAt('#score?more=method', data)).textContent
+    expect(text).toContain('Tested on 30 whole tasks: 28 right (want 27)')
+    expect(text).not.toContain('Not tested yet')
   })
 
   test('on the demo the judge line says its answers are samples; on a real report it does not', () => {

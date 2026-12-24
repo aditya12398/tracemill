@@ -41,13 +41,20 @@ test('done, not done, unsure and skip; each answer is saved at once', async () =
 
 test('30 sure marks are enough and it says what is next; more can be added', async () => {
   const source = listed(45)
-  const w = world([...Array(5).fill('u'), ...Array(30).fill('d'), 'n', 'q'], source)
+  const w = world([...Array(5).fill('u'), ...Array(24).fill('d'), ...Array(6).fill('n'), 'n', 'q'], source)
   await w.marker.run()
   expect((await w.store.load()).length).toBe(35)
   expect(w.out.join('\n')).toContain('judge test --tasks')
   expect(w.queue.length).toBe(2)
   await w.marker.run()
   expect((await w.store.load()).length).toBe(36)
+})
+
+test('30 sure marks with too few of one answer are not enough for a test, and it says so', async () => {
+  const w = world([...Array(25).fill('d'), ...Array(5).fill('n')], listed(45))
+  await w.marker.run()
+  expect(w.out.at(-1)).toContain('Only 5 have the rarer answer; the test needs at least 6 done and 6 not done.')
+  expect(w.out.join('\n')).not.toContain('judge test --tasks')
 })
 
 test('three wrong answers or the end of input stop it', async () => {

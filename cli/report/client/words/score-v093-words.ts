@@ -64,6 +64,11 @@ export const SCORE_V093_WORDS = {
   sourceHeading(label: string, score: number): string {
     return `Where ${label} ${score} comes from:`
   },
+  /** Success, when more than the logs decided: "110 tasks: 30 by your own marks, 79 by the logs, 1 by the judge." */
+  settledLine(n: number, by: { mark: number; logs: number; judge: number }): string {
+    const parts = [[by.mark, 'by your own marks'], [by.logs, 'by the logs'], [by.judge, 'by the judge']] as const
+    return `${n} ${n === 1 ? 'task' : 'tasks'}: ${parts.filter(([k]) => k > 0).map(([k, who]) => `${k} ${who}`).join(', ')}.`
+  },
   /** "26 tasks, counted from your logs" or "… and read by the judge" */
   sourceLine(n: number, trustWord: string): string {
     // plain words, never a bare trust word: the AI parts say the judge read them, a rough judge says rough

@@ -26,7 +26,7 @@ The first 15 keys can be updated with `tracemill config <key> <value>` or `/trac
 |---|---|---|
 | `judge` | off until you answer | Judge backend: `off`, `claude`, `agy`, `gemini`, `deepseek`, `jev`, `local`, `hosted`, or `endpoint`. Off-machine options (`agy`, `gemini`, `deepseek`, `jev`, `hosted`, `endpoint`) are terminal-only with `--confirm-send-data`. |
 | `judge.budgetTokens` | `100000` | Most tokens the judge may use per build (whole number, 0 to 10,000,000). |
-| `judge.keyEnv` | none | Name of the environment variable holding the judge API key (capitals, digits and `_`, starting with a capital). Key value is never stored. Set it with `--key-env` when you choose the judge: choosing `endpoint` or `jev` without it clears the name, so one judge's key never goes to another. |
+| `judge.keyEnv` | none | Name of the environment variable holding the judge API key (capitals, digits and `_`, starting with a capital). Key value is never stored. Set it with `--key-env` when you choose the judge: choosing `endpoint` or `jev` without it clears the name, so one judge's key never goes to another; so does a new `judge.url`, so name the key after the address. |
 | `judge.model` | none | Optional judge model name (letters, digits and `. _ : / -`). |
 | `judge.allow` | none | Let the judge read steps recorded by your other coding agents too, not only by its own company's agent: `claude`, `agy` or `none`. Needs `--confirm-send-data` in a terminal. |
 | `judge.url` | none | Judge endpoint URL (`https://...`, or `http://` for localhost only). Non-local URLs require `--confirm-send-data`. |

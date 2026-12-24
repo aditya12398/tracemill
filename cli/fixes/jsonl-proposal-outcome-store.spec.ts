@@ -86,6 +86,6 @@ describe('JsonlProposalOutcomeStore', () => {
     await store.record({ option_id: 'syntax_edit:hook:1', decision: 'accept' })
     expect(await files.list(DIR)).toEqual(['proposal-outcomes.jsonl'])
     expect(await files.read('/pipe/.claude/settings.json')).toBeNull()
-    expect(await files.read('/home/ytann/.claude/CLAUDE.md')).toBeNull()
+    expect(await files.read('/home/user/.claude/CLAUDE.md')).toBeNull()
   })
 })

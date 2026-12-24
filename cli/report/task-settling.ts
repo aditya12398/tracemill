@@ -30,6 +30,8 @@ export interface TaskSettling {
   /** the judge's test on those tasks; null when it was never tested on the current rubric. low and high: the 95% range of the share right */
   test: { right: number; of: number; low: number; high: number } | null
   standing: JudgeTested
+  /** the last task test of each kind of judge ever tested on the current rubric */
+  tests?: Record<string, { right: number; of: number }>
   /** why the marks could not be read; the score then says so instead of counting as if there were none */
   marksError?: string
 }

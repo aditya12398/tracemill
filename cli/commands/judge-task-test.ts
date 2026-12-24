@@ -64,20 +64,22 @@ export class JudgeTaskTest {
     const standing = JudgeStanding.ofTasks(row)
     if (row?.task_tested_right == null || !row.task_tested_of) return 'Tested on tasks: not yet (run judge mark --tasks, then judge test --tasks)'
     if (row.task_rubric_version !== TaskRubric.VERSION) return `Tested on tasks: not yet (the task rubric changed from v${row.task_rubric_version} to v${TaskRubric.VERSION}; run judge test --tasks)`
-    const word = standing === 'passed' ? 'passed' : standing === 'failed' ? `not passed, it needs ${JudgeStanding.TASK_PASS} of ${TASK_MARK_TARGET}` : `not a full test, it needs ${TASK_MARK_TARGET} marked tasks`
+    const word = standing === 'passed' ? 'passed' : standing === 'failed' ? `not passed, it needs ${JudgeStanding.TASK_PASS} of ${TASK_MARK_TARGET}` : `not a full test, it needs ${TASK_MARK_TARGET} marked tasks, at least ${JudgeStanding.EACH} done and ${JudgeStanding.EACH} not done`
     return `Tested on tasks: ${row.task_tested_right} of ${row.task_tested_of} tasks you marked (task rubric v${TaskRubric.VERSION}), ${WilsonRange.text(row.task_tested_right, row.task_tested_of)} right at 95% confidence: ${word}`
   }
 
   private async test(judge: JudgeAdapter, marks: TaskMark[], tasks: TaskJudgmentStore): Promise<number> {
     const { env } = this
+    const few = TaskMarker.few(marks)
     const r = await new TaskTester(judge).run(marks)
     this.store.saveJudge({ id: judge.id, kind: judge.kind, name: judge.name, licence: judge.licence, runs_where: judge.runsWhere, rubric_version: JudgeRubric.VERSION })
-    tasks.recordTest(judge.id, TaskRubric.VERSION, r.right, r.of)
+    tasks.recordTest(judge.id, TaskRubric.VERSION, r.right, r.of, few)
     env.out(`Judge ${judge.name}: ${r.right} of ${r.of} right on the tasks you marked (task rubric v${TaskRubric.VERSION}), ${WilsonRange.text(r.right, r.of)} right at 95% confidence. Tokens used: ${r.tokens}.`)
     if (r.failed > 0) env.out(`${r.failed} tasks could not be judged and count as wrong.`)
     const standing = JudgeStanding.ofTasks(this.store.judgeRow(judge.id))
     if (standing === 'passed') env.out('It passed, so its answers now count toward Success, for tasks that neither your marks nor the logs settle.')
     else if (standing === 'failed') env.out(`It needs ${JudgeStanding.TASK_PASS} of ${TASK_MARK_TARGET} (or the same share of more) to pass.`)
+    else if (r.of >= TASK_MARK_TARGET) env.out(`Not a full test: only ${few} of the marks have the rarer answer, and it needs at least ${JudgeStanding.EACH} done and ${JudgeStanding.EACH} not done in ${TASK_MARK_TARGET}. Without them a judge that always says the same would pass.`)
     else env.out(`Only ${r.of} of ${TASK_MARK_TARGET} tasks could be used; a full test needs ${TASK_MARK_TARGET}.`)
     for (const w of r.wrong) env.out(`wrong: ${w.id} you said ${w.expected}, judge said ${w.got}: ${w.reason}`)
     return 0

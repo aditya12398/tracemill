@@ -19,10 +19,11 @@ export class JudgeChoiceList {
     const inUse = state.phase === 'on' ? JUDGE_CHOICES.find((c) => c.id === (state.judge.active as string)) : undefined
     const first = JudgeChoiceList.opened.get(state.judge) ?? (inUse ?? suggested[0] ?? JUDGE_CHOICES[0]!).id
 
+    const tests = state.tasks?.tests ?? {}
     const rows = JUDGE_CHOICES.map((choice) => {
       const end = choice === inUse ? { class: 'tm-judge-row-end tm-good', text: demo ? W.inUseSample : W.inUse }
         : suggested.includes(choice) ? { class: 'tm-judge-row-end tm-good', text: W.suggested }
-          : { class: 'tm-judge-row-end', text: W.notTested }
+          : { class: 'tm-judge-row-end', text: tests[choice.id] ? W.testedBefore(tests[choice.id]!.right, tests[choice.id]!.of) : W.notTested }
       const detailId = `tm-judge-choice-${choice.id}`
       const head = Dom.el('button', { type: 'button', class: 'tm-judge-choice-head', 'aria-controls': detailId },
         Dom.el('span', { class: 'tm-judge-row-name' }, choice.name),

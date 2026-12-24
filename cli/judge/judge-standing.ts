@@ -11,6 +11,8 @@ export class JudgeStanding {
   /** the same for the test on whole tasks */
   static readonly TASK_PASS = 27
   private static readonly NEEDED = 30
+  /** of 30 marked tasks, how many must be done and how many not done: with fewer, a judge that always gives the same answer would pass */
+  static readonly EACH = 6
 
   static of(row: JudgeRow | null): JudgeTested {
     if (row === null || row.tested_right === null || row.tested_of === null) return 'untested'
@@ -21,6 +23,7 @@ export class JudgeStanding {
   /** the test on whole tasks; it stands apart from the test on steps */
   static ofTasks(row: JudgeRow | null): JudgeTested {
     if (row === null || row.task_tested_right == null || row.task_tested_of == null || row.task_rubric_version !== TaskRubric.VERSION) return 'untested'
+    if ((row.task_tested_few ?? 0) * JudgeStanding.NEEDED < JudgeStanding.EACH * row.task_tested_of) return 'untested'
     return JudgeStanding.reached(row.task_tested_right, row.task_tested_of, JudgeStanding.TASK_PASS)
   }
 

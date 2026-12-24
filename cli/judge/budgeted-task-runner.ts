@@ -23,10 +23,11 @@ export class BudgetedTaskRunner {
       tasks,
       (t) => this.store.get(t, this.judge.id, version) !== null,
       async (t) => {
-        const r = await this.judge.judgeTask(this.inputOf(t))
+        const input = this.inputOf(t)
+        const r = await this.judge.judgeTask(input)
         this.store.put({
           session_id: t.sessionId, task_id: t.taskId, judge_id: this.judge.id, rubric_version: version,
-          verdict: r.verdict, evidence_step_id: r.evidenceStepId, reason: r.reason, tokens: r.tokens,
+          verdict: r.verdict, evidence_step_id: r.evidenceStepId, reason: r.reason, tokens: r.tokens, step_count: input.stepCount,
         })
         return r.tokens
       },

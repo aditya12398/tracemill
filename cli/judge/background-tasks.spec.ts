@@ -43,7 +43,7 @@ test('tasks first, newest first, one call each, then steps; answers are never as
   expect([second.tasks?.cached, second.report.cached]).toEqual([3, 3])
   const store = new SqliteJudgeStore()
   store.open(m.path)
-  expect(store.tasks!.get({ sessionId: 'a', taskId: 'T-1' }, 'fake', TaskRubric.VERSION)).toEqual({ session_id: 'a', task_id: 'T-1', judge_id: 'fake', rubric_version: 1, verdict: 'done', evidence_step_id: 'a1', reason: 'r', tokens: 100 })
+  expect(store.tasks!.get({ sessionId: 'a', taskId: 'T-1' }, 'fake', TaskRubric.VERSION)).toEqual({ session_id: 'a', task_id: 'T-1', judge_id: 'fake', rubric_version: 1, verdict: 'done', evidence_step_id: 'a1', reason: 'r', tokens: 100, step_count: expect.any(Number) })
   expect(store.tasks!.tokensUsed('fake', TaskRubric.VERSION)).toBe(300)
   store.close()
 })

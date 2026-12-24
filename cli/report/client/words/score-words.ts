@@ -96,6 +96,8 @@ export const SCORE_WORDS = {
   smallSampleTitle: 'Small sample',
   judgeOffNote: 'The judge is off, so the parts it would judge are left out.',
   judgeOffLink: 'Turn on the judge',
+  judgeNotCountedNote: 'The judge is on, but its answers do not count here yet, so the parts it would judge are left out.',
+  judgeNotCountedLink: 'See its test',
   selfPreferenceTitle: 'When Claude checks Claude',
   selfPreferenceBody:
     'When Claude checks Claude, it may rate its own kind of work more kindly than another judge would. Once you mark 30 steps by hand, each judge is tested on them and its result is shown beside it. You can switch to a local open model or another judge on the Judge page at any time.',
@@ -173,7 +175,15 @@ export const SCORE_WORDS = {
     }))
   },
 
-  judgeTestLine(judge: JudgeStatusSnapshot): string {
+  /** `areas`: those its answers count in. Success goes by its test on whole tasks, the others by its test on steps. */
+  judgeTestLine(judge: JudgeStatusSnapshot, areas: AxisId[]): string {
+    const test = judge.tasks?.test
+    const tasks = areas.includes('success') && test ? `Tested on ${test.of} whole tasks: ${test.right} right (want 27)` : null
+    if (tasks !== null && areas.every((a) => a === 'success')) return tasks
+    return [SCORE_WORDS.stepTestLine(judge), tasks].filter((t) => t !== null).join('. ')
+  },
+
+  stepTestLine(judge: JudgeStatusSnapshot): string {
     const active = judge.rows.find((r) => r.id === judge.active)
     if (!active || active.testedRight === null || active.testedOf === null) return 'Not tested yet'
     return `Tested on ${active.testedOf} samples: ${active.testedRight} right (want 29)`
