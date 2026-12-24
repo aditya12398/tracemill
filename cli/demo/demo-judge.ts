@@ -6,6 +6,11 @@ import { JudgeRubric } from '../judge/judge-rubric'
 import { ProjectJudgeJobs } from '../judge/project-judge-jobs'
 import { ReportJudge, type ReportJudgeOutcome } from '../judge/report-judge'
 import { SqliteJudgeStore } from '../judge/sqlite-judge-store'
+import type { TaskJudgmentStore } from '../judge/task-judgment-store'
+import { taskIdOf } from '../judge/task-mark'
+import { TaskRubric } from '../judge/task-rubric'
+import { DemoMarks } from './demo-marks'
+import { DemoTaskAnswers } from './demo-task-answers'
 
 interface Answer { verdict: JudgeVerdict; reason: string; tokens: number }
 
@@ -26,6 +31,7 @@ export class DemoJudge {
       store.saveJudge({ id: DemoJudge.ID, kind: 'claude', name: DemoJudge.NAME, licence: '', runs_where: 'your Claude', rubric_version: JudgeRubric.VERSION })
       store.putJudgments(jobs.map((job, i) => ({ step_id: job.step.id, judge_id: DemoJudge.ID, rubric_version: JudgeRubric.VERSION, ...answers[i]! })))
       store.recordTest(DemoJudge.ID, JudgeRubric.VERSION, 29, 30)
+      await DemoJudge.tasks(store.tasks!, dbPath, caseName)
     } finally {
       store.close()
     }
@@ -36,6 +42,19 @@ export class DemoJudge {
     }
     const chooser = { choose: async () => ({ judge, reason: 'demo', offer: null }) }
     return { ...(await new ReportJudge({ env: {}, chooser }).run(dbPath, caseName, settings)), notice: DemoJudge.NOTICE }
+  }
+
+  /** an answer for every task that is over, and the test on the 30 marked ones, counted from those answers */
+  private static async tasks(store: TaskJudgmentStore, dbPath: string, caseName: string): Promise<void> {
+    const jobs = DemoMarks.jobs(dbPath)
+    const refs = jobs.refs(caseName)
+    const marks = await new DemoMarks(dbPath, caseName).load()
+    const answers = new Map(DemoTaskAnswers.of(refs, marks, (r) => jobs.input(r)).map((a, i) => [taskIdOf(refs[i]!), a]))
+    for (const r of refs) {
+      const a = answers.get(taskIdOf(r))!
+      store.put({ session_id: r.sessionId, task_id: r.taskId, judge_id: DemoJudge.ID, rubric_version: TaskRubric.VERSION, verdict: a.verdict, evidence_step_id: a.evidenceStepId, reason: a.reason, tokens: a.tokens })
+    }
+    store.recordTest(DemoJudge.ID, TaskRubric.VERSION, marks.filter((m) => answers.get(taskIdOf(m.input))?.verdict === m.mark).length, marks.length)
   }
 
   /** one made-up answer per job, in job order; the same jobs always get the same answers */

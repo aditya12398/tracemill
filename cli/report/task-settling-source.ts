@@ -4,6 +4,7 @@ import { Redactor } from '../../hooks/process/redactor'
 import { JudgeText } from '../judge/judge-text'
 import { SqliteTaskVerdictSource } from '../judge/sqlite-task-verdict-source'
 import { TASK_MARK_TARGET, type TaskMark } from '../judge/task-mark'
+import type { TaskVerdict } from '../judge/task-judge-input'
 import type { TaskMarkStore } from '../judge/task-mark-store'
 import { WilsonRange } from '../judge/wilson-range'
 import { SuccessMeasure } from '../score/success-measure'
@@ -28,6 +29,11 @@ export class TaskSettlingSource {
     return new TaskSettlingSource(dbPath, verdicts, marksError === null ? TaskSettler.with(verdicts, judgeId) : TaskSettler.marksUnreadable(marksError))
   }
 
+  /** the answer of the judge in use about one task; null when it has none */
+  verdict(taskId: string): TaskVerdict | null {
+    return this.verdicts.verdictFor(taskId).judge
+  }
+
   /** over the tasks Success looks at: the finished ones among `tasks` */
   of(tasks: TaskFacts[]): TaskSettling {
     const success = new SuccessMeasure(this.settler)
@@ -47,7 +53,7 @@ export class TaskSettlingSource {
         const s = success.settle(task)
         out.counts[s.by]++
         out.by[task.taskId] = s.by
-        if (this.verdicts.verdictFor(task.taskId).judge !== null) out.judged++
+        if (this.verdict(task.taskId) !== null) out.judged++
         if (s.disagreement === null) continue
         const request = JudgeText.clean((head.get(task.taskId) as { prompt_head: string } | null)?.prompt_head ?? '')
         out.disagreements.push({ taskId: task.taskId, request, ...s.disagreement })

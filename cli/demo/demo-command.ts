@@ -13,6 +13,7 @@ import { ReportMarkdown } from '../report/report-markdown'
 import { ReportFile } from '../viewer/report-file'
 import { DemoDatabase } from './demo-database'
 import { DemoHistory } from './demo-history'
+import { DemoMarks } from './demo-marks'
 import { DemoJudge } from './demo-judge'
 
 const USAGE = 'usage: demo [--out <file>]'
@@ -52,6 +53,7 @@ export class DemoCommand {
         pipelineDir: '~/.claude/pipeline',
         demo: true,
         judgeRun: DemoJudge.run,
+        taskMarks: new DemoMarks(dbPath, demo.caseName),
       }
 
       await ReportExporter.writeHtml(env, path, input, (html) => html.replaceAll(tmpDir, '/demo'))

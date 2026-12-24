@@ -7,7 +7,11 @@ import { join } from 'node:path'
 import { JudgeSettingsReader } from '../../hooks/process/settings/judge-settings'
 import { JudgeGate } from '../judge/judge-gate'
 import { ProjectJudgeJobs } from '../judge/project-judge-jobs'
+import { TaskSettlingSource } from '../report/task-settling-source'
+import { taskIdOf } from '../judge/task-mark'
 import { DemoData } from './demo-data'
+import { DemoHistory } from './demo-history'
+import { DemoMarks } from './demo-marks'
 import { DemoDatabase } from './demo-database'
 import { DemoJudge } from './demo-judge'
 
@@ -50,6 +54,21 @@ describe('demo judge', () => {
     expect(out.answers.no).toBeGreaterThanOrEqual(1)
     expect(out.answers.unsure).toBeGreaterThanOrEqual(1)
     expect(out.answers.unsure / total).toBeLessThan(0.15)
+  })
+
+  test('30 made-up marks on real demo tasks, and a test counted from the made-up answers that passes', async () => {
+    const dbPath = await DemoDatabase.build(join(root, 'marks'), DemoHistory.build())
+    await DemoJudge.run(dbPath, CASE)
+    const marks = await new DemoMarks(dbPath, CASE).load()
+    expect(marks.length).toBe(30)
+    expect(new Set(marks.map((m) => m.mark))).toEqual(new Set(['done', 'not_done']))
+    const source = await TaskSettlingSource.open(dbPath, { load: async () => marks }, 'demo-judge')
+    const agree = marks.filter((m) => source.verdict(taskIdOf(m.input)) === m.mark).length
+    const { test: tested, standing } = source.of([])
+    expect([tested?.right, tested?.of, standing]).toEqual([agree, 30, 'passed'])
+    // the answers are mostly right, with something to disagree about
+    expect(agree).toBeGreaterThanOrEqual(27)
+    expect(agree).toBeLessThan(30)
   })
 
   test('two fresh databases get the same answers', async () => {

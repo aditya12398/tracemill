@@ -61,6 +61,24 @@ describe('demo command', () => {
     expect(data.judge.rows.find((r: { id: string }) => r.id === 'claude')).toMatchObject({ testedRight: 29, testedOf: 30 })
   })
 
+  test('shows who decided each task: marks, logs and the sample judge, with disagreements; the score moved only through them', async () => {
+    const files: Record<string, string> = {}
+    await DemoCommand.run(['--out', '/x/d.html'], env(files, []))
+    const data = JSON.parse(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/.exec(files['/x/d.html']!)![1]!)
+    const t = data.judge.tasks
+    expect(t.counts).toEqual({ mark: 30, logs: 79, judge: 1, open: 0 })
+    expect([t.standing, t.marked, t.test.right, t.test.of]).toEqual(['passed', { sure: 30, needed: 30 }, 28, 30])
+    expect(Object.keys(t.by).length).toBe(data.score.counts.inScope)
+    expect(new Set(t.disagreements.map((d: { decidedBy: string }) => d.decidedBy))).toEqual(new Set(['mark', 'logs']))
+    expect(t.disagreements.every((d: { request: string }) => d.request !== '')).toBe(true)
+    // 89.7 before marks and the judge counted: one task marked otherwise than the logs, one the logs left open
+    expect(data.score.composite).toBe(89.6)
+    const axis = Object.fromEntries(data.score.axes.map((a: { axis: string; score: number }) => [a.axis, a.score]))
+    expect(axis).toEqual({ success: 96.2, reliability: 75.8, focus: 62.1, efficiency: 73, autonomy: 100, quality: 100 })
+    expect(files['/x/d.facts.json']).toContain('settled.judge')
+    expect(files['/x/d.md']).toContain('Demo data')
+  })
+
   test('takes --out', async () => {
     const files: Record<string, string> = {}
     await DemoCommand.run(['--out', '/x/d.html'], env(files, []))
