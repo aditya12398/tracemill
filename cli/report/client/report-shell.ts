@@ -6,6 +6,7 @@ import { CopyCommandBox } from './copy-command-box'
 import { HeaderMenus } from './header-menus'
 import { HealthBanners } from './health-banners'
 import type { PageContext, PageRegistry } from './page-registry'
+import { DemoRoute } from './demo-route'
 import { ReportRouter } from './report-router'
 import { ReportState, type ReportPeriod } from './report-state'
 import { SidePanel } from './ui/side-panel'
@@ -59,7 +60,7 @@ export class ReportShell {
 
   static render(root: HTMLElement, data: ReportData, registry?: PageRegistry): void {
     const fullHash = typeof location === 'undefined' ? '' : location.hash
-    const route = ReportRouter.parse(fullHash)
+    const route = DemoRoute.apply(ReportRouter.parse(fullHash), data)
     // the side panel's `more=` is not another page: history and the back link ignore it
     const hash = SidePanel.baseHash(fullHash)
     const state = ReportShell.states.get(root) ?? new ReportState()
