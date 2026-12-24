@@ -1,4 +1,5 @@
 import type { StepRow } from '../trajectory/step-row'
+import type { TaskJudgeInput, TaskJudgeResult } from './task-judge-input'
 
 export type JudgeVerdict = 'yes' | 'no' | 'unsure'
 export type JudgeStep = Pick<StepRow, 'id' | 'stage' | 'tool' | 'cmd_head' | 'cmd_sub' | 'outcome' | 'files'> & {
@@ -17,4 +18,6 @@ export interface JudgeAdapter {
   readonly runsWhere: 'this machine' | 'your Claude' | 'your agy' | 'off this machine'
   /** throws JudgeUnavailable when the judge cannot be reached at all */
   judge(step: JudgeStep, goal: string): Promise<JudgeResult>
+  /** was the task's request done? throws as judge does */
+  judgeTask(input: TaskJudgeInput): Promise<TaskJudgeResult>
 }

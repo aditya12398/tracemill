@@ -22,6 +22,8 @@ interface CaseKeys {
   sessionIds: string[]
   stepIds: string[]
   taskIds: string[]
+  /** `<session>/<task>`: a task id alone repeats between sessions */
+  taskKeys: string[]
 }
 
 /**
@@ -76,6 +78,7 @@ export class CaseEraser {
     const sessionSet = new Set<string>()
     const stepSet = new Set<string>()
     const taskSet = new Set<string>()
+    const keySet = new Set<string>()
 
     if (tables.has('step')) {
       const stepCols = this.columnsOf('step')
@@ -87,6 +90,7 @@ export class CaseEraser {
           if (r.id) stepSet.add(r.id)
           if (r.session_id) sessionSet.add(r.session_id)
           if (r.task_id) taskSet.add(r.task_id)
+          if (r.session_id && r.task_id) keySet.add(`${r.session_id}/${r.task_id}`)
         }
       }
     }
@@ -104,7 +108,7 @@ export class CaseEraser {
     if (tables.has('task')) {
       const taskCols = this.columnsOf('task')
       if (taskCols.has('case_name')) {
-        const select = [taskCols.has('id') ? 'id' : null, taskCols.has('task_id') ? 'task_id' : null]
+        const select = [taskCols.has('id') ? 'id' : null, taskCols.has('task_id') ? 'task_id' : null, taskCols.has('session_id') ? 'session_id' : null]
           .filter((c): c is string => c !== null)
         if (select.length > 0) {
           const rows = this.db
@@ -113,6 +117,7 @@ export class CaseEraser {
           for (const r of rows) {
             if (r.id) taskSet.add(r.id)
             if (r.task_id) taskSet.add(r.task_id)
+            if (r.session_id && r.task_id) keySet.add(`${r.session_id}/${r.task_id}`)
           }
         }
       }
@@ -128,6 +133,7 @@ export class CaseEraser {
       sessionIds: [...sessionSet],
       stepIds: [...stepSet],
       taskIds: [...taskSet],
+      taskKeys: [...keySet],
     }
   }
 
@@ -141,7 +147,7 @@ export class CaseEraser {
     for (let i = 0; i < matcher.ids.length; i += ID_CHUNK) {
       const chunk = matcher.ids.slice(i, i + ID_CHUNK)
       const placeholders = chunk.map(() => '?').join(', ')
-      total += (this.db.query(`SELECT COUNT(*) AS n FROM "${table}" WHERE "${matcher.col}" IN (${placeholders})`).get(...chunk) as { n: number }).n
+      total += (this.db.query(`SELECT COUNT(*) AS n FROM "${table}" WHERE ${matcher.col} IN (${placeholders})`).get(...chunk) as { n: number }).n
     }
     return total
   }
@@ -156,7 +162,7 @@ export class CaseEraser {
     for (let i = 0; i < matcher.ids.length; i += ID_CHUNK) {
       const chunk = matcher.ids.slice(i, i + ID_CHUNK)
       const placeholders = chunk.map(() => '?').join(', ')
-      total += this.db.query(`DELETE FROM "${table}" WHERE "${matcher.col}" IN (${placeholders})`).run(...chunk).changes
+      total += this.db.query(`DELETE FROM "${table}" WHERE ${matcher.col} IN (${placeholders})`).run(...chunk).changes
     }
     return total
   }
@@ -177,13 +183,16 @@ export class CaseEraser {
       return { kind: 'simple', where: `"file" LIKE ? ESCAPE '\\'`, params: [`${escaped}%`] }
     }
     if (cols.has('step_id') && keys.stepIds.length > 0) {
-      return { kind: 'in', col: 'step_id', ids: keys.stepIds }
+      return { kind: 'in', col: '"step_id"', ids: keys.stepIds }
+    }
+    if (cols.has('task_id') && cols.has('session_id')) {
+      return keys.taskKeys.length > 0 ? { kind: 'in', col: `"session_id" || '/' || "task_id"`, ids: keys.taskKeys } : null
     }
     if (cols.has('task_id') && keys.taskIds.length > 0) {
-      return { kind: 'in', col: 'task_id', ids: keys.taskIds }
+      return { kind: 'in', col: '"task_id"', ids: keys.taskIds }
     }
     if (cols.has('session_id') && keys.sessionIds.length > 0) {
-      return { kind: 'in', col: 'session_id', ids: keys.sessionIds }
+      return { kind: 'in', col: '"session_id"', ids: keys.sessionIds }
     }
     return null
   }

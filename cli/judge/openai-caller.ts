@@ -18,7 +18,7 @@ export class OpenAiCaller implements ModelCaller {
     this.fetchFn = options.fetch ?? ((url, init) => fetch(url, init))
   }
 
-  async complete(prompt: string, opts: { model: 'haiku' | 'sonnet'; maxTokens: number }): Promise<{ text: string; tokens: number }> {
+  async complete(prompt: string, opts: { model: 'haiku' | 'sonnet'; maxTokens: number; system?: string }): Promise<{ text: string; tokens: number }> {
     const headers: Record<string, string> = { 'content-type': 'application/json' }
     if (this.options.keyEnv !== null) {
       const key = this.options.env[this.options.keyEnv]
@@ -27,7 +27,7 @@ export class OpenAiCaller implements ModelCaller {
     }
     const body = JSON.stringify({
       model: this.options.model,
-      messages: [{ role: 'system', content: JudgeRubric.SYSTEM }, { role: 'user', content: prompt }],
+      messages: [{ role: 'system', content: opts.system ?? JudgeRubric.SYSTEM }, { role: 'user', content: prompt }],
       max_tokens: opts.maxTokens,
       temperature: 0,
     })

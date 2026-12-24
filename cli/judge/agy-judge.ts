@@ -3,6 +3,7 @@ import { AgyCaller } from './agy-caller'
 import type { SpawnFn } from './claude-caller'
 import type { JudgeAdapter, JudgeResult, JudgeStep } from './judge-adapter'
 import { RubricJudge } from './rubric-judge'
+import type { TaskJudgeInput, TaskJudgeResult } from './task-judge-input'
 
 /** Fast judge using the user's own Antigravity CLI (`agy -p`), defaulting to Gemini Hydrogen. */
 export class AgyJudge implements JudgeAdapter {
@@ -22,5 +23,9 @@ export class AgyJudge implements JudgeAdapter {
 
   judge(step: JudgeStep, goal: string): Promise<JudgeResult> {
     return this.rubric.run(step, goal)
+  }
+
+  judgeTask(input: TaskJudgeInput): Promise<TaskJudgeResult> {
+    return this.rubric.runTask(input)
   }
 }

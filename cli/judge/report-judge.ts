@@ -5,7 +5,9 @@ import { JudgeGate } from './judge-gate'
 import { JudgeRubric } from './judge-rubric'
 import { JudgeStanding, type JudgeTested } from './judge-standing'
 import { ProjectJudgeJobs } from './project-judge-jobs'
+import { ProjectTaskJobs } from './project-task-jobs'
 import { SqliteJudgeStore } from './sqlite-judge-store'
+import { TaskRubric } from './task-rubric'
 
 /** set on every process the judge starts, so a report built inside one never judges again */
 export const JUDGE_ENV_FLAG = 'TRACEMILL_JUDGE'
@@ -58,6 +60,7 @@ export class ReportJudge implements ReportJudging {
       const store = this.deps.openStore?.(dbPath) ?? ReportJudge.open(dbPath)
       const answers = { yes: 0, no: 0, unsure: 0 }
       let pending = 0
+      let pendingTasks = 0
       let held = 0
       let tested: JudgeTested = 'untested'
       let testedRight: number | null = null
@@ -80,12 +83,19 @@ export class ReportJudge implements ReportJudging {
           else if (heldIds.has(job.step.id)) held++
           else pending++
         }
+        const tasks = store.tasks
+        if (tasks) {
+          tokensUsed += tasks.tokensUsed(judge.id, TaskRubric.VERSION)
+          pendingTasks = JudgeGate.split(new ProjectTaskJobs(dbPath).refs(caseName), settings).send
+            .filter((t) => tasks.get(t, judge.id, TaskRubric.VERSION) === null).length
+        }
       } finally {
         store.close()
       }
-      if (pending > 0) this.deps.start?.(caseName)
+      if (pending + pendingTasks > 0) this.deps.start?.(caseName)
       const parts: string[] = []
-      if (pending > 0) parts.push(`AI check is working in the background on ${pending} more steps. The next report includes them.`)
+      const left = [pendingTasks > 0 ? `${pendingTasks} more ${pendingTasks === 1 ? 'task' : 'tasks'}` : '', pending > 0 ? `${pending} more steps` : ''].filter(Boolean)
+      if (left.length > 0) parts.push(`AI check is working in the background on ${left.join(' and ')}. The next report includes them.`)
       if (held > 0) parts.push(ReportJudge.heldNotice(held, settings, caseName))
       const notice = parts.length > 0 ? parts.join(' ') : null
       return { judgeId: judge.id, kind: judge.kind, name: judge.name, tokensUsed, answers, notice, held, consent, tested, testedRight, testedOf }

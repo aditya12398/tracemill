@@ -186,7 +186,7 @@ export class SqliteTrajectoryStore implements TrajectoryStore {
   deleteSteps(ids: string[]): void {
     const db = this.conn()
     const stale = db.prepare('DELETE FROM task_rules WHERE session_id = (SELECT session_id FROM step WHERE id = ?)')
-    const drops = ['DELETE FROM step_file WHERE step_id = ?', 'DELETE FROM step_content WHERE step_id = ?', 'DELETE FROM judgment WHERE step_id = ?', 'DELETE FROM step WHERE id = ?'].map((sql) => db.prepare(sql))
+    const drops = ['DELETE FROM step_file WHERE step_id = ?', 'DELETE FROM step_content WHERE step_id = ?', 'DELETE FROM judgment WHERE step_id = ?', 'DELETE FROM task_judgment WHERE evidence_step_id = ?', 'DELETE FROM step WHERE id = ?'].map((sql) => db.prepare(sql))
     db.transaction(() => {
       for (const id of ids) {
         stale.run(id)

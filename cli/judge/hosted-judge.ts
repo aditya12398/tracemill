@@ -3,6 +3,7 @@ import type { JudgeAdapter, JudgeResult, JudgeStep } from './judge-adapter'
 import { JudgeUnavailable } from './judge-unavailable'
 import { OpenAiCaller, type FetchFn } from './openai-caller'
 import { RubricJudge } from './rubric-judge'
+import type { TaskJudgeInput, TaskJudgeResult } from './task-judge-input'
 
 /** a hosted service over https; the key comes from the named environment variable */
 export class HostedJudge implements JudgeAdapter {
@@ -25,5 +26,9 @@ export class HostedJudge implements JudgeAdapter {
 
   judge(step: JudgeStep, goal: string): Promise<JudgeResult> {
     return this.rubric.run(step, goal)
+  }
+
+  judgeTask(input: TaskJudgeInput): Promise<TaskJudgeResult> {
+    return this.rubric.runTask(input)
   }
 }

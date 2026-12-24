@@ -3,6 +3,7 @@ import { UrlPolicy } from '../../hooks/process/settings/url-policy'
 import type { JudgeAdapter, JudgeResult, JudgeStep } from './judge-adapter'
 import { OpenAiCaller, type FetchFn } from './openai-caller'
 import { RubricJudge } from './rubric-judge'
+import type { TaskJudgeInput, TaskJudgeResult } from './task-judge-input'
 
 /** a model on this machine (Ollama, LM Studio), only from the Apache-2.0 list, only on a loopback address */
 export class LocalOpenAiJudge implements JudgeAdapter {
@@ -31,5 +32,9 @@ export class LocalOpenAiJudge implements JudgeAdapter {
 
   judge(step: JudgeStep, goal: string): Promise<JudgeResult> {
     return this.rubric.run(step, goal)
+  }
+
+  judgeTask(input: TaskJudgeInput): Promise<TaskJudgeResult> {
+    return this.rubric.runTask(input)
   }
 }

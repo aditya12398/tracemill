@@ -1,6 +1,7 @@
 import type { JudgeAdapter, JudgeResult, JudgeStep } from './judge-adapter'
 import { ClaudeCaller, type SpawnFn } from './claude-caller'
 import { RubricJudge } from './rubric-judge'
+import type { TaskJudgeInput, TaskJudgeResult } from './task-judge-input'
 
 /** the user's own Claude (Haiku) through `claude -p` */
 export class ClaudeJudge implements JudgeAdapter {
@@ -19,5 +20,9 @@ export class ClaudeJudge implements JudgeAdapter {
 
   judge(step: JudgeStep, goal: string): Promise<JudgeResult> {
     return this.rubric.run(step, goal)
+  }
+
+  judgeTask(input: TaskJudgeInput): Promise<TaskJudgeResult> {
+    return this.rubric.runTask(input)
   }
 }

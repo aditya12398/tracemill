@@ -1,19 +1,18 @@
 import type { JudgeSettings } from '../../hooks/process/settings/judge-settings'
-import type { JudgeJob } from './judge-runner'
 import { SendPolicy } from './send-policy'
 
-export interface GateSplit {
-  send: JudgeJob[]
-  held: JudgeJob[]
+export interface GateSplit<T> {
+  send: T[]
+  held: T[]
   /** held steps by the harness that recorded them ('' = not known yet) */
   heldBy: Record<string, number>
 }
 
-/** the one place that decides which steps the AI check may read; every judge run goes through it */
+/** the one place that decides which steps and tasks the AI check may read; every judge run goes through it */
 export class JudgeGate {
-  static split(jobs: JudgeJob[], settings: JudgeSettings): GateSplit {
-    const send: JudgeJob[] = []
-    const held: JudgeJob[] = []
+  static split<T extends { harness?: string }>(jobs: T[], settings: JudgeSettings): GateSplit<T> {
+    const send: T[] = []
+    const held: T[] = []
     const heldBy: Record<string, number> = {}
     for (const job of jobs) {
       const harness = job.harness ?? ''

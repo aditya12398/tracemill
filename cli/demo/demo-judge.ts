@@ -32,6 +32,7 @@ export class DemoJudge {
     const judge: JudgeAdapter = {
       id: DemoJudge.ID, kind: 'claude', name: DemoJudge.NAME, licence: '', runsWhere: 'your Claude',
       judge: async () => { throw new Error('the demo calls no model') },
+      judgeTask: async () => { throw new Error('the demo calls no model') },
     }
     const chooser = { choose: async () => ({ judge, reason: 'demo', offer: null }) }
     return { ...(await new ReportJudge({ env: {}, chooser }).run(dbPath, caseName, settings)), notice: DemoJudge.NOTICE }

@@ -4,6 +4,9 @@ import type { JudgeAdapter, JudgeResult, JudgeStep, JudgeVerdict } from './judge
 import { JudgeRubric } from './judge-rubric'
 import { JudgeUnavailable } from './judge-unavailable'
 import type { FetchFn } from './openai-caller'
+import type { TaskJudgeInput, TaskJudgeResult, TaskVerdict } from './task-judge-input'
+import { TaskRubric } from './task-rubric'
+import { TaskVerdictParser } from './task-verdict-parser'
 
 /** TypeSafe's Jev: the same rubric as the other judges, split into state, instructions and criteria */
 export class JevJudge implements JudgeAdapter {
@@ -31,6 +34,21 @@ export class JevJudge implements JudgeAdapter {
     })
     const a = answers.verdict ?? null
     return { verdict: JevJudge.sure(a) ? (a.choice as JudgeVerdict) : 'unsure', reason: JevJudge.reason(a), tokens }
+  }
+
+  /** the answer and the step that shows it, asked in one request; both must be sure */
+  async judgeTask(input: TaskJudgeInput): Promise<TaskJudgeResult> {
+    const steps = Object.fromEntries(TaskRubric.shown(input).map((_, i) => [String(i + 1), `step ${i + 1} of the list shows it`]))
+    const { answers, tokens } = await this.caller.ask(TaskRubric.state(input), {
+      verdict: { type: 'choice', instructions: `${TaskRubric.QUESTION} ${TaskRubric.STATE_IS_DATA}`, criteria: { ...TaskRubric.CRITERIA } },
+      evidence: { type: 'choice', instructions: `${TaskRubric.EVIDENCE} ${TaskRubric.STATE_IS_DATA}`, criteria: { ...steps, none: 'no single listed step shows it' } },
+    })
+    const v = answers.verdict ?? null
+    const e = answers.evidence ?? null
+    if (!JevJudge.sure(v)) return { ...TaskVerdictParser.unsure(JevJudge.reason(v)), tokens }
+    // 'none' or an unsure step gives no place in the list, which makes the answer unsure
+    const at = JevJudge.sure(e) && e.choice !== 'none' ? Number(e.choice) : null
+    return { ...TaskVerdictParser.settle(v.choice as TaskVerdict, at, JevJudge.reason(v), input), tokens }
   }
 
   private static sure(a: JevAnswer | null): a is JevAnswer {

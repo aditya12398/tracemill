@@ -3,6 +3,7 @@ import type { JudgeAdapter, JudgeResult, JudgeStep } from './judge-adapter'
 import { JudgeUnavailable } from './judge-unavailable'
 import { OpenAiCaller, type FetchFn } from './openai-caller'
 import { RubricJudge } from './rubric-judge'
+import type { TaskJudgeInput, TaskJudgeResult } from './task-judge-input'
 
 /** the user's own OpenAI-compatible endpoint; the key is optional */
 export class EndpointJudge implements JudgeAdapter {
@@ -25,5 +26,9 @@ export class EndpointJudge implements JudgeAdapter {
 
   judge(step: JudgeStep, goal: string): Promise<JudgeResult> {
     return this.rubric.run(step, goal)
+  }
+
+  judgeTask(input: TaskJudgeInput): Promise<TaskJudgeResult> {
+    return this.rubric.runTask(input)
   }
 }

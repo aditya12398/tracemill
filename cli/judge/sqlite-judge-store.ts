@@ -1,35 +1,42 @@
 import { Database } from 'bun:sqlite'
 import { existsSync } from 'node:fs'
 
-import type { JudgeRow, JudgeStore, Judgment } from './judge-store'
+import type { JudgeIdentity, JudgeRow, JudgeStore, Judgment } from './judge-store'
+import { TaskJudgmentSql } from './task-judgment-sql'
+import type { TaskJudgmentStore } from './task-judgment-store'
 
+const TASKS_SINCE = 11
 const NOT_OPEN = 'judge store is not open'
 
 /** judges and judgments in the trajectory database; never creates the file */
 export class SqliteJudgeStore implements JudgeStore {
   private db: Database | null = null
+  tasks: TaskJudgmentStore | null = null
 
   open(path: string): void {
     this.close()
     if (!existsSync(path)) throw new Error('judge store: database not found')
     const db = new Database(path)
+    let version: number
     try {
       db.run('PRAGMA busy_timeout = 5000')
-      const v = (db.query('PRAGMA user_version').get() as { user_version: number }).user_version
-      if (v < 7) throw new Error('database needs migration: run migrate')
+      version = (db.query('PRAGMA user_version').get() as { user_version: number }).user_version
+      if (version < 7) throw new Error('database needs migration: run migrate')
     } catch (e) {
       db.close()
       throw new Error(`judge store: ${e instanceof Error ? e.message : String(e)}`)
     }
     this.db = db
+    this.tasks = version >= TASKS_SINCE ? new TaskJudgmentSql(db) : null
   }
 
   close(): void {
     this.db?.close()
     this.db = null
+    this.tasks = null
   }
 
-  saveJudge(row: Omit<JudgeRow, 'tested_right' | 'tested_of'>): void {
+  saveJudge(row: JudgeIdentity): void {
     const db = this.need()
     db.transaction(() => {
       const old = db.query('SELECT rubric_version FROM judge WHERE id = ?').get(row.id) as { rubric_version: number } | null

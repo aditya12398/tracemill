@@ -61,8 +61,12 @@ export class JudgeCommand {
       return 0
     }
     const r = result.report
-    if (r.judged > 0) await reporter.clear('judge')
+    const t = result.tasks
+    if (r.judged + (t?.judged ?? 0) > 0) await reporter.clear('judge')
     else if (r.skipped > 0 && (r.stopped === 'none' || r.stopped === 'unavailable')) await reporter.report('judge', new Error('no step could be judged'))
+    if (t === null) env.out('Tasks were not judged: the database needs migration. Run: tracemill migrate')
+    else env.out(`Judged ${t.judged} tasks (${t.cached} already answered, ${t.skipped} left). Tokens used: ${t.tokensUsed}.`)
+    if (t?.notice) env.out(t.notice)
     env.out(`Judged ${r.judged} steps (${r.cached} already answered, ${r.skipped} left). Tokens used: ${r.tokensUsed}.`)
     if (result.held > 0) {
       const settings = await JudgeCommand.settings(env)

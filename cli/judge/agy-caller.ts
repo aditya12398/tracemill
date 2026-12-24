@@ -42,14 +42,14 @@ export class AgyCaller implements ModelCaller {
     }
   }
 
-  async complete(prompt: string, _opts: { model: 'haiku' | 'sonnet'; maxTokens: number }): Promise<{ text: string; tokens: number }> {
+  async complete(prompt: string, opts: { model: 'haiku' | 'sonnet'; maxTokens: number; system?: string }): Promise<{ text: string; tokens: number }> {
     mkdirSync(this.cwd, { recursive: true, mode: 0o700 })
     const timeoutSec = Math.max(10, Math.round(this.timeoutMs / 1000))
     const argv = [
       this.bin, '-p', '--model', this.modelName, '--output-format', 'json',
       '--disable-slash-commands', '--no-server', '--print-timeout', `${timeoutSec}s`,
     ]
-    const payload = `${JudgeRubric.SYSTEM}\n\n${prompt}`
+    const payload = `${opts.system ?? JudgeRubric.SYSTEM}\n\n${prompt}`
     let proc: ReturnType<SpawnFn>
     try {
       proc = this.spawn(argv, { stdin: new Blob([payload]), stdout: 'pipe', stderr: 'pipe', cwd: this.cwd, env: { ...process.env, TRACEMILL_JUDGE: '1' } })

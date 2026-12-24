@@ -41,11 +41,11 @@ export class ClaudeCaller implements ModelCaller {
     }
   }
 
-  async complete(prompt: string, opts: { model: 'haiku' | 'sonnet'; maxTokens: number }): Promise<{ text: string; tokens: number }> {
+  async complete(prompt: string, opts: { model: 'haiku' | 'sonnet'; maxTokens: number; system?: string }): Promise<{ text: string; tokens: number }> {
     mkdirSync(this.cwd, { recursive: true, mode: 0o700 })
     const argv = [
       this.bin, '-p', '--model', opts.model, '--output-format', 'json', '--no-session-persistence', '--tools', '',
-      '--disable-slash-commands', '--strict-mcp-config', '--setting-sources', '', '--system-prompt', JudgeRubric.SYSTEM,
+      '--disable-slash-commands', '--strict-mcp-config', '--setting-sources', '', '--system-prompt', opts.system ?? JudgeRubric.SYSTEM,
     ]
     let proc: ReturnType<SpawnFn>
     try {
