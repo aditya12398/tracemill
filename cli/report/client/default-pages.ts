@@ -6,6 +6,7 @@ import { FirstRunPage } from './first-run-page'
 import { HarnessGrowthPage } from './harness/harness-growth-page'
 import { HarnessProcessPage } from './harness/harness-process-page'
 import { HarnessStagePage } from './harness/harness-stage-page'
+import { JudgePage } from './judge/judge-page'
 import { MistakesPage } from './mistakes/mistakes-page'
 import { OverviewPage } from './overview-page'
 import type { PageRegistry, PageRenderer } from './page-registry'
@@ -14,7 +15,6 @@ import { ProblemsFilesPage } from './problems-files-page'
 import { ScoreBenchmarksPage } from './score-benchmarks-page'
 import { ScorePage } from './score-page'
 import { SettingsAccessPage } from './settings-access-page'
-import { SettingsJudgePage } from './settings-judge-page'
 import { SettingsPrivacyPage } from './settings-privacy-page'
 import { SettingsThresholdsPage } from './settings-thresholds-page'
 import { WorkEventDetailPage } from './work-event-detail-page'
@@ -42,6 +42,7 @@ export class DefaultPages implements PageRegistry {
     pages
       .register('overview', 'main', OverviewPage.render)
       .register('score', 'score', ScorePage.render)
+      .register('score', 'judge', JudgePage.render)
       .register('score', 'benchmarks', ScoreBenchmarksPage.render)
       .register('work', 'flow', WorkFlowPage.render)
       .register('work', 'step', WorkFlowPage.render)
@@ -59,7 +60,6 @@ export class DefaultPages implements PageRegistry {
       .register('problems', 'files', (host, ctx) => ProblemsFilesPage.render(host, ctx, ctx.route.id))
       .register('compare', 'setups', CompareSetupsPage.render)
       .register('compare', 'runs', CompareRunsPage.render)
-      .register('settings', 'judge', SettingsJudgePage.render)
       .register('settings', 'thresholds', SettingsThresholdsPage.render)
       .register('settings', 'privacy', SettingsPrivacyPage.render)
       .register('settings', 'access', SettingsAccessPage.render)

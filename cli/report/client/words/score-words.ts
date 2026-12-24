@@ -94,11 +94,11 @@ export const SCORE_WORDS = {
   noCheckedResult: 'No current result we could check',
   earlyEstimateTitle: 'Early estimate',
   smallSampleTitle: 'Small sample',
-  judgeOffNote: 'The AI check is off, so the parts it would judge are left out.',
-  judgeOffLink: 'Turn on the AI check',
+  judgeOffNote: 'The judge is off, so the parts it would judge are left out.',
+  judgeOffLink: 'Turn on the judge',
   selfPreferenceTitle: 'When Claude checks Claude',
   selfPreferenceBody:
-    'When Claude checks Claude, it may rate its own kind of work more kindly than another judge would. Once you mark 30 steps by hand, each judge is tested on them and its result is shown beside it. You can switch to a local open model or another judge in Settings at any time.',
+    'When Claude checks Claude, it may rate its own kind of work more kindly than another judge would. Once you mark 30 steps by hand, each judge is tested on them and its result is shown beside it. You can switch to a local open model or another judge on the Judge page at any time.',
   nerdFormulaAxis: 'axis_i = curve(x_i, shipped anchors: p10 is 40, p50 is 70, p90 is 90)   0 to 100',
   nerdFormulaScore: 'score = sum(w_i * axis_i) / sum(w_i)   w_i set by mode, axes with data only',
   /** each symbol of the two formulas in plain words */
@@ -107,7 +107,7 @@ export const SCORE_WORDS = {
   nerdDraftNote: 'The curve and weights are a first guess, not yet fitted to data.',
   gradesDraftNote: 'The cut-offs are a first guess, not learned from data yet.',
   weightsCaption: 'These weights are a first guess, shown openly, not yet fitted to data. An area with nothing to measure has no weight, and the others share it. Efficiency compares you only with your own usual, so on the shared scale it is shown but not counted.',
-  benchmarkNerdLine: 'How the benchmark is labelled: each step marked helpful (+1), neutral (0) or harmful (-1) on 1,000 runs (AgentProcessBench); the AI check answers yes, no or unsure, and unsure goes to you.',
+  benchmarkNerdLine: 'How the benchmark is labelled: each step marked helpful (+1), neutral (0) or harmful (-1) on 1,000 runs (AgentProcessBench); the judge answers yes, no or unsure, and unsure goes to you.',
 
   earlyEstimateBody(finishedTotal: number, neededTotal = MIN_FINISHED_TASKS): string {
     // the count is the score's own (scored tasks), so the words give the score's rule, not the finished rule
@@ -144,7 +144,7 @@ export const SCORE_WORDS = {
     focus: 'Focus: the share of steps not in a repeated failing step or redone work.',
     efficiency: 'Efficiency: tokens and time per task against your usual; shown, but not counted in the score, because it compares you only with yourself.',
     autonomy: 'Autonomy: steps for each time you stepped in (a correction, a permission prompt or a question), all tasks pooled.',
-    quality: 'Quality: tasks that ended without a correction, a revert or a failing test, with the AI check\'s answers when it is on.',
+    quality: 'Quality: tasks that ended without a correction, a revert or a failing test, with the judge\'s answers when it is on.',
   } as Record<AxisId, string>,
   measuredFromTitle: 'What each area is measured from',
 

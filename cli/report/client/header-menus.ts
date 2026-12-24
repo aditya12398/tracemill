@@ -147,20 +147,20 @@ export class HeaderMenus {
 
   private drawSettings(panel: HTMLElement): void {
     panel.appendChild(Dom.el('p', { class: 'tm-pop-title' }, 'Settings'))
-    const navRow = (label: string, right: string, section: string): HTMLElement => {
-      const a = Dom.el('a', { class: 'tm-pop-link', href: ReportRouter.link('settings', section) },
+    const navRow = (label: string, right: string, href: string): HTMLElement => {
+      const a = Dom.el('a', { class: 'tm-pop-link', href },
         Dom.el('span', {}, label),
         Dom.el('span', { class: 'tm-muted' }, right))
       a.addEventListener('click', () => {
         this.state.set({ openMenu: null })
-        this.onNavigate(ReportRouter.link('settings', section))
+        this.onNavigate(href)
       })
       return a
     }
-    panel.appendChild(navRow('AI check judge', `${this.data.judge.activeLabel || 'Not set'} ›`, 'judge'))
-    panel.appendChild(navRow('Thresholds', '›', 'thresholds'))
-    panel.appendChild(navRow('Privacy and data', '›', 'privacy'))
-    panel.appendChild(navRow('Agent access and trajectories', '›', 'access'))
+    panel.appendChild(navRow('Judge', `${this.data.judge.activeLabel || 'Not set'} ›`, ReportRouter.link('score', 'judge')))
+    panel.appendChild(navRow('Thresholds', '›', ReportRouter.link('settings', 'thresholds')))
+    panel.appendChild(navRow('Privacy and data', '›', ReportRouter.link('settings', 'privacy')))
+    panel.appendChild(navRow('Agent access and trajectories', '›', ReportRouter.link('settings', 'access')))
     const themeSel = Dom.el('select', { 'aria-label': 'Theme' }) as HTMLSelectElement
     for (const [v, l] of [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']] as const) {
       themeSel.appendChild(Dom.el('option', { value: v }, l))

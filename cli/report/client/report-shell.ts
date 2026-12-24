@@ -26,6 +26,7 @@ const TOP_TABS: Array<{ id: ReportTab; label: string; section?: string }> = [
 const SECTIONS: Partial<Record<ReportTab, Array<{ id: string; label: string }>>> = {
   score: [
     { id: 'score', label: 'Score' },
+    { id: 'judge', label: 'Judge' },
   ],
   work: [
     { id: 'flow', label: 'Flow' },
@@ -286,7 +287,8 @@ export class ReportShell {
     const pageHost = Dom.el('div', { class: 'tm-page-host' })
     content.appendChild(pageHost)
 
-    if (data.events.length === 0 && route.tab !== 'settings') {
+    // settings, and the choice of a judge, are open before anything is recorded
+    if (data.events.length === 0 && route.tab !== 'settings' && !(route.tab === 'score' && route.section === 'judge')) {
       if (registry?.firstRun) registry.firstRun(pageHost, ctx)
       else pageHost.appendChild(Dom.el('p', { class: 'tm-placeholder' }, 'Nothing recorded for this project yet'))
       return

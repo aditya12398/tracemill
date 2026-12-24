@@ -73,7 +73,7 @@ describe('ScoreBenchmarksPage', () => {
     expect(text.split('No current result we could check').length - 1).toBe(2)
     expect(text).toContain('Read with care')
     expect(text).toContain('Nothing is fetched while you work.')
-    expect(text).toContain('How the AI check is tested')
+    expect(text).toContain('How the judge is tested')
     expect(text).toContain('Copy the method for an LLM')
     expect(all(root, (n) => n.nodeName === 'a' && n.attributes.href === '#score').length).toBeGreaterThan(0)
     expect(OldTabScan.find(serialize(root))).toEqual([])

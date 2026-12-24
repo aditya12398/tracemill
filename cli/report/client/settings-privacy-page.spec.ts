@@ -60,7 +60,7 @@ describe('SettingsPrivacyPage', () => {
 
   test('says only what is true: two things can leave, what is recorded word for word, and the company rule', () => {
     const text = cls(render(), 'tm-content')[0].textContent
-    // the setup question sends instruction files, so the AI check is not the only thing that leaves
+    // the setup question sends instruction files, so the judge is not the only thing that leaves
     expect(text).not.toContain('The only thing that leaves it')
     expect(text).toContain('instruction files')
     // a command is recorded with its first two words (git commit), as the recorder does
@@ -115,9 +115,9 @@ describe('SettingsPrivacyPage', () => {
     for (const row of [
       'Recording and viewing',
       'Setup question (once, if you say yes)',
-      'AI check, Your Claude',
-      'AI check, local model or own endpoint',
-      'AI check, hosted',
+      'Judge, Your Claude',
+      'Judge, local model or own endpoint',
+      'Judge, hosted',
     ]) {
       expect(text).toContain(row)
     }
@@ -178,10 +178,10 @@ describe('SettingsPrivacyPage', () => {
     expect(cls(content, 'tm-cmd-code').map((c) => c.textContent)).toContain(`npx tracemill@beta forget ${hostile}`)
   })
 
-  test('every row that can send has something in its turn-off cell, and the page says whether the AI check is on now', () => {
+  test('every row that can send has something in its turn-off cell, and the page says whether the judge is on now', () => {
     const root = render(makeReportFixture())
     const rows = all(root, (n) => n.nodeName === 'tr' && n.parent?.nodeName === 'tbody' && cls(n, 'tm-privacy-off').length === 1)
     for (const row of rows) expect(cls(row, 'tm-privacy-off')[0]!.textContent.trim()).not.toBe('')
-    expect(root.textContent).toMatch(/The AI check is (on|off) now/)
+    expect(root.textContent).toMatch(/The judge is (on|off) now/)
   })
 })

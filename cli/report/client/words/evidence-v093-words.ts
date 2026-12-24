@@ -81,7 +81,7 @@ export const EVIDENCE_V093_WORDS = {
   ruleNoTask: 'Nothing to check yet.',
   howTitle: 'How the rules work',
   howFindings: 'What each kind of finding checks',
-  footnote: 'Findings come only from recorded events. The AI check is separate and shown on its own page.',
+  footnote: 'Findings come only from recorded events. The judge is separate and shown on its own page.',
   nextQuestion: 'Where does it happen?',
   nextLabel: 'Files',
   emptyTitle: 'Nothing flagged.',

@@ -38,8 +38,9 @@ export const WORK_WORDS = {
     failedStatus: 'failed',
     showAll: (n: number): string => `Show all ${n.toLocaleString('en-US')} steps in this task`,
     clearContext: 'Clear filter',
-    showing: (matched: number, parts: string): string =>
-      `Showing ${matched} ${matched === 1 ? 'task' : 'tasks'} — ${parts}. Relevant steps are highlighted below.`,
+    /** marked: the filter picks out steps too, not only tasks */
+    showing: (matched: number, parts: string, marked: boolean): string =>
+      `Showing ${matched} ${matched === 1 ? 'task' : 'tasks'} — ${parts}.${marked ? ' Relevant steps are highlighted below.' : ''}`,
     context: {
       ids: (n: number): string => `${n} referenced ${n === 1 ? 'event' : 'events'}`,
       modeCount: (name: string, count: number): string => `${name} (${count} times)`,
@@ -54,6 +55,13 @@ export const WORK_WORDS = {
       friction: 'Tasks with a blocked or failed call',
       failed: 'Tasks with failed tool calls or tests',
       correction: 'Tasks where you corrected Claude',
+      settled: {
+        mark: 'Tasks settled by your own mark',
+        logs: 'Tasks settled by tests, commits and corrections',
+        judge: 'Tasks settled by the judge',
+        open: 'Tasks not settled, left out of the score',
+      },
+      settledNotMeasured: 'How each task was settled is not measured in this report',
     },
   },
   event: {

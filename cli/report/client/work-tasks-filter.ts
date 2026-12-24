@@ -4,12 +4,15 @@ import { Variants } from '../../../hooks/process/analysis/variants'
 import type { ProcessEvent } from '../../../hooks/process/event'
 import { FailureEcho } from '../../../hooks/process/failure-echo'
 import { Format } from '../../viewer/client/format'
+import type { SettledBy } from '../task-settling'
 import type { PageContext } from './page-registry'
 import { WorkTasksIndex, type TaskGroup } from './work-tasks-index'
 import { WORK_WORDS } from './words/work-words'
 
 export type PillId = 'all' | 'prompts' | 'correction' | 'failed' | 'commit' | 'decision' | 'agent' | 'context_loss'
 type FilterId = PillId | 'loop' | 'after-commit' | 'friction'
+
+const SETTLED: readonly SettledBy[] = ['mark', 'logs', 'judge', 'open']
 
 /** What the address and the reader have narrowed the task list to. */
 export class WorkTasksFilter {
@@ -32,6 +35,8 @@ export class WorkTasksFilter {
   private file: string
   private mode: string
   private path: string
+  /** who decided whether the task was done, as the Judge page counts it */
+  private settled: SettledBy | null
   private ids: Set<string>
   private readonly mapper: ActivityMapper
   private readonly pathKeys = new Set<string>()
@@ -50,6 +55,7 @@ export class WorkTasksFilter {
     this.file = (query.file ?? '').trim()
     this.mode = (query.mode ?? '').trim()
     this.path = (query.path ?? '').trim()
+    this.settled = SETTLED.find((by) => by === query.settled) ?? null
     this.ids = new Set((query.ids ?? '').split(',').map((s) => s.trim()).filter(Boolean))
 
     if (this.path) {
@@ -71,12 +77,14 @@ export class WorkTasksFilter {
     this.active = 'all'
     this.search = ''
     this.step = this.agent = this.task = this.file = this.mode = this.path = ''
+    this.settled = null
     this.ids = new Set()
   }
 
   matches(task: TaskGroup): boolean {
     if (this.ids.size > 0) return task.events.some((e) => this.ids.has(e.id))
     if (this.task && task.key !== this.task && task.taskId !== this.task) return false
+    if (this.settled && this.ctx.data.judge.tasks?.by[task.key] !== this.settled) return false
     if (this.path && !this.pathKeys.has(task.key)) return false
     if (this.file && !task.events.some((e) => e.file_paths.includes(this.file))) return false
     if (this.agent && !task.events.some((e) => e.actor.agent_id === this.agent || e.agent_id === this.agent)) return false
@@ -141,6 +149,7 @@ export class WorkTasksFilter {
     if (this.ids.size > 0) return [W.ids(this.ids.size)]
     const parts: string[] = []
     if (this.mode) parts.push(this.modeObj ? W.modeCount(this.modeObj.name, this.modeObj.count) : W.cause(this.mode))
+    if (this.settled) parts.push(this.ctx.data.judge.tasks ? W.settled[this.settled] : W.settledNotMeasured)
     if (this.path) parts.push(W.path(this.path))
     if (this.file) parts.push(W.file(this.file))
     if (this.active === 'loop') parts.push(W.loop)

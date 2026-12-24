@@ -7,6 +7,7 @@ import { WeekKey } from '../../score/week-key'
 import { FactText } from './fact-text'
 import { FactsView } from './facts-view'
 import { HoverNote } from './hover-note'
+import { JudgeState } from './judge/judge-state'
 import type { PageContext } from './page-registry'
 import { ReportRouter } from './report-router'
 import { ScoreMethodPage } from './score-method-page'
@@ -23,6 +24,7 @@ import { AnswerHeader } from './ui/answer-header'
 import { EmptyState } from './ui/empty-state'
 import { SidePanel } from './ui/side-panel'
 import { FactWords } from './words/fact-words'
+import { JUDGE_PAGE_WORDS } from './words/judge-page-words'
 import { OverviewWords } from './words/overview-words'
 import { PAGE_WORDS } from './words/page-words'
 import { SCORE_PAGE_WORDS, SCORING_MODE_OPTIONS, SCORE_WORDS } from './words/score-words'
@@ -55,7 +57,8 @@ export class ScorePage {
       waterfall === null
         ? Dom.el('p', { class: 'tm-answer-q' }, SCORE_PAGE_WORDS.question)
         : AnswerHeader.render({ question: SCORE_PAGE_WORDS.question, headline: [Dom.el('span', { class: 'tm-wrap', title: SCORE_PAGE_WORDS.hints.headline }, ScorePage.headline(waterfall))], sub: view.scope === 'project' ? WholeProject.note(ctx) : undefined }),
-      method))
+      Dom.el('div', { class: 'tm-score-links' }, method,
+        Dom.el('a', { href: ReportRouter.link('score', 'judge') }, JUDGE_PAGE_WORDS.scoreLink(new JudgeState(ctx.data.judge).name)))))
 
     if (score === null || waterfall === null) {
       host.appendChild(ScorePage.buildEmpty(ctx, score))
@@ -214,7 +217,7 @@ export class ScorePage {
     const shown = ScorePage.activeScore(ctx, view)
     if (shown !== null && shown.judgeId === '') {
       wrap.appendChild(Dom.el('p', {}, SCORE_WORDS.judgeOffNote, ' ',
-        Dom.el('a', { href: ReportRouter.link('settings', 'judge') }, `${SCORE_WORDS.judgeOffLink} ›`)))
+        Dom.el('a', { href: ReportRouter.link('score', 'judge') }, `${SCORE_WORDS.judgeOffLink} ›`)))
     } else if (shown !== null) {
       wrap.appendChild(Dom.el('p', {}, `AI-judged${ctx.data.demo ? ' with sample answers' : ''} · ${SCORE_WORDS.judgeTestLine(ctx.data.judge)}`))
     }

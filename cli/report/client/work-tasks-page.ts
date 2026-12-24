@@ -87,7 +87,7 @@ export class WorkTasksPage {
       const button = Dom.el('button', { type: 'button', class: 'tm-btn-link', 'data-control': 'clear-context' }, W.clearContext)
       button.addEventListener('click', clear)
       contextBar.appendChild(Dom.el('span', { class: 'tm-dot accent', 'aria-hidden': 'true' }))
-      contextBar.appendChild(Dom.el('span', {}, W.showing(matched, parts.join(' · '))))
+      contextBar.appendChild(Dom.el('span', {}, W.showing(matched, parts.join(' · '), filter.matcher() !== null)))
       contextBar.appendChild(button)
     }
 

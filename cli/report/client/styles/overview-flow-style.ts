@@ -1,4 +1,4 @@
-/** Styles for the Overview process strip and the live AI check column (v1). */
+/** Styles for the Overview process strip and the live judge column (v1). */
 export const OVERVIEW_FLOW_STYLE = `
 .tm-ofs { margin: 0 0 8px; }
 .tm-ofs-stage { position: relative; }

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 
 import { OldTabScan } from '../../evidence/old-tab-scan'
 import { FakeDocument, FakeNode } from '../../viewer/fixtures/fake-dom'
+import { JudgeFixture } from '../fixtures/judge-fixture'
 import { makeReportFixture } from '../fixtures/report-fixture'
 import type { ReportData } from '../report-data'
 import { DefaultPages } from './default-pages'
@@ -309,5 +310,43 @@ describe('WorkTasksPage', () => {
     const root = renderAt('#work/tasks', data)
     expect(cls(root, 'tm-tasks-sub')[0]!.textContent).toMatch(/^Session \d+ · \d{1,2} [A-Z][a-z]{2} · \d\d:\d\d:\d\d$/)
     for (const row of rowsOf(root)) expect(cls(row, 'tm-task-time')[0]!.textContent).toMatch(/^\d\d:\d\d$/)
+  })
+})
+
+describe('Tasks settled by one source', () => {
+  const words = {
+    mark: 'Tasks settled by your own mark',
+    logs: 'Tasks settled by tests, commits and corrections',
+    judge: 'Tasks settled by the judge',
+    open: 'Tasks not settled, left out of the score',
+  }
+  const data = JudgeFixture.data('passed')
+  const { by, counts } = data.judge.tasks!
+
+  test('?settled= keeps exactly the tasks the Judge page counts, and the context line names them', () => {
+    for (const kind of ['mark', 'logs', 'judge', 'open'] as const) {
+      const root = renderAt(`#work/tasks?settled=${kind}`, data)
+      const keys = rowsOf(root).map((r) => r.attributes['data-task']!).sort()
+      expect(keys).toEqual(Object.keys(by).filter((k) => by[k] === kind).sort())
+      expect(keys.length).toBe(counts[kind])
+      expect(cls(root, 'tm-tasks-context')[0]!.textContent).toContain(words[kind])
+      // no step is picked out by who settled the task
+      expect(root.textContent).not.toContain('highlighted below')
+    }
+  })
+
+  test('it narrows together with the other filters, and clearing shows every task again', () => {
+    const root = renderAt('#work/tasks?settled=logs&filter=failed', data)
+    const failed = new Set(data.events.filter((e) => e.outcome.status === 'fail').map(keyOf))
+    for (const r of rowsOf(root)) expect([by[r.attributes['data-task']!], failed.has(r.attributes['data-task']!)]).toEqual(['logs', true])
+    nodes(root, 'button', 'clear-context')[0]!.dispatch('click')
+    expect(rowsOf(root).length).toBe(Object.keys(by).length)
+  })
+
+  test('an unknown value is ignored; without the data nothing is shown as settled', () => {
+    expect(rowsOf(renderAt('#work/tasks?settled=nobody', data)).length).toBe(Object.keys(by).length)
+    const root = renderAt('#work/tasks?settled=logs', JudgeFixture.data('no-tasks'))
+    expect(rowsOf(root).length).toBe(0)
+    expect(cls(root, 'tm-tasks-context')[0]!.textContent).toContain('not measured')
   })
 })

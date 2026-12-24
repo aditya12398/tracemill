@@ -1,0 +1,80 @@
+import type { SettledBy } from '../../task-settling'
+
+/** right answers the test on whole tasks needs, of 30 */
+const JUDGE_PASS = 27
+const tasks = (n: number): string => `${n.toLocaleString('en-US')} ${n === 1 ? 'task' : 'tasks'}`
+
+/** Wording for Score · Judge: the page itself. Plain words, sentence case. The side panel's are in judge-panel-words.ts. */
+export const JUDGE_PAGE_WORDS = {
+  question: 'Who decides whether a task was done?',
+  sample: 'Sample answers',
+  headline: {
+    marksError: 'Your task marks could not be read.',
+    settled: (n: number, of: number): string => `Tests and commits settled ${n.toLocaleString('en-US')} of ${tasks(of)}.`,
+    noTasks: 'No task to settle yet.',
+    notMeasured: 'How each task was settled is not measured.',
+    off: 'The judge is off.',
+    notAsked: 'The judge is off until you say yes.',
+    stopped: 'The judge is turned on, but it did not run.',
+    on: 'The judge is on.',
+    untested: 'The judge is on, but not tested yet.',
+    shortTest: 'The judge is on, but not fully tested yet.',
+    failed: 'The judge did not pass your test, so it settles none.',
+    passedNone: 'The judge passed your test, but has settled none so far.',
+    passed: (n: number): string => `The judge settled ${n.toLocaleString('en-US')} more.`,
+  },
+  settled: {
+    heading: 'How each task was settled',
+    rows: {
+      mark: { name: 'Your own mark', note: 'always wins', bar: 'your own mark' },
+      logs: { name: 'Tests, commits and corrections', note: 'from the logs', bar: 'tests, commits and corrections' },
+      judge: { name: 'Judge', note: 'only where the logs cannot tell', bar: 'judge' },
+      open: { name: 'Not settled', note: 'left out of the score', bar: 'not settled' },
+    } satisfies Record<SettledBy, { name: string; note: string; bar: string }>,
+    tasks,
+  },
+  trust: {
+    heading: 'Can you trust it?',
+    needs: (needed: number): string => `it needs ${JUDGE_PASS} of ${needed}`,
+    notTested: 'Not tested yet',
+    right: (low: number, high: number): string => `of your marked tasks it got right: ${Math.round(low * 100)}% to ${Math.round(high * 100)}% right at 95% confidence`,
+    rightHint: "The judge's answers against your own marks on the same tasks. The range says how far off a share counted on so few tasks may be.",
+    rightMissing: 'of your marked tasks it got right',
+    marked: 'tasks you marked so far',
+    markedOver: (needed: number): string => `tasks you marked, ${needed} needed`,
+    markedHint: 'Tasks you marked done or not done, in all your projects. A task you marked unsure does not count.',
+    untested: (needed: number): string => `Its answers count only after ${JUDGE_PASS} of ${needed}. Until then they are shown, not scored.`,
+    shortTest: (needed: number): string => `A full test needs ${needed} marked tasks, with ${JUDGE_PASS} right. Until then its answers are shown, not scored.`,
+    failed: (needed: number): string => `It did not pass: it needs ${JUDGE_PASS} of ${needed}. Its answers are shown, not scored.`,
+    passed: 'It passed, so it decides where the logs cannot tell. Your own mark always wins.',
+    marksError: (why: string): string => `Your task marks could not be read: ${why}`,
+    markCommand: 'Mark tasks yourself',
+    testCommand: 'Test the judge on them',
+    disagreements: (n: number): string => `Where it disagrees: ${tasks(n)} ›`,
+    disagreementsLink: 'Where it disagrees with the logs ›',
+  },
+  choose: {
+    heading: 'Choose a judge',
+    off: 'Off until you turn it on',
+    on: (name: string): string => `On: ${name}`,
+    inUse: 'in use',
+    suggested: 'suggested',
+    notTested: 'not tested',
+    turnOff: 'Turn it off',
+    copy: 'Copy ›',
+    localFound: (name: string): string => `${name} found on this machine.`,
+    localNone: 'No local model found.',
+  },
+  disagreements: {
+    title: 'Where the judge disagrees',
+    intro: 'A judge that disagrees with your mark or with the logs never changes the score. These are the tasks to look at.',
+    none: 'None so far.',
+    noAnswers: 'The judge has given no answers to compare.',
+    said: { done: 'done', not_done: 'not done', unsure: 'unsure' },
+    by: { mark: 'Your mark says', logs: 'The logs say' },
+    line: (by: string, decided: string, judge: string): string => `${by} ${decided}. The judge says ${judge}.`,
+    task: 'Open the task ›',
+    step: 'The step its answer rests on ›',
+  },
+  scoreLink: (name: string | null): string => `Judge: ${name ?? 'off'} ›`,
+} as const

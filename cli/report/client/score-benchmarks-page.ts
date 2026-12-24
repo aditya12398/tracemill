@@ -46,7 +46,7 @@ export class ScoreBenchmarksPage {
     for (const c of BENCHMARK_CAVEATS) caveats.appendChild(Dom.el('p', { class: 'tm-muted' }, c))
 
     const judgeBox = Dom.el('section', {},
-      Dom.el('h3', { class: 'tm-pop-title' }, 'How the AI check is tested'),
+      Dom.el('h3', { class: 'tm-pop-title' }, 'How the judge is tested'),
       Dom.el('p', { class: 'tm-muted' },
         'A fast judge answers yes or no: does this step serve the goal? When it is unsure, a stronger model looks and explains. We test it on public agent runs whose steps people already marked, plus 30 samples of ours.'),
       Dom.el('p', { class: 'tm-mono' }, SCORE_WORDS.benchmarkNerdLine),

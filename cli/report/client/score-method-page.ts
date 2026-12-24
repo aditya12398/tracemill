@@ -149,7 +149,7 @@ export class ScoreMethodPage {
       Dom.el('p', {}, SCORE_WORDS.nerdFormulaKey),
       Dom.el('p', { class: 'tm-mono' }, SCORE_WORDS.nerdCheckedRule),
       Dom.el('p', { class: 'tm-mono' }, `curve version: ${curveVersion}`),
-      Dom.el('p', { class: 'tm-muted' }, `AI check in use: ${judgeLabel}`),
+      Dom.el('p', { class: 'tm-muted' }, `Judge in use: ${judgeLabel}`),
       Dom.el('p', { class: 'tm-muted' }, SCORE_WORDS.nerdDraftNote),
       CopyCommandBox.render(llmText, 'Copy the method for an LLM'))
 

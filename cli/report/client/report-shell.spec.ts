@@ -88,16 +88,18 @@ describe('ReportShell', () => {
   })
 
   test('renders exact sections for Score, Work, Problems, Compare, and Settings routes', () => {
-    expect(cls(renderAt('#score/benchmarks'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Score'])
+    expect(cls(renderAt('#score/benchmarks'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Score', 'Judge'])
     expect(cls(renderAt('#work/flow'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Flow', 'Tasks', 'Paths', 'Helpers', 'Cost'])
     expect(cls(renderAt('#problems/causes'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Mistakes', 'Growth', 'How it works now', 'Evidence', 'Files'])
     expect(cls(renderAt('#compare/setups'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Before and after'])
-    expect(cls(renderAt('#settings/judge'), 'tm-sections').length).toBe(0)
+    expect(cls(renderAt('#settings/judge'), 'tm-section-link').map((a) => a.textContent)).toEqual(['Score', 'Judge'])
+    expect(cls(renderAt('#settings/privacy'), 'tm-sections').length).toBe(0)
   })
 
   test('routes folded into v0.9.3 pages still open and mark their parent section', () => {
     const active = (hash: string) => cls(renderAt(hash), 'tm-section-link').filter((a) => a.attributes['aria-current'] === 'page').map((a) => a.textContent)
     expect(active('#score/method')).toEqual(['Score'])
+    expect(active('#settings/judge')).toEqual(['Judge'])
     expect(active('#problems/findings')).toEqual(['Evidence'])
     expect(active('#problems/rules')).toEqual(['Evidence'])
     expect(active('#compare/setups')).toEqual(['Before and after'])

@@ -69,7 +69,7 @@ export class SettingsPrivacyPage {
         yourDataTable)))
   }
 
-  /** the active AI check's name, or null when it is off */
+  /** the active judge's name, or null when it is off */
   private static judgeLabel(judge: { active: string; activeLabel: string } | null | undefined): string | null {
     if (judge === null || judge === undefined || judge.active === '' || judge.active === 'off' || judge.activeLabel === 'Off') return null
     return judge.activeLabel

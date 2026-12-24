@@ -64,14 +64,14 @@ export const SCORE_V093_WORDS = {
   sourceHeading(label: string, score: number): string {
     return `Where ${label} ${score} comes from:`
   },
-  /** "26 tasks, counted from your logs" or "… and judged by the AI check" */
+  /** "26 tasks, counted from your logs" or "… and read by the judge" */
   sourceLine(n: number, trustWord: string): string {
-    // plain words, never a bare trust word: the AI parts say the AI check read them, a rough judge says rough
+    // plain words, never a bare trust word: the AI parts say the judge read them, a rough judge says rough
     const ai = trustWord.includes('AI')
     const rough = trustWord.includes('rough')
     const how = !ai ? 'counted from your logs'
-      : trustWord.startsWith('AI-judged') ? `read by the AI check${rough ? ', which is still rough' : ''}`
-        : `counted from your logs and read by the AI check${rough ? ', which is still rough' : ''}`
+      : trustWord.startsWith('AI-judged') ? `read by the judge${rough ? ', which is still rough' : ''}`
+        : `counted from your logs and read by the judge${rough ? ', which is still rough' : ''}`
     return `${n} ${n === 1 ? 'task' : 'tasks'}, ${how}.`
   },
   notEnoughData: 'Not enough recorded data yet.',

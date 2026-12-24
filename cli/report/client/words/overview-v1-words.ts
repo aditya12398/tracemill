@@ -1,4 +1,4 @@
-/** Wording for the Overview v1 rework: question, loop headline, process strip, live AI check. */
+/** Wording for the Overview v1 rework: question, loop headline, process strip, live judge. */
 export const OVERVIEW_V1_WORDS = {
   question: 'How is my agent doing?',
   /** score at or above these reads as well, or fairly */
@@ -53,7 +53,7 @@ export const OVERVIEW_V1_WORDS = {
   stepHint: 'The average time of one step of this kind.',
   meaning: {
     flow: 'The steps the agent takes in order, with arcs where it went back. Built from the recorded events.',
-    live: 'The AI check answers so far, one dot per checked step, and whether it has been tested against your marks.',
+    live: 'The answers of the judge so far, one dot per checked step, and whether it has been tested against your marks.',
   },
   loopHeadline(composite: number, loop: string): string {
     return `${composite} out of 100. Most of its time goes to one loop: ${loop}.`
@@ -125,11 +125,11 @@ export const OVERVIEW_V1_WORDS = {
   tableBackHead: ['Went back from', 'To', 'Times'],
   tableBackTitle: 'Going back',
   live: {
-    title: 'AI check, live',
+    title: 'Judge, live',
     sub: 'Each dot is one checked step. It fills as answers come in.',
     none: 'No steps checked yet.',
     aria(yes: number, no: number, unsure: number): string {
-      return `AI check answers: ${yes} yes, ${no} no, ${unsure} unsure`
+      return `Judge answers: ${yes} yes, ${no} no, ${unsure} unsure`
     },
     counts(yes: number, no: number, unsure: number): string {
       return `${yes} yes · ${no} no · ${unsure} unsure`

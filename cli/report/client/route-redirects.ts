@@ -21,6 +21,7 @@ export class RouteRedirects {
         return { ...route, section: 'evidence', query: { ...rest, tag: kind } }
       }
     }
+    if (tab === 'settings' && section === 'judge') return { ...route, tab: 'score' }
     if (tab === 'score' && section === 'method') return { ...route, section: 'score', query: { ...query, more: 'method' } }
     if (tab === 'compare' && section === 'cost') return { ...route, tab: 'work' }
     return route

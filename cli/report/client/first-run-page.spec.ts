@@ -84,9 +84,9 @@ function renderShell(hash: string, data: ReportData): FakeNode {
   g.location = { hash }
   const pages = DefaultPages.create()
   pages.firstRun = (host, ctx) => FirstRunPage.render(host, ctx)
-  pages.register('settings', 'judge', (host) => {
+  pages.register('score', 'judge', (host) => {
     const h = (g.document as FakeDocument).createElement('h2')
-    h.textContent = 'Settings judge sentinel'
+    h.textContent = 'Judge sentinel'
     host.appendChild(h as unknown as HTMLElement)
   })
   const root = (g.document as FakeDocument).createElement('div')
@@ -151,9 +151,9 @@ describe('FirstRunPage', () => {
     )
   })
 
-  test('still renders Settings at #settings/judge when events: []', () => {
+  test('still renders the judge, for #settings/judge too, when events: []', () => {
     const root = renderShell('#settings/judge', makeData({ events: [] }))
-    expect(root.textContent).toContain('Settings judge sentinel')
+    expect(root.textContent).toContain('Judge sentinel')
     expect(root.textContent).not.toContain('Nothing recorded for this project yet')
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })

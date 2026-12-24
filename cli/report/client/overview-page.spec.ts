@@ -232,7 +232,7 @@ describe('OverviewPage: the flow and the other pages', () => {
     expect(serialize(renderOverview(makeReportFixture({ events: reads })))).not.toContain('tm-ofs-svg')
   })
 
-  test('the harness curve and the AI check live on their own pages', () => {
+  test('the harness curve and the judge live on their own pages', () => {
     const judge = { ...makeReportFixture().judge, answers: { yes: 5, no: 2, unsure: 1 } }
     const root = renderOverview(makeReportFixture({ judge }))
     expect(cls(root, 'tm-dotfield')).toHaveLength(0)

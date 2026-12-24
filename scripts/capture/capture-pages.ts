@@ -374,7 +374,7 @@ export const PAGES: CapturePage[] = [
     name: 'settings_judge',
     state: 'default',
     fixture: 'demo',
-    route: '#settings/judge',
+    route: '#score/judge',
     steps: [],
     themes: BOTH,
     pin: true,

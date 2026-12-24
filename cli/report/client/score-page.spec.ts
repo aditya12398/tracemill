@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import type { AxisId } from '../../score/axis-id'
 import type { AxisScore } from '../../score/score-result'
 import { OldTabScan } from '../../evidence/old-tab-scan'
+import { JudgeFixture } from '../fixtures/judge-fixture'
 import { makeReportFixture } from '../fixtures/report-fixture'
 import type { ReportData } from '../report-data'
 import { SCORE_V093_WORDS } from './words/score-v093-words'
@@ -391,18 +392,39 @@ describe('ScorePage: each part\'s detail is in its side panel', () => {
   })
 })
 
+describe('ScorePage: the link to the judge', () => {
+  const link = (data: ReportData): FakeNode => all(cls(renderAt('#score', data), 'tm-score-links')[0]!, (n) => n.nodeName === 'a')[0]!
+
+  test('one link beside the method says which judge runs, or that it is off', () => {
+    expect(link(JudgeFixture.data('off')).textContent).toBe('Judge: off ›')
+    expect(link(JudgeFixture.data('not-asked')).textContent).toBe('Judge: off ›')
+    expect(link(JudgeFixture.data('passed')).textContent).toBe('Judge: Claude Haiku ›')
+    expect(link(JudgeFixture.data('passed')).attributes.href).toBe('#score/judge')
+    const box = cls(renderAt('#score', JudgeFixture.data('off')), 'tm-score-links')[0]!
+    expect(box.children.map((n) => n.textContent)).toEqual(['How this is worked out ›', 'Judge: off ›'])
+  })
+
+  test('another judge is named by the report', () => {
+    const data = JudgeFixture.data('passed')
+    const named = (active: string, activeLabel: string): string => link({ ...data, judge: { ...data.judge, active, activeLabel } }).textContent
+    expect(named('agy', 'Gemini Hydrogen (your agy)')).toBe('Judge: Gemini Hydrogen ›')
+    expect(named('jev', 'Jev 1.14.0 (TypeSafe)')).toBe('Judge: Jev 1.14.0 ›')
+    expect(named('claude', 'claude-haiku-9 (your Claude)')).toBe('Judge: claude-haiku-9 ›')
+  })
+})
+
 describe('ScorePage: what moved into the method panel', () => {
   const panel = (root: FakeNode): FakeNode => cls(root, 'tm-side-panel')[0]!
 
-  test('with the AI check off it says so, with a link to turn it on', () => {
+  test('with the judge off it says so, with a link to turn it on', () => {
     const data = lossy()
     data.score = { ...data.score!, judgeId: '' }
     const root = renderAt('#score?more=method', data)
-    expect(panel(root).textContent).toContain('The AI check is off, so the parts it would judge are left out.')
-    expect(all(panel(root), (n) => n.nodeName === 'a' && n.attributes.href === '#settings/judge').length).toBeGreaterThan(0)
+    expect(panel(root).textContent).toContain('The judge is off, so the parts it would judge are left out.')
+    expect(all(panel(root), (n) => n.nodeName === 'a' && n.attributes.href === '#score/judge').length).toBeGreaterThan(0)
   })
 
-  test('on the demo the AI check line says its answers are samples; on a real report it does not', () => {
+  test('on the demo the judge line says its answers are samples; on a real report it does not', () => {
     const line = (demo: boolean): string => {
       const data = lossy({ demo })
       data.score = { ...data.score!, judgeId: 'j' }

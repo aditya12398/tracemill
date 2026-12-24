@@ -35,7 +35,7 @@ const ROUTES: Array<{ label: string; hash: string; tab: string; section: string 
   { label: 'problems:files', hash: '#problems/files', tab: 'problems', section: 'files' },
   { label: 'compare:setups', hash: '#compare/setups', tab: 'compare', section: 'setups' },
   { label: 'compare:runs', hash: '#compare/runs', tab: 'compare', section: 'runs' },
-  { label: 'settings:judge', hash: '#settings/judge', tab: 'settings', section: 'judge' },
+  { label: 'score:judge', hash: '#score/judge', tab: 'score', section: 'judge' },
   { label: 'settings:thresholds', hash: '#settings/thresholds', tab: 'settings', section: 'thresholds' },
   { label: 'settings:privacy', hash: '#settings/privacy', tab: 'settings', section: 'privacy' },
   { label: 'settings:access', hash: '#settings/access', tab: 'settings', section: 'access' },
@@ -215,7 +215,7 @@ describe('report accessibility audit', () => {
     expect(tooltip.attributes.hidden).toBe('')
 
     // Rendered routes that use HoverNote pass wiring checks too.
-    for (const hash of ['#score/score', '#settings/judge']) {
+    for (const hash of ['#score/score', '#score/judge']) {
       const root = renderAt(hash)
       const tips = all(root, (n) => n.attributes.role === 'tooltip')
       expect(tips.length).toBeGreaterThanOrEqual(1)
