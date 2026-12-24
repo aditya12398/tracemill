@@ -4,6 +4,7 @@ import { EventExport } from '../../../hooks/process/analysis/event-export'
 import type { SessionRow } from '../../viewer/client/session-list'
 import type { ProcessEvent } from '../../../hooks/process/event'
 import type { ReportData } from '../report-data'
+import { CopyButton } from './mistakes/copy-button'
 import { ReportRouter } from './report-router'
 import { ReportSessionPicker } from './report-session-picker'
 import { ReportThemeSwitch } from './report-theme-switch'
@@ -126,23 +127,16 @@ export class HeaderMenus {
 
   private drawExport(panel: HTMLElement): void {
     panel.appendChild(Dom.el('p', { class: 'tm-pop-title' }, 'Export'))
-    const copyLlm = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Copy as text for an AI chat')
-    copyLlm.addEventListener('click', () => {
-      const text = `${this.data.caseName} · ${this.data.periodLabel}\nScore: ${this.data.score?.composite ?? '—'} (${this.data.score?.grade ?? '—'})\nEvents: ${this.events.length}`
-      HeaderMenus.copy(text)
-      copyLlm.textContent = 'Copied for an LLM'
-    })
+    const copy = (label: string, copied: string, text: () => string): HTMLElement => CopyButton.render(text, label, { button: 'tm-pop-link', copied })
+    const copyLlm = copy('Copy as text for an AI chat', 'Copied for an LLM', () =>
+      `${this.data.caseName} · ${this.data.periodLabel}\nScore: ${this.data.score?.composite ?? '—'} (${this.data.score?.grade ?? '—'})\nEvents: ${this.events.length}`)
     const dlMd = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Download .md')
     dlMd.addEventListener('click', () => HeaderMenus.download(`${this.data.caseName || 'tracemill'}.md`, 'text/markdown', `# ${this.data.caseName}\n\nEvents: ${this.events.length}\n`))
     const dlCsv = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Download CSV')
     dlCsv.addEventListener('click', () => HeaderMenus.download(`${this.data.caseName || 'tracemill'}.csv`, 'text/csv', EventExport.csv(this.events, this.data.config, false)))
     const dlXes = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Steps for process-mining tools (XES)')
     dlXes.addEventListener('click', () => HeaderMenus.download(`${this.data.caseName || 'tracemill'}.xes`, 'application/xml', EventExport.xes(this.events, this.data.config, false, [])))
-    const copyMethod = Dom.el('button', { type: 'button', class: 'tm-pop-link' }, 'Copy the score method for an LLM')
-    copyMethod.addEventListener('click', () => {
-      HeaderMenus.copy(ScoreMethodText.forLlm(this.data))
-      copyMethod.textContent = 'Copied score method'
-    })
+    const copyMethod = copy('Copy the score method for an LLM', 'Copied score method', () => ScoreMethodText.forLlm(this.data))
     panel.appendChild(copyLlm)
     panel.appendChild(dlMd)
     panel.appendChild(dlCsv)
@@ -219,14 +213,6 @@ export class HeaderMenus {
       this.onRerender()
     })
     panel.appendChild(Dom.el('div', { class: 'tm-pop-row' }, clearBtn, applyBtn))
-  }
-
-  static copy(text: string): void {
-    try {
-      void navigator?.clipboard?.writeText(text)
-    } catch {
-      /* offline clipboard fallback ignored in headless DOM */
-    }
   }
 
   static download(filename: string, mime: string, content: string): void {

@@ -29,6 +29,7 @@ export const MISTAKES_STYLE = `
 .tm-mistake-bar { display: block; width: 100%; height: 8px; margin-top: 10px; border-radius: 4px; background: var(--track); overflow: hidden; }
 .tm-mistake-bar-fill { display: block; height: 100%; border-radius: 4px; background: var(--bad); }
 .tm-mistake-copy { width: 100%; padding: 11px 16px; font-size: var(--fs-body); }
+.tm-copy-wrap { flex: 0 0 auto; max-width: 100%; }
 .tm-mistake-note { margin: 10px 0 0; font-size: var(--fs-label); line-height: 1.45; color: var(--muted); }
 .tm-mistake-more { display: flex; gap: 20px; margin-top: 18px; }
 .tm-mistake-more .tm-btn-link { font-size: var(--fs-body); font-weight: 600; }

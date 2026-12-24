@@ -226,7 +226,7 @@ describe('ProblemsCausesPage', () => {
 })
 
 describe('ProblemsCausesPage fix terminal', () => {
-  test('the fix text sits inside .tm-term and the copy button still works', () => {
+  test('the fix text sits inside .tm-term and the copy button still works', async () => {
     const data = makeReportFixture()
     const root = renderAt('#problems/causes', data)
     const term = cls(root, 'tm-term')[0]
@@ -236,7 +236,11 @@ describe('ProblemsCausesPage fix terminal', () => {
     expect(term.textContent).toContain(hook.summary)
     const btn = all(term, (n) => n.nodeName === 'button' && n.textContent === 'Copy the hook')[0]
     expect(btn).toBeDefined()
+    const own = Object.getOwnPropertyDescriptor(globalThis, 'navigator')!
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: () => Promise.resolve() } } })
     btn.dispatch('click')
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+    Object.defineProperty(globalThis, 'navigator', own)
     expect(btn.textContent).toBe('Copied')
   })
 

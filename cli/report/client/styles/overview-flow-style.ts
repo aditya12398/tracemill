@@ -92,6 +92,6 @@ export const OVERVIEW_FLOW_STYLE = `
 .tm-ov-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 @media (min-width: 1600px) { .tm-ov-two { column-gap: 72px; } .tm-otp-row { min-height: 82px; } .tm-ocf-grid { grid-template-columns: repeat(49, minmax(0, 1fr)); } }
 @media (max-width: 1000px) { .tm-ov-two { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 560px) { .tm-ocf-grid { grid-template-columns: repeat(30, minmax(0, 1fr)); } .tm-otp-row { grid-template-columns: 22px minmax(0, 1fr); } .tm-otp-row > button, .tm-otp-row > a { grid-column: 2; justify-self: start; } }
+@media (max-width: 560px) { .tm-ocf-grid { grid-template-columns: repeat(30, minmax(0, 1fr)); } .tm-otp-row { grid-template-columns: 22px minmax(0, 1fr); } .tm-otp-row > .tm-copy-wrap, .tm-otp-row > a { grid-column: 2; justify-self: start; } }
 @media (prefers-reduced-motion: reduce) { .tm-ocf-dot { transition: none; } .tm-otp-row { animation: none; } }
 `

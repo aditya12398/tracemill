@@ -120,7 +120,7 @@ describe('ScoreMethodPage', () => {
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 
-  test('Copy the method for an LLM matches ScoreMethodText.forLlm exactly (S-12)', () => {
+  test('Copy the method for an LLM matches ScoreMethodText.forLlm exactly (S-12)', async () => {
     const data = makeReportFixture()
     const llmText = ScoreMethodText.forLlm(data)
     // the grade curve is the shipped one (p10 40, p50 70, p90 90), not your history; your history gives only "vs your usual"
@@ -139,7 +139,11 @@ describe('ScoreMethodPage', () => {
     expect(cmdCode.textContent).toBe(llmText)
     const copyBtn = all(root, (n) => n.nodeName === 'button' && n.textContent === 'Copy the method for an LLM')[0]
     expect(copyBtn).toBeDefined()
+    const own = Object.getOwnPropertyDescriptor(globalThis, 'navigator')!
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: () => Promise.resolve() } } })
     copyBtn.dispatch('click')
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+    Object.defineProperty(globalThis, 'navigator', own)
     expect(copyBtn.textContent).toBe('Copied')
   })
 

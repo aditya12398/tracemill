@@ -1,11 +1,9 @@
 import { Dom } from '../../viewer/client/dom'
-import { HeaderMenus } from './header-menus'
+import { CopyButton } from './mistakes/copy-button'
 import type { MustFixRow } from './overview-model'
 import { HintTip } from './ui/hint-tip'
 import { OVERVIEW_V1_WORDS as V1 } from './words/overview-v1-words'
 import { OverviewWords } from './words/overview-words'
-
-const COPIED_MS = 2000
 
 /** "Must fix" on the Overview: the top three mistakes, each with its figures and one click to copy its fix. */
 export class OverviewTopProblems {
@@ -30,33 +28,6 @@ export class OverviewTopProblems {
   private static action(row: MustFixRow, first: boolean): HTMLElement {
     const text = row.copy
     if (text === null) return Dom.el('a', { class: 'tm-btn-link', href: row.href }, V1.mustFix.see)
-    const label = first ? V1.mustFix.copy : `${V1.mustFix.copy} ›`
-    const button = Dom.el('button', { type: 'button', class: first ? 'tm-btn-primary' : 'tm-btn-link', title: text }, label)
-    button.addEventListener('click', () => {
-      OverviewTopProblems.copy(text)
-      button.textContent = V1.mustFix.copied
-      const timer = setTimeout(() => { button.textContent = label }, COPIED_MS)
-      if (typeof timer === 'object' && timer !== null && 'unref' in timer && typeof timer.unref === 'function') timer.unref()
-    })
-    return button
-  }
-
-  /** the clipboard, or a hidden text area where a file page is refused it */
-  static copy(text: string): void {
-    if (typeof navigator !== 'undefined' && typeof navigator?.clipboard?.writeText === 'function') {
-      HeaderMenus.copy(text)
-      return
-    }
-    if (typeof document === 'undefined' || !document.body || typeof document.execCommand !== 'function') return
-    const area = Dom.el('textarea', { readonly: '', style: 'position: fixed; left: -9999px;' }) as HTMLTextAreaElement
-    area.value = text
-    document.body.appendChild(area)
-    area.select?.()
-    try {
-      document.execCommand('copy')
-    } catch {
-      /* ignore unavailable copy command */
-    }
-    area.remove()
+    return CopyButton.render(text, first ? V1.mustFix.copy : `${V1.mustFix.copy} ›`, { button: first ? 'tm-btn-primary' : 'tm-btn-link', copied: V1.mustFix.copied })
   }
 }

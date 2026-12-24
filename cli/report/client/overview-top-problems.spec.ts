@@ -37,12 +37,24 @@ describe('OverviewTopProblems', () => {
     expect(cls(root, 'tm-otp-stat')[0]!.children[0]!.textContent).toBe('33s lost · 3 steps')
   })
 
-  test('copying puts that row\'s fix on the clipboard and says so', () => {
+  test('copying puts that row\'s fix on the clipboard and says so once it is there', async () => {
     const root = OverviewTopProblems.render([row('a'), row('b')]) as unknown as FakeNode
     const button = all(root, (n) => n.nodeName === 'button')[1]!
     button.dispatch('click')
     expect(copied).toEqual(['fix for b'])
+    expect(button.textContent).not.toBe('Copied')
+    for (let i = 0; i < 5; i++) await Promise.resolve()
     expect(button.textContent).toBe('Copied')
+  })
+
+  test('a refused clipboard never reads Copied: the fix is shown to copy by hand', async () => {
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: () => Promise.reject(new Error('denied')) } } })
+    const root = OverviewTopProblems.render([row('a')]) as unknown as FakeNode
+    const button = all(root, (n) => n.nodeName === 'button')[0]!
+    button.dispatch('click')
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+    expect(button.textContent).not.toBe('Copied')
+    expect(cls(root, 'tm-mistake-copy-field').map((n) => n.value)).toEqual(['fix for a'])
   })
 
   test('nothing to paste: a link to the fix, no copy button', () => {

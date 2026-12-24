@@ -6,6 +6,7 @@ import { FactText } from './fact-text'
 import { FactsView } from './facts-view'
 import { GradeHold } from './grade-hold'
 import { HeaderMenus } from './header-menus'
+import { CopyButton } from './mistakes/copy-button'
 import { OverviewCallField } from './overview-call-field'
 import { OverviewFlowStrip } from './overview-flow-strip'
 import { OverviewModel, type MustFixRow } from './overview-model'
@@ -132,11 +133,8 @@ export class OverviewPage {
       b.addEventListener('click', run)
       return b
     }
-    const copy = button(OverviewWords.COPY_LLM, () => {
-      OverviewTopProblems.copy(OverviewPage.markdown(ctx, rows))
-      copy.textContent = OverviewWords.COPIED
-    })
-    return Dom.el('div', { class: 'tm-ov-actions' }, copy,
+    return Dom.el('div', { class: 'tm-ov-actions' },
+      CopyButton.render(() => OverviewPage.markdown(ctx, rows), OverviewWords.COPY_LLM, { button: 'tm-btn-link', copied: OverviewWords.COPIED }),
       button(OverviewWords.DOWNLOAD_MD, () => HeaderMenus.download(`${name}.md`, 'text/markdown', OverviewPage.markdown(ctx, rows))),
       button(OverviewWords.DOWNLOAD_CSV, () => HeaderMenus.download(`${name}.csv`, 'text/csv', EventExport.csv(ctx.events, ctx.data.config, false))),
       button(OverviewWords.DOWNLOAD_XES, () => HeaderMenus.download(`${name}.xes`, 'application/xml', EventExport.xes(ctx.events, ctx.data.config, false, []))))
