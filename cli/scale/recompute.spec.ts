@@ -6,11 +6,11 @@ import { join } from 'node:path'
 
 import { HotspotRanker } from '../hotspots/hotspot-ranker'
 import { SqliteHotspotSource } from '../hotspots/sqlite-hotspot-source'
+import { MemoryScoreStore } from '../query/memory-score-store'
 import { ScopeMeasurer } from '../score/scope-measurer'
 import { ScoreRunner } from '../score/score-runner'
 import { SqliteGoalCheckSource } from '../score/sqlite-goal-check-source'
 import { SqliteMeasureSource } from '../score/sqlite-measure-source'
-import { SqliteScoreStore } from '../score/sqlite-score-store'
 import { FixtureWriter } from './fixture-writer'
 import { ScaleGate } from './scale-gate'
 import { ScaleReport, Stopwatch } from './stopwatch'
@@ -80,8 +80,7 @@ ScaleGate.test('X-02: 1M score recompute <= 5 s', async () => {
     ensureTasksPopulated(workDb)
     const source = new SqliteMeasureSource(workDb)
     const goals = new SqliteGoalCheckSource(workDb, null, 1)
-    const store = new SqliteScoreStore()
-    store.open(workDb)
+    const store = new MemoryScoreStore()
     try {
       const lookup = { passed: () => false }
       const runner = new ScoreRunner(source, ScopeMeasurer.standard(source, lookup, goals).measures, store, {
@@ -102,7 +101,6 @@ ScaleGate.test('X-02: 1M score recompute <= 5 s', async () => {
     } finally {
       source.close()
       goals.close()
-      store.close()
     }
   } finally {
     rmSync(dir, { recursive: true, force: true })

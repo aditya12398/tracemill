@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test'
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test'
 
+import { MemoryScoreStore } from '../query/memory-score-store'
 import { AXIS_IDS } from './axis-id'
 import { MeasureDb } from './measure-db.fixture'
 import { MeasuredHistorySource } from './measured-history-source'
@@ -7,11 +8,10 @@ import { ScopeMeasurer } from './scope-measurer'
 import { ScoreRunner } from './score-runner'
 import { SqliteGoalCheckSource } from './sqlite-goal-check-source'
 import { SqliteMeasureSource } from './sqlite-measure-source'
-import { SqliteScoreStore } from './sqlite-score-store'
 
 let m: MeasureDb
 let source: SqliteMeasureSource
-let store: SqliteScoreStore
+let store: MemoryScoreStore
 let goals: SqliteGoalCheckSource
 const lookup = { passed: () => false }
 const NOW = 1_800_000_000_000
@@ -22,7 +22,6 @@ beforeEach(async () => {
 afterEach(async () => {
   source?.close()
   goals?.close()
-  store?.close()
   await m.close()
 })
 
@@ -41,14 +40,14 @@ function fill(n: number, signals = true, mode = 'build'): void {
 function runner(): ScoreRunner {
   source = new SqliteMeasureSource(m.path)
   goals = new SqliteGoalCheckSource(m.path, null, 1)
-  store = new SqliteScoreStore()
-  store.open(m.path)
+  store = new MemoryScoreStore()
   return new ScoreRunner(source, ScopeMeasurer.standard(source, lookup, goals).measures, store, { smallSampleBelow: 5, now: () => NOW })
 }
 
-test('25 finished tasks: composite, grade, default curve for the grade, own curve for vs usual, stored row found (S-01 data half)', () => {
+test('25 finished tasks: composite, grade, default curve for the grade, own curve for vs usual, stored result found (S-01 data half)', () => {
   fill(25)
   const r = runner()
+  const curves = spyOn(store, 'saveCurve')
   for (const scope of [{ kind: 'session', id: 's1' }, { kind: 'project', id: 'p1' }, { kind: 'week', id: '1969-12-29' }] as const) {
     const res = r.run(scope)
     expect(res.axes.map((a) => a.axis)).toEqual([...AXIS_IDS])
@@ -63,7 +62,10 @@ test('25 finished tasks: composite, grade, default curve for the grade, own curv
   expect(proj.curveVersion).toBe('default-1')
   expect(proj.vsUsual).toEqual(r.run({ kind: 'project', id: 'p1' }).vsUsual)
   expect(proj.vsUsual!.finishedTasks).toBe(25)
-  expect((m.db.query('SELECT COUNT(*) AS n FROM reference_curve').get() as { n: number }).n).toBeGreaterThan(0)
+  // your own curve is kept, with its anchor rows
+  expect(curves).toHaveBeenCalled()
+  const [version] = curves.mock.calls[0]!
+  expect(store.curveRows(version).length).toBeGreaterThan(0)
 })
 
 test('12 finished tasks: early estimate on the default curve', () => {
@@ -136,13 +138,12 @@ test('default mode is the most common one; ties go build, fix, research, ops; no
   expect(runner().run({ kind: 'project', id: 'nothing' }).mode).toBe('build')
 })
 
-test('running twice leaves one row per key and never writes the task table', () => {
+test('running twice gives the same result and writes nothing to the database', () => {
   fill(25)
   const r = runner()
-  r.run({ kind: 'project', id: 'p1' })
-  r.run({ kind: 'project', id: 'p1' })
-  const n = (m.db.query("SELECT COUNT(*) AS n FROM score WHERE scope = 'project' AND scope_id = 'p1'").get() as { n: number }).n
-  expect(n).toBe(1)
+  const first = r.run({ kind: 'project', id: 'p1' })
+  expect(r.run({ kind: 'project', id: 'p1' })).toEqual(first)
+  expect((m.db.query('SELECT COUNT(*) AS n FROM score').get() as { n: number }).n).toBe(0)
   expect((m.db.query('SELECT COUNT(*) AS n FROM task').get() as { n: number }).n).toBe(25)
 })
 
