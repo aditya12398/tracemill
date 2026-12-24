@@ -4,6 +4,7 @@ import { JudgeStanding, type JudgeTested } from './judge-standing'
 import type { JudgeRow } from './judge-store'
 import type { TaskVerdict } from './task-judge-input'
 import { taskIdOf, type TaskMark } from './task-mark'
+import { TaskJudgmentSql } from './task-judgment-sql'
 import type { TaskMarkStore } from './task-mark-store'
 import { TaskMarker } from './task-marker'
 import { TaskRubric } from './task-rubric'
@@ -34,7 +35,7 @@ export class SqliteTaskVerdictSource implements TaskVerdictSource {
       this.standing = JudgeStanding.ofTasks(row)
       if (row?.task_tested_right != null && row.task_tested_of && row.task_rubric_version === TaskRubric.VERSION) this.test = { right: row.task_tested_right, of: row.task_tested_of }
       const rows = db.query(
-        "SELECT session_id || '/' || task_id AS task, verdict, evidence_step_id AS evidence FROM task_judgment WHERE judge_id = ? AND rubric_version = ?",
+        `SELECT session_id || '/' || task_id AS task, verdict, evidence_step_id AS evidence FROM task_judgment WHERE judge_id = ? AND rubric_version = ? AND ${TaskJudgmentSql.CURRENT}`,
       ).all(judgeId, TaskRubric.VERSION) as Answer[]
       for (const r of rows) this.answers.set(r.task, r)
     } finally {

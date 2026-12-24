@@ -5,11 +5,14 @@ import type { TaskJudgment, TaskJudgmentStore } from './task-judgment-store'
 
 /** the SQL of every TaskJudgmentStore method */
 export class TaskJudgmentSql implements TaskJudgmentStore {
+  /** the answer was given after the last thing recorded in its task; an older one judged work that has gone on since. A task no longer in the database makes no answer old. */
+  static readonly CURRENT = 'NOT EXISTS (SELECT 1 FROM task t WHERE t.session_id = task_judgment.session_id AND t.task_id = task_judgment.task_id AND MAX(t.started, t.ended) > task_judgment.created)'
+
   constructor(private readonly db: Database) {}
 
   get(task: TaskKey, judgeId: string, rubricVersion: number): TaskJudgment | null {
     return (this.db.query(
-      'SELECT session_id, task_id, judge_id, rubric_version, verdict, evidence_step_id, reason, tokens FROM task_judgment WHERE session_id = ? AND task_id = ? AND judge_id = ? AND rubric_version = ?',
+      `SELECT session_id, task_id, judge_id, rubric_version, verdict, evidence_step_id, reason, tokens FROM task_judgment WHERE session_id = ? AND task_id = ? AND judge_id = ? AND rubric_version = ? AND ${TaskJudgmentSql.CURRENT}`,
     ).get(task.sessionId, task.taskId, judgeId, rubricVersion) as TaskJudgment | null) ?? null
   }
 

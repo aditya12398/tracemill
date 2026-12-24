@@ -10,6 +10,7 @@ export interface TaskJudgment {
 
 /** the judge's answers about whole tasks, from database version 11 on */
 export interface TaskJudgmentStore {
+  /** null also when the task went on after the answer, so it is asked again */
   get(task: TaskKey, judgeId: string, rubricVersion: number): TaskJudgment | null
   put(j: TaskJudgment): void
   /** whether this judge ever answered about a task, on any rubric */

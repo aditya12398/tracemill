@@ -43,6 +43,23 @@ test('the mark and the judge are given side by side, with how far the judge may 
   ])
 })
 
+test('an answer older than the last thing done in its task no longer counts, and the judge is asked again', async () => {
+  judged('j', [['a', 'T-1', 'done', 'e1'], ['a', 'T-2', 'done', 'e2']], [27, 30])
+  const answered = () => {
+    const s = new SqliteJudgeStore()
+    s.open(m.path)
+    try { return ['T-1', 'T-2'].map((taskId) => s.tasks!.get({ sessionId: 'a', taskId }, 'j', TaskRubric.VERSION) !== null) } finally { s.close() }
+  }
+  const at = Date.now()
+  m.db.run(
+    `INSERT INTO task (id, session_id, task_id, case_name, started, ended, prompt_head, type_tag, type_reason, mode, outcome, finished, steps_to_finish, step_count, failed_steps, commit_count, edit_count, corrections, loops, rework, tokens_in, tokens_out, cache_read, cache_write, wall_ms, active_ms)
+     VALUES ('a/T-1', 'a', 'T-1', 'p', 1, ?, '', '', '', '', '', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), ('a/T-2', 'a', 'T-2', 'p', 1, ?, '', '', '', '', '', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)`,
+    [at + 60_000, at - 60_000],
+  )
+  expect(await read('j', ['a/T-1', 'a/T-2'])).toEqual([{ ...NONE, judgeStanding: 'passed' }, { mark: null, judge: 'done', judgeStanding: 'passed', evidenceStepId: 'e2' }])
+  expect(answered()).toEqual([false, true])
+})
+
 test('an untested or failed judge is given as such, never as passed', async () => {
   judged('u', [['a', 'T-1', 'done', 'e1']])
   judged('f', [['a', 'T-1', 'done', 'e1']], [26, 30])
