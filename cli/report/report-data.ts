@@ -14,6 +14,7 @@ import type { ScoreExtrasData } from './score-extras'
 import type { SpendItem } from '../spend/spend-item'
 import type { TaskMode } from '../score/task-mode'
 import type { FactSet } from './facts/fact'
+import type { TaskSettling } from './task-settling'
 
 /** route keys of the top tabs; 'problems' is the Troubleshoot tab (Diagnostics and Harness merged), 'harness' stays only for old links */
 export type ReportTab = 'overview' | 'score' | 'work' | 'problems' | 'compare' | 'harness' | 'settings'
@@ -78,6 +79,8 @@ export interface JudgeStatusSnapshot {
   /** the active judge's test on the current rubric */
   tested?: JudgeTested
   rubricVersion?: number
+  /** who decided whether each task was done; absent in reports from before 1.0.0-beta.2 */
+  tasks?: TaskSettling
 }
 
 export interface ReportHealth {
