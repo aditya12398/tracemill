@@ -28,7 +28,7 @@ jobs:
           bun-version: latest
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24 # Trusted Publishing needs Node 22.14 and npm 11.5.1 or newer
           registry-url: 'https://registry.npmjs.org'
       - run: bun test cli/security/supply-chain.spec.ts
       - run: bun run test
