@@ -103,57 +103,39 @@ export class ScoreBenchmarksPage {
     return calls.size === 0 ? SCORE_WORDS.modelNotRecorded : [...calls].sort((a, b) => b[1] - a[1]).map(([m]) => m).join(', ')
   }
 
-  /** a benchmark we could not read a current result for says so; it never gets a made-up number */
-  private static unpublishedRow(info: BenchmarkInfo, area: string, ctx: PageContext): HTMLElement {
-    const url = SCORE_WORDS.safeHttpsUrl(info.source_url)
+  /** one row per public test, with every model we have a checked result for; without one it says so and never shows a made-up number */
+  private static row(info: BenchmarkInfo, points: BenchmarkPoint[], ctx: PageContext): HTMLElement {
+    const url = points.map((p) => SCORE_WORDS.safeHttpsUrl(p.source_url)).find(Boolean) ?? SCORE_WORDS.safeHttpsUrl(info.source_url)
     const mine = BenchmarkMetrics.forBenchmark(info.id, ctx.events, ctx.data.config)
+    const shared = (values: (string | undefined)[]): string | undefined => (values.every((v) => v === values[0]) ? values[0] : undefined)
+    const date = shared(points.map((p) => p.date))
+    const note = shared(points.map((p) => p.note))
+    const metric = points[0]?.metric ?? info.metric
+
+    const results = points.map((p) => {
+      const line = Dom.el('div', { class: 'tm-bench-result' }, Dom.el('div', {}, `${p.subject}: ${p.kind === 'minutes' ? `${p.value} min` : `${p.value}%`}`))
+      const own = [p.range && `range ${p.range}`, date ? undefined : p.date, note ? undefined : p.note].filter(Boolean).join(' · ')
+      if (own) line.appendChild(Dom.el('div', { class: 'tm-muted' }, own))
+      if (p.demo) line.appendChild(Dom.el('span', { class: 'tm-warn' }, 'demo values'))
+      return line
+    })
+
     return Dom.el('tr', {},
-      Dom.el('td', {}, area),
+      Dom.el('td', {}, BENCHMARK_AREA[info.id] ?? 'Other'),
       Dom.el('td', {}, url ? Dom.el('a', { href: url, class: 'tm-btn-link', rel: 'noopener noreferrer' }, info.name) : Dom.el('span', {}, info.name)),
-      Dom.el('td', {}, Dom.el('div', {}, info.description), Dom.el('div', { class: 'tm-muted' }, info.metric)),
-      Dom.el('td', { class: 'tm-muted' }, SCORE_WORDS.noCheckedResult),
+      Dom.el('td', {},
+        Dom.el('div', {}, info.description),
+        Dom.el('div', { class: 'tm-muted' }, date ? `${metric} · ${date}` : metric),
+        ...(note ? [Dom.el('div', { class: 'tm-muted' }, note)] : [])),
+      results.length ? Dom.el('td', {}, ...results) : Dom.el('td', { class: 'tm-muted' }, SCORE_WORDS.noCheckedResult),
       Dom.el('td', {},
         Dom.el('div', { class: 'tm-mono', style: 'font-weight: 600; color: var(--accent);' }, mine.headline),
         Dom.el('div', { class: 'tm-score-note' }, mine.detail)),
-      Dom.el('td', { class: 'tm-muted', style: 'font-size: 12.5px; max-width: 240px;' }, BENCHMARK_INTERPRET[info.id] ?? ''))
+      Dom.el('td', { class: 'tm-muted', style: 'font-size: 12.5px; max-width: 240px;' }, BENCHMARK_INTERPRET[info.id] ?? 'Read side by side with your own week-over-week trend.'))
   }
 
   private static buildTable(benchmarks: BenchmarkInfo[], points: BenchmarkPoint[], ctx: PageContext): HTMLElement {
-    const tbody = Dom.el('tbody')
-    for (const info of benchmarks) {
-      const matching = points.filter((p) => p.benchmark === info.id)
-      const area = BENCHMARK_AREA[info.id] ?? 'Other'
-      if (matching.length === 0) tbody.appendChild(ScoreBenchmarksPage.unpublishedRow(info, area, ctx))
-      for (const point of matching) {
-        const valueStr = point.kind === 'minutes' ? `${point.value} min` : `${point.value}%`
-        const safeUrl = SCORE_WORDS.safeHttpsUrl(point.source_url)
-        const sourceNode = safeUrl
-          ? Dom.el('a', { href: safeUrl, class: 'tm-btn-link', rel: 'noopener noreferrer' }, info.name)
-          : Dom.el('span', {}, info.name)
-
-        const metricCell = Dom.el('td', {},
-          Dom.el('div', {}, info.description),
-          Dom.el('div', { class: 'tm-muted' }, `${point.metric} · ${point.date}`))
-        if (point.note) metricCell.appendChild(Dom.el('div', { class: 'tm-muted' }, point.note))
-
-        const resultCell = Dom.el('td', {},
-          Dom.el('div', {}, `${point.subject}: ${valueStr}`))
-        if (point.demo) resultCell.appendChild(Dom.el('span', { class: 'tm-warn' }, 'demo values'))
-
-        const yourMetric = BenchmarkMetrics.forBenchmark(info.id, ctx.events, ctx.data.config)
-        const interpret = BENCHMARK_INTERPRET[info.id] ?? 'Read side by side with your own week-over-week trend.'
-
-        tbody.appendChild(Dom.el('tr', {},
-          Dom.el('td', {}, area),
-          Dom.el('td', {}, sourceNode),
-          metricCell,
-          resultCell,
-          Dom.el('td', {},
-            Dom.el('div', { class: 'tm-mono', style: 'font-weight: 600; color: var(--accent);' }, yourMetric.headline),
-            Dom.el('div', { class: 'tm-score-note' }, yourMetric.detail)),
-          Dom.el('td', { class: 'tm-muted', style: 'font-size: 12.5px; max-width: 240px;' }, interpret)))
-      }
-    }
+    const tbody = Dom.el('tbody', {}, ...benchmarks.map((info) => ScoreBenchmarksPage.row(info, points.filter((p) => p.benchmark === info.id), ctx)))
 
     return Dom.el('table', { class: 'tm-table' },
       Dom.el('thead', {},

@@ -121,6 +121,7 @@ export class BenchmarkLoader {
     }
     if (item.verified_on !== undefined) point.verified_on = date(item.verified_on, 'verified_on')
     if (item.note !== undefined) point.note = text(item.note, 'note', 200)
+    if (item.range !== undefined) point.range = text(item.range, 'range', 60)
     return point
   }
 }

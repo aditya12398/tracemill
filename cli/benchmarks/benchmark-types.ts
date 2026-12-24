@@ -21,6 +21,8 @@ export interface BenchmarkPoint {
   demo: boolean
   verified_on?: string
   note?: string
+  /** the published range of the value, in words */
+  range?: string
 }
 
 export interface BenchmarkFile {

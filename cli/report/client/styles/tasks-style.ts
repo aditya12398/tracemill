@@ -18,6 +18,7 @@ export const TASKS_STYLE = `
 .tm-tasks .tm-task-row { appearance: none; box-sizing: border-box; width: calc(100% - 42px); display: flex; flex-wrap: wrap; gap: 4px 16px; border-width: 1px 0 0; border-style: solid; border-color: var(--hairline); background: transparent; font: 400 var(--fs-body) "IBM Plex Sans", system-ui, sans-serif; text-align: left; cursor: pointer; }
 .tm-tasks .tm-task-row:hover { background: var(--track); }
 .tm-task-row .tm-task-time { min-width: 44px; }
+.tm-task-row .tm-task-dur { min-width: 56px; text-align: right; }
 .tm-task-row .tm-t3-title { flex: 1 1 180px; min-width: 0; }
 .tm-task-tag { display: inline-flex; align-items: center; margin: 0; font-size: var(--fs-label); font-weight: 600; white-space: nowrap; }
 .tm-tasks-detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; }

@@ -113,7 +113,8 @@
       "source_url": "https://metr.org/time-horizons/",
       "demo": false,
       "verified_on": "2026-12-24",
-      "note": "Measured by METR (Time Horizon 1.1). Range 317 to 3,634 minutes. The date is the model release."
+      "range": "317 to 3,634 min",
+      "note": "Measured by METR (Time Horizon 1.1). Each date is when the model came out."
     },
     {
       "id": "metr-claude-opus-4-5",
@@ -126,7 +127,8 @@
       "source_url": "https://metr.org/time-horizons/",
       "demo": false,
       "verified_on": "2026-12-24",
-      "note": "Measured by METR (Time Horizon 1.1). Range 162 to 624 minutes. The date is the model release."
+      "range": "162 to 624 min",
+      "note": "Measured by METR (Time Horizon 1.1). Each date is when the model came out."
     },
     {
       "id": "metr-gemini-3-1-pro",
@@ -139,7 +141,8 @@
       "source_url": "https://metr.org/time-horizons/",
       "demo": false,
       "verified_on": "2026-12-24",
-      "note": "Measured by METR (Time Horizon 1.1). Range 234 to 695 minutes. The date is the model release."
+      "range": "234 to 695 min",
+      "note": "Measured by METR (Time Horizon 1.1). Each date is when the model came out."
     },
     {
       "id": "metr-gpt-5-4",
@@ -152,7 +155,8 @@
       "source_url": "https://metr.org/time-horizons/",
       "demo": false,
       "verified_on": "2026-12-24",
-      "note": "Measured by METR (Time Horizon 1.1). Range 187 to 769 minutes. The date is the model release."
+      "range": "187 to 769 min",
+      "note": "Measured by METR (Time Horizon 1.1). Each date is when the model came out."
     }
   ]
 }

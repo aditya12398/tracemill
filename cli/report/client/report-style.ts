@@ -265,6 +265,7 @@ const BASE_STYLE = `
 .tm-score-caption { margin: 6px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
 .tm-score-inline-bench { display: flex; flex-direction: column; gap: 12px; padding: 8px 0; }
 .tm-score-inline-bench-foot { margin: 0; font-size: 12.5px; }
+.tm-bench-result + .tm-bench-result { margin-top: 6px; }
 .tm-bench-guide { display: flex; flex-direction: column; gap: 8px; }
 .tm-bench-step { display: flex; flex-direction: column; gap: 2px; }
 .tm-bench-step-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--ink); }

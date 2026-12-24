@@ -79,6 +79,19 @@ describe('ScoreBenchmarksPage', () => {
     expect(OldTabScan.find(serialize(root))).toEqual([])
   })
 
+  test('each public test is one row: what its models share is said once, a range stands beside its model', () => {
+    const root = renderAt('#score/benchmarks')
+    const rows = all(root, (n) => n.nodeName === 'tr' && n.children.some((c) => c.nodeName === 'td'))
+    expect(rows.length).toBe(4)
+    const swe = rows.find((r) => r.textContent.includes('SWE-bench Verified'))!.textContent
+    expect(swe.split('one try per task, 500 tasks').length - 1).toBe(1)
+    expect(swe.split('2026-02-17').length - 1).toBe(1)
+    for (const model of ['Claude Opus 4.6: 75.6%', 'Claude Sonnet 4.5, high effort: 71.4%', 'GPT 5.2, high effort: 72.8%']) expect(swe).toContain(model)
+    const metr = rows.find((r) => r.textContent.includes('METR time horizon'))!.textContent
+    expect(metr.split('Measured by METR').length - 1).toBe(1)
+    expect(metr).toContain('Claude Opus 4.6: 719 minrange 317 to 3,634 min · 2026-02-05')
+  })
+
   test('names the models that did the work, never the judge, and still marks made-up rows', () => {
     const base = makeReportFixture()
     const models = [...new Set(base.events.map((e) => e.actor.model).filter(Boolean))]
